@@ -1,0 +1,196 @@
+/* The weekly review (Review.jsx); the goals strip is goals.css.
+
+   A guided screen, one step at a time: the step's title is the largest
+   thing on it, its rows link where they open, and the actions sit together
+   at the foot where a thumb reaches. The goals are content on `--surface`;
+   a goal met is said in words with a check, never color alone. */
+
+.review {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  max-width: var(--measure);
+  margin: 0 auto;
+  padding: var(--space-4) var(--space-4) var(--space-7);
+}
+
+.review-head h1 {
+  margin: 0;
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+}
+
+.review-week,
+.review-lede,
+.review-empty {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.review-error {
+  margin: 0;
+  color: var(--critical);
+  font-size: var(--text-sm);
+}
+
+.review-goals {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-1);
+}
+
+.review-goals .goals { align-self: stretch; }
+
+.review-link-button {
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: var(--text-sm);
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+  cursor: pointer;
+}
+
+.review-link-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* ── A step ───────────────────────────────────────────────────────────────── */
+
+.review-step {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.review-step h2 {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+  text-wrap: balance;
+}
+
+.review-step.is-done h2 { color: var(--positive); }
+
+.review-progress {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.review-dots {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.review-dots span {
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--rule);
+}
+
+.review-dots span.is-on { background: var(--ink); }
+
+.review-sub {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+.review-list {
+  display: flex;
+  flex-direction: column;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.review-row + .review-row { border-top: 1px solid var(--rule); }
+
+.review-row-link {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  column-gap: var(--space-2);
+  min-height: 44px;
+  padding: var(--space-2) 0;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.review-row-link .icon { color: var(--review-accent, var(--ink-dim)); }
+
+.review-row-title {
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.review-row-detail {
+  grid-column: 2;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+/* Which section a row is from: its accent, on the icon only. */
+[data-for='trip'] { --review-accent: var(--accent-trip); }
+[data-for='dining'] { --review-accent: var(--accent-dining); }
+[data-for='kitchen'] { --review-accent: var(--accent-kitchen); }
+[data-for='city'] { --review-accent: var(--accent-city); }
+
+.review-aside {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+}
+
+.review-aside .icon { color: var(--review-accent, var(--ink-dim)); }
+
+.review-actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+/* Back, as an icon: three buttons in one row at 375px. First, on the left. */
+.review-back {
+  width: var(--row-h-sm);
+  margin-right: auto;
+  padding: 0;
+}
+
+.review-row-link:focus-visible,
+.review-aside:focus-visible,
+.goal-adjust button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .review-row-link:hover .review-row-title { text-decoration: underline; }
+  .goal-adjust button:hover { border-color: var(--ink-dim); }
+}

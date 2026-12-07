@@ -1,0 +1,38 @@
+/* Display › Section colors › Who paid colors (ShareColors.jsx): the same swatch grid as the
+   section colors, a sample bar in the three shares' own colors, and Default as a chip.
+   The sample and dots read the person's own colors (accents.js paints --share-* on <html>)
+   with today's colors when none is chosen, as Money's own stylesheet does. */
+
+.share-colors { padding-block-start: var(--space-4); border-block-start: 1px solid var(--rule); }
+
+.share-colors-head { display: flex; flex-direction: column; gap: var(--space-2); }
+.share-colors-head .section-colors-lede { margin: 0; }
+
+.share-colors-sample { display: flex; gap: var(--space-0-5); block-size: var(--space-4); }
+.share-colors-seg { flex: 1; border-radius: var(--radius-xs); }
+.share-colors-seg.is-me { background: var(--share-me, var(--money-9)); }
+.share-colors-seg.is-partner { background: var(--share-partner, var(--info-9)); }
+.share-colors-seg.is-both { background: var(--share-both, var(--neutral-8)); }
+
+.share-colors-dot {
+  display: inline-block;
+  inline-size: var(--space-2);
+  block-size: var(--space-2);
+  border-radius: var(--radius-round);
+}
+.share-colors-dot.is-me { background: var(--share-me, var(--money-9)); }
+.share-colors-dot.is-partner { background: var(--share-partner, var(--info-9)); }
+.share-colors-dot.is-both { background: var(--share-both, var(--neutral-8)); }
+
+.share-colors-default-row { display: flex; }
+.share-colors-default { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.share-colors-default.is-on { outline: 2px solid var(--ink); outline-offset: 2px; }
+.share-colors-default-dot {
+  display: inline-block;
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-round);
+}
+
+/* A color another share is showing: dimmed, and refused, with its reason in the label. */
+.section-colors-swatch.is-taken { opacity: 0.35; cursor: not-allowed; }

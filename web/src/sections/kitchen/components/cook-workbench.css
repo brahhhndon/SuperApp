@@ -1,0 +1,157 @@
+/* Desktop 3-pane Cook Workbench (Wave C3, >= 1200px / --large).
+ * Scoped to .section-kitchen and uses only --k-* color tokens and shared
+ * spacing/type/radius/motion tokens. */
+
+.section-kitchen .cook.is-workbench {
+  padding-inline: var(--space-5);
+}
+
+@media (--large) {
+  .section-kitchen .cook.is-workbench {
+    padding-inline: max(var(--space-6), calc((100vw - var(--shell-max)) / 2));
+  }
+}
+
+.section-kitchen .cook-workbench {
+  display: grid;
+  grid-template-columns: minmax(16rem, 20rem) minmax(0, 1fr) minmax(15rem, 19rem);
+  gap: var(--space-5);
+  align-items: stretch;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+
+.section-kitchen .cook-pane-ingredients,
+.section-kitchen .cook-pane-timers {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  border: 1px solid var(--k-rule);
+  border-radius: var(--radius-lg);
+  background: var(--k-ground);
+  min-width: 0;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+
+.section-kitchen .cook-pane-head {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  padding-bottom: var(--space-3);
+  border-bottom: 1px solid var(--k-rule);
+}
+
+.section-kitchen .cook-pane-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+  color: var(--k-text);
+}
+
+.section-kitchen .cook-pane-empty {
+  margin: 0;
+  color: var(--k-muted);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+}
+
+.section-kitchen .cook-ing-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.section-kitchen .cook-ing-item {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2-5);
+  padding: var(--space-2) var(--space-2-5);
+  border-left: var(--stripe-strong) solid transparent;
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  line-height: 1.4;
+  color: var(--k-text);
+  cursor: pointer;
+}
+
+@media (--fine) {
+  .section-kitchen .cook-ing-item:hover {
+    background: var(--k-surface);
+  }
+}
+
+.section-kitchen .cook-ing-item input {
+  width: 1.2rem;
+  height: 1.2rem;
+  margin-top: var(--space-0-5);
+  accent-color: var(--k-accent);
+  flex: none;
+}
+
+.section-kitchen .cook-ing-item.is-active-ing {
+  border-left-color: var(--k-accent);
+  background: color-mix(in srgb, var(--k-accent) 12%, transparent);
+  font-weight: var(--weight-medium);
+}
+
+.section-kitchen .cook-ing-item.is-got span {
+  color: var(--k-muted);
+  text-decoration: line-through;
+}
+
+.section-kitchen .cook-stage {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+  min-height: 0;
+}
+
+.section-kitchen .cook-workbench .cook-body {
+  justify-content: center;
+  padding: var(--space-6);
+  background: var(--k-paper);
+  overflow-y: auto;
+}
+
+.section-kitchen .cook-workbench .cook-step {
+  font-size: var(--text-3xl);
+  line-height: 1.3;
+}
+
+.section-kitchen .cook-workbench .cook-nav {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.section-kitchen .cook-pane-timer-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.section-kitchen .cook-pane-timers .cook-timer-start {
+  align-self: stretch;
+  justify-content: center;
+  text-align: center;
+}
+
+.section-kitchen .cook-pane-timers .cook-timers {
+  gap: var(--space-2);
+}
+
+.section-kitchen .cook-pane-timers .timer-chip {
+  width: 100%;
+}
+
+.section-kitchen .cook-pane-timers .timer-chip-name {
+  flex: 1 1 auto;
+  max-width: none;
+}

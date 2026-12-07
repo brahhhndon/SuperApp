@@ -1,0 +1,1381 @@
+/* One system, three identities.
+ *
+ * The decision behind this file: dining and kitchen are both genuinely designed
+ * and quite different, and flattening them into one skin would lose something
+ * real. So what standardizes is *structure* — the type scale, the spacing
+ * ladder, radii, motion — and what stays per section is the palette and the
+ * display face.
+ *
+ * They already agreed on more than expected. Both apps use Karla for body text
+ * and Space Mono for data, independently. Only the display face differs:
+ * One display face and one ground family across all three, with the accent as
+ * the only thing that changes. That
+ * shared foundation is why this works as tokens rather than as two stylesheets
+ * pretending to be one.
+ *
+ * THE RULE: a component never hardcodes a color or a font. It reads a token,
+ * and the token is what changes per section. Anything that breaks that rule
+ * looks fine in one section and wrong in the other two.
+ */
+
+/* One grotesk, used at three weights, plus a mono for data.
+ *
+ * What was here — Bricolage Grotesque for display, Karla for body, Space Mono
+ * for data — is close to the house style of every AI-generated interface of the
+ * last two years, and it read that way. Bricolage is the quirky-display default;
+ * Space Mono is the mono people reach for when they want "technical" rather than
+ * because they looked at it next to the body text.
+ *
+ * Archivo instead, and only Archivo: a neutral grotesk that holds up at 12px,
+ * which is where most of this app lives. Hierarchy comes from weight and
+ * tracking rather than from a second personality — one typeface used with
+ * intent reads as decided, three read as assembled.
+ *
+ * JetBrains Mono for data, because it was designed for dense numeric columns
+ * and its figures line up without `tabular-nums` fighting it. */
+/* Self-hosted (docs/DESIGN.md §2): Vercel's variable builds of Geist and
+   Geist Mono, v1.7.2, OFL (fonts/OFL.txt), subset to Latin and the symbols
+   the app draws by scripts/subset-fonts.py (70 to 47 kB each; the full files
+   are in web/fonts-source/). One file per family covers every weight. Google Fonts served the same faces, but from a third-party origin on
+   every cold start, which an installed app should not depend on; these are
+   hashed into /assets/ by the build and cached by the service worker.
+   index.html preloads the text face only. */
+@font-face {
+  font-family: 'Geist';
+  src: url('./fonts/Geist-Latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: 'Geist Mono';
+  src: url('./fonts/GeistMono-Latin.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+
+:root {
+  /* ── Shared: type ────────────────────────────────────────────────────────
+     Both apps arrived at Karla + Space Mono on their own. The display face is
+     the only per-section override, set further down. */
+  --font-body: 'Geist', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-data: 'Geist Mono', 'SFMono-Regular', Menlo, monospace;
+  /* One display face for all three sections.
+     dining used Bodoni Moda and the other two already shared Bricolage, so the
+     nav changed typeface between sections and the three read as three
+     products. Section identity is the accent now, which is enough — and this
+     drops a whole font family from the import. */
+  --font-display: 'Geist', -apple-system, BlinkMacSystemFont, sans-serif;
+
+  /* Display is the body face at a heavier weight and tighter tracking, not a
+     different family. Tracking is the part that does the work: a grotesk set at
+     its default spacing above about 20px looks loose and unfinished, and tight
+     negative tracking is most of what separates a headline that was set from
+     one that was merely sized. */
+  /* ── Weight, as four roles ──────────────────────────────────────────────
+     There were 59 `font-weight` declarations across five hardcoded numbers and
+     exactly one token. Same shape as the type sizes, the spacing and the
+     easing before them: a scale that existed as an idea and that nothing read.
+
+     Four roles, because that is how many distinctions the app actually draws —
+     the lone `800` was a dialog heading, which is a heading. */
+  --weight-body:    400;
+  --weight-medium:  500;   /* emphasis inside a line */
+  --weight-strong:  600;   /* labels, counts, chips, selected states */
+  --weight-display: 700;   /* headings */
+  --tracking-display: -0.022em;
+  --tracking-tight: -0.01em;
+
+  /* ── The type ladder (docs/DESIGN.md §2) ────────────────────────────────
+     In rem, so it follows the root size: on the iPhone that is the system
+     text-size setting (17px by default, the `-apple-system-body` block below),
+     on a computer 16px moved by the Display menu's Text size. This set is the
+     compact one, written against a 17px root; the block at 840px restates
+     every step against a 16px root.
+
+     Every step is floored at 11px, so the smallest iPhone text size cannot push
+     anything below it, and every input is at least 16px, below which iOS
+     zooms the page when the field takes focus. `tokens.test.js` checks both at
+     14, 16, 17 and 23px roots. */
+  --text-2xs:     max(11px, 0.647rem);   /* 11 · smallest captions, badges */
+  --text-xs:      max(11px, 0.765rem);   /* 13 · captions, meta */
+  --text-sm:      max(11px, 0.882rem);   /* 15 · labels, secondary */
+  --text-md:      max(11px, 1rem);       /* 17 · body */
+  --text-lg:      max(11px, 1.176rem);   /* 20 · card titles */
+  --text-xl:      max(11px, 1.294rem);   /* 22 · section titles */
+  --text-2xl:     max(11px, 1.529rem);   /* 26 · screen titles */
+  --text-3xl:     max(11px, 1.882rem);   /* 32 · hero numbers, countdowns in rows */
+  --text-display: max(11px, 2.824rem);   /* 48 · drop countdown, cook-mode headline */
+  --text-step:    max(11px, 1.235rem);   /* 21 · cook-mode step body */
+  --text-input:   max(16px, 1rem);
+
+  /* ── Shared: space, shape, motion ──────────────────────────────────────── */
+  /* **The ladder had no 2, 6 or 10, and the app is built out of them.**
+     A 4/8/12/16 scale is the sensible default and it was the wrong one here:
+     measured across the four sections, 2px, 6px and 10px accounted for 236 of
+     731 spacing declarations — a third of all the spacing in the app — so a
+     third of it could not be expressed on the scale at all and was written as
+     a literal. 27 distinct values were in use against seven steps.
+
+     That is the actual mechanism behind "assembled rather than designed".
+     Nothing was deciding the spacing, because the thing that was supposed to
+     decide it had no vocabulary for the sizes a dense listings UI needs.
+
+     The half-steps are named as halves rather than renumbered, so the 109
+     declarations already reading `--space-2` and `--space-3` did not all have
+     to move — and the name says what it is: a step between two steps, to be
+     reached for when a whole one is wrong.
+
+     Every value below is also a density knob; see the block after this one. */
+  --space-0-5:  2px;   /* hairline insets: pill padding, the gap beside a glyph */
+  --space-1:    4px;
+  --space-1-5:  6px;
+  --space-2:    8px;
+  --space-2-5: 10px;
+  --space-3:   12px;
+  --space-4:   16px;
+  --space-5:   24px;
+  --space-6:   32px;
+  --space-7:   48px;
+  --space-8:   64px;   /* empty states and the bottom of a page */
+
+  /* Five steps, and every section reads them. There were **eleven** distinct
+     radius literals in the section stylesheets — 1, 2, 3, 4, 6, 8, 10, 12, 20,
+     99 and 999px — against three tokens that twenty declarations in the whole
+     app actually used. Three of those eleven (20, 99, 999) were the same
+     intent, "fully rounded", spelled three ways in three stylesheets.
+     Inconsistent radii are most of what "assembled rather than designed" looks
+     like, and nothing was deciding them. */
+  /* The scale moved up on 2026-10-04. It was 2/4/8/14, which is a precise,
+     slightly severe shape language; this is softer and more current without
+     being the 24–28px of a phone OS, which would read as a toy on a screen
+     holding a hundred events.
+
+     Shape still *differentiates*. Material's own mistake, when it is copied
+     badly, is giving everything the same generous corner so nothing is
+     distinguishable by form — a chip, a card and a dialog all read as the same
+     object at different sizes. The five steps are five kinds of thing. */
+  --radius-xs:   4px;    /* pips, bars, hairline shapes */
+  --radius-sm:   8px;    /* inputs, buttons, square-ish chips */
+  --radius:     14px;    /* cards and panels */
+  --radius-lg:  22px;    /* large surfaces, sheets, modals */
+  --radius-pill: 999px;  /* true pills only — never a card */
+  --radius-round: 50%;   /* circles: dots, avatars, round icon buttons */
+
+  /* **Stacking, as a closed scale of roles** (phase 1.8). Fourteen different
+     z-index numbers had grown up, from 0 to 999, and NYC Today's sticky header
+     at 100 sat above the shell's Display menu at 50, so the menu opened behind
+     it. Each layer is named for what it is; the order is the whole contract. */
+  --z-behind: -1;    /* viewport ambient glow behind the isolated shell */
+  --z-base:    0;
+  --z-raised:  1;    /* a badge or button over its own card */
+  --z-sticky:  5;    /* a section's sticky bars, always under the frame */
+  --z-frame:   10;   /* the top bar */
+  --z-float:   20;   /* the skip link, a notice above the dock */
+  --z-dock:    25;
+  --z-sheet:   40;   /* sheets and bars over content */
+  --z-popover: 50;   /* menus and dropdowns */
+  --z-modal:   60;   /* full-screen layers: cook mode, the recipe scrim */
+  --z-toast:   90;   /* above everything */
+
+  /* A mask's opaque end. Masks use alpha, not color, so this is the one
+     "black" that is not a color choice. */
+  --mask-opaque: #000;
+
+  /* Two different jobs, deliberately two tokens.
+     `--measure` caps a line of *text* so it stays readable — 68 characters,
+     and it should never grow, whatever the monitor.
+     `--shell-max` caps the *frame*. That is a different question, and 1000px
+     answers it only for a laptop: on a 2560px monitor it leaves sixty percent
+     of the screen empty, and the card grids in city and kitchen are
+     `auto-fill`, so the columns they could have been showing were simply never
+     asked for. Stepped rather than fluid, so each width someone actually uses
+     gets a layout that was looked at. */
+  --measure: 68ch;
+  --shell-max: 1000px;
+
+  /* **Sizes for things that line up** (phase 2, 2026-10-22). Each was a raw
+     number in one stylesheet; named here so the next list that needs the same
+     column takes the same width.
+     A chip column is a fixed width so every row's text starts at the same
+     place whatever its chip says (2026-10-22). In `em`, so it grows
+     with the chip's own text size. */
+  --chip-col:        11em;    /* a date and time: "Sat, Oct 24 · 7:30 PM" */
+  --chip-col-status:  8em;    /* a short status: "Hours", "Sold out" */
+  --chip-col-short:   6.5em;  /* one word: a database's state */
+  --day-col:          5.5rem; /* a day's name beside its note */
+  /* A count in a pill: wide enough for two digits before it grows. */
+  --count-min:        1.25rem;
+  /* A panel opened from the frame (the Needs-you list): a column of reading,
+     never the height of a tall monitor. */
+  --panel-w:          28rem;
+  --panel-max-h:      40rem;
+  /* A stripe down a row's leading edge: a quote, a step; strong for a level
+     or a verdict, which is what the eye looks for first. */
+  --stripe:           2px;
+  --stripe-strong:    3px;
+  /* A card's disclosure chevron (Fold). Fixed, not a spacing step: on
+     --space-2 it followed density and was a 6px chevron under Compact. */
+  --chevron:          8px;
+  --chevron-stroke:   2px;
+  /* A control that can't be used yet. One dimness for every button. */
+  --opacity-disabled: 0.5;
+
+  /* Motion (DESIGN.md §4). Four durations and two curves; nothing else
+     animates. Instant is for anything done many times a day — the palette,
+     menus, keyboard actions — where any animation is a wait. */
+  --dur-instant: 0ms;
+  --dur-fast:   150ms;   /* pressed states, chips, toggles */
+  --dur-base:   200ms;   /* small enters and exits */
+  --dur-sheet:  280ms;   /* sheets, route changes */
+  --ease-out:   cubic-bezier(0.2, 0.8, 0.2, 1);
+  /* The spring: --ease-out until the browser understands linear() below. */
+  --ease-spring: var(--ease-out);
+
+  /* ── Semantic slots ────────────────────────────────────────────────────
+     Named by role, never by color: `--ground`, not `--felt`. A component
+     asking for "the page background" keeps working when the section changes;
+     one asking for "the green" does not.
+
+     **Every value comes from palette.css**, which `web/scripts/palette.mjs`
+     generates from one OKLCH hue per section (docs/DESIGN.md §1). This file
+     only says which step of the 12-step scale each role takes:
+
+       ground 1 · surface 2 · surface-2 3 · rule 6 · accent 9 · hover 10
+       ink-dim 11 · ink 12
+
+     `--tone-N` is the current section's scale (palette.css re-points it under
+     each `[data-section]`), so the slots below are written once for every
+     section and both themes. The light theme needs nothing here: palette.css
+     re-points the scales themselves.
+
+     What this replaced: surfaces were `color-mix()`es of the accent into a
+     hand-picked near-black, the dim ink and the four accents were hand-picked
+     hexes, and contrast was checked after the fact. Now the generator solves
+     steps 9, 11 and 12 until they clear 4.5:1 on steps 1–3 (7:1 under Increase
+     Contrast), and `palette.test.js` checks the whole matrix. */
+  /* The frame's own ground: the neutral scale, the same in every section, and
+     what the status bar, the manifest and the pre-paint script all match. */
+  --tint-base: var(--neutral-1);
+
+  /* The frame (top bar, dock, sidebar): the neutral scale, identical in every
+     section. Only content takes a section's color (CLAUDE.md, DESIGN.md §5).
+     The accent still marks the selected tab, which is the one place the frame
+     says where you are. */
+  --frame-bg:      var(--neutral-1);
+  --frame-rule:    var(--neutral-6);
+  --frame-ink:     var(--neutral-12);
+  --frame-ink-dim: var(--neutral-11);
+
+  /* The sticky chrome's heights, for scroll-padding and for anything that
+     sits below the top bar. The shell measures the bar and publishes
+     --shell-bar-h; below Medium shell.css publishes what fixed things at the
+     bottom must clear (the home indicator, since Home replaced the dock) as
+     --shell-dock-total. Read through a fallback rather
+     than redefined in a media query here, because shell.css loads first and a
+     later bare `:root` would win over its query regardless of width. */
+  /* Row and target heights (DESIGN.md §3). --row-h-sm is the finger's: a
+     button (button.css) or a card's heading (fold.css) where the pointer is
+     a finger. */
+  --row-h-xs: 36px;   /* a chip in a scrolling filter row, under a finger */
+  --row-h-sm: 44px;
+  --row-h-md: 56px;
+  --row-h-lg: 64px;
+
+  --topbar-h: var(--shell-bar-h, 3.5rem);
+  --dock-h:   var(--shell-dock-total, 0px);
+  /* The bottom without the Add/Search pill's band: the home indicator and a
+     running timer tray. For a bar that publishes its own height for the pill
+     to ride on (Recipe Box's foot bar), which would chase itself on --dock-h. */
+  --dock-base: var(--shell-dock-base, 0px);
+  /* The Add and Search pill on a phone (shell.css): two finger-sized
+     buttons inside its inset and hairline, standing --space-4 off the
+     bottom. --reach-band is the room a page keeps at its foot for it: the
+     gap below the pill, the pill, and the same gap above it, so the last row
+     of every section scrolls clear instead of ending under it (audit,
+     2026-11-06: it sat over right-aligned amounts in Money and Date Night).
+     Built from tokens, so it holds at Compact density, where the old fixed
+     band came out shorter than the pill. */
+  --reach-h:    calc(var(--row-h-sm) + 2 * var(--space-1) + 2px);
+  --reach-band: calc(var(--space-4) + var(--reach-h) + var(--space-4));
+  /* The status bar's height on an iPhone, 0 elsewhere; and the room the top
+     bar leaves below it, which is only there when there is a status bar
+     (shell.css, iOS 26's top edge effect). */
+  --safe-top:     env(safe-area-inset-top, 0px);
+  --safe-left:    env(safe-area-inset-left, 0px);
+  --safe-right:   env(safe-area-inset-right, 0px);
+  --safe-top-gap: min(var(--safe-top), 12px);   /* fixed: not the density's --space-3 */
+
+  --ground:    var(--tone-1);
+  --surface:   var(--tone-2);
+  --surface-2: var(--tone-3);
+  /* Quiet borderless container sitting subtly between ground and surface, and
+     an elevated card surface for the one hero/active focus per screen. */
+  --surface-inset:        color-mix(in srgb, var(--tone-2) 55%, var(--tone-1));
+  --surface-raised:       var(--tone-3);
+  --surface-raised-light: var(--tone-1);
+  --rule:      var(--tone-6);
+  --rail-line: color-mix(in srgb, var(--tone-6) 75%, transparent);
+
+  --ink:       var(--tone-12);
+  --ink-dim:   var(--tone-11);
+
+  /* Each section's accent, readable from anywhere: `/today` shows a block per
+     section on a page carrying no `[data-section]` at all. */
+  --accent-dining:  var(--dining-9);
+  --accent-kitchen: var(--kitchen-9);
+  --accent-city:    var(--city-9);
+  --accent-career:  var(--career-9);
+  --accent-trip:    var(--trip-9);
+  --accent-money:   var(--money-9);
+
+  --accent:         var(--tone-9);
+  /* A hover state for a solid accent fill: step 10 is lighter in dark and
+     darker in light, and solved so the on-fill ink still clears AA on it. */
+  --accent-hover:   var(--tone-10);
+
+  /* Status: fixed scales, the same in every section. Missed drops are
+     `--warning` (amber), never `--critical`.
+
+     Step 11, not 9. Status colors are mostly *text*, and very often text on
+     a pale tint of themselves (a "Free" badge, a difficulty pill): step 9 is
+     a fill and measured 4.0–4.3:1 there in light mode (axe, phase 1.7). Step
+     11 is the scale's text step, solved to clear 4.5:1 on surfaces 1–3, and
+     it still carries the on-fill ink where a status is used as a fill. */
+  --positive:       var(--good-11);
+  --warning:        var(--warning-11);
+  --critical:       var(--critical-11);
+  --info:           var(--info-11);
+
+  /* Money's meanings (2026-11-06: "build some color into Money's
+     accents"). Copilot gives each color one job; so does Money, in every
+     chart: money in is good's green, money out coral, saving and net worth
+     info's blue. Fills only (step 9): text keeps the -11 status steps. The
+     section's own teal is left for what you can touch and its own lines.
+     Coral and green are 6.5 apart for deuteranopia, so they are always
+     labeled or keyed, never told apart by color alone. */
+  --flow-in:    var(--good-9);
+  --flow-out:   var(--swatch-coral-9);
+  --flow-worth: var(--info-9);
+
+  /* The ink on a solid fill of an accent or a status color: the neutral's
+     step 1, near-black in dark and near-white in light. The generator solves
+     every step 9 and 10 against it, which is why one token per theme is enough.
+     It replaced `color: #fff`, which was below AA everywhere it was used. */
+  --on-fill:        var(--neutral-1);
+
+  /* Scrim behind a modal. kitchen's was `rgba(18,12,21,.82)` — the dark plum
+     this palette left behind, which read as a purple cast over a neutral app. */
+  --scrim:            rgba(6, 8, 10, 0.72);
+  --scrim-light:      rgba(16, 20, 26, 0.38);
+  /* Map tiles come only in a light style. In dark mode they are inverted and
+     turned back round the color wheel, so water stays blue and parks green
+     on a dark ground; in light mode they are left as drawn. */
+  /* Inverted OSM: proper dark tiles (CARTO Dark Matter) need an API key.
+     Desaturated and pushed darker so streets read against the ground
+     rather than as a gray wash; contrast up so names stay legible. */
+  --map-tiles:        invert(1) hue-rotate(180deg) saturate(0.55) brightness(0.78) contrast(1.18);
+  --map-tiles-light:  none;
+
+  /* Elevation. Three steps, because the section stylesheets had four different
+     shadow literals and a shadow tuned for a near-black ground is nearly
+     invisible on a white one — it needs less spread and more opacity. */
+  --shadow-sm:          0 1px 3px rgba(0, 0, 0, 0.4);
+  --shadow:             0 8px 24px rgba(0, 0, 0, 0.3);
+  --shadow-lg:          0 10px 40px rgba(0, 0, 0, 0.45);
+  --shadow-hero:        0 12px 32px rgba(0, 0, 0, 0.42), 0 2px 6px rgba(0, 0, 0, 0.28);
+  --edge-sheen:         inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  --shadow-sm-light:    0 1px 2px rgba(16, 20, 26, 0.08);
+  --shadow-light:       0 4px 12px rgba(16, 20, 26, 0.10);
+  --shadow-lg-light:    0 12px 32px rgba(16, 20, 26, 0.16);
+  --shadow-hero-light:  0 8px 24px rgba(16, 20, 26, 0.09), 0 1px 3px rgba(16, 20, 26, 0.06);
+  --edge-sheen-light:   inset 0 1px 0 rgba(255, 255, 255, 0.9);
+
+  /* ── The categorical palette ────────────────────────────────────────────
+     city tags every event with one of nine categories, and these are the only
+     colors in the app that are *categorical* rather than semantic: they carry
+     no good/bad meaning and their whole job is to be told apart.
+
+     **Two of the nine were 5.8° apart.** Meetup `#4CAF7D` and Outdoor
+     `#48C379` are the brass/turmeric collision again — two different
+     categories rendering as the same green — so the eight chromatic hues are
+     now *placed* rather than nudged: at least 28° from each other, and at
+     least 26° from city's own accent, since a chip the color of the accent
+     reads as selected rather than as a category.
+
+     Each is used as text on an 18% tint of itself, so both values were solved
+     against that mix rather than against the page: every one clears 4.8:1.
+     Two of the originals did not — Music sat at 3.52 and Arts at 4.20. */
+  --cat-comedy:          #E9778A;
+  --cat-comedy-light:    #B51D37;
+  --cat-food:            #EBC014;
+  --cat-food-light:      #735E0A;
+  --cat-market:          #A9D926;
+  --cat-market-light:    #516812;
+  --cat-outdoor:         #30CF6A;
+  --cat-outdoor-light:   #1A6D38;
+  --cat-meetup:          #30BFCF;
+  --cat-meetup-light:    #1B6A73;
+  --cat-sports:          #679EE6;
+  --cat-sports-light:    #1D5FB4;
+  --cat-music:           #B188E7;
+  --cat-music-light:     #742BD4;
+  --cat-arts:            #DE73D0;
+  --cat-arts-light:      #A32693;
+  --cat-community:       #AAAAAA;
+  --cat-community-light: #606060;
+
+  /* Glass, on two floating things only: the phone's Add and Search pill and
+     the command palette (2026-11-06; DESIGN.md §5). The frame stays
+     solid: the top bar and dock used to be frosted, and a blurred bar costs a
+     compositing pass on every scroll frame and has a different contrast ratio
+     at every scroll position. tokens.test.js keeps `backdrop-filter` out of
+     every stylesheet but those two rules in shell.css.
+
+     Apple's Liquid Glass is not available to a web page, so this imitates
+     iOS 27's legible version: a heavy blur with the color pushed up behind,
+     a tint layer of the frame's own surface, a hairline edge and a top
+     sheen. The tint carries the contrast, not the blur: at 72% the pill's
+     ink still clears 5.9:1 over pure white in dark and 8.1:1 over pure black
+     in light; the palette's 80% keeps its dimmer hints at 7.0:1 and 5.2:1
+     over the worst page behind its scrim (palette.test.js computes these).
+     The blur stays under 16px (rules/css.md) and is never animated. */
+  --glass-filter:     blur(14px) saturate(180%);
+  --glass-fill:       color-mix(in srgb, var(--neutral-2) 72%, transparent);
+  --glass-fill-thick: color-mix(in srgb, var(--neutral-2) 80%, transparent);
+  --glass-capsule:    color-mix(in srgb, var(--neutral-2) 88%, transparent);
+  --glass-card:       color-mix(in srgb, var(--surface-raised) 74%, transparent);
+  --glass-edge:       color-mix(in srgb, var(--neutral-12) 14%, transparent);
+  --glass-sheen:       inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --glass-sheen-light: inset 0 1px 0 rgba(255, 255, 255, 0.85);
+  --glass-rim:        inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 0 0 1px var(--glass-edge);
+  --glass-rim-light:  inset 0 1px 0 rgba(255, 255, 255, 0.90), inset 0 0 0 1px var(--glass-edge);
+  --ambient-glow:     radial-gradient(85% 45% at 12% 0%, color-mix(in srgb, var(--accent) 16%, transparent) 0%, transparent 70%),
+                      radial-gradient(75% 40% at 92% 18%, color-mix(in srgb, var(--accent) 10%, transparent) 0%, transparent 72%);
+  --pill-slide:       color-mix(in srgb, var(--accent) 16%, var(--surface-raised));
+
+  /* "Google Maps" text attribution under Places results: Google allows only white, #1F1F1F or #5E5E5E
+     (developers.google.com/maps/documentation/places/web-service/policies). */
+  --credit-google:       #FFFFFF;
+  --credit-google-light: #5E5E5E;
+
+
+  /* Tells the browser which way the page leans, so native controls, form
+     fields and the scrollbar follow instead of staying dark on a light page. */
+  color-scheme: dark;
+}
+
+/* An underdamped spring (damping ratio ≈ 0.74, about 3% overshoot), sampled
+   as linear() so it runs on the compositor like any other easing. For sheets,
+   dock selection and section changes only, with --dur-sheet. The overshoot
+   checks out against the damping: e^(−ζπ/√(1−ζ²)) ≈ 0.032, and the table
+   peaks at 1.0301. */
+@supports (transition-timing-function: linear(0, 1)) {
+  :root {
+    --ease-spring: linear(0, 0.0184, 0.0663, 0.1345, 0.2153, 0.3026, 0.3916, 0.4789, 0.5618, 0.6385, 0.708,
+      0.7696, 0.8234, 0.8694, 0.9081, 0.9399, 0.9656, 0.9858, 1.0013, 1.0128, 1.0208, 1.026, 1.0289, 1.0301,
+      1.0299, 1.0288, 1.0269, 1.0245, 1.022, 1.0193, 1.0166, 1.0141, 1.0117, 1.0095, 1.0076, 1.0058, 1.0044,
+      1.0031, 1.0021, 1.0013, 1);
+  }
+}
+
+/* ── Room on a bigger screen ───────────────────────────────────────────────
+   The ladder above is the *phone*, and it is deliberately tight: a listings
+   screen on a phone should show listings. This is the same arrangement the
+   type scale already uses — the base is the small screen and the desktop query
+   moves the whole ladder at once, which is why every rule has to read a token.
+
+   The fine insets do not grow. `--space-0-5` is the gap beside a glyph and
+   `--space-1` a hairline inset; those are optical, not spatial, and scaling
+   them just makes chips look loose. What grows is the space *between* things:
+   card padding, the gap in a grid, the distance between sections.
+
+   `[data-density='compact']` below is (0,2,0) against this block's (0,1,0), so
+   choosing Compact opts out of this bump at every width — which is exactly
+   what Compact should mean on a large screen. */
+@media (--expanded) {
+  :root {
+    --space-0-5:  2px;
+    --space-1:    4px;
+    --space-1-5:  6px;
+    --space-2:   10px;
+    --space-2-5: 13px;
+    --space-3:   16px;
+    --space-4:   22px;
+    --space-5:   32px;
+    --space-6:   42px;
+    --space-7:   60px;
+    --space-8:   80px;
+  }
+}
+
+/* ── Density ──────────────────────────────────────────────────────────
+   The second thing a reader can choose, and the reason the conversion above
+   was worth doing: with every padding, margin and gap reading a token, "show
+   me more at once" is eleven declarations rather than an edit to 731.
+
+   **It changes the space between things, never the size of the things.**
+   A compact setting that also shrank the type would be a zoom control, and
+   would trade legibility for rows — not a trade worth offering. The type
+   ladder is untouched here.
+
+   Roughly three-quarters, except at the bottom: `--space-0-5` is a hairline
+   inset and a hairline is a hairline at any density, and the steps below 8px
+   round to whole pixels rather than landing on halves, because a 2.25px gap
+   renders as either 2 or 3 depending on where the box happens to fall. */
+:root[data-density='compact'] {
+  --space-0-5:  2px;
+  --space-1:    3px;
+  --space-1-5:  5px;
+  --space-2:    6px;
+  --space-2-5:  8px;
+  --space-3:    9px;
+  --space-4:   12px;
+  --space-5:   18px;
+  --space-6:   24px;
+  --space-7:   36px;
+  --space-8:   48px;
+}
+
+/* ── Room to work ────────────────────────────────────────────────────────────
+   The frame only. Nothing here widens a line of text: `--measure` is what
+   holds running prose, and it is unchanged at every size.
+   Large is a laptop or a half-screen Mac window; XL the usual Mac window
+   (~1860px) to full screen, where content stops at about 1600px and centers
+   (DESIGN.md §3). There used to be a third step at 2000px; the four size
+   classes have no such threshold, and Wide below covers a full 2560px screen. */
+@media (--large) { :root { --shell-max: 1180px; } }
+@media (--xl) { :root { --shell-max: 1600px; } }
+/* The desktop sidebar's column from Large (Sidebar.jsx, shell.css): open,
+   then collapsed to a rail of icons, one target with --space-2-5 either side.
+   Below Large there is no sidebar and nothing reads it. */
+@media (--large) {
+  :root { --shell-side-w: 15rem; }
+  :root[data-sidebar='collapsed'] { --shell-side-w: calc(var(--row-h-sm) + 2 * var(--space-2-5)); }
+}
+/* Wide (display.js): the frame runs to within a gutter of the window, for a
+   board of panels. Below Large the frame already fills the window. From Large
+   the sidebar takes its column first (`--shell-side-w`, above). */
+@media (--large) { :root[data-width='wide'] { --shell-max: calc(100vw - var(--shell-side-w, 0px) - 2 * var(--space-6)); } }
+
+
+/* ── Light ─────────────────────────────────────────────────────────────────
+   Dark is what this app is, and light is the other way it can be read: on a
+   phone outdoors, which is where half of city's listings actually get used.
+
+   **There are three reader states, not two.** An explicit choice stamps
+   `data-theme` on `<html>`; the default — which is most readers — stamps
+   nothing at all and is separated only by `prefers-color-scheme`. So light
+   needs two selectors: the un-stamped system preference, guarded with
+   `:not([data-theme='dark'])` so a deliberate dark choice beats a light OS,
+   and the explicit stamp, which must also beat `[data-section]` further down.
+   Both are (0,2,0) against that selector's (0,1,0), so they do.
+
+   The bodies are generated from one list of names and are byte-identical;
+   `tokens.test.js` fails if they ever drift. Neither block contains a single
+   color value — a hex inside a theme block is the classic unreadable-page
+   bug, because the un-stamped state would never see it. */
+@media (prefers-color-scheme: light) {
+  :root:not([data-theme='dark']) {
+  color-scheme: light;
+  --scrim:            var(--scrim-light);
+  --map-tiles:        var(--map-tiles-light);
+  --surface-raised:   var(--surface-raised-light);
+  --shadow-sm:        var(--shadow-sm-light);
+  --shadow:           var(--shadow-light);
+  --shadow-lg:        var(--shadow-lg-light);
+  --shadow-hero:      var(--shadow-hero-light);
+  --edge-sheen:       var(--edge-sheen-light);
+  --glass-sheen:      var(--glass-sheen-light);
+  --glass-rim:        var(--glass-rim-light);
+  --cat-comedy:       var(--cat-comedy-light);
+  --cat-food:         var(--cat-food-light);
+  --cat-market:       var(--cat-market-light);
+  --cat-outdoor:      var(--cat-outdoor-light);
+  --cat-meetup:       var(--cat-meetup-light);
+  --cat-sports:       var(--cat-sports-light);
+  --cat-music:        var(--cat-music-light);
+  --cat-arts:         var(--cat-arts-light);
+  --cat-community:    var(--cat-community-light);
+  --credit-google:    var(--credit-google-light);
+  }
+}
+
+:root[data-theme='light'] {
+  color-scheme: light;
+  --scrim:            var(--scrim-light);
+  --map-tiles:        var(--map-tiles-light);
+  --surface-raised:   var(--surface-raised-light);
+  --shadow-sm:        var(--shadow-sm-light);
+  --shadow:           var(--shadow-light);
+  --shadow-lg:        var(--shadow-lg-light);
+  --shadow-hero:      var(--shadow-hero-light);
+  --edge-sheen:       var(--edge-sheen-light);
+  --glass-sheen:      var(--glass-sheen-light);
+  --glass-rim:        var(--glass-rim-light);
+  --cat-comedy:       var(--cat-comedy-light);
+  --cat-food:         var(--cat-food-light);
+  --cat-market:       var(--cat-market-light);
+  --cat-outdoor:      var(--cat-outdoor-light);
+  --cat-meetup:       var(--cat-meetup-light);
+  --cat-sports:       var(--cat-sports-light);
+  --cat-music:        var(--cat-music-light);
+  --cat-arts:         var(--cat-arts-light);
+  --cat-community:    var(--cat-community-light);
+  --credit-google:    var(--credit-google-light);
+}
+
+
+/* ── dining — brass ─────────────────────────────────────────────────────────
+   Everything below the accent is now shared. The supper-club palette this
+   started as — Bodoni Moda on banquette green — read as a different product
+   from the other two, which is exactly what a nav sitting above all three
+   makes obvious. */
+[data-section='dining'] {
+
+  /* Magenta, 334°. Brass was the single most AI-looking color in the app and
+     it sat 5° from `--warning`, so a dining accent and a caution chip were
+     nearly the same thing on screen.
+
+     The first replacement was a rose at 350°, which the hue test rejected: 33°
+     from city's ember, which is the same "close enough to look like a mistake"
+     distance this file has warned about since the brass/turmeric collision.
+     Writing the rule down as arithmetic caught me making it again. */
+
+  /* Kept as their original names too, so the ported stylesheet keeps working
+     unchanged. Aliases, not a second source of truth — every one points at the
+     semantic token above it. */
+  --banquette: var(--ground);
+  --felt:      var(--surface);
+  --felt-lo:   var(--surface-2);
+  --hairline:  var(--rule);
+  --bone:      var(--ink);
+  --bone-dim:  var(--ink-dim);
+  --brass:     var(--accent);
+  --sage:      var(--positive);
+  --ember:     var(--warning);
+  --display:   var(--font-display);
+  --body:      var(--font-body);
+  --data:      var(--font-data);
+}
+
+/* ── kitchen — terracotta ───────────────────────────────────────────────────
+   Was dark plum with turmeric. The turmeric sat a few degrees from dining's
+   brass, which is the worst distance for two accents to be: close enough to
+   look like a mistake rather than a choice. Terracotta is far enough from both
+   the brass and city's ember to be its own thing.
+
+   Still not the light paper the `--k-` names suggest: kitchen's own CSS uses
+   `--ink` for the *ground* and `--paper` for the *text*, the exact opposite of
+   the semantic tokens, which is why that namespace exists. */
+[data-section='kitchen'] {
+
+  /* Purple, 278° — and a return to where this section started, which was dark
+     plum. Terracotta sat 25° from dining's brass and 7° from city's ember: the
+     "few degrees apart" mistake this file warns about, three times over.
+
+     Landed on 255° first and the hue test rejected that too — 37° from
+     career's slate. Two of my three replacement accents repeated the original
+     mistake, which is a good argument for the rule being a number rather than
+     a paragraph. */
+
+  /* The ported stylesheet's own names, in a `--k-` namespace of their own.
+     The namespace is the whole point, and it exists because the first attempt
+     shipped a real bug.
+
+     kitchen's original CSS uses `--ink` for the dark *ground* and `--paper` for
+     the light *text* — the exact opposite of the semantic tokens above, where
+     `--ink` is the text color. Both sets lived on this same selector, so
+     `--ink` had two meanings and only one value: the semantic light one. Every
+     `background: var(--ink)` in the ported stylesheet then painted light on
+     light. Aliases for `--ink-2` and `--ink-3` were written; the one for plain
+     `--ink` was not, and nothing failed loudly.
+
+     Prefixed names cannot collide, so this cannot recur — and a section that
+     wants a shared semantic token now has to ask for it by that name. */
+  --k-ground:   var(--ground);
+  --k-surface:  var(--surface);
+  --k-rule:     var(--surface-2);
+  /* kitchen's recipe card is inverted — a light card on the dark page — so
+     these two are the card's *background* and the separators drawn on it, not
+     a text color and a dimmer one. The names are inherited and wrong; the
+     distinction between them is load-bearing.
+
+     Collapsing both onto `--ink` during the palette merge made three things
+     disappear at once: the card's 4px left border, the rule above the times
+     row, and the match-bar track. Nothing failed and nothing looked broken —
+     the separators were simply gone. */
+  /* `--k-text` and `--k-text-dim` mean what they say again: the ordinary text
+     color on the page, and a dimmer one. They follow the theme.
+
+     They used to mean the recipe *card's* background and the separators drawn
+     on it — the card is paper on a dark page, so "the text color" and "the
+     light surface" were the same value and one name did both jobs. That worked
+     for exactly as long as there was one theme. In light mode `--ink` is
+     near-black, so every `background: var(--k-text)` painted a dark card, and
+     `color: var(--k-ground)` on it painted near-white text on a near-white
+     page. The recipe list rendered blank and nothing failed.
+
+     So the card's family is named for what it is, beside the `--k-paper-*`
+     status colors that were already named that way. Renaming it was the fix,
+     not a tidy-up: the first attempt kept `--k-text` for the card and pointed
+     the page text at the shared `--ink`, which `contrast.test.js` rejected —
+     kitchen reads `--k-*` and nothing else, and that namespace is the reason a
+     whole class of collision here is impossible. */
+  --k-text:     var(--ink);
+  --k-text-dim: var(--ink-dim);
+
+  /* **The card follows the theme** (2026-11-06, the section audit). It was
+     paper in both themes — `--neutral-2-light` on the dark page — which made
+     the recipe grid the brightest thing in the app at night, a white slab on
+     a phone in a dark room, and a palette this section kept to itself. Now it
+     is the section's own surface step on the section's ground, like every
+     other card: lifted by a step and its rule in dark, by its rule and shadow
+     in light. The names stay (`--k-paper-*`) so the stylesheet keeps reading
+     them, and they still name the card's family, not page text.
+
+     The status colors on it are the shared text steps (`--positive` and
+     friends, step 11), solved to clear 4.5:1 on surfaces 1–3 in both themes,
+     so the card no longer needs a re-mixed set of its own. */
+  --k-paper:     var(--surface-raised);   /* Wave 3: the raised step, as every elevated card */
+  --k-paper-ink: var(--ink);
+  --k-paper-rule: var(--rule);
+  --k-muted:    var(--ink-dim);
+  --k-accent:   var(--accent);
+  --k-positive: var(--positive);
+  --k-critical: var(--critical);
+  --k-info:     var(--info-9);
+
+  --k-paper-positive: var(--positive);
+  --k-paper-critical: var(--critical);
+  --k-paper-accent:   var(--accent);
+  --k-paper-info:     var(--info);
+  --k-paper-muted:    var(--ink-dim);
+  --k-paper-warning:  var(--warning);
+  --radius:     var(--radius-sm);
+}
+
+/* ── city — ember ───────────────────────────────────────────────────────────
+   The one section whose palette barely moved: the shared ground is close to
+   the near-black this already had, which is where a listings board wants to
+   sit, and its ember is far enough from the other two accents to stay.
+
+   **The light theme came back on 2026-10-03.** The standalone page had a
+   light/dark toggle, and the port dropped it for a stated reason: dining,
+   kitchen and the shell were dark-only, so a light city inside them would have
+   read as a rendering fault rather than a preference. The condition attached to
+   re-adding it was giving *all* the sections a light palette, which is what the
+   `-light` tokens above are. */
+[data-section='city'] {
+
+  /* Ember stays — it is the one accent that was already its own thing, and a
+     listings board wants the warm one. Brightened slightly to hold against the
+     cooler ground. */
+
+  /* The ported stylesheet's own names, mapped once so no component has to know
+     which vocabulary it is written in. Aliases, not a second source of truth. */
+  --bg:            var(--ground);
+  --surface2:      var(--surface-2);
+  --border:        var(--rule);
+  --text:          var(--ink);
+  --muted:         var(--ink-dim);
+  --accent2:       var(--warning);
+  --green:         var(--positive);
+  --card-bg:       var(--surface);
+  --pill-active:   var(--accent);
+  --pill-inactive: var(--rule);
+  /* These three held literals, so they stayed near-black whatever the theme —
+     the masthead would have kept a black gradient on a white page.
+
+     `--shadow` is also the one genuine name collision in this file: it means
+     city's small shadow here and the shared medium one on `:root`. It is kept
+     rather than renamed because every city rule already reads it, and pointed
+     at `--shadow-sm` so the rendering is unchanged. */
+  --header-grad:   linear-gradient(135deg,
+                     color-mix(in srgb, var(--accent) 13%, var(--ground)) 0%,
+                     var(--ground) 60%);
+  --shadow:        var(--shadow-sm);
+  --skeleton:      linear-gradient(90deg,
+                     var(--surface) 25%, var(--surface-2) 50%, var(--surface) 75%);
+}
+
+/* ── career — slate ─────────────────────────────────────────────────────────
+   The first cool accent. Brass, terracotta and ember are all inside forty
+   degrees of hue, which was fine while the three sections were all about going
+   out; a fourth in that range would have been the "few degrees apart" mistake
+   tokens.test.js warns about. Blue is also the only direction left that does
+   not collide with a status color — `--positive` owns green, `--critical`
+   red, `--warning` amber.
+
+   It suits the subject as well as the palette: this section is a record to be
+   checked rather than an evening to be planned, and it should not look like an
+   invitation.
+
+   (Its whole palette is the generated career scale in
+   palette.css. Nothing here to alias.) */
+
+/* ── trip — agave ───────────────────────────────────────────────────────────
+   The one free stretch of the wheel. The four accents sit at 334°, 278°, 218°
+   and 22°, and the hue test wants forty degrees from each, which leaves 62° to
+   176° — and `--positive` owns green at 151° and `--warning` amber at 41°. A
+   yellow-green at 87° is fifty degrees clear of both status colors and of
+   city's ember, so a "booked" tick and the section's own color are never
+   mistaken for one another.
+
+   Agave rather than a beach blue: the trip this was built for is Mexico City,
+   and blue is career's.
+
+   (Its whole palette is the generated trip scale in
+   palette.css. Nothing here to alias.) */
+
+/* ── Base ──────────────────────────────────────────────────────────────────
+   `--ground` is set on both html and body: the shell paints the page, and iOS
+   rubber-band scrolling exposes whatever is behind body without it. */
+* { box-sizing: border-box; }
+
+/* The page is painted in the frame's color, not the section's. Since iOS 26
+   Safari no longer reads `theme-color` for the status bar: it samples the body
+   background and the fixed bars at the top and bottom. Painting html and body
+   in --frame-bg makes the status bar, the top bar, the dock and the area
+   rubber-band scrolling exposes all one color in every section and theme
+   (DESIGN.md §5). Content takes the section's tint through its surfaces. */
+html, body {
+  margin: 0;
+  padding: 0;
+  background: var(--frame-bg);
+}
+
+/* Sticky chrome never hides what has focus (WCAG 2.4.11): scrolling to a
+   focused field or an anchor stops short of the top bar and the dock.
+
+   Native feel (DESIGN.md §7), set once for the whole document:
+   - `touch-action: manipulation` drops the double-tap-to-zoom wait, so taps
+     land at once; pinch zoom still works.
+   - No gray tap flash: the app draws its own pressed state (press.js).
+   - `overscroll-behavior: none`: the page itself never rubber-bands or
+     chains a scroll into the browser. Inner scrollers set `contain`.
+   - Text size is the reader's: no automatic boost in landscape. */
+html {
+  scroll-padding-top: calc(var(--topbar-h) + var(--space-2));
+  scroll-padding-bottom: calc(var(--dock-h) + var(--space-2));
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
+  overscroll-behavior: none;
+  -webkit-text-size-adjust: 100%;
+  text-size-adjust: 100%;
+}
+
+/* All four safe areas. The top bar pads the top and the dock the bottom
+   (shell.css); the sides are padded here, so a phone turned on its side keeps
+   content clear of the camera housing. No hard-coded inset anywhere: iOS can
+   report a top inset of 0 under an opaque status bar (WebKit 301994), and
+   that 0 is then correct. */
+body {
+  padding-left: env(safe-area-inset-left, 0px);
+  padding-right: env(safe-area-inset-right, 0px);
+}
+
+/* Chrome is not text to select. Long-pressing a tab or a button should not
+   start a selection or open the link callout; content stays selectable. */
+.shell-bar,
+.shell-dock,
+button,
+[role='tab'],
+[role='radio'],
+.chip,
+.board-grip,
+.board-cell-bar {
+  -webkit-user-select: none;
+  user-select: none;
+  -webkit-touch-callout: none;
+}
+
+/* While the keyboard is up (keyboard.js), nothing is fixed to the bottom of
+   the screen: iOS misplaces a fixed bar next to a focused field, and the
+   keyboard covers it anyway. The bottom inset goes to 0, since the keyboard
+   covers the home indicator too. */
+:root[data-keyboard] {
+  --shell-dock-h: 0px;
+  --shell-dock-base: 0px;
+  --shell-dock-total: 0px;
+}
+
+/* Body text is `--text-md`: 17px on the iPhone (following its text size),
+   15px from 840px. No `-webkit-font-smoothing: antialiased`: on the Mac Mini's
+   1x monitor it thins light-on-dark text, which is most of this app. */
+body {
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  /* A long unbroken string (a pasted URL, a tracking number) wraps instead of
+     widening the page. Found as a 51,000px-wide Career page on a phone: one
+     question body held a 5,000-character run with no break opportunity. */
+  overflow-wrap: break-word;
+}
+
+/* Under a finger, a word longer than its box breaks rather than pushing the
+   box past the screen: at the iPhone's accessibility Text Sizes an email
+   address widened Career's header to 470pt and more (simulator, Oct 29).
+   `anywhere`, unlike `break-word`, also lets the box itself be narrower than
+   the word, which is what stops the push. It changes nothing that already
+   fits, and a table keeps its words whole (it scrolls instead). */
+@media not (--fine) {
+  body { overflow-wrap: anywhere; }
+  table { overflow-wrap: normal; }
+}
+
+/* Headings balance their lines; paragraphs avoid a lone last word. */
+h1, h2, h3, h4 { text-wrap: balance; }
+p { text-wrap: pretty; }
+
+:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+/* ── Press ────────────────────────────────────────────────────────────────
+   There was exactly one `:active` rule in the entire app, so nothing
+   acknowledged being pressed. On a phone, where there is no hover to tell you
+   a thing is interactive, the press *is* the whole feedback loop.
+
+   A 1px drop, not `scale(0.95)`. The scale is what generated interfaces reach
+   for and it reads as a toy — a control that shrinks a twentieth of its size
+   under the finger belongs on a game, not on a tool. A single pixel of travel
+   is the difference between a button and a picture of a button.
+
+   `data-pressed`, not `:active` (press.js): on touch `:active` fires on a
+   control the finger only starts a scroll on, and a quick tap ends before the
+   frame that would show it. press.js sets the attribute on pointer down,
+   cancels it if the finger moves, and holds it at least 120ms. It never
+   presses a disabled control: a disabled control that depresses is lying. */
+[data-pressed] {
+  transform: translateY(1px);
+}
+
+/* Touch targets.
+ *
+ * WCAG 2.2 SC 2.5.8 (AA) asks for 24×24 CSS px; the 44×44 figure quoted
+ * everywhere is SC 2.5.5, which is AAA. Measured on a phone, the smallest
+ * control here is 27px, so this app already meets the AA bar and the floor
+ * below is comfort rather than compliance.
+ *
+ * It is applied to the controls you tap constantly and that have room: the
+ * nav and the filter chips here, and every button (button.css), which is
+ * 44px under a finger since the owner found the small ones hard to use on the
+ * phone (2026-10-28). Chips in a scrolling filter row stay at 36
+ * (--row-h-xs). `routes.spec.js` holds every other button and field to 44 on
+ * the phone.
+ */
+@media (pointer: coarse) {
+  .shell-tab,
+  .shell-display-option,
+  .shell-banner-action {
+    min-height: var(--row-h-sm);
+  }
+  /* The frame's tools: square, they were 33 x 41. */
+  .shell-settings {
+    min-width: var(--row-h-sm);
+    min-height: var(--row-h-sm);
+    justify-content: center;
+  }
+  .section-city .chip,
+  .section-kitchen .chip {
+    min-height: var(--row-h-xs);
+  }
+}
+
+/* Reduced motion: nothing moves. Transitions and animations finish at once,
+   and a looping one runs a single time — without the iteration cap an
+   infinite spinner at 0.01ms would cycle every 0.01ms, which is flicker, not
+   stillness. Opacity changes still land, so state stays visible. */
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ── Expanded and up (≥ 840px): the same ladder against a 16px root ──────────
+   A laptop or a Mac window is read from further away with more room, so the
+   steps are restated for a 16px root (DESIGN.md §2, right-hand column). Body
+   is 15px here and 17px on the phone: the phone's ladder is written for the
+   iPhone's own 17px default, and a Mac's root is 16. */
+@media (--expanded) {
+  :root {
+    /* **The display weight comes down as the display size goes up.**
+       Not a trend — the oldest correction in type. A weight that looks right at
+       26px looks heavy at 34px, because stroke thickness grows with the em
+       while the eye's tolerance does not; metal faces were cut with lighter
+       strokes at larger optical sizes for exactly this reason. Geist is a true
+       variable font (100–900), so 660 is a real weight, not a request that
+       snaps to 700. */
+    --weight-display: 660;
+
+    --text-2xs:     max(11px, 0.6875rem);  /* 11 */
+    --text-xs:      max(11px, 0.75rem);    /* 12 */
+    --text-sm:      max(11px, 0.8125rem);  /* 13 */
+    --text-md:      max(11px, 0.9375rem);  /* 15 */
+    --text-lg:      max(11px, 1.0625rem);  /* 17 */
+    --text-xl:      max(11px, 1.25rem);    /* 20 */
+    --text-2xl:     max(11px, 1.625rem);   /* 26 */
+    --text-3xl:     max(11px, 2.125rem);   /* 34 */
+    --text-display: max(11px, 3.5rem);     /* 56 */
+    --text-step:    max(11px, 1.375rem);   /* 22 */
+  }
+}
+
+/* ── Large and XL: the reading half of the ladder, a step up ─────────────────
+   The 840px set is right for a laptop held at arm's length and too small on
+   the screens this app is really read on from Large up: a 27" 1440p monitor
+   at 1x (the Mac Mini, a ~1860px window up to 2560) and a 4K laptop at 2x
+   (~1920). Row subtext there was 12px, body 15 and card titles 17, which is
+   phone-caption size seen from twice the distance (the audit, Nov 6).
+
+   So the steps rows and cards are made of move up: one step at Large, and at
+   XL to the phone's own sizes, since a monitor read from 60–70cm wants about
+   what a phone read from 30cm does. Headings above 2xl, the countdowns, the
+   display and cook-mode steps were already big enough and stay where the
+   840px set put them; the floor is still 11px and still rem, so the Display
+   menu's Text size moves all of it. Only the steps that change are restated:
+   the rest cascade from the block above. */
+@media (--large) {
+  :root {
+    --text-xs:      max(11px, 0.8125rem);  /* 13 */
+    --text-sm:      max(11px, 0.875rem);   /* 14 */
+    --text-md:      max(11px, 1rem);       /* 16 */
+    --text-lg:      max(11px, 1.125rem);   /* 18 */
+  }
+}
+
+@media (--xl) {
+  :root {
+    --text-2xs:     max(11px, 0.75rem);    /* 12 */
+    --text-xs:      max(11px, 0.875rem);   /* 14 */
+    --text-sm:      max(11px, 0.9375rem);  /* 15 */
+    --text-md:      max(11px, 1.0625rem);  /* 17 */
+    --text-lg:      max(11px, 1.25rem);    /* 20 */
+    --text-xl:      max(11px, 1.375rem);   /* 22 */
+    --text-2xl:     max(11px, 1.75rem);    /* 28 */
+  }
+}
+
+/* ── Text size ─────────────────────────────────────────────────────────────
+   **On the iPhone the system decides.** `font: -apple-system-body` sets the
+   root to the size chosen in Settings › Display & Brightness › Text Size (17px
+   by default), so every rem step follows it, and the Display menu shows
+   "Follows your iPhone" instead of Small/Normal/Large. The family is restored
+   straight after, because the shorthand also sets it to the system face.
+
+   Scoped to a touch screen on purpose. Unscoped, Safari on the Mac also
+   understands `-apple-system-body` and sets the root to 13px, which shrinks
+   every step of the ladder in the Mac Dock app. */
+@supports (font: -apple-system-body) {
+  @media (hover: none) {
+    html {
+      font: -apple-system-body;
+      font-family: var(--font-body);
+    }
+  }
+}
+
+/* **Everywhere else, the Display menu decides** (display.js stamps the
+   attribute; index.html stamps it before first paint). Because the ladder is
+   in rem, one root size moves every step at every width: 15, 16 or 19px.
+   Never on the iPhone path above, where the setting is not offered. */
+@supports not (font: -apple-system-body) {
+  :root[data-text-size='small'] { font-size: 93.75%; }
+  :root[data-text-size='large'] { font-size: 118.75%; }
+}
+@supports (font: -apple-system-body) {
+  @media (hover: hover) {
+    :root[data-text-size='small'] { font-size: 93.75%; }
+    :root[data-text-size='large'] { font-size: 118.75%; }
+  }
+}
+
+/* Visible to a screen reader, not to an eye.
+ *
+ * This lived only inside city's stylesheet, scoped to `.section-city`, which is
+ * where it arrived with the ported page. The shell is not inside that scope —
+ * so every `visually-hidden` span written in a shared component rendered as
+ * ordinary text, and "Jump to a date" was sitting in the middle of the Today
+ * header in production.
+ *
+ * It belongs here with the rest of the document-level reset. `clip-path` rather
+ * than the old `clip` rect, and `white-space: nowrap` so a long label cannot
+ * force a scrollbar from inside its 1px box.
+ */
+
+
+/* The drawn icon set — see Icon.jsx. Document-level, because icons appear in
+   the shell's nav as well as inside three sections, and a rule scoped to
+   `.section-<name>` would leave the nav's two unaligned.
+
+   `vertical-align` rather than a flex baseline trick: an icon turns up both as
+   a flex child in a chip and inline inside a sentence, and only one of those
+   has a baseline to align to. `flex: none` stops it being squashed when a long
+   label wraps, which is what happened to the first version at phone width. */
+.icon {
+  flex: none;
+  vertical-align: -0.14em;
+}
+
+/* Absolute, so inside a horizontal scroller it is clipped only if the
+   scroller is positioned. Make scrollers `position: relative`: an unpositioned
+   one let these escape and widen the Career page by 389px (phase 1.7). */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  padding: 0;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+  border: 0;
+}
+
+/* ── Today ──────────────────────────────────────────────────────────────────
+   The one screen that belongs to no section, so its styles live here with the
+   rest of the shell rather than in a section stylesheet. It borrows each
+   section's accent for its own block, which is the only place in the app where
+   all three palettes appear at once.                                        */
+
+.today-page { max-width: 46rem; margin: 0 auto; padding: var(--space-4); }
+
+/* Three section blocks stacked in a 46rem column, on a monitor wide enough for
+   all three side by side. The blocks are short — a planned night, a planned
+   meal, what is on — so stacking them means scrolling past two answers to
+   reach the third, when the whole point of this screen is seeing them at once.
+   `auto-fit` rather than a fixed count: on a day when only one section has
+   anything, one block should not be a third of a screen with two gaps beside
+   it. */
+@media (--large) {
+  .today-page { max-width: var(--shell-max); }
+  .today-blocks {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+}
+
+.today-head {
+  display: flex;
+  /* Wraps: on a phone the date input and the "today" button ran 414px into
+     a 375px screen, and the button was the part that went. */
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-4);
+}
+
+.today-head h1 {
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  margin: 0;
+  flex: 1;
+}
+
+.today-block {
+  border-left: 2px solid var(--rule);
+  padding: 0 0 0 var(--space-3);
+  margin-bottom: var(--space-4);
+}
+
+/* Each block wears the palette of the section it came from — the one place all
+   three appear together, and the fastest way to know which app a line is from
+   without reading the heading. */
+/* These were `#D9A93C`, `#E0A32E` and `#E8612A` — the brass, the turmeric and
+   the old ember, none of which is this app's palette any more. So the one
+   screen whose whole job is showing all the sections at once was showing three
+   colors that appear nowhere else, and career, added later, had no rail at
+   all. Reading the accent from the section's own palette block is the only
+   version of this that cannot go stale. */
+.today-block[data-for='dining']  { border-left-color: var(--accent-dining); }
+.today-block[data-for='kitchen'] { border-left-color: var(--accent-kitchen); }
+.today-block[data-for='city']    { border-left-color: var(--accent-city); }
+.today-block[data-for='career']  { border-left-color: var(--accent-career); }
+
+.today-block h2 {
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+}
+
+.today-block .fold-body { padding-bottom: var(--space-1); }
+
+/* From Large the blocks sit side by side, and as bare rails they were three
+   short lines adrift in a 1600px page (the audit, Nov 6). As cards, on the
+   surface the goals above them already use, they read as a board of the
+   day, with the section's rail kept as the card's leading edge. */
+@media (--large) {
+  .today-block {
+    margin-bottom: 0;
+    padding: var(--space-3) var(--space-4);
+    border: 1px solid var(--rule);
+    border-left-width: 2px;
+    border-radius: var(--radius);
+    background: var(--surface);
+  }
+  .today-block h2 { font-size: var(--text-sm); }
+}
+
+/* The heading folds the card (Fold.jsx); the section is one tap away here. */
+.today-page .today-open {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--row-h-sm);
+  padding: 0 var(--space-2);
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  text-decoration: none;
+}
+@media (--fine) { .today-page .today-open:hover { color: var(--ink); } }
+
+.today-line {
+  margin: 0 0 var(--space-2);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  min-width: 0;
+}
+
+/* A clock time, so it is the one part of the line in Geist Mono (DESIGN.md
+   §2: Mono only for clock times, countdowns, IDs and code). */
+.today-when {
+  font-family: var(--font-data);
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+}
+.today-venue {
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+}
+
+.today-tag {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  color: var(--ink-dim);
+  border: 1px solid var(--rule);
+  border-radius: 3px;
+  padding: 1px 5px;
+}
+
+.today-empty,
+.today-error { color: var(--ink-dim); }
+.today-error { color: var(--warning); }
+
+/* Links in the shell's own screens. Without this they render in the browser's
+   default blue with a default underline, which on a warm near-black palette
+   reads as an unstyled page rather than a designed one — and the empty state,
+   which is three links in a sentence, is the place it shows most. */
+.today-page a {
+  color: var(--accent);
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 2px;
+}
+
+@media (--fine) { .today-page a:hover { text-decoration-color: var(--accent); } }
+
+/* The one line on Today that neither section could have written: a reservation
+   and a saved event, read together. Quiet when they fit, warm when they do
+   not — and silent unless both carry a time, because a false alarm here is
+   what makes the whole line ignorable. */
+.today-overlap {
+  margin: 0 0 var(--space-4);
+  padding: var(--space-2) var(--space-3);
+  border-radius: 4px;
+  font-size: var(--text-sm);
+  background: var(--surface-2);
+  color: var(--ink-dim);
+}
+
+.today-overlap.clash { color: var(--warning); }
+
+/* The day in one sentence, fact first (today.md, "Phone, top to bottom"). */
+.today-sentence {
+  margin: 0 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: 1.35;
+  text-wrap: pretty;
+}
+
+/* Swiping between days (useSwipe): vertical scrolling stays the browser's. */
+.today-page { touch-action: pan-y pinch-zoom; }
+
+/* Sunday's review, when it is due (Review.jsx). A link the width of the
+   column, above the day: it is the one thing Today asks of a Sunday. */
+.today-review {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: 44px;
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.today-page .goals { margin: 0 0 var(--space-4); }
+
+/* The date jump on Today. A native input rather than a calendar widget: the
+   browser has one, it is the one the reader already knows, and on a phone it
+   is the system picker. It sits invisible over a quiet button (Today.jsx), so
+   the page never shows a numeric "10/22/2026" under the day's own heading. */
+.today-jump { position: relative; overflow: hidden; }
+.today-jump input {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+  font-size: var(--text-input);
+  /* Painted over the label, so it is what the tap lands on. */
+  -webkit-appearance: none;
+  appearance: none;
+}
+.today-jump:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 1px; }
+
+/* Under a finger, a select is 44: iOS ignores min-height on a select it
+   draws (button.css) but honors padding, and what one line leaves of 44,
+   split above and below, makes it 44 at any Text Size until the line alone
+   is taller. Padding rather than a block size, because a block size cut the
+   words off in Linux WebKit, which draws a select taller than iOS does (the
+   screenshots, Oct 29); padding only ever adds. Important for the reason
+   the reduced-motion rule is: a floor every section's own padding sits on. */
+@media not (--fine) {
+  select { padding-block: max(var(--space-0-5), calc((var(--row-h-sm) - 1lh - 2px) / 2)) !important; }
+}
+
+@media (prefers-reduced-transparency: reduce), (prefers-contrast: more) {
+  :root {
+    --glass-fill:       var(--surface);
+    --glass-fill-thick: var(--surface);
+    --glass-capsule:    var(--frame-bg);
+    --glass-card:       var(--surface-raised);
+    --ambient-glow:     none;
+  }
+}
+
+
+
+/* Today: a travel day. The headline is the day's own words from the trip;
+   an optional stop reads quieter, as it does in the trip itself. */
+.today-trip { border-color: color-mix(in srgb, var(--accent-trip) 45%, var(--rule)); }
+.today-trip-title {
+  margin: 0 0 var(--space-2);
+  color: var(--ink-dim);
+  font-style: italic;
+}
+.today-line.is-optional { color: var(--ink-dim); }

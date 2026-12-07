@@ -1,0 +1,511 @@
+"""The Recipe Box and Notion both ways, through a fake Notion.
+
+The fake keeps a schema per database, as Notion does: a query hands back every
+property the database has, empty or not, and nothing it does not. The tests say
+what an edit on either side becomes, that an edit on both is kept and said, and
+that an unchanged box costs no writes.
+"""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+from sqlalchemy import insert, select, text
+from sqlalchemy.orm import Session
+
+from core import notion_hub, sync_notes
+
+from kitchen import deps, notion_sync, repo
+from kitchen.db import Base, CookLogEntry, PlannedMeal, Recipe, recipe_steps, recipe_tools
+
+TODAY = date(2026, 10, 25)
+
+RECIPE_SCHEMA = {
+    "Title": "title", "Category": "select", "Status": "select", "Cuisine": "rich_text", "Protein": "rich_text",
+    "Prep (min)": "number", "Cook (min)": "number", "Passive (min)": "number", "Passive why": "rich_text",
+    "Servings": "number", "Difficulty": "select", "Rating": "number", "Favorite": "checkbox", "Source": "url",
+    "Notes": "rich_text", "Swaps": "rich_text", "Time saver": "rich_text", "Ingredients": "rich_text",
+    "Instructions": "rich_text", "Equipment": "rich_text", "Last cooked": "date", "Times cooked": "number",
+    "Check": "rich_text", "Audited": "date", "Audit OK": "checkbox", "Audit notes": "rich_text",
+    "Updated": "date", "App id": "rich_text",
+}
+# What the one-way snapshot's database had before 2026-10-25.
+OLD_RECIPE_SCHEMA = {k: v for k, v in RECIPE_SCHEMA.items()
+                     if k not in ("Passive why", "Notes", "Swaps", "Time saver", "Ingredients", "Instructions",
+                                  "Check", "Audited", "Audit OK", "Audit notes")}
+WEEK_SCHEMA = {"Name": "title", "Date": "date", "Recipe": "relation", "Note": "rich_text", "Servings": "number",
+               "App id": "rich_text"}
+PANTRY_SCHEMA = {"Item": "title", "Kind": "select", "App id": "rich_text"}
+
+EMPTY = {"title": [], "rich_text": [], "select": None, "number": None, "checkbox": False, "url": None,
+         "date": None, "relation": []}
+
+
+def _rt(value):
+    return [{"type": "text", "plain_text": value, "text": {"content": value}}]
+
+
+class FakeNotion:
+    def __init__(self, recipes=RECIPE_SCHEMA):
+        self.schemas = {"ds-Recipes": dict(recipes), "ds-This Week": WEEK_SCHEMA, "ds-Pantry": PANTRY_SCHEMA}
+        self.pages = {s: {} for s in self.schemas}
+        self.created, self.updated, self.replaced, self.trashed = [], [], [], []
+        self.bin = {}                       # Notion's trash: page id -> (source, properties)
+        self.n = 0
+
+    def _source_of(self, page_id):
+        return next(s for s, pages in self.pages.items() if page_id in pages)
+
+    def query(self, source, filter=None):
+        schema = self.schemas[source]
+        for pid, props in list(self.pages[source].items()):
+            full = {name: props.get(name) or {"type": kind, kind: EMPTY[kind]} for name, kind in schema.items()}
+            yield {"object": "page", "id": pid, "url": "https://notion.test/" + pid, "last_edited_time": "t",
+                   "properties": full}
+
+    def create_page(self, source, properties, children=None):
+        self.n += 1
+        pid = "page-{}".format(self.n)
+        self._check(source, properties)
+        self.pages[source][pid] = self._stored(source, properties)
+        self.created.append((source, pid, properties, children))
+        return {"id": pid}
+
+    def update_page(self, page_id, properties=None, in_trash=None):
+        if in_trash is False and page_id in self.bin:
+            source, stored = self.bin.pop(page_id)
+            self.pages[source][page_id] = stored
+            self.untrashed = getattr(self, "untrashed", []) + [page_id]
+        source = self._source_of(page_id)
+        if in_trash:
+            self.trashed.append(page_id)
+            self.bin[page_id] = (source, self.pages[source].pop(page_id))
+        if properties:
+            self._check(source, properties)
+            self.pages[source][page_id].update(self._stored(source, properties))
+            self.updated.append((page_id, properties))
+        return {"id": page_id}
+
+    def replace_children(self, page_id, children):
+        self.replaced.append((page_id, children))
+        return 0
+
+    def _check(self, source, properties):
+        missing = set(properties) - set(self.schemas[source])
+        assert not missing, "Notion would refuse a property the database does not have: {}".format(missing)
+
+    def _stored(self, source, properties):
+        out = {}
+        for name, prop in properties.items():
+            (kind, value), = prop.items()
+            if kind in ("title", "rich_text"):
+                value = [{"plain_text": p["text"]["content"]} for p in value]
+            if kind == "date" and value and "T" in value["start"]:
+                # Notion keeps a time to the minute: 19:56:01 reads back as 19:56:00.000+00:00.
+                value = dict(value, start=value["start"][:16] + ":00.000+00:00")
+            out[name] = {"type": kind, kind: value}
+        return out
+
+    # A person typing in Notion.
+    def add(self, source, **props):
+        self.n += 1
+        pid = "page-{}".format(self.n)
+        self.pages["ds-" + source][pid] = {}
+        self.edit(pid, **props)
+        return pid
+
+    def edit(self, page_id, **props):
+        source = self._source_of(page_id)
+        schema = self.schemas[source]
+        for key, value in props.items():
+            name = key.replace("_", " ")
+            kind = schema[name]
+            if kind in ("title", "rich_text"):
+                value = _rt(value) if value else []
+            elif kind == "select":
+                value = {"name": value} if value else None
+            elif kind == "date":
+                value = {"start": value} if value else None
+            elif kind == "relation":
+                value = [{"id": v} for v in value]
+            self.pages[source][page_id][name] = {"type": kind, kind: value}
+
+    def props(self, page_id):
+        source = self._source_of(page_id)
+        return {k: notion_hub.flatten({"properties": {k: v}})["props"][k]
+                for k, v in self.pages[source][page_id].items()}
+
+    def page_of(self, source, app_id):
+        return next(pid for pid in self.pages["ds-" + source] if self.props(pid).get("App id") == app_id)
+
+
+@pytest.fixture
+def session(tmp_path, monkeypatch):
+    monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
+    engine = deps.configure(str(tmp_path / "recipes.db"))
+    Base.metadata.create_all(engine)
+    monkeypatch.setattr(notion_hub.Hub, "source", lambda self, section, title: "ds-" + title)
+    with Session(engine) as s:
+        yield s
+
+
+def a_recipe(session, **over):
+    fields = dict(id="r1", title="Chicken adobo", category="Dinner", status="In rotation", cuisine="Filipino",
+                  protein="Chicken", prep_time=15, cook_time=45, passive_time=60, servings=4, difficulty="Easy",
+                  rating=5, favorite=1, url="https://example.test/adobo", notes="Double the sauce.",
+                  ingredients="Sauce:\n1/2 cup soy sauce\n1/2 cup vinegar\n\n2 lb chicken thighs",
+                  instructions="1. Marinate the chicken in a bowl.\n"
+                               "2) Simmer in a Dutch oven until the chicken reaches 165°F.",
+                  updated_at="2026-10-18 03:00:00")
+    fields.update(over)
+    session.add(Recipe(**fields))
+    session.flush()
+    session.execute(insert(recipe_tools).values(recipe_id=fields["id"], item="Dutch oven", sort=0))
+    session.execute(insert(recipe_steps).values(recipe_id=fields["id"], t_minus=45, label="Start simmering",
+                                                kind="hands-on"))
+    session.commit()
+
+
+def run(session, fake, kinds=("recipes", "week", "pantry")):
+    return notion_sync.sync(session, notion_hub.Hub(fake), kinds, today=TODAY)
+
+
+def recipe(session, rid="r1"):
+    session.expire_all()
+    return repo.load_full(session, rid)
+
+
+def notes():
+    return {n["key"]: n for n in sync_notes.open_notes()}
+
+
+class TestTheFirstPass:
+    def test_every_recipe_goes_to_notion_with_its_page(self, session):
+        a_recipe(session)
+        fake = FakeNotion()
+        result = run(session, fake, ("recipes",))
+        assert result["recipes"]["exported"] == 1
+        pid = fake.page_of("Recipes", "r1")
+        props = fake.props(pid)
+        assert props["Title"] == "Chicken adobo" and props["Difficulty"] == "Easy"
+        assert props["Ingredients"].startswith("Sauce:\n1/2 cup soy sauce")
+        assert props["Notes"] == "Double the sauce." and props["Favorite"] is True
+        assert 'unused in the steps: "1/2 cup vinegar"' in props["Check"]     # the validator's own words
+        assert props["Updated"]["start"] == "2026-10-18T03:00:00.000+00:00"
+        children = fake.created[0][3]
+        kinds = [(c["type"], c[c["type"]]["rich_text"][0]["text"]["content"]) for c in children]
+        assert ("heading_3", "Sauce") in kinds
+        assert ("numbered_list_item", "Marinate the chicken in a bowl.") in kinds
+        assert ("bulleted_list_item", "T−45 min · Start simmering (hands-on)") in kinds
+
+    def test_the_snapshot_rows_already_there_take_the_app_values_without_a_new_body(self, session):
+        """The one-way snapshot's rows have no base: the app is what both last
+        agreed on, and an up-to-date body is not rewritten (a body is one
+        request per old block)."""
+        a_recipe(session)
+        fake = FakeNotion()
+        pid = fake.add("Recipes", Title="Chicken adobo", Category="Dinner", Status="In rotation",
+                       App_id="r1", Updated="2026-10-18T03:00:00Z", Rating=3)
+        result = run(session, fake, ("recipes",))
+        assert result["recipes"]["exported"] == 0
+        assert fake.props(pid)["Rating"] == 5                  # the app's, not the stale row's
+        assert fake.props(pid)["Ingredients"].startswith("Sauce:")
+        assert recipe(session)["rating"] == 5
+        assert fake.replaced == []
+
+    def test_a_database_without_the_new_properties_is_not_read_as_empty(self, session):
+        """Before the properties are added, a missing Ingredients is not an
+        empty one, and nothing is sent that Notion would refuse."""
+        a_recipe(session)
+        fake = FakeNotion(recipes=OLD_RECIPE_SCHEMA)
+        fake.add("Recipes", Title="Chicken adobo", Category="Dinner", Status="In rotation", App_id="r1",
+                 Updated="2026-10-18T03:00:00Z")
+        run(session, fake, ("recipes",))
+        run(session, fake, ("recipes",))
+        assert recipe(session)["ingredients"].startswith("Sauce:")
+
+
+class TestRecipesBothWays:
+    def setup_box(self, session, **over):
+        a_recipe(session, **over)
+        fake = FakeNotion()
+        run(session, fake, ("recipes",))
+        return fake, fake.page_of("Recipes", "r1")
+
+    def test_an_unchanged_box_costs_no_writes(self, session):
+        """With seconds in the stamp, which Notion drops: the live box's
+        recipes were all saved at 19:56:01 and every one looked changed."""
+        fake, _ = self.setup_box(session, updated_at="2026-08-03 19:56:01")
+        before = (len(fake.created), len(fake.updated), len(fake.replaced))
+        result = run(session, fake, ("recipes",))
+        assert result["recipes"]["unchanged"] == 1
+        assert (len(fake.created), len(fake.updated), len(fake.replaced)) == before
+
+    def test_an_edit_in_notion_comes_to_the_app(self, session):
+        fake, pid = self.setup_box(session)
+        fake.edit(pid, Notes="Triple the sauce.", Rating=4, Ingredients="2 lb chicken thighs\n1/2 cup soy sauce")
+        result = run(session, fake, ("recipes",))
+        assert result["recipes"]["pulled"] == 1
+        r = recipe(session)
+        assert (r["notes"], r["rating"]) == ("Triple the sauce.", 4)
+        assert r["ingredients"] == "2 lb chicken thighs\n1/2 cup soy sauce"
+        assert len(fake.replaced) == 1                         # the body follows the new ingredients
+        assert run(session, fake, ("recipes",))["recipes"]["unchanged"] == 1
+
+    def test_an_edit_in_the_app_goes_to_notion(self, session):
+        fake, pid = self.setup_box(session)
+        session.execute(text("UPDATE recipes SET title = 'Adobo, the good one', updated_at = '2026-10-19 01:00:00'"))
+        session.commit()
+        result = run(session, fake, ("recipes",))
+        assert result["recipes"]["pushed"] == 1
+        assert fake.props(pid)["Title"] == "Adobo, the good one"
+        assert fake.props(pid)["Updated"]["start"] == "2026-10-19T01:00:00.000+00:00"
+
+    def test_an_edit_on_both_keeps_notions_and_says_what_the_app_had(self, session):
+        fake, pid = self.setup_box(session)
+        fake.edit(pid, Notes="Notion's note.")
+        session.execute(text("UPDATE recipes SET notes = 'The app''s note.'"))
+        session.commit()
+        run(session, fake, ("recipes",))
+        assert recipe(session)["notes"] == "Notion's note."
+        note = notes()["kitchen:recipe:r1:notes"]
+        assert note["level"] == "today" and "The app's note." in note["detail"]
+
+    def test_a_different_field_on_each_side_is_not_a_conflict(self, session):
+        fake, pid = self.setup_box(session)
+        fake.edit(pid, Rating=3)
+        session.execute(text("UPDATE recipes SET cuisine = 'Filipino-ish'"))
+        session.commit()
+        run(session, fake, ("recipes",))
+        assert recipe(session)["rating"] == 3
+        assert fake.props(pid)["Cuisine"] == "Filipino-ish"
+        assert notes() == {}
+
+    def test_emptying_a_required_field_in_notion_is_not_taken(self, session):
+        fake, pid = self.setup_box(session)
+        fake.edit(pid, Category=None)
+        run(session, fake, ("recipes",))
+        assert recipe(session)["cat"] == "Dinner"
+        assert fake.props(pid)["Category"] == "Dinner"
+
+    def test_the_cook_log_rides_along(self, session):
+        fake, pid = self.setup_box(session)
+        session.add(CookLogEntry(id="c1", recipe_id="r1", cooked_on="2026-10-12 19:00:00", rating=5))
+        session.commit()
+        run(session, fake, ("recipes",))
+        assert fake.props(pid)["Times cooked"] == 1
+        assert fake.props(pid)["Last cooked"]["start"] == "2026-10-12"
+
+    def test_last_cooked_is_the_local_day(self, session, monkeypatch):
+        """#22: an old UTC stamp of 01:30 on the 13th was 9:30pm on the 12th."""
+        monkeypatch.setenv("TZ", "America/New_York")
+        fake, pid = self.setup_box(session)
+        session.add(CookLogEntry(id="c1", recipe_id="r1", cooked_on="2026-10-11 19:00:00"))
+        session.add(CookLogEntry(id="c2", recipe_id="r1", cooked_on="2026-10-13 01:30:00"))
+        session.commit()
+        run(session, fake, ("recipes",))
+        assert fake.props(pid)["Times cooked"] == 2
+        assert fake.props(pid)["Last cooked"]["start"] == "2026-10-12"
+
+
+class TestRecipesAddedAndDeleted:
+    def test_a_recipe_added_in_notion_is_created_here_with_its_id_written_back(self, session):
+        fake = FakeNotion()
+        pid = fake.add("Recipes", Title="Salmon bowls", Ingredients="1 lb salmon\n1 cup dry rice",
+                       Instructions="Cook the rice in a saucepan.\nRoast the salmon on a sheet pan to 125°F.")
+        result = run(session, fake, ("recipes",))
+        assert result["recipes"]["imported"] == 1
+        app_id = fake.props(pid)["App id"]
+        r = recipe(session, app_id)
+        assert (r["title"], r["cat"], r["status"]) == ("Salmon bowls", "Dinner", "Idea")
+        assert fake.props(pid)["Category"] == "Dinner"
+        assert run(session, fake, ("recipes",))["recipes"]["imported"] == 0
+
+    def test_a_recipe_from_notion_that_fails_the_validator_is_kept_and_raised(self, session):
+        fake = FakeNotion()
+        pid = fake.add("Recipes", Title="Quick chicken", Category="Dinner", Status="Want to try", Protein="Chicken",
+                       Ingredients="1 lb chicken breast", Instructions="Cook the chicken in a skillet.")
+        run(session, fake, ("recipes",))
+        app_id = fake.props(pid)["App id"]
+        assert recipe(session, app_id)["instructions"] == "Cook the chicken in a skillet."   # never fixed
+        assert "165°F" in fake.props(pid)["Check"]
+        note = notes()["kitchen:check:" + app_id]
+        assert "Quick chicken" in note["title"] and note["href"] == "/kitchen?open=" + app_id
+        # Fixed in Notion: the note goes.
+        fake.edit(pid, Instructions="Cook the chicken in a skillet to 165°F.")
+        run(session, fake, ("recipes",))
+        assert "kitchen:check:" + app_id not in notes()
+
+    def test_a_recipe_deleted_in_the_app_goes_to_notions_trash(self, session):
+        a_recipe(session)
+        fake = FakeNotion()
+        run(session, fake, ("recipes",))
+        pid = fake.page_of("Recipes", "r1")
+        repo.delete_recipe(session, "r1")
+        session.commit()
+        result = run(session, fake, ("recipes",))
+        assert result["recipes"]["removed"] == 1 and fake.trashed == [pid]
+        assert repo.load_full(session, "r1") is None
+
+    def test_a_recipe_deleted_in_notion_stays_and_is_raised(self, session):
+        a_recipe(session)
+        session.add(CookLogEntry(id="c1", recipe_id="r1", cooked_on="2026-10-12 19:00:00"))
+        session.commit()
+        fake = FakeNotion()
+        run(session, fake, ("recipes",))
+        fake.pages["ds-Recipes"].clear()
+        result = run(session, fake, ("recipes",))
+        assert result["recipes"]["exported"] == 0             # not put back as if new
+        assert recipe(session) is not None
+        assert "kitchen:gone:r1" in notes()
+
+
+class TestThisWeek:
+    def test_a_planned_meal_goes_to_notion_with_the_recipe_related(self, session):
+        a_recipe(session)
+        repo.add_planned(session, {"date": "2026-10-27", "recipeId": "r1"})
+        session.commit()
+        fake = FakeNotion()
+        result = run(session, fake, ("week",))
+        assert result["week"]["exported"] == 1
+        pid = next(iter(fake.pages["ds-This Week"]))
+        props = fake.props(pid)
+        assert props["Name"] == "Chicken adobo" and props["Date"]["start"] == "2026-10-27"
+        assert props["Recipe"] == [fake.page_of("Recipes", "r1")]
+
+    def test_a_meal_added_and_moved_in_notion(self, session):
+        a_recipe(session)
+        fake = FakeNotion()
+        run(session, fake, ("week",))
+        recipe_page = fake.page_of("Recipes", "r1")
+        idea = fake.add("This Week", Name="Something with the chicken", Date="2026-10-28")
+        linked = fake.add("This Week", Name="Chicken adobo", Date="2026-10-29", Recipe=[recipe_page])
+        assert run(session, fake, ("week",))["week"]["imported"] == 2
+        meals = {m.date: m for m in session.scalars(select(PlannedMeal))}
+        assert meals["2026-10-28"].title == "Something with the chicken" and meals["2026-10-28"].recipe_id is None
+        assert meals["2026-10-29"].recipe_id == "r1" and meals["2026-10-29"].title is None
+        fake.edit(idea, Date="2026-10-30")
+        run(session, fake, ("week",))
+        session.expire_all()
+        assert {m.date for m in session.scalars(select(PlannedMeal))} == {"2026-10-29", "2026-10-30"}
+        fake.update_page(linked, in_trash=True)
+        assert run(session, fake, ("week",))["week"]["removed"] == 1
+        session.expire_all()
+        assert [m.date for m in session.scalars(select(PlannedMeal))] == ["2026-10-30"]
+
+    def test_a_duplicated_row_in_notion_is_a_second_meal(self, session):
+        """Review (Nov 15): Duplicate copies App id, and both pages were merged
+        into one meal that moved between the two days on every pass."""
+        repo.add_planned(session, {"date": "2026-10-27", "title": "Tacos"})
+        session.commit()
+        fake = FakeNotion()
+        run(session, fake, ("week",))
+        first = next(iter(fake.pages["ds-This Week"]))
+        key = fake.props(first)["App id"]
+        copy = fake.add("This Week", Name="Tacos", Date="2026-10-29", App_id=key)
+        assert run(session, fake, ("week",))["week"]["imported"] == 1
+        run(session, fake, ("week",))
+        session.expire_all()
+        assert sorted(m.date for m in session.scalars(select(PlannedMeal))) == ["2026-10-27", "2026-10-29"]
+        assert fake.props(copy)["App id"] != key
+
+    def test_a_meal_deleted_in_the_app_leaves_notion(self, session):
+        meal = repo.add_planned(session, {"date": "2026-10-27", "title": "Tacos"})
+        session.commit()
+        fake = FakeNotion()
+        run(session, fake, ("week",))
+        session.execute(text("DELETE FROM planned_meals"))
+        session.commit()
+        assert run(session, fake, ("week",))["week"]["removed"] == 1
+        assert fake.pages["ds-This Week"] == {}
+        assert meal["id"]
+
+    def test_meals_from_before_last_week_are_left_alone(self, session):
+        repo.add_planned(session, {"date": "2026-10-01", "title": "Old tacos"})
+        session.commit()
+        fake = FakeNotion()
+        old = fake.add("This Week", Name="Old soup", Date="2026-10-02")
+        result = run(session, fake, ("week",))
+        assert (result["week"]["exported"], result["week"]["imported"]) == (0, 0)
+        assert fake.props(old).get("App id") is None
+
+
+class TestPantry:
+    def test_the_first_pass_sends_the_pantry(self, session):
+        repo.replace_pantry(session, {"veg": ["carrots"], "protein": ["chicken thighs"], "pantry": ["olive oil"]})
+        session.commit()
+        fake = FakeNotion()
+        run(session, fake, ("pantry",))
+        got = {(fake.props(p)["Kind"], fake.props(p)["Item"]) for p in fake.pages["ds-Pantry"]}
+        assert got == {("Veg", "carrots"), ("Protein", "chicken thighs"), ("Pantry", "olive oil")}
+
+    def test_added_or_removed_on_either_side(self, session):
+        repo.replace_pantry(session, {"veg": ["carrots", "kale"], "protein": [], "pantry": ["olive oil"]})
+        session.commit()
+        fake = FakeNotion()
+        run(session, fake, ("pantry",))
+        kale = next(p for p in fake.pages["ds-Pantry"] if fake.props(p)["Item"] == "kale")
+        fake.update_page(kale, in_trash=True)                 # used up, ticked off in Notion
+        fake.add("Pantry", Item="Shallots", Kind="Veg")       # bought, added in Notion
+        repo.replace_pantry(session, {"pantry": ["olive oil", "honey"]})   # added in the app
+        session.commit()
+        run(session, fake, ("pantry",))
+        session.expire_all()
+        assert repo.read_pantry(session) == {"veg": ["carrots", "Shallots"], "protein": [],
+                                             "pantry": ["olive oil", "honey"]}
+        assert {fake.props(p)["Item"] for p in fake.pages["ds-Pantry"]} == {"carrots", "Shallots", "olive oil",
+                                                                             "honey"}
+        before = (len(fake.created), len(fake.updated), len(fake.trashed))
+        run(session, fake, ("pantry",))
+        assert (len(fake.created), len(fake.updated), len(fake.trashed)) == before
+
+    def test_an_item_added_here_during_the_pass_is_kept(self, session):
+        """Review (Nov 15): the pass rewrote the whole pantry from a read taken
+        before its Notion calls, so spinach added meanwhile was lost."""
+        repo.replace_pantry(session, {"veg": ["carrots"], "protein": [], "pantry": []})
+        session.commit()
+        fake = FakeNotion()
+        run(session, fake, ("pantry",))
+        fake.add("Pantry", Item="Shallots", Kind="Veg")       # a Notion-side change this pass
+        real_query = fake.query
+
+        def query(source, **kw):
+            with Session(session.get_bind()) as other:        # the other phone, mid-pass
+                repo.change_pantry(other, {"veg": ["spinach"]}, {})
+                other.commit()
+            return real_query(source, **kw)
+        fake.query = query
+        run(session, fake, ("pantry",))
+        session.expire_all()
+        assert sorted(repo.read_pantry(session)["veg"]) == ["Shallots", "carrots", "spinach"]
+
+    def test_the_same_item_twice_in_notion_is_one(self, session):
+        fake = FakeNotion()
+        fake.add("Pantry", Item="garlic", Kind="Pantry")
+        fake.add("Pantry", Item="Garlic ", Kind="Pantry")
+        run(session, fake, ("pantry",))
+        assert repo.read_pantry(session)["pantry"] == ["garlic"]
+        assert len(fake.pages["ds-Pantry"]) == 1
+
+
+class TestTheJob:
+    def test_without_a_token_it_says_so_and_does_not_fail(self, monkeypatch):
+        monkeypatch.delenv("NOTION_TOKEN", raising=False)
+        assert "NOTION_TOKEN" in notion_sync.run_sync_job()
+
+    def test_an_edit_without_a_token_starts_nothing(self, monkeypatch):
+        monkeypatch.delenv("NOTION_TOKEN", raising=False)
+        notion_sync.after_change("recipes")
+        assert notion_sync._pending == {}
+
+    def test_the_switch(self, monkeypatch):
+        monkeypatch.delenv("KITCHEN_NOTION_SNAPSHOT_ENABLED", raising=False)
+        assert notion_sync.enabled() is True
+        monkeypatch.setenv("KITCHEN_NOTION_SNAPSHOT_ENABLED", "false")
+        assert notion_sync.enabled() is False
+
+    def test_describe(self):
+        text_ = notion_sync.describe({"pantry": {"added_here": 1, "removed_here": 0, "added_there": 2,
+                                                 "removed_there": 0}})
+        assert text_ == "Pantry: 1 added here, 0 removed here, 2 added there, 0 removed there"

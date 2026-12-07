@@ -1,0 +1,125 @@
+# Playwright against the demo copy (phase 1.7; docs/QUALITY.md, "Playwright").
+#
+# On demand, since the whole matrix takes a while. Before every push the pre-push
+# hook already runs layout and accessibility on the routes it touches, on one
+# phone and one laptop (scripts/git-hooks/pre-push). To run the whole matrix on a
+# branch before merging:
+#
+#     gh workflow run playwright.yml --ref <branch>
+#
+# Three jobs:
+#
+#   checks     layout and accessibility on every route at every size and theme
+#              (web/e2e/routes.spec.js). These need no baseline.
+#
+#   lighthouse Lighthouse CI on Today, Date Night, Trip and Recipe Box
+#              (web/lighthouserc.json).
+#
+#   baselines  on demand only, and then alone. Renders the screenshots inside
+#              the pinned Playwright image (the version in web/package.json)
+#              and uploads them as an artifact. It never commits: the owner looks
+#              at them, and an approved set goes in by its own commit. Until
+#              then the screenshot tests skip.
+
+name: Playwright
+
+on:
+  workflow_dispatch:
+    inputs:
+      baselines:
+        description: "Render screenshot baselines in the pinned image and upload them for review"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: playwright-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: e2e · layout and accessibility (${{ matrix.shard }}/3)
+    # Not when the run was started for baselines: that is a run for one job.
+    if: ${{ !inputs.baselines }}
+    runs-on: ubuntu-latest
+    # Three shards side by side (2026-11-06): one job of all of them at two
+    # workers outgrew its 45 minutes once the sidebar, glass and Money work
+    # added tests, and main's runs were cancelled at the limit with nothing
+    # failing (the same suite passes on Unraid's 28 cores in 7 minutes).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    timeout-minutes: 45
+    # In the pinned Playwright image, like the baselines job: the browsers come
+    # installed. `playwright install --with-deps` hung on the runner three
+    # times on 2026-10-22 (31 minutes once, on main), failing the job before
+    # a single test ran.
+    container:
+      # Keep in step with @playwright/test in web/package.json.
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npx playwright test --grep-invert @visual --shard=${{ matrix.shard }}/3
+        env:
+          CI: "1"
+      - if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: playwright-report-${{ matrix.shard }}
+          path: web/playwright-report/
+          retention-days: 14
+
+  lighthouse:
+    name: lighthouse · demo copy
+    if: ${{ !inputs.baselines }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci
+      # The runner's own Chrome. Budgets are in web/lighthouserc.json.
+      - run: npx lhci autorun
+      - if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: lighthouse-report
+          path: web/lhci-report/
+          retention-days: 14
+
+  baselines:
+    name: e2e · screenshot baselines (for review)
+    if: ${{ github.event_name == 'workflow_dispatch' && inputs.baselines }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      # Keep in step with @playwright/test in web/package.json.
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v7
+      - run: npm ci
+      - run: npx playwright test --grep @visual --update-snapshots=all
+        env:
+          CI: "1"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: screenshot-baselines
+          path: web/e2e/__screenshots__/
+          retention-days: 30

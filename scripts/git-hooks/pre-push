@@ -1,0 +1,186 @@
+#!/usr/bin/env bash
+# Pre-push (phase 1.9): everything CI gates on, before it leaves the machine.
+#
+#   bash scripts/check-all.sh --image-python
+#                                  every Python suite on 3.15, both JS suites,
+#                                  web lint and stylelint
+#   vite build, size-limit         the rest of `npm run check`
+#   Playwright (layout + axe)      on the routes the pushed commits touch,
+#                                  one phone and one laptop project
+#
+# Lighthouse and the full 16-project matrix run on demand: `gh workflow run playwright.yml --ref <branch>`.
+# On success it posts the "local: pre-push" commit status, shown on the pull request beside CI's.
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
+
+ZERO=0000000000000000000000000000000000000000
+HEAD_SHA="$(git rev-parse HEAD 2>/dev/null || echo "")"
+
+# What is pushed, read first: a branch deletion or a tag push adds no branch commit to test, so a push
+# of only those runs nothing (second review, Nov 20). `git push origin --delete x` was refused on a
+# dirty tree, and on a clean one spent minutes running every suite to delete a ref.
+PUSHED=()
+while read -r local_ref local_sha remote_ref remote_sha; do
+  [ -n "${local_sha:-}" ] || continue
+  [ "$local_sha" = "$ZERO" ] && continue                 # a deletion
+  case "$remote_ref" in refs/tags/*) continue ;; esac   # a tag names a commit its branch's push tested
+  PUSHED+=("$local_ref $local_sha $remote_ref $remote_sha")
+done
+if [ "${#PUSHED[@]}" -eq 0 ]; then
+  echo "pre-push: only deletions or tags in this push; nothing to check." >&2
+  exit 0
+fi
+
+# Every check below runs on the checked-out tree, so every branch pushed must be HEAD (second review,
+# Nov 20). `git push origin dining trip` with trip checked out ran every suite on trip, and dining's
+# commits went out untested; so did `git push origin HEAD~1:main`, or a push of another branch.
+for line in "${PUSHED[@]}"; do
+  read -r local_ref local_sha _ <<<"$line"
+  if [ "$local_sha" != "$HEAD_SHA" ]; then
+    echo "pre-push: refused: $local_ref (${local_sha:0:8}) is not the checked-out commit (${HEAD_SHA:0:8}),"
+    echo "pre-push: and the checks test only what is checked out. Check out the branch you push and"
+    echo "pre-push: push it alone, one branch at a time (one worktree per branch)."
+    exit 1
+  fi
+done >&2
+
+# The checks run on the working tree, so it must hold what is pushed (Nov 20). A broken commit pushed
+# with its fix still unstaged passed here and went red in CI. The venvs' ` D apps/*/.venv` lines are
+# live virtualenvs, not edits, and don't count. A file git doesn't track and doesn't ignore counts
+# (second review): a module never `git add`ed is imported from disk here and is missing in CI.
+dirty="$(git status --porcelain --untracked-files=all | grep -vE '^.. (apps/[^/]+/)?\.venv' || true)"
+if [ -n "$dirty" ]; then
+  echo "pre-push: refused: the working tree differs from the last commit (?? is a file git doesn't"
+  echo "pre-push: track), so the checks would test something other than what is pushed. Commit,"
+  echo "pre-push: delete or ignore these, and push again:"
+  printf '%s\n' "$dirty" | head -20 | sed 's/^/    /'
+  exit 1
+fi >&2
+
+# What this push adds over the remote branch (or over main for a new branch), for every ref pushed:
+# keeping only the last ref's range ran Playwright for one branch's routes (Nov 20). One commit pushed
+# to two branches has two ranges. Each range names two commits, never the working tree. A new branch
+# with no base on main counts every file it has.
+CHANGED=""
+for line in "${PUSHED[@]}"; do
+  read -r _ local_sha _ remote_sha <<<"$line"
+  if [ "$remote_sha" = "$ZERO" ]; then
+    base="$(git merge-base "$local_sha" origin/main 2>/dev/null || echo "")"
+  else
+    base="$remote_sha"
+  fi
+  if [ -n "$base" ]; then
+    CHANGED+="$(git diff --name-only "$base" "$local_sha" 2>/dev/null)"$'\n'
+  else
+    CHANGED+="$(git ls-tree -r --name-only "$local_sha" 2>/dev/null)"$'\n'
+  fi
+done
+
+# Each step's output is kept, and the tail of THAT run is what a failure shows.
+# It used to run the step a second time to print it: a test that failed once
+# under load (several hooks at once) passed the second time, the tail showed
+# every suite green, and the push was still refused with no reason (2026-11-11).
+out="$(mktemp)"
+trap 'rm -f "$out"' EXIT
+blocked() { tail -"$1" "$out"; echo "pre-push: blocked." >&2; exit 1; }
+
+# The Python suites run on the image's Python (3.15, .venv-image). Until Nov 20
+# the Macs' other venvs were 3.9, which capped FastAPI at 0.128 and Starlette at
+# 0.49 while the image ran Starlette 1.x, so a green 3.9 gate tested a stack that
+# never shipped (Fix-first #31). Every venv on the Mac is 3.15.2 since; without
+# .venv-image this falls back to the per-app venvs, loudly.
+# scripts/unraid-test.sh goes one further and runs them inside the built image.
+IMG_PY=.venv-image/bin/python
+MAIN_ROOT=$(dirname "$(git rev-parse --path-format=absolute --git-common-dir)")
+# The suites below call `git` in scratch directories: none may inherit this repository (pre-commit).
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
+[ -x "$IMG_PY" ] || IMG_PY="$MAIN_ROOT/.venv-image/bin/python"   # a worktree uses main's
+if [ -x "$IMG_PY" ]; then
+  echo "pre-push: every suite (Python on $("$IMG_PY" --version 2>&1), as the image)"
+  bash scripts/check-all.sh --image-python >"$out" 2>&1 || blocked 25
+else
+  {
+    echo "################################################################"
+    echo "pre-push: WARNING: no .venv-image, so the Python suites run on the"
+    echo "pre-push: per-app venvs, not one environment holding the image's lock."
+    echo "pre-push: A pass here may not mean the image passes. Make it"
+    echo "pre-push: (scripts/check-all.sh header), or run scripts/unraid-test.sh."
+    echo "################################################################"
+  } >&2
+  echo "pre-push: every suite (per-app venvs)"
+  bash scripts/check-all.sh >"$out" 2>&1 || blocked 25
+fi
+# The packages the image ships, against OSV (review Nov 20): an advisory blocks the push and names
+# the fixed version; scripts/audit-allow.txt accepts a reviewed one until its review date. Only "OSV
+# could not be asked" (exit 3) warns and goes on, so an offline push still works; that run is not a
+# clean check, and it says so. Every other exit blocks (second review: a found advisory whose detail
+# fetch failed, a missing script and an empty lock all exited 2, which went on).
+echo "pre-push: known advisories in requirements.lock (OSV)"
+if [ ! -f scripts/audit-lock.py ]; then
+  echo "pre-push: blocked: scripts/audit-lock.py is missing, so the lock can't be audited." >&2
+  exit 1
+fi
+python3 -I scripts/audit-lock.py >"$out" 2>&1
+case $? in
+  0) ;;
+  3) tail -3 "$out" >&2 ;;
+  *) blocked 30 ;;
+esac
+
+# Build and size only: `npm run check` also ran eslint, stylelint and `npm test`, which check-all.sh's
+# web suite had just run, so every push ran the whole web suite twice (review Nov 20), and that load is
+# what makes the other checks flaky.
+echo "pre-push: build and size budgets"
+(cd web && npm run --silent build && npm run --silent size) >"$out" 2>&1 || blocked 30
+
+# Routes to check in a browser: a section's own files mean its route; shared
+# code, tokens or the demo mean all of them.
+routes=""
+# Money has no spec of its own to --grep (a grep that matches nothing fails the run),
+# so a change under its section runs them all rather than none (review Nov 15).
+if printf '%s\n' "$CHANGED" | grep -qE '^web/(src/shared|src/App|src/main|index.html|demo|e2e|build|vite.config|src/sections/money/)'; then
+  routes="ALL"
+else
+  for s in dining kitchen city career trip; do
+    printf '%s\n' "$CHANGED" | grep -q "^web/src/sections/$s/" && routes="$routes $s"
+  done
+fi
+if [ -n "$routes" ]; then
+  grep=""
+  if [ "$routes" != "ALL" ]; then
+    names=""; for s in $routes; do
+      case "$s" in dining) n=date-night ;; kitchen) n=recipes ;; city) n=nyc-today ;; *) n=$s ;; esac
+      names="${names:+$names|}$n"
+    done
+    grep="--grep $names"
+  fi
+  echo "pre-push: Playwright on${routes/ALL/ every route}"
+  # Both phone themes: the light phone is where the phone-only and layout specs run
+  # (playwright.config.js PHONE), the dark one keeps dark contrast in the gate. The
+  # dark phone alone had run 17 tests since Nov 20 (second review).
+  (cd web && npx --no-install playwright test --project=webkit-phone-393-light --project=webkit-phone-393-dark \
+    --project=chromium-laptop-1440-light \
+    --grep-invert @visual $grep --reporter=line >"$out" 2>&1) || blocked 30
+fi
+
+# Every check passed: say so on the commit, as the "local: pre-push" status the pull request shows
+# (Dec 7), beside CI's own checks. The commit isn't on GitHub until this hook exits and git sends it, so a detached
+# job posts it once GitHub knows the commit: every 3 s, for at most 2 minutes, then it gives up.
+# A missing or signed-out gh skips it; the push never waits on it or fails for it.
+ran="every suite (image Python), lock audit, build, size"
+[ -n "$routes" ] && ran="$ran, Playwright on${routes/ALL/ every route}"
+if command -v gh >/dev/null 2>&1 && [ -n "$HEAD_SHA" ]; then
+  log="${TMPDIR:-/tmp}/pre-push-status.log"
+  nohup bash -c '
+    for _ in $(seq 40); do
+      sleep 3
+      gh api -X POST "repos/{owner}/{repo}/statuses/$0" -f state=success -f context="local: pre-push" \
+        -f description="$1" >/dev/null 2>&1 && { echo "$(date) $0 posted"; exit 0; }
+    done
+    echo "$(date) $0 not posted: GitHub never knew the commit, or gh is signed out"
+  ' "$HEAD_SHA" "${ran:0:140}" </dev/null >>"$log" 2>&1 &
+  disown 2>/dev/null || true
+  echo "pre-push: passed; posting the \"local: pre-push\" status to ${HEAD_SHA:0:8} once it lands (log: $log)"
+fi
+exit 0

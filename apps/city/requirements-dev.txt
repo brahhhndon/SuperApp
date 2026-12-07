@@ -1,0 +1,7 @@
+-r requirements.txt
+
+# The shared platform layer's dependencies. Path is relative to this file, so
+# it resolves to the monorepo root.
+-r ../../requirements.txt
+
+pytest>=9.2,<10.0

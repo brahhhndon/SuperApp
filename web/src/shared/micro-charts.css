@@ -1,0 +1,132 @@
+/* Token-governed pure-SVG micro-charts (MicroCharts.jsx). */
+
+.micro-spark {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-2);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.micro-spark-svg {
+  flex: none;
+  display: block;
+  overflow: visible;
+}
+
+.micro-spark-line {
+  fill: none;
+  stroke: var(--accent-money);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+
+.micro-spark-dot {
+  fill: var(--accent-money);
+}
+
+.micro-spark-low {
+  fill: var(--warning);
+}
+
+.micro-spark-mask {
+  flex: none;
+  display: inline-block;
+  width: 7.5rem;
+  height: 6px;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.micro-spark-label {
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.micro-ring {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-1-5);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.micro-ring-svg {
+  flex: none;
+  display: block;
+}
+
+.micro-ring-track {
+  fill: none;
+  stroke: var(--surface-2);
+  stroke-width: 2.5;
+}
+
+.micro-ring-fill {
+  fill: none;
+  stroke: var(--positive);
+  stroke-width: 2.5;
+  stroke-linecap: round;
+}
+
+.micro-ring-pct {
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.micro-ring-label {
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.micro-temp {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1) var(--space-1-5);
+  max-width: 100%;
+  min-width: 0;
+}
+
+.micro-temp-label {
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.micro-temp-num {
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.micro-temp-num.is-low {
+  color: var(--ink-dim);
+}
+
+.micro-temp-num.is-high {
+  color: var(--ink);
+}
+
+.micro-temp-svg {
+  flex: none;
+  display: block;
+}
+
+.micro-temp-track {
+  fill: var(--surface-2);
+}
+
+.micro-temp-fill {
+  fill: var(--accent);
+}

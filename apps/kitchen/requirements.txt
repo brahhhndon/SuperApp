@@ -1,0 +1,10 @@
+# kitchen's Python runtime. The Express server is still what serves production;
+# this is the Phase 2 port being proven alongside it.
+#
+# Majors are capped, matching dining and city. That convention was learned the
+# hard way — an uncapped rebuild months later pulled Gunicorn 26 and broke
+# startup under a bare uid.
+
+fastapi>=0.163.1,<1.0
+uvicorn[standard]>=0.54.0,<1.0
+SQLAlchemy>=2.1.9,<2.2

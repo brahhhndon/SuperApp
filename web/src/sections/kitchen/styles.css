@@ -1,0 +1,1043 @@
+/* Scoped to .section-kitchen by scripts/scope-section-css.mjs.
+ *
+ * Generated from kitchen/client/src/styles.css — edit that and re-run,
+ * or edit here and accept that the two have diverged.
+ *
+ * Every selector is prefixed with the section's wrapper class so three
+ * stylesheets can share one document. Deliberately a class on the wrapper
+ * rather than [data-section] on <html>: the latter would scope to the whole
+ * document, and kitchen's bare input/select/textarea rules would reach the
+ * shell's chrome.
+ * Dropped, because web/src/shared/tokens.css owns them:
+ *   :root, *, html,body, body, *
+ *   (no @import)
+ */
+
+/* Ported verbatim from the recipe-box.html artifact's \3c style> block. */
+/* The frame, not the text. `--shell-max` steps up on a wide monitor, and
+   the card grid below is `auto-fill` — so the columns it could have been
+   showing were simply never asked for. */
+.section-kitchen .wrap{max-width:var(--shell-max);margin:0 auto;padding:0 var(--space-4);}
+
+/* ---------- masthead ---------- */
+/* Tightened once the tagline came out. A masthead on a tool is a label, not a
+   cover: it says which section you are in and gets out of the way. */
+.section-kitchen .masthead{padding:var(--space-4) 0 var(--space-3);border-bottom:1px solid var(--k-rule);}
+.section-kitchen .eyebrow{
+  font-family:var(--font-body);font-size:var(--text-sm);letter-spacing:var(--tracking-tight);
+  color:var(--k-accent);margin:0 0 var(--space-2);
+}
+.section-kitchen .masthead h1{
+  font-family:var(--font-display);
+  font-weight:var(--weight-display);font-size:var(--text-3xl);line-height:1.02;
+  letter-spacing:var(--tracking-display);
+  margin:0;letter-spacing:-.025em;
+}
+.section-kitchen .masthead h1 em{font-style:normal;color:var(--k-accent);}
+/* The loading line. It wore `.tagline` — a class that described where it sat
+   rather than what it was — and went unstyled the moment the tagline did. */
+/* Padding, not margin: a top margin here collapsed through .wrap and the
+   section wrapper and pushed the whole section down 32px until the recipes
+   arrived (a 0.04 layout shift in Lighthouse CI). Tall, so nothing below
+   rides up while it shows. */
+.section-kitchen .loading{color:var(--k-muted);margin:0;padding-top:var(--space-6);min-height:100vh;font-size:var(--text-lg);}
+/* The tabs and the four counts share a row. `align-items: flex-end` rather
+   than center so the numbers sit on the tabs' baseline instead of floating in
+   the middle of a taller control, and `flex-wrap` so a narrow window drops them
+   to their own line rather than crushing the tabs. */
+.section-kitchen .tabrow{
+  display:flex;align-items:flex-end;justify-content:space-between;
+  gap:var(--space-4);flex-wrap:wrap;
+}
+
+/* The shared tabs sit in the row beside the counts, as the old tab bar did. */
+.section-kitchen .tabrow .section-tabs{margin:var(--space-4) 0 0;}
+
+.section-kitchen .counts{
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;font-size:var(--text-sm);color:var(--k-muted);
+  display:flex;flex-wrap:wrap;gap:var(--space-3);padding-bottom:var(--space-2-5);
+}
+.section-kitchen .counts b{color:var(--k-text);font-weight:var(--weight-display);}
+
+/* Below --large the tab row sticks under the app's bar (shell.css). Sticky
+   holds only inside its parent, and here that was this short header: the row
+   scrolled away with it. So the header and its row give up their boxes and the
+   tabs, title and counts sit straight in the page, with the header's spacing
+   and rule carried by the title and the counts. The counts drop under the
+   tabs, as they always did on a phone. */
+@media not (--large) {
+  .section-kitchen .masthead,
+  .section-kitchen .tabrow { display: contents; }
+  .section-kitchen .masthead h1 { padding-top: var(--space-4); }
+  .section-kitchen .counts {
+    margin-top: var(--space-4);
+    padding-bottom: calc(var(--space-2-5) + var(--space-3));
+    border-bottom: 1px solid var(--k-rule);
+  }
+}
+
+/* ---------- controls ---------- */
+/* On phone/tablet the controls scroll with the page (only SectionTabs sticks);
+   on --large, controls stick cleanly under --sticky-top (shell bar + visible tabs). */
+.section-kitchen .controls{padding:var(--space-4) 0 var(--space-1-5);position:static;background:var(--k-ground);z-index:var(--z-sticky);}
+@media (--large) {
+  .section-kitchen .controls { position: sticky; top: var(--sticky-top, var(--shell-bar-h, 0px)); }
+}
+.section-kitchen .searchrow{display:flex;gap:var(--space-2);}
+/* Pick one, beside + Add: a square icon button on a phone, named from --medium. */
+.section-kitchen .pick-one{flex:none;display:inline-flex;align-items:center;justify-content:center;gap:var(--space-1-5);min-width:var(--row-h-sm);}
+.section-kitchen .pick-one-label{display:none;}
+@media (--medium) { .section-kitchen .pick-one-label{display:inline;} }
+.section-kitchen input[type=text],.section-kitchen input[type=url],.section-kitchen input[type=number],.section-kitchen select,.section-kitchen textarea{
+  font-family:var(--font-body);font-size:var(--text-lg);
+  background:var(--k-surface);color:var(--k-text);
+  border:1px solid var(--k-rule);border-radius:var(--radius);
+  padding:var(--space-2-5) var(--space-3);width:100%;
+}
+.section-kitchen input:focus,.section-kitchen select:focus,.section-kitchen textarea:focus{outline:2px solid var(--k-accent);outline-offset:1px;}
+.section-kitchen textarea{resize:vertical;min-height:70px;font-size:var(--text-lg);}
+
+.section-kitchen .chiprow{display:flex;gap:var(--space-1-5);overflow-x:auto;padding:var(--space-3) 0 var(--space-1);-webkit-overflow-scrolling:touch;overscroll-behavior:contain;}
+.section-kitchen .chiprow::-webkit-scrollbar{height:0;}
+.section-kitchen .chip{
+  font-family:var(--font-body);font-size:var(--text-sm);letter-spacing:var(--tracking-tight);
+  cursor:pointer;white-space:nowrap;
+  background:transparent;color:var(--k-muted);
+  border:1px solid var(--k-rule);border-radius:var(--radius-pill);padding:var(--space-1-5) var(--space-3);
+}
+.section-kitchen .chip[aria-pressed="true"]{background:var(--k-text);color:var(--k-ground);border-color:var(--k-text);font-weight:var(--weight-display);}
+.section-kitchen .kitchen-more-filters{margin-top:var(--space-1);padding:var(--space-1) 0;}
+.section-kitchen .kitchen-more-filters .fold-title{font-size:var(--text-sm);color:var(--k-muted);}
+.section-kitchen .filterline{display:flex;gap:var(--space-2);flex-wrap:wrap;padding:var(--space-2) 0 var(--space-2);}
+/* A filter control is not body text. These were at `--text-md`, which is 16px
+   once the desktop step applies, and five of them plus the Favorites toggle
+   then did not fit on one line — the row wrapped and the whole stack grew by
+   43px. Sizing them as controls fits the row and reads as a toolbar rather
+   than as six paragraphs. */
+.section-kitchen .filterline select{width:auto;flex:1 1 112px;font-size: var(--text-input);padding:var(--space-1-5) var(--space-2);}
+/* Drawn by the app (button.css), a dropdown's chevron is part of its width:
+   from a 112px basis "Any equipment" lost it on the iPhone (Oct 29). Each
+   starts from its own width instead, and the row still wraps. */
+@supports (appearance: base-select) {
+  .section-kitchen .filterline select { flex-basis: auto; }
+}
+
+/* ---------- cards ---------- */
+.section-kitchen .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(280px,1fr));gap:var(--space-3);padding:var(--space-2) 0 var(--space-6);}
+/* **The card is the theme's raised surface** (tokens.css, `--k-paper`; 2026-11-06,
+   raised in Wave 3, 2026-11-23).
+   It was light paper in both themes, the brightest surface in the app at
+   night. On either page it now earns its edge the way every card does: a
+   surface step above the ground, a rule, and a shadow that shows only in light. */
+.section-kitchen .card{
+  background:var(--k-paper);color:var(--k-paper-ink);border-radius:var(--radius-lg);
+  border:1px solid var(--k-paper-rule);
+  box-shadow:var(--edge-sheen), var(--shadow-sm);
+  padding:var(--space-4) var(--space-4) var(--space-3);cursor:pointer;position:relative;
+  transition:transform var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out);
+  display:flex;flex-direction:column;height:100%;
+}
+.section-kitchen .card-kicker{
+  display:flex;align-items:center;gap:var(--space-2);flex-wrap:wrap;
+  padding-right:var(--fav-gutter);margin-bottom:var(--space-2);
+  font-size:var(--text-xs);color:var(--k-paper-muted);font-variant-numeric:tabular-nums;
+}
+.section-kitchen .card-kicker-cat{
+  padding:var(--space-0-5) var(--space-2);border-radius:var(--radius-pill);
+  background:var(--surface-inset);color:var(--k-paper-ink);font-weight:var(--weight-medium);
+}
+.section-kitchen .card-kicker-time{color:var(--k-paper-muted);}
+@media (--fine) { .section-kitchen .card:hover{box-shadow:var(--shadow);} }
+@media (--fine) { .section-kitchen .card:hover{transform:translateY(-2px);} }
+.section-kitchen .card:has(.card-open:focus-visible){outline:2px solid var(--k-accent);outline-offset:2px;}
+/* The title is the card's button (RecipeCard.jsx). It looks like the title it
+   replaced, and its ::after covers the whole card so the card is one target. */
+.section-kitchen .card-open{
+  all:unset;cursor:pointer;
+}
+.section-kitchen .card-open::after{
+  content:"";position:absolute;inset:0;border-radius:inherit;
+}
+.section-kitchen .card-open:focus-visible{outline:none;}
+/* **The status is the word, not a bar beside it.**
+   This was a 4px colored rail down the left edge of a rounded light card —
+   which is the single most recognizable component of generated UI, and it was
+   also redundant: the status is already the first thing the card says, in
+   `.meta`. Coloring the word it already shows beats asking anyone to learn a
+   color code, and it is one less thing on the card. */
+.section-kitchen .card .meta > span:first-child{
+  font-weight:var(--weight-strong);color:var(--k-paper-muted);
+}
+/* This week was critical red, which said a plan was a fault; it is the
+   settled blue now, and an idea is the plain ink-dim (2026-11-06). */
+.section-kitchen .card.s-rotation .meta > span:first-child{color:var(--k-paper-positive);}
+.section-kitchen .card.s-week     .meta > span:first-child{color:var(--k-paper-info);}
+.section-kitchen .card.s-try      .meta > span:first-child{color:var(--k-paper-accent);}
+.section-kitchen .card.s-idea     .meta > span:first-child{color:var(--k-paper-muted);}
+.section-kitchen .card.s-retired{opacity:.62;}
+.section-kitchen .card h2{
+  font-family:var(--font-display);font-weight:var(--weight-strong);
+  font-size:var(--text-xl);line-height:1.18;margin:0 0 var(--space-2);letter-spacing:-.015em;
+}
+.section-kitchen .meta{
+  font-family:var(--font-body);font-size:var(--text-xs);
+  color:var(--k-paper-muted);display:flex;flex-wrap:wrap;gap:var(--space-2);
+}
+.section-kitchen .meta .dot{color:var(--k-paper-muted);}
+.section-kitchen .card-tags{
+  display:flex;align-items:center;gap:var(--space-2);margin-top:var(--space-1-5);
+  font-family:var(--font-body);font-size:var(--text-sm);color:var(--k-paper-muted);
+}
+.section-kitchen .stars{color:var(--k-accent);font-size:var(--text-md);}
+/* Pinned to the card's bottom edge (see .card's flex-column) so the times/coverage/
+   difficulty+serves cluster lands at the same spot on every card in a row, regardless
+   of how much text is above it (long titles, wrapped equipment lists, tags, etc.). */
+.section-kitchen .card-bottom{flex:1 1 auto;display:flex;flex-direction:column;justify-content:flex-end;}
+.section-kitchen .times{
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;font-size:var(--text-md);margin-top:var(--space-3);
+  padding-top:var(--space-2-5);border-top:1px solid var(--k-paper-rule);
+  color:var(--k-paper-muted);
+}
+.section-kitchen .times b{font-weight:var(--weight-display);}
+.section-kitchen .card-final{display:flex;justify-content:space-between;align-items:center;margin-top:var(--space-2);}
+.section-kitchen .diffpill{
+  font-family:var(--font-body);font-size:var(--text-2xs);letter-spacing:var(--tracking-tight);
+  padding:var(--space-0-5) var(--space-2);border-radius:var(--radius-pill);font-weight:var(--weight-display);
+}
+.section-kitchen .diff-easy{background:color-mix(in srgb, var(--k-paper-positive) 13%, var(--k-paper));color:var(--k-paper-positive);}
+.section-kitchen .diff-medium{background:color-mix(in srgb, var(--k-paper-warning) 13%, var(--k-paper));color:var(--k-paper-warning);}
+.section-kitchen .diff-hard{background:color-mix(in srgb, var(--k-paper-critical) 13%, var(--k-paper));color:var(--k-paper-critical);}
+.section-kitchen .serves{font-family: var(--font-body); font-variant-numeric: tabular-nums;font-size:var(--text-sm);color:var(--k-paper-muted);}
+.section-kitchen .coverage{margin-top:var(--space-2);}
+.section-kitchen .coverage .matchbar{height:7px;margin:0 0 var(--space-1);background:color-mix(in srgb, var(--k-paper-muted) 22%, transparent);}
+.section-kitchen .coverage-label{font-family:var(--font-body);font-size:var(--text-xs);color:var(--k-paper-muted);font-weight:var(--weight-display);}
+/* The favorite control floats over the card, so the title has to reserve the
+   column it sits in — it was overlapping the title by 18px at every width, and
+   had been since before there were two densities; a longer title simply ran
+   underneath it. Density made it obvious rather than causing it.
+
+   The gutter is derived rather than guessed, because the two halves scale on
+   different ladders: the button's size comes from the *type* scale and its
+   inset from the *spacing* scale, so a single magic number would be right at
+   one density and one viewport and wrong at the other three. */
+.section-kitchen .card{
+  --fav-gutter: calc(
+    var(--text-xl) + (var(--space-0-5) * 2) + var(--space-2-5) + var(--space-1-5));
+}
+.section-kitchen .card h2{ padding-right:var(--fav-gutter); }
+.section-kitchen .favbtn{
+  position:absolute;top:var(--space-2-5);right:var(--space-2-5);background:none;border:none;
+  font-size:var(--text-xl);line-height:1;cursor:pointer;color:var(--k-paper-muted);padding:var(--space-0-5);
+  /* Above the title's stretched link layer, and never under the 24px target
+     WCAG 2.5.8 asks for (it measured 16 x 24 on a laptop). */
+  z-index:var(--z-raised);min-width:24px;min-height:24px;
+  display:inline-flex;align-items:center;justify-content:center;
+}
+.section-kitchen .favbtn.on{color:var(--k-critical);}
+/* On a card's paper, the paper's own accent and critical: the stars and a
+   filled heart took the dark theme's (--k-accent, --k-critical), about 2.9
+   and 2.0 to 1 on the light card, and lower with Increase Contrast (the
+   simulator probe, Oct 29). The sheet's dark surface keeps those. */
+.section-kitchen .card .stars{color:var(--k-paper-accent);}
+.section-kitchen .card .favbtn.on{color:var(--k-paper-critical);}
+.section-kitchen .starpicker{display:flex;gap:var(--space-1);}
+.section-kitchen .starpicker button{
+  background:none;border:none;cursor:pointer;font-size:var(--text-2xl);color:var(--k-muted);
+  padding:0;line-height:1;
+}
+.section-kitchen .starpicker button.on{color:var(--k-accent);}
+.section-kitchen .favrow{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2) var(--space-3);margin:var(--space-1) 0 var(--space-0-5);}
+/* On a phone the three did not fit one line: the stars ran 60px past the
+   sheet's edge, two of them out of reach, and "Favorite" broke in two
+   (Oct 29). They wrap now, and under a finger each star is a full target. */
+@media (pointer: coarse) {
+  .section-kitchen .starpicker{gap:0;}
+  .section-kitchen .favtoggle{min-height:var(--row-h-sm);}
+  .section-kitchen .starpicker button{min-width:var(--row-h-sm);min-height:var(--row-h-sm);}
+}
+.section-kitchen .favtoggle{
+  display:flex;align-items:center;gap:var(--space-1-5);cursor:pointer;white-space:nowrap;
+  font-family:var(--font-body);font-size:var(--text-md);color:var(--k-muted);
+  background:none;border:1px solid var(--k-rule);border-radius:var(--radius-pill);padding:var(--space-1-5) var(--space-3);
+}
+.section-kitchen .favtoggle.on{color:var(--k-critical);border-color:color-mix(in srgb, var(--k-critical) 45%, transparent);}
+.section-kitchen .status-select{
+  width:auto;flex:0 0 auto;font-family:var(--font-body);font-size: var(--text-input);
+  padding:var(--space-1-5) var(--space-2-5);border-radius:var(--radius-pill);
+}
+
+/* ---------- signature: prep rail ---------- */
+.section-kitchen .rail{margin:var(--space-3) 0 var(--space-1);padding-top:var(--space-1);}
+.section-kitchen .rail-title{
+  font-family:var(--font-body);font-size:var(--text-xs);letter-spacing:var(--tracking-tight);
+  color:var(--k-muted);margin-bottom:var(--space-3);
+}
+.section-kitchen .rail-track{position:relative;border-left:2px solid var(--k-rule);padding-left:0;margin-left:var(--space-1-5);}
+.section-kitchen .rail-step{position:relative;padding:0 0 var(--space-4) var(--space-4);}
+.section-kitchen .rail-step:last-child{padding-bottom:0;}
+.section-kitchen .rail-step::before{
+  content:"";position:absolute;left:-7px;top:6px;width:10px;height:10px;
+  border-radius:var(--radius-round);background:var(--k-accent);border:2px solid var(--k-ground);
+}
+.section-kitchen .rail-step.serve::before{background:var(--k-positive);}
+.section-kitchen .rail-step.is-passive::before{background:var(--k-ground);border-color:var(--k-muted);}
+.section-kitchen .rail-step.is-passive .rail-stamp{color:var(--k-muted);}
+.section-kitchen .rail-step.is-passive .rail-label{color:var(--k-muted);}
+.section-kitchen .rail-stamp{
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;font-size:var(--text-sm);font-weight:var(--weight-display);
+  color:var(--k-accent);
+}
+.section-kitchen .rail-step.serve .rail-stamp{color:var(--k-positive);}
+.section-kitchen .rail-label{font-size:var(--text-lg);color:var(--k-text);}
+.section-kitchen .rail-hands{font-family: var(--font-body); font-variant-numeric: tabular-nums;font-size:var(--text-xs);color:var(--k-muted);}
+
+/* ---------- the recipe sheet ----------
+   The shared Sheet (sheet.css) in Recipe Box's own colors: --k-* throughout,
+   since the shared --ink reads cream on kitchen's paper. Since Oct 29 a
+   recipe, the form, the audit and a preview all open in it; the section's
+   own overlay, the one that ran up under the status bar, is gone. */
+.section-kitchen .k-sheet{
+  background:var(--k-surface);color:var(--k-text);border-color:var(--k-rule);
+}
+.section-kitchen .k-sheet .sheet-title{
+  font-family:var(--font-display);font-weight:var(--weight-display);
+  font-size:var(--text-3xl);line-height:1.1;letter-spacing:-.02em;
+}
+.section-kitchen .k-sheet .sheet-close{background:var(--k-ground);color:var(--k-text);border:1px solid var(--k-rule);}
+.section-kitchen .sheet-sub{font-family:var(--font-body);font-size:var(--text-sm);color:var(--k-muted);
+ margin:0 0 var(--space-4);}
+.section-kitchen .field{margin-bottom:var(--space-3);}
+/* A field that holds one control is itself the <label> (so the name is read
+   with the control); its caption is .field-label either way. */
+.section-kitchen label.field{display:block;}
+.section-kitchen .field-label{
+  display:block;font-family:var(--font-body);font-size:var(--text-xs);
+  letter-spacing:var(--tracking-tight);color:var(--k-muted);margin-bottom:var(--space-1-5);
+}
+.section-kitchen .two{display:grid;grid-template-columns:1fr 1fr;gap:var(--space-3);}
+.section-kitchen .three{display:grid;grid-template-columns:1fr 1fr 1fr;gap:var(--space-3);}
+.section-kitchen .steprow{display:grid;grid-template-columns:76px 1fr 34px;gap:var(--space-2);margin-bottom:var(--space-2);align-items:center;}
+.section-kitchen .steprow .btn{width:100%;}
+.section-kitchen .sheet-actions{display:flex;gap:var(--space-2);justify-content:flex-end;margin-top:var(--space-4);flex-wrap:wrap;}
+.section-kitchen .sheet-actions .spacer{flex:1;}
+.section-kitchen a.src{color:var(--k-accent);font-size:var(--text-md);word-break:break-all;}
+.section-kitchen .notes{
+  background:var(--k-ground);border-left:2px solid var(--k-rule);
+  padding:var(--space-2-5) var(--space-3);font-size:var(--text-lg);white-space:pre-wrap;color:var(--k-text);
+}
+.section-kitchen .timesaver{
+  background:color-mix(in srgb, var(--k-info) 12%, transparent);border-left:2px solid var(--k-info);
+  padding:var(--space-2-5) var(--space-3);font-size:var(--text-lg);white-space:pre-wrap;color:var(--k-text);
+}
+.section-kitchen .steplist{list-style:none;margin:0;padding:0;}
+.section-kitchen .step-item{
+  display:flex;gap:var(--space-2-5);align-items:flex-start;
+  background:var(--k-ground);border-left:2px solid var(--k-rule);
+  padding:var(--space-2) var(--space-3);margin-bottom:var(--space-1-5);
+}
+.section-kitchen .step-item:last-child{margin-bottom:0;}
+.section-kitchen .step-num{
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;font-weight:var(--weight-display);font-size:var(--text-md);
+  color:var(--k-accent);flex:0 0 auto;line-height:1.5;
+}
+.section-kitchen .step-text{font-size:var(--text-lg);color:var(--k-text);line-height:1.5;}
+.section-kitchen .vcheck{padding:var(--space-2) var(--space-3);font-size:var(--text-md);border-left:2px solid;margin-bottom:var(--space-1-5);}
+.section-kitchen .v-error{background:color-mix(in srgb, var(--k-critical) 14%, transparent);border-color:var(--k-critical);}
+.section-kitchen .v-warn{background:color-mix(in srgb, var(--k-accent) 12%, transparent);border-color:var(--k-accent);}
+.section-kitchen .v-ok{background:color-mix(in srgb, var(--k-positive) 14%, transparent);border-color:var(--k-positive);}
+.section-kitchen .vbadge{
+  font-family:var(--font-body);font-size:var(--text-2xs);letter-spacing:var(--tracking-tight);
+  padding:var(--space-0-5) var(--space-1-5);border-radius:var(--radius-pill);margin-right:var(--space-2);font-weight:var(--weight-display);
+}
+.section-kitchen .vb-error{background:var(--k-critical);color:var(--on-fill);}
+.section-kitchen .vb-warn{background:var(--k-accent);color:var(--on-fill);}
+.section-kitchen .vb-ok{background:var(--k-positive);color:var(--on-fill);}
+.section-kitchen .auditrow{border-bottom:1px solid var(--k-rule);padding:var(--space-3) 0;}
+.section-kitchen .auditrow h4{font-family:var(--font-display);font-size:var(--text-xl);margin:0 0 var(--space-1-5);font-weight:var(--weight-strong);}
+.section-kitchen .flagdot{color:var(--k-critical);font-size:var(--text-md);}
+.section-kitchen .toolgrid{display:flex;flex-wrap:wrap;gap:var(--space-1-5);}
+.section-kitchen .tool{font-family:var(--font-body);font-size:var(--text-sm);
+  background:var(--k-ground);border:1px solid var(--k-rule);border-radius:var(--radius-sm);padding:var(--space-1-5) var(--space-2-5);color:var(--k-text);}
+
+/* ---------- tabs ---------- */
+
+/* ---------- pantry ---------- */
+.section-kitchen .pgroup{margin:var(--space-4) 0 var(--space-1);}
+.section-kitchen .pgroup h3{
+  font-family:var(--font-body);font-size:var(--text-sm);letter-spacing:var(--tracking-tight);
+  color:var(--k-accent);
+}
+.section-kitchen .pgroup .fold-head{align-items:center;margin-bottom:var(--space-1);}
+.section-kitchen .haves{display:flex;flex-wrap:wrap;gap:var(--space-1-5);margin-bottom:var(--space-2-5);min-height:8px;}
+.section-kitchen .have{
+  display:inline-flex;align-items:center;gap:var(--space-2);background:var(--k-surface);border:1px solid var(--k-rule);
+  border-radius:var(--radius-pill);padding:var(--space-1-5) var(--space-2) var(--space-1-5) var(--space-3);font-size:var(--text-md);color:var(--k-text);
+}
+.section-kitchen .have button{background:none;border:none;color:var(--k-muted);cursor:pointer;font-size:var(--text-lg);line-height:1;padding:0 var(--space-1);}
+@media (--fine) { .section-kitchen .have button:hover{color:var(--k-critical);} }
+.section-kitchen .addrow{display:flex;gap:var(--space-1-5);margin-bottom:var(--space-2);}
+.section-kitchen .picklist{display:flex;flex-wrap:wrap;gap:var(--space-1);margin-bottom:var(--space-1-5);}
+.section-kitchen .pick{
+  font-size:var(--text-md);background:transparent;border:1px dashed var(--k-rule);color:var(--k-muted);
+  border-radius:var(--radius-pill);padding:var(--space-1) var(--space-3);cursor:pointer;
+}
+@media (--fine) { .section-kitchen .pick:hover{border-style:solid;border-color:var(--k-accent);color:var(--k-text);} }
+.section-kitchen .pick.on{background:var(--k-rule);border-style:solid;color:var(--k-text);}
+.section-kitchen .emptyhint{color:var(--k-muted);font-size:var(--text-md);font-style:italic;margin:0 0 var(--space-2-5);}
+
+/* ---------- suggestions ---------- */
+.section-kitchen .sugg{background:var(--k-paper);color:var(--k-paper-ink);border-radius:var(--radius);padding:var(--space-4);margin-bottom:var(--space-3);border-left:4px solid var(--k-positive);}
+.section-kitchen .sugg.new{border-left-color:var(--k-info);}
+.section-kitchen .sugg.comp{border-left-color:var(--k-accent);}
+.section-kitchen .usesline{font-size:var(--text-md);color:var(--k-paper-positive);margin-bottom:var(--space-1);}
+.section-kitchen .keepsline{font-size:var(--text-md);color:var(--k-muted);margin-bottom:var(--space-1);}
+.section-kitchen .sugg h4{font-family:var(--font-display);font-size:var(--text-xl);margin:0 0 var(--space-1);font-weight:var(--weight-strong);letter-spacing:-.015em;}
+.section-kitchen .sugg .srcline{font-family:var(--font-body);font-size:var(--text-xs);letter-spacing:var(--tracking-tight);color:var(--k-muted);margin-bottom:var(--space-2-5);}
+.section-kitchen .matchbar{height:5px;background:var(--k-paper-rule);border-radius:var(--radius-pill);overflow:hidden;margin:var(--space-2) 0 var(--space-3);}
+.section-kitchen .matchbar span{display:block;height:100%;background:var(--k-positive);}
+.section-kitchen .havelist{font-size:var(--text-md);color:var(--k-paper-positive);margin-bottom:var(--space-1);}
+.section-kitchen .needlist{font-size:var(--text-md);color:var(--k-paper-critical);}
+.section-kitchen .sugg .btnrow{display:flex;gap:var(--space-2);margin-top:var(--space-3);flex-wrap:wrap;}
+.section-kitchen .spinner{color:var(--k-muted);font-family: var(--font-body); font-variant-numeric: tabular-nums;font-size:var(--text-md);padding:var(--space-4) 0;}
+.section-kitchen .badge{
+  display:inline-block;font-family:var(--font-body);font-size:var(--text-xs);
+ padding:var(--space-1) var(--space-2);border-radius:var(--radius-pill);
+  border:1px solid var(--k-rule);color:var(--k-muted);margin:0 var(--space-1-5) var(--space-1-5) 0;
+}
+.section-kitchen .empty{
+  text-align:center;padding:var(--space-8) var(--space-4);color:var(--k-muted);
+}
+.section-kitchen .empty h3{font-family:var(--font-display);font-size:var(--text-2xl);color:var(--k-text);margin:0 0 var(--space-2);}
+.section-kitchen .toast{
+  position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--space-5) + var(--dock-h));z-index:var(--z-toast);
+  background:var(--k-text);color:var(--k-ground);font-family:var(--font-body);
+  font-size:var(--text-md);padding:var(--space-2-5) var(--space-4);border-radius:var(--radius-pill);opacity:0;pointer-events:none;
+  transition:opacity var(--dur-base) var(--ease-out);
+}
+.section-kitchen .toast.show{opacity:1;}
+/* Recipe Box's foot bar (Pick one, Audit all, Recently deleted, Export) is
+   gone (Nov 24): fixed over the recipes and never dismissible, it held a
+   sixth of a phone's screen. Pick one is beside + Add; the other three are in
+   the Display menu, under Recipe Box (App.jsx). */
+
+@media not (--medium) {
+  .section-kitchen .three{grid-template-columns:1fr 1fr;}
+}
+@media(prefers-reduced-motion:reduce){
+}
+
+/* ---------- cook log (new) ---------- */
+.section-kitchen .cooklog-entry{
+  border-left:2px solid var(--k-rule);padding:var(--space-2) var(--space-3);margin-bottom:var(--space-2);font-size:var(--text-md);
+}
+.section-kitchen .cooklog-entry .cooklog-date{
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;font-size:var(--text-xs);color:var(--k-muted);letter-spacing:var(--tracking-tight);
+}
+
+
+/* ── Phone: shorten the masthead ────────────────────────────────────────────
+   Same reasoning as dining's, and most of it has moved up to apply at every
+   width — the tagline this used to hide here no longer exists. What stays is
+   the eyebrow, which is decoration rather than information, and the title
+   stepping down to fit one line.                                            */
+
+@media not (--medium) {
+  .section-kitchen .eyebrow { display: none; }
+  /* The <br> stays. Hiding it to save a line produced "TheRecipe Box",
+     because that break is the only whitespace between the words. */
+  .section-kitchen h1 { font-size: var(--text-2xl); line-height: 1.05; }
+}
+
+
+
+
+@media not (--fine) {
+  /* Sixty of these on the list at once, one per card, and each was under 30px
+     square. A heart you have to aim at is a heart you stop using. Under a
+     finger, not under a width: a phone on its side is 814-932pt wide, and the
+     heart went back to 24 there (iPhone simulator, Oct 29). The same for the
+     touch sizes below. */
+  .section-kitchen .favbtn {
+    min-width: var(--row-h-sm);
+    min-height: var(--row-h-sm);
+    /* Pulled in by the extra size, so the heart's center stays put. */
+    top: var(--space-1-5);
+    right: var(--space-1-5);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .section-kitchen .card { --fav-gutter: calc(var(--row-h-sm) + var(--space-1-5) * 2); }
+}
+
+
+/* A pair of mode chips whose labels are sentences. Side by side they are 363px
+   and the screen is 375, so they wrap rather than overflowing it. */
+.section-kitchen .modechips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: var(--space-2);
+}
+
+/* And a sentence on a chip wraps inside it once it is wider than its row, as
+   a button does (button.css): "OK to buy a few things" and "Claude (uses
+   credits)" ran up to 58pt past the screen at the iPhone's accessibility Text
+   Sizes (simulator, Oct 29). A chip in a scrolling row is never that wide. */
+.section-kitchen .chip {
+  white-space: normal;
+  text-wrap: balance;
+  min-inline-size: fit-content;
+  max-inline-size: 100%;
+}
+
+@media not (--fine) {
+  /* Everything on this tab is a chip, and there are 87 of them — the produce
+     list alone is most of that. Same 36px as the other sections. */
+  .section-kitchen .chip,
+  .section-kitchen .modechips .chip,
+  /* `.pick` is the produce list — kale, chard, collards and eighty more. They
+     are the majority of the small targets on this tab, and picking a farm
+     share is exactly a standing-in-the-kitchen job. */
+  .section-kitchen .pick {
+    min-height: var(--row-h-xs);
+    display: inline-flex;
+    align-items: center;
+  }
+}
+
+
+@media not (--fine) {
+  /* The remove button inside an ingredient pill was 15px square — half the
+     size of anything else on the page, and the one control here that destroys
+     something. 28 rather than the 36 used elsewhere: a 36px "×" inside a pill
+     makes the pill 40 tall and there are thirty of them in a row. This is a
+     compromise, stated rather than pretended otherwise. */
+  .section-kitchen .have button {
+    min-width: 28px;
+    min-height: 28px;
+    padding: 0 var(--space-1-5);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+}
+
+
+@media not (--fine) {
+  /* The equipment checkboxes in the recipe form — Grill, Oven, Stovetop and so
+     on. The box itself is 13px, but each is wrapped in a `label.badge`, and the
+     label is the real target: it just needed to be tall enough. 29px to 36. */
+  .section-kitchen label.badge {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-1-5);
+  }
+
+  .section-kitchen label.badge input[type="checkbox"] { width: 18px; height: 18px; }
+}
+
+/* ── This Week ──────────────────────────────────────────────────────────────
+   A seven-day grid and the shopping list it produces. The grid collapses to a
+   single column on a phone rather than shrinking: seven columns on a 375px
+   screen is 53px each, which fits a date and nothing else.                  */
+
+.section-kitchen .weektab { min-width: 0; }
+
+.section-kitchen .weekhead {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  margin: 0 0 var(--space-3);
+}
+
+.section-kitchen .weekhead strong {
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+}
+
+.section-kitchen .weekgrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.section-kitchen .weekday {
+  background: var(--k-surface);
+  border: 1px solid var(--k-rule);
+  border-radius: var(--radius);
+  padding: var(--space-2);
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.section-kitchen .weekday.today { border-color: var(--k-accent); }
+
+.section-kitchen .weekday h4 {
+  margin: 0;
+  font-size: var(--text-2xs);
+  
+  letter-spacing:var(--tracking-tight);
+  color: var(--k-muted);
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+}
+
+.section-kitchen .weekday .daynum { font-variant-numeric: tabular-nums; }
+
+.section-kitchen .weekmeal {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-1);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+
+/* Scoped to both places that use it rather than left bare: kitchen styles bare
+   elements freely, and a global `.linkish` here would be one more name for
+   another section to collide with. */
+.section-kitchen .auditnever .linkish,
+.section-kitchen .weekmeal .linkish {
+  background: none;
+  border: none;
+  padding: 0;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: underline;
+  text-decoration-color: var(--k-rule);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-kitchen .weekx {
+  background: none;
+  border: none;
+  color: var(--k-muted);
+  cursor: pointer;
+  padding: 0 var(--space-0-5);
+  margin-left: auto;
+  line-height: 1;
+}
+
+@media (--fine) { .section-kitchen .weekx:hover { color: var(--k-accent); } }
+
+.section-kitchen .weekadd {
+  background: none;
+  border: 1px dashed var(--k-rule);
+  border-radius: var(--radius-sm);
+  color: var(--k-muted);
+  cursor: pointer;
+  font-size: var(--text-2xs);
+  padding: var(--space-1);
+  margin-top: auto;
+}
+
+/* The tab's one action: it was 38 x 22 under a finger (Oct 29). */
+@media (pointer: coarse) {
+  .section-kitchen .weekadd { min-height: var(--row-h-sm); padding-inline: var(--space-3); font-size: var(--text-xs); }
+  /* A planned meal's name (opens the recipe) and its × (takes it off the
+     day) were 19px tall and 11 x 11 under a finger: found once the demo had
+     a planned week to show (Nov 1). Each grows to a finger's size without
+     moving its line, as career's inline edit does. */
+  .section-kitchen .weekmeal .linkish {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--row-h-sm);
+    margin-block: calc((var(--row-h-sm) - 1lh) / -2);
+  }
+  .section-kitchen .weekx {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: var(--row-h-sm);
+    min-height: var(--row-h-sm);
+    margin-block: calc((var(--row-h-sm) - 1lh) / -2);
+    margin-inline-end: calc(var(--space-2) * -1);
+  }
+}
+@media (--fine) { .section-kitchen .weekadd:hover { color: var(--k-accent); } }
+
+.section-kitchen .weekadding { display: flex; flex-direction: column; gap: var(--space-1); }
+.section-kitchen .weekadding input { width: 100%; font-size: var(--text-input); }
+
+.section-kitchen .weekmatch {
+  background: none;
+  border: 1px solid var(--k-rule);
+  border-radius: var(--radius-sm);
+  color: inherit;
+  cursor: pointer;
+  font-size: var(--text-2xs);
+  padding: var(--space-1) var(--space-1);
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.section-kitchen .weekmatch.idea { border-style: dashed; }
+
+.section-kitchen .shoplist { margin-top: var(--space-5); }
+/* The count and Copy go under the heading at the largest Text Size rather
+   than past the screen's edge (409px in a 393px phone, Nov 1). */
+.section-kitchen .shoplist .fold-head { flex-wrap: wrap; }
+
+.section-kitchen .shoplist h3 {
+  font-family: var(--font-display);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+/* The count beside the heading. dining has a `.ct` of its own and the two are
+   scoped apart, which is the whole reason section stylesheets are wrapped in
+   `.section-<name>` rather than keyed on the palette attribute. */
+.section-kitchen .shopaside { display: inline-flex; align-items: center; gap: var(--space-2); }
+
+.section-kitchen .shoplist .ct {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  color: var(--k-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-kitchen .shoplist ul {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.section-kitchen .shoplist li {
+  display: flex;
+  gap: var(--space-2-5);
+  align-items: baseline;
+  border-bottom: 1px solid var(--k-rule);
+  padding-bottom: var(--space-1);
+  min-width: 0;
+}
+
+.section-kitchen .shopitem { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+
+.section-kitchen .shopfor {
+  font-size: var(--text-2xs);
+  color: var(--k-muted);
+  text-align: right;
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+/* Seven columns on a phone is 53px each, which fits a date and nothing else.
+   One day per row instead, with the day name and the meals on one line. */
+@media not (--expanded) {
+  .section-kitchen .weekgrid { grid-template-columns: 1fr; }
+  .section-kitchen .weekday { flex-direction: row; align-items: baseline; flex-wrap: wrap; }
+  /* Still a flex row, just a narrow one. `display: block` here collapsed the
+     two spans into one word — "Mon7" — because the flex that separated them
+     was the thing being switched off. */
+  .section-kitchen .weekday h4 {
+    flex: 0 0 4.5em;
+    justify-content: flex-start;
+    gap: var(--space-1);
+  }
+  .section-kitchen .weekmeal { flex: 1 1 100%; }
+  .section-kitchen .weekadd { margin-top: 0; flex: 0 0 auto; }
+  .section-kitchen .shoplist li { flex-direction: column; gap: var(--space-0-5); }
+  .section-kitchen .shopfor { text-align: left; }
+}
+
+
+/* "Never reviewed by a model" — the other half of the audit sheet.
+   The list above it is what the structural validator flagged; this is what no
+   provider has ever read. Separated by a rule because they answer different
+   questions and stacking them unmarked reads as one longer list of problems. */
+.section-kitchen .auditnever {
+  margin-top: var(--space-5);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--k-rule);
+}
+
+.section-kitchen .auditnever h3 {
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  margin: 0 0 var(--space-1);
+}
+
+.section-kitchen .auditnever ul {
+  list-style: none;
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+/* The copy button sits in the shopping-list heading, so it must not inherit the
+   heading's display face or size. */
+.section-kitchen .shopcopy {
+  font-family: var(--font-body);
+  font-size: var(--text-2xs);
+  padding: var(--space-0-5) var(--space-2);
+  margin-left: auto;
+}
+
+
+/* ── Cooking: the phone against the backsplash ───────────────────────────── */
+/* A sentence on a button, so it wraps: one line, as every shared button is,
+   it ran 18px past the recipe card on a 393pt phone (Oct 29). */
+.section-kitchen .cook-open{margin:var(--space-2) 0 var(--space-3);white-space:normal;max-width:100%;text-align:center;}
+.section-kitchen .cook{
+  position:fixed;inset:0;z-index:var(--z-modal);display:flex;flex-direction:column;gap:var(--space-4);
+  padding:calc(var(--space-4) + env(safe-area-inset-top)) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
+  background:var(--k-surface);color:var(--k-text);overflow-y:auto;overscroll-behavior:contain;
+}
+.section-kitchen .cook-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);}
+.section-kitchen .cook-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--k-muted);font-size:var(--text-sm);}
+.section-kitchen .cook-awake{color:var(--k-muted);font-size:var(--text-xs);}
+.section-kitchen .cook-progress-row{display:flex;flex-direction:column;gap:var(--space-1-5);}
+.section-kitchen .cook-count{margin:0;color:var(--k-muted);font-size:var(--text-sm);font-variant-numeric:tabular-nums;}
+.section-kitchen .cook-progress{height:var(--space-1);border-radius:var(--radius-pill);background:var(--surface-inset);overflow:hidden;}
+.section-kitchen .cook-progress-fill{display:block;width:100%;height:100%;border-radius:inherit;background:var(--k-accent);transform-origin:left center;transition:transform var(--dur-base) var(--ease-out);}
+@media (prefers-reduced-motion: reduce) {.section-kitchen .cook-progress-fill{transition:none;}}
+.section-kitchen .cook-body{
+  flex:1 1 auto;display:flex;flex-direction:column;gap:var(--space-4);
+  padding:var(--space-5);border-radius:var(--radius-lg);
+  border:1px solid var(--k-rule);
+  background:var(--surface-raised);box-shadow:var(--edge-sheen), var(--shadow-hero);
+  touch-action:pan-y pinch-zoom;cursor:pointer;
+}
+.section-kitchen .cook-step{margin:0;font-size:var(--text-2xl);line-height:1.35;text-wrap:pretty;}
+.section-kitchen .cook-timer{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-3);}
+.section-kitchen .cook-timer-clock{font-family:var(--font-data);font-size:var(--text-3xl);font-variant-numeric:tabular-nums;}
+.section-kitchen .cook-timer.is-done .cook-timer-clock{color:var(--k-accent);}
+.section-kitchen .cook-timer-done{color:var(--k-accent);font-weight:var(--weight-strong);}
+.section-kitchen .cook-nav{display:grid;grid-template-columns:1fr auto 1fr;gap:var(--space-2);align-items:center;}
+.section-kitchen .cook-prev{justify-self:start;}
+.section-kitchen .cook-next{justify-self:end;min-width:7rem;}
+.section-kitchen .cook-nav .btn{min-height:3rem;}
+.section-kitchen .cook-ingredients{padding:var(--space-3);border-radius:var(--radius);background:var(--surface-inset);border:1px solid var(--k-rule);display:flex;flex-direction:column;gap:var(--space-3);}
+.section-kitchen .cook-ingredients ul{margin:0;padding-left:var(--space-5);line-height:1.6;}
+/* Gather: what to have out before the first step. Big rows: a wet thumb. */
+.section-kitchen .cook-gather{display:flex;flex-direction:column;gap:var(--space-4);}
+.section-kitchen .cook-gather-title{margin:0;font-size:var(--text-2xl);font-weight:var(--weight-display);}
+.section-kitchen .cook-check{display:flex;flex-direction:column;margin:0;padding:var(--space-3);border:1px solid var(--k-rule);border-radius:var(--radius);background:var(--surface-inset);}
+.section-kitchen .cook-check legend{margin-bottom:var(--space-1);padding:0;color:var(--k-muted);font-size:var(--text-sm);font-weight:var(--weight-strong);}
+.section-kitchen .cook-check label{display:flex;align-items:center;gap:var(--space-3);min-height:44px;font-size:var(--text-lg);border-bottom:1px solid var(--k-rule);}
+.section-kitchen .cook-check input{width:1.4rem;height:1.4rem;accent-color:var(--k-accent);flex:none;}
+.section-kitchen .cook-check label.is-got span{color:var(--k-muted);text-decoration:line-through;}
+.section-kitchen .cook-check-head{margin:var(--space-3) 0 0;color:var(--k-muted);font-size:var(--text-sm);}
+.section-kitchen .cook-start{align-self:stretch;min-height:3rem;font-size:var(--text-lg);}
+/* Servings: ×½ ×1 ×2 ×3, every amount follows. */
+.section-kitchen .cook-servings{display:flex;gap:var(--space-2);}
+.section-kitchen .cook-factor{min-width:44px;min-height:44px;padding:0 var(--space-3);border:1px solid var(--k-rule);border-radius:var(--radius-pill);background:none;color:var(--k-text);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;}
+.section-kitchen .cook-factor.is-on{border-color:var(--k-accent);color:var(--k-accent);font-weight:var(--weight-strong);}
+.section-kitchen .cook-scaled{color:var(--k-accent);}
+/* The step's own ingredients, scaled, under it (Crouton's idea). */
+.section-kitchen .cook-uses{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0;list-style:none;}
+.section-kitchen .cook-uses li{padding:var(--space-1) var(--space-2-5);border-radius:var(--radius-pill);background:var(--surface-inset);color:var(--k-text);font-size:var(--text-md);}
+.section-kitchen .cook-timer-start{align-self:flex-start;min-height:3rem;}
+.section-kitchen .cook-timers{flex-direction:column;}
+@media (--expanded) {.section-kitchen .cook{padding-inline:max(var(--space-5),calc((100vw - 48rem)/2));}}
+
+/* An Undo in the toast (Nov 14): the toast takes taps only while it has one. */
+.section-kitchen .toast.has-action{pointer-events:auto;display:flex;align-items:center;gap:var(--space-3);}
+.section-kitchen .toast-action{
+  background:none;border:0;color:inherit;font:inherit;font-weight:var(--weight-strong);text-decoration:underline;
+  padding:var(--space-1) var(--space-2);min-height:44px;cursor:pointer;
+}
+/* Recently deleted. */
+.section-kitchen .trashlist{list-style:none;margin:0 0 var(--space-4);padding:0;}
+.section-kitchen .trashlist li{
+  display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-2);
+  padding:var(--space-2-5) 0;border-bottom:1px solid var(--k-rule);
+}
+.section-kitchen .trashlist-title{flex:1 1 12rem;font-weight:var(--weight-strong);}
+.section-kitchen .trashlist-when{color:var(--k-muted);font-size:var(--text-sm);}
+/* The other cook's own rating and favorite, under one's own. */
+.section-kitchen .othermarks{color:var(--k-muted);font-size:var(--text-sm);margin:var(--space-1) 0 0;}
+.section-kitchen .cooklog-who{color:var(--k-muted);}
+
+/* ── This week: servings and the way to the List ─────────────────────────── */
+
+.section-kitchen .weekserves select,
+.section-kitchen .weekservings select {
+  width: auto;
+  font-size: var(--text-2xs);
+  padding: 0 var(--space-1);
+  background: transparent;
+  color: var(--k-muted);
+  border-color: var(--k-rule);
+}
+.section-kitchen .weekserves { flex: 0 0 auto; }
+.section-kitchen .weekservings {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-1-5);
+  font-size: var(--text-2xs);
+  color: var(--k-muted);
+}
+@media (pointer: coarse) {
+  .section-kitchen .weekserves select,
+  .section-kitchen .weekservings select { min-height: var(--row-h-sm); font-size: var(--text-xs); }
+}
+.section-kitchen .shopsummary { margin: var(--space-2) 0; }
+.section-kitchen .shopopen { margin-top: var(--space-2); }
+
+/* ── The List ────────────────────────────────────────────────────────────────
+   Phone first (a 430pt iPhone is the shop's screen): one column, every row a
+   finger's height or more, the checkbox the whole row's width. A checked row
+   fades and sinks to the bottom of its aisle.                               */
+
+.section-kitchen .listtab { min-width: 0; padding-bottom: var(--space-6); }
+
+.section-kitchen .listhead {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+.section-kitchen .listweek { display: flex; gap: var(--space-1-5); }
+.section-kitchen .listweek .chip { min-height: var(--row-h-sm); }
+.section-kitchen .listcount {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--k-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-kitchen .liststale {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2-5) var(--space-3);
+  margin: 0 0 var(--space-3);
+  border: 1px solid var(--k-accent);
+  border-radius: var(--radius);
+  font-size: var(--text-sm);
+}
+.section-kitchen .liststale span { flex: 1 1 14em; }
+
+.section-kitchen .listadd {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-4);
+}
+.section-kitchen .listadd label { flex: 1; min-width: 0; }
+.section-kitchen .listadd input { width: 100%; font-size: var(--text-input); min-height: var(--row-h-md); }
+.section-kitchen .listadd .btn { min-height: var(--row-h-md); padding-inline: var(--space-4); }
+
+.section-kitchen .listaisle { margin: 0 0 var(--space-4); }
+.section-kitchen .listaisle h3 {
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  letter-spacing: var(--tracking-tight);
+  color: var(--k-muted);
+  margin: 0 0 var(--space-1);
+}
+.section-kitchen .listaisle > ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border-top: 1px solid var(--k-rule);
+}
+
+.section-kitchen .listrow { border-bottom: 1px solid var(--k-rule); }
+.section-kitchen .listline { display: flex; align-items: stretch; min-width: 0; }
+
+.section-kitchen .listcheck {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--row-h-md);
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-1);
+  background: none;
+  border: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.section-kitchen .listbox {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  border: 2px solid var(--k-muted);
+  border-radius: var(--radius-sm);
+  font-size: var(--text-md);
+  line-height: 1;
+}
+.section-kitchen .listtext { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
+.section-kitchen .listname { font-size: var(--text-lg); overflow-wrap: anywhere; }
+.section-kitchen .listfor { font-size: var(--text-xs); color: var(--k-muted); overflow-wrap: anywhere; }
+
+.section-kitchen .listmore {
+  flex: 0 0 auto;
+  min-width: var(--row-h-md);
+  background: none;
+  border: none;
+  color: var(--k-muted);
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.section-kitchen .listrow .listtext,
+.section-kitchen .listrow .listbox { transition: opacity var(--dur-base) var(--ease-out), background-color var(--dur-fast) var(--ease-out); }
+.section-kitchen .listrow.done .listtext { opacity: .5; }
+.section-kitchen .listrow.done .listname { text-decoration: line-through; }
+.section-kitchen .listrow.done .listbox {
+  background: var(--k-accent);
+  border-color: var(--k-accent);
+  color: var(--k-ground);
+}
+
+.section-kitchen .listdetail {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  /* Under the name: the box (28px), the gap and the button's own inset. */
+  padding: 0 var(--space-1) var(--space-3) calc(var(--space-6) + var(--space-3));
+}
+.section-kitchen .listlines {
+  flex: 1 1 100%;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  font-size: var(--text-sm);
+}
+.section-kitchen .listaislepick { display: flex; align-items: center; gap: var(--space-1-5); font-size: var(--text-sm); }
+.section-kitchen .listaislepick select { width: auto; min-height: var(--row-h-sm); font-size: var(--text-input); }
+
+.section-kitchen .listfoot {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+}
+.section-kitchen .listfoot .btn { min-height: var(--row-h-md); flex: 1 1 10em; }
+
+@media (--fine) {
+  .section-kitchen .listcheck:hover .listbox { border-color: var(--k-accent); }
+  .section-kitchen .listmore:hover { color: var(--k-accent); }
+}

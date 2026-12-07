@@ -1,0 +1,58 @@
+/* /__states (States.jsx), loaded with its chunk. */
+
+/* ── /__states (States.jsx) ───────────────────────────────────────────────── */
+
+.states { max-width: var(--shell-max); margin: 0 auto; padding: var(--space-5) var(--space-4) var(--space-8); }
+.states h1 { margin: 0 0 var(--space-2); font-size: var(--text-2xl); }
+.states h2 { margin: var(--space-7) 0 var(--space-3); font-size: var(--text-xl); }
+.states-sub { margin: 0 0 var(--space-3); color: var(--ink-dim); }
+.states-state { margin-bottom: var(--space-5); padding-top: var(--space-3); border-top: 1px dashed var(--rule); }
+.states-state-name { margin: 0 0 var(--space-2); color: var(--ink-dim); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.states-filler { margin: 0; color: var(--ink-dim); }
+
+.states-scales { display: grid; gap: var(--space-3); }
+.states-scale { display: grid; grid-template-columns: 5.5rem 1fr; gap: var(--space-2); align-items: center; }
+.states-scale-name { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-strong); }
+.states-swatches { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: var(--space-0-5); margin: 0; padding: 0; list-style: none; }
+.states-swatch { height: 2rem; border-radius: var(--radius-xs); }
+
+.states-type { margin: 0 0 var(--space-2); }
+.states-type-step { display: inline-block; min-width: 3rem; color: var(--ink-dim); font-size: var(--text-xs); }
+
+.states-icons { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 8rem), 1fr)); gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.states-icons li { display: flex; gap: var(--space-2); align-items: center; color: var(--ink-dim); font-size: var(--text-sm); }
+
+/* The shared button and folding card (button.css, Fold.jsx). */
+.states-row { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+/* RowMenu's sample rows (RowMenu.jsx): a list without its bullets. */
+.states-list { margin: 0; padding: 0; list-style: none; }
+.states-card { padding: var(--space-3) var(--space-4); border: 1px solid var(--rule); border-radius: var(--radius); background: var(--surface); }
+.states .states-card h2 { margin: 0; font-size: var(--text-md); }
+.states-card p { margin: 0; }
+
+.states-sheet-meta { margin: var(--space-1) 0 0; color: var(--ink-dim); font-size: var(--text-sm); }
+
+/* The desktop sidebar (Sidebar.jsx) as a specimen: drawn at every width, in
+   the page rather than stuck to the window. */
+.states-side { display: flex; flex-wrap: wrap; gap: var(--space-4); align-items: flex-start; }
+.states-side .shell-side { display: block; position: static; inline-size: 15rem; max-inline-size: 100%; block-size: auto; border: 1px solid var(--frame-rule); border-radius: var(--radius-sm); }
+.states-side .shell-side.is-collapsed { inline-size: calc(var(--row-h-sm) + 2 * var(--space-2-5)); }
+
+/* The phone bottom tab bar (BottomNav.jsx) as an inline specimen. */
+.states-dock .shell-dock {
+  position: static;
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  max-inline-size: 25rem;
+  border: 1px solid var(--frame-rule);
+  border-radius: var(--radius-sm);
+  padding: var(--space-1);
+}
+
+/* Keep the /__states HandoffToast specimen inline so it never intercepts clicks at large text sizes. */
+.states-state .handoff-toast {
+  position: static;
+  inset: auto;
+  transform: none;
+  max-inline-size: 25rem;
+}

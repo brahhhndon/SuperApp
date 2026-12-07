@@ -1,0 +1,426 @@
+{
+ "alerts": {
+  "2026-10-28 1110": [
+   {
+    "body": "7:30pm · Los Danzantes",
+    "once": "stop:s3:2026-10-28:60",
+    "tag": "trip-stop-s3",
+    "title": "In an hour: Dinner at Los Danzantes",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 1125": [
+   {
+    "body": "7:30pm · Los Danzantes",
+    "once": "stop:s3:2026-10-28:60",
+    "tag": "trip-stop-s3",
+    "title": "In an hour: Dinner at Los Danzantes",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 1140": [
+   {
+    "body": "7:30pm · Los Danzantes",
+    "once": "stop:s3:2026-10-28:60",
+    "tag": "trip-stop-s3",
+    "title": "In an hour: Dinner at Los Danzantes",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 1155": [
+   {
+    "body": "7:30pm · Los Danzantes",
+    "once": "stop:s3:2026-10-28:15",
+    "tag": "trip-stop-s3",
+    "title": "In 15 minutes: Dinner at Los Danzantes",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 720": [
+   {
+    "body": "1:00pm · Corazón de Maguey",
+    "once": "stop:s1:2026-10-28:60",
+    "tag": "trip-stop-s1",
+    "title": "In an hour: Lunch at Corazón de Maguey",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 735": [
+   {
+    "body": "1:00pm · Corazón de Maguey",
+    "once": "stop:s1:2026-10-28:60",
+    "tag": "trip-stop-s1",
+    "title": "In an hour: Lunch at Corazón de Maguey",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 750": [
+   {
+    "body": "1:00pm · Corazón de Maguey",
+    "once": "stop:s1:2026-10-28:60",
+    "tag": "trip-stop-s1",
+    "title": "In an hour: Lunch at Corazón de Maguey",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 765": [
+   {
+    "body": "1:00pm · Corazón de Maguey",
+    "once": "stop:s1:2026-10-28:15",
+    "tag": "trip-stop-s1",
+    "title": "In 15 minutes: Lunch at Corazón de Maguey",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 840": [
+   {
+    "body": "3:00pm · Museo Frida Kahlo (Casa Azul) · #ABC123",
+    "once": "stop:s2:2026-10-28:60",
+    "tag": "trip-stop-s2",
+    "title": "In an hour: Casa Azul",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 855": [
+   {
+    "body": "3:00pm · Museo Frida Kahlo (Casa Azul) · #ABC123",
+    "once": "stop:s2:2026-10-28:60",
+    "tag": "trip-stop-s2",
+    "title": "In an hour: Casa Azul",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 870": [
+   {
+    "body": "3:00pm · Museo Frida Kahlo (Casa Azul) · #ABC123",
+    "once": "stop:s2:2026-10-28:60",
+    "tag": "trip-stop-s2",
+    "title": "In an hour: Casa Azul",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-28 885": [
+   {
+    "body": "3:00pm · Museo Frida Kahlo (Casa Azul) · #ABC123",
+    "once": "stop:s2:2026-10-28:15",
+    "tag": "trip-stop-s2",
+    "title": "In 15 minutes: Casa Azul",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-29 210": [
+   {
+    "body": "4:30am",
+    "once": "stop:s4:2026-10-29:60",
+    "tag": "trip-stop-s4",
+    "title": "In an hour: Teotihuacán hot-air balloon",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-29 225": [
+   {
+    "body": "4:30am",
+    "once": "stop:s4:2026-10-29:60",
+    "tag": "trip-stop-s4",
+    "title": "In an hour: Teotihuacán hot-air balloon",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-29 240": [
+   {
+    "body": "4:30am",
+    "once": "stop:s4:2026-10-29:60",
+    "tag": "trip-stop-s4",
+    "title": "In an hour: Teotihuacán hot-air balloon",
+    "url": "/trip#plan"
+   }
+  ],
+  "2026-10-29 255": [
+   {
+    "body": "4:30am",
+    "once": "stop:s4:2026-10-29:15",
+    "tag": "trip-stop-s4",
+    "title": "In 15 minutes: Teotihuacán hot-air balloon",
+    "url": "/trip#plan"
+   }
+  ]
+ },
+ "calendar_locations": [
+  "Calle 1, Roma",
+  "Pujol, Polanco, Ciudad de México",
+  "Pujol, Ciudad de México",
+  "Tennyson 133",
+  ""
+ ],
+ "digest": [
+  "Day 1: Coyoacán + Em's counter",
+  "⚠ Early start tomorrow: Teotihuacán hot-air balloon at 4:30am.\nFirst: 1:00pm Lunch at Corazón de Maguey\nTonight: 3:00pm Casa Azul (#ABC123)"
+ ],
+ "digest_other_day": [
+  "Day 2: Balloon morning",
+  "First: 4:30am Teotihuacán hot-air balloon\nTonight: 4:30am Teotihuacán hot-air balloon"
+ ],
+ "edit_date_value": [
+  {
+   "date": {
+    "end": null,
+    "start": "2026-10-28T19:30:00",
+    "time_zone": "America/Mexico_City"
+   }
+  },
+  {
+   "date": {
+    "end": null,
+    "start": "2026-10-28"
+   }
+  }
+ ],
+ "menu_prompt": [
+  "This is a photo of a restaurant or bar menu in Mexico City.\n\nReturn ONLY a JSON array, one object per dish or drink, in the order printed:\n{\"original\": the name exactly as printed,\n \"english\": a short plain English translation of the name (and what it is, if the name alone would not say),\n \"price\": the price in pesos as a number, or null if none is printed or you cannot read it,\n \"section\": the menu heading it sits under, or \"\",\n \"ask\": a few words only if it is worth asking the waiter about (very spicy, market price, sold by weight, contains pork or seafood that the name hides), else \"\"}\n\nNever invent a dish or a price. If the photo is not a menu, return []."
+ ],
+ "outside": {
+  "rate": {
+   "base": "MXN",
+   "date": "2026-10-28",
+   "quote": "USD",
+   "rate": 0.0543,
+   "source": "Frankfurter"
+  },
+  "requests": [
+   "https://api.open-meteo.com/v1/forecast?latitude=19.4326&longitude=-99.1332&hourly=temperature_2m%2Cprecipitation_probability%2Cprecipitation&daily=temperature_2m_max%2Ctemperature_2m_min%2Cprecipitation_probability_max&timezone=America%2FMexico_City&forecast_days=16&temperature_unit=fahrenheit",
+   "https://api.frankfurter.dev/v2/rate/mxn/usd"
+  ],
+  "weather": {
+   "at": [
+    19.433,
+    -99.133,
+    "America/Mexico_City"
+   ],
+   "days": {
+    "2026-10-28": {
+     "high": 75.0,
+     "hours": [
+      {
+       "h": 9,
+       "mm": 0.0,
+       "rain": 10.0,
+       "temp": 66.0
+      }
+     ],
+     "low": 55.0,
+     "rain_max": 20.0,
+     "summary": "75°F / 55°F · dry"
+    }
+   },
+   "source": "Open-Meteo",
+   "unit": "F"
+  }
+ },
+ "plan_timezone": "America/Mexico_City",
+ "research_prompts": [
+  "You are checking the regular opening hours of one place in Mexico City, using ONLY the numbered sources below. Do not use anything you already know about this place.\n\nPlace: Los Danzantes (Coyoacán)\n\nSources:\n[1] Hours — https://e.x/h\nOpening hours: Mon-Sat 9am-5pm. Open 31 de octubre 2026 a las 18:00.\n\nReply with a JSON array and nothing else.\nIf the sources state this place's regular opening hours, reply with one object:\n  {\"hours\": \"...\", \"source\": <number>, \"quote\": \"...\", \"as_of\": \"...\" or null}\n- \"hours\": in this exact notation — English three-letter days, 24-hour clock, ranges with \"-\", groups separated by \"; \", closed days after \" · Closed: \". Example: \"Mon-Sat 13:00-23:00; Sun 13:00-18:00 · Closed: Tue\". Translate Spanish day names (lunes = Mon, martes = Tue, miércoles = Wed, jueves = Thu, viernes = Fri, sábado = Sat, domingo = Sun).\n- \"source\": the number of the one source the hours come from.\n- \"quote\": the words in that source that state the hours, copied exactly, character for character. Do not paraphrase, translate or join separate passages.\n- \"as_of\": a date or year the source gives for these hours, or null.\nIf no source states this place's hours, or a source describes a different place with a similar name, reply with [].\n",
+  "You are checking the regular opening hours of one place in Mexico City, using ONLY the numbered sources below. Do not use anything you already know about this place.\n\nPlace: Café Avellaneda\n\nSources:\n[1] Hours — https://e.x/h\nOpening hours: Mon-Sat 9am-5pm. Open 31 de octubre 2026 a las 18:00.\n\nReply with a JSON array and nothing else.\nIf the sources state this place's regular opening hours, reply with one object:\n  {\"hours\": \"...\", \"source\": <number>, \"quote\": \"...\", \"as_of\": \"...\" or null}\n- \"hours\": in this exact notation — English three-letter days, 24-hour clock, ranges with \"-\", groups separated by \"; \", closed days after \" · Closed: \". Example: \"Mon-Sat 13:00-23:00; Sun 13:00-18:00 · Closed: Tue\". Translate Spanish day names (lunes = Mon, martes = Tue, miércoles = Wed, jueves = Thu, viernes = Fri, sábado = Sat, domingo = Sun).\n- \"source\": the number of the one source the hours come from.\n- \"quote\": the words in that source that state the hours, copied exactly, character for character. Do not paraphrase, translate or join separate passages.\n- \"as_of\": a date or year the source gives for these hours, or null.\nIf no source states this place's hours, or a source describes a different place with a similar name, reply with [].\n",
+  "You are listing Día de Muertos events in Mexico City between 2026-10-23 and 2026-11-02, using ONLY the numbered sources below. Do not use anything you already know: these events repeat every year, and only what these sources say about 2026 counts.\n\nSources:\n[1] Hours — https://e.x/h\nOpening hours: Mon-Sat 9am-5pm. Open 31 de octubre 2026 a las 18:00.\n\nReply with a JSON array and nothing else, one object per event the sources date within 2026-10-23 to 2026-11-02, 2026:\n  {\"name\": \"...\", \"date\": \"YYYY-MM-DD\", \"end_date\": \"YYYY-MM-DD\" or null, \"time\": \"HH:MM\" or null, \"place\": \"...\" or null, \"source\": <number>, \"quote\": \"...\"}\n- \"quote\": the words in that source that give the event's date (and time, if stated), copied exactly, character for character.\n- Leave out anything the sources do not date in 2026. If there is nothing, reply with [].\n"
+ ],
+ "research_queries": [
+  "\"Los Danzantes\" Ciudad de México horario",
+  "\"Los Danzantes\" Mexico City hours",
+  "\"Café Avellaneda\" Ciudad de México horario",
+  "\"Café Avellaneda\" Mexico City hours",
+  "Día de Muertos 2026 Ciudad de México programa de actividades",
+  "Gran Desfile de Día de Muertos 2026 CDMX fecha y hora",
+  "Mega Procesión de Catrinas 2026 CDMX fecha",
+  "Ofrenda Monumental Zócalo 2026 fechas",
+  "Day of the Dead 2026 Mexico City events schedule",
+  "\"Ofrenda tour\" 2026"
+ ],
+ "stop_windows": {
+  "": [
+   null,
+   false
+  ],
+  "7–11pm": [
+   [
+    1140,
+    1380
+   ],
+   false
+  ],
+  "9:00": [
+   [
+    540,
+    600
+   ],
+   true
+  ],
+  "After": [
+   null,
+   false
+  ],
+  "Alt.": [
+   null,
+   false
+  ],
+  "Dinner at 8": [
+   [
+    1170,
+    1320
+   ],
+   false
+  ],
+  "afternoon": [
+   [
+    840,
+    1080
+   ],
+   false
+  ],
+  "aperitivo": [
+   [
+    1080,
+    1200
+   ],
+   false
+  ],
+  "breakfast": [
+   [
+    510,
+    630
+   ],
+   false
+  ],
+  "brunch": [
+   [
+    600,
+    780
+   ],
+   false
+  ],
+  "dinner": [
+   [
+    1170,
+    1320
+   ],
+   false
+  ],
+  "dusk": [
+   [
+    1080,
+    1170
+   ],
+   false
+  ],
+  "early evening": [
+   [
+    1020,
+    1140
+   ],
+   false
+  ],
+  "evening": [
+   [
+    1080,
+    1260
+   ],
+   false
+  ],
+  "late": [
+   [
+    1320,
+    1500
+   ],
+   false
+  ],
+  "late afternoon": [
+   [
+    960,
+    1140
+   ],
+   false
+  ],
+  "late lunch": [
+   [
+    870,
+    990
+   ],
+   false
+  ],
+  "late morning": [
+   [
+    630,
+    750
+   ],
+   false
+  ],
+  "lunch": [
+   [
+    810,
+    960
+   ],
+   false
+  ],
+  "midday": [
+   [
+    720,
+    900
+   ],
+   false
+  ],
+  "morning": [
+   [
+    540,
+    720
+   ],
+   false
+  ],
+  "night": [
+   [
+    1260,
+    1440
+   ],
+   false
+  ],
+  "nightcap": [
+   [
+    1320,
+    1500
+   ],
+   false
+  ],
+  "sunset": [
+   [
+    1050,
+    1140
+   ],
+   false
+  ],
+  "~6:30pm": [
+   [
+    1110,
+    1170
+   ],
+   true
+  ]
+ },
+ "when": {
+  "bare": [
+   "2026-10-29",
+   "None"
+  ],
+  "local_given": [
+   "2026-10-29",
+   "1050"
+  ],
+  "local_utc": [
+   "2026-10-28",
+   "1170"
+  ],
+  "now_zone": "America/Mexico_City",
+  "span": [
+   "2026-10-28",
+   "1170",
+   "1260"
+  ],
+  "zone": "America/Mexico_City"
+ }
+}

@@ -1,0 +1,2045 @@
+/* Scoped to .section-city by scripts/scope-section-css.mjs.
+ *
+ * Generated from the \3c style> block of apps/city/index.html, which is the page
+ * production still serves. Unlike dining and kitchen — whose stylesheets are
+ * real files that can be re-scoped from — city's lived inline in a 2,733-line
+ * HTML document, so this file is the source of truth from here on and
+ * index.html is the thing that gets deleted in Phase 4.
+ *
+ * Two blocks were removed beyond the scoper's usual drops: the light-theme
+ * :root overrides. They scope to `.section-city :root`, which matches nothing,
+ * and the shell is dark-only in all three sections. See tokens.css.
+ *
+ * Every selector is prefixed with the section's wrapper class so three
+ * stylesheets can share one document. Deliberately a class on the wrapper
+ * rather than [data-section] on <html>: the latter would scope to the whole
+ * document, and kitchen's bare input/select/textarea rules would reach the
+ * shell's chrome.
+ * Dropped, because web/src/shared/tokens.css owns them:
+ *   :root, *, body
+ *   (no @import)
+ */
+
+/* ── Adjustments made by the React port ──────────────────────────────────────
+   This block sits BEFORE the ported stylesheet on purpose. Everything below it
+   is the original page's CSS with each selector scoped; this is the only
+   hand-written part, and putting it first means every ported rule overrides it
+   by ordinary cascade order rather than by being restated here.
+
+   It exists because several controls that were `<span onclick>` in the
+   hand-written page are real `<button>` elements now, so a keyboard can reach
+   them and a screen reader announces them as controls. A button arrives with
+   chrome a span does not have — the platform font, a border, a gray background,
+   centered text — and rules written for spans set none of that back. Reset it
+   here, and let `.cat-pill`'s own `background` and `border` win below. */
+
+.section-city .slot-trigger,
+.section-city .cat-pill,
+.section-city .date-quick-btn,
+.section-city .ics-link,
+.section-city .source-chip,
+.section-city .sort-chip,
+.section-city .empty-action {
+  font: inherit;
+  background: none;
+  border: none;
+  margin: 0;
+  text-align: inherit;
+  cursor: pointer;
+  -webkit-appearance: none;
+  appearance: none;
+}
+
+/* The zip narrowing sub-heading, previously an inline style on a bare div. */
+.section-city .zip-heading {
+  font-size: var(--text-xs);
+  color: var(--muted);
+  margin-bottom: var(--space-1-5);
+  
+
+}
+
+
+
+
+
+    /* Dark is the app's native look and stays the default. Light is a full
+       re-tune rather than an inversion — the accent is darkened so it holds
+       contrast on a pale ground. */
+
+    
+    /* Visible keyboard focus everywhere — the app had none. */
+    .section-city :focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+      border-radius: var(--radius-sm);
+    }
+
+    .section-city .visually-hidden {
+      position: absolute; width: 1px; height: 1px;
+      padding: 0; margin: calc(var(--space-0-5) * -1); overflow: hidden;
+      clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+    }
+
+
+    /* HEADER */
+    .section-city header {
+      background: var(--header-grad);
+      border-bottom: 1px solid var(--border);
+      padding: 0 var(--space-5);
+      position: sticky;
+      top: 0;
+      z-index: var(--z-sticky);
+      /* The blur lives in tokens.css with the other glass surfaces. It was
+         here, over an opaque gradient, so it rendered nothing and cost a
+         compositing layer on every scroll. */
+    }
+
+    .section-city .header-inner {
+      max-width: max(1100px, var(--shell-max));
+      margin: 0 auto;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      height: 64px;
+      gap: var(--space-4);
+    }
+
+    .section-city .logo {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2-5);
+      text-decoration: none;
+    }
+
+    .section-city .logo-icon {
+      width: 36px;
+      height: 36px;
+      background: var(--accent);
+      border-radius: var(--radius);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      font-size: var(--text-xl);
+    }
+
+    .section-city .logo-text {
+      font-size: var(--text-xl);
+      font-weight: var(--weight-display);
+      color: var(--text);
+      letter-spacing: -0.3px;
+    }
+
+    .section-city .logo-sub {
+      font-size: var(--text-sm);
+      color: var(--muted);
+      display: block;
+      line-height: 1;
+      margin-top: var(--space-0-5);
+    }
+
+    .section-city .api-toggle {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      font-size: var(--text-md);
+      padding: var(--space-1-5) var(--space-3);
+      border-radius: var(--radius-pill);
+      cursor: pointer;
+      transition: color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+      display: flex;
+      align-items: center;
+      gap: var(--space-1-5);
+    }
+
+    @media (--fine) { .section-city .api-toggle:hover { border-color: var(--accent); color: var(--text); } }
+    .section-city .api-dot { width: 6px; height: 6px; border-radius: var(--radius-round); background: var(--muted); }
+    .section-city .api-dot.connected { background: var(--green); }
+
+    .section-city .mode-badge {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-strong);
+      padding: var(--space-1) var(--space-2-5);
+      border-radius: var(--radius-pill);
+
+      
+    }
+    .section-city .mode-badge.direct {
+      background: color-mix(in srgb, var(--ink-dim) 15%, transparent);
+      color: var(--muted);
+      border: 1px solid color-mix(in srgb, var(--ink-dim) 30%, transparent);
+    }
+    .section-city .mode-badge.ai {
+      background: color-mix(in srgb, var(--accent) 10%, transparent);
+      color: var(--accent);
+      border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+    }
+
+    /* CONTROLS */
+    .section-city .controls {
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      padding: var(--space-4) var(--space-5);
+    }
+
+    .section-city .controls-inner {
+      max-width: max(1100px, var(--shell-max));
+      margin: 0 auto;
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-4);
+    }
+
+    .section-city .row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .section-city .control-group {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1);
+    }
+
+    .section-city .control-label {
+      font-size: var(--text-xs);
+      
+
+      color: var(--muted);
+    }
+
+    .section-city select, .section-city input[type="date"], .section-city input[type="text"] {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      padding: var(--space-2-5) var(--space-3);
+      border-radius: var(--radius);
+      font-size: var(--text-input);
+      outline: none;
+      transition: border-color var(--dur-base) var(--ease-out);
+      font-family: inherit;
+    }
+
+    .section-city select:focus, .section-city input:focus { border-color: var(--accent); }
+    .section-city input[type="date"] { color-scheme: dark; }
+
+    .section-city .categories {
+      display: flex;
+      gap: var(--space-2);
+      flex-wrap: wrap;
+    }
+
+    .section-city .cat-pill {
+      padding: var(--space-1-5) var(--space-3);
+      border-radius: var(--radius-pill);
+      font-size: var(--text-md);
+      cursor: pointer;
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--muted);
+      transition: color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+      user-select: none;
+    }
+
+    .section-city .cat-pill.active {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-fill);
+      font-weight: var(--weight-strong);
+    }
+
+    @media (--fine) { .section-city .cat-pill:hover:not(.active) { border-color: var(--muted); color: var(--text); } }
+
+    /* MAIN */
+    .section-city .city-main {
+      max-width: max(1100px, var(--shell-max));
+      margin: 0 auto;
+      padding: var(--space-5) var(--space-5);
+    }
+
+    /* API KEY PANEL */
+    .section-city .api-panel {
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-5);
+      margin-bottom: var(--space-5);
+      display: none;
+    }
+
+    .section-city .api-panel.visible { display: block; }
+
+    .section-city .api-panel h3 {
+      font-size: var(--text-lg);
+      margin-bottom: var(--space-2);
+      color: var(--text);
+    }
+
+    .section-city .api-panel p {
+      font-size: var(--text-md);
+      color: var(--muted);
+      margin-bottom: var(--space-3);
+      line-height: 1.5;
+    }
+
+    .section-city .api-row {
+      display: flex;
+      gap: var(--space-2-5);
+    }
+
+    .section-city .api-row input {
+      flex: 1;
+      font-family: var(--font-data);
+      font-size: var(--text-input);
+    }
+
+    /* STATE: EMPTY */
+    .section-city .empty-state {
+      text-align: center;
+      padding: var(--space-8) var(--space-4);
+    }
+
+    .section-city .empty-icon {
+      font-size: var(--text-3xl);
+      margin-bottom: var(--space-4);
+      display: block;
+    }
+
+    .section-city .empty-state h2 {
+      font-size: var(--text-2xl);
+      font-weight: var(--weight-display);
+      margin-bottom: var(--space-2-5);
+      color: var(--text);
+    }
+
+    .section-city .empty-state p {
+      color: var(--muted);
+      font-size: var(--text-lg);
+      max-width: 400px;
+      margin: 0 auto;
+      line-height: 1.6;
+    }
+
+    /* STATE: LOADING */
+    .section-city .loading-state {
+      text-align: center;
+      padding: var(--space-8) var(--space-4);
+    }
+
+    .section-city .spinner {
+      width: 48px;
+      height: 48px;
+      border: 3px solid var(--border);
+      border-top-color: var(--accent);
+      border-radius: var(--radius-round);
+      animation: spin 0.8s linear infinite;
+      margin: 0 auto var(--space-4);
+    }
+
+    @keyframes spin { to { transform: rotate(360deg); } }
+
+    .section-city .loading-state h3 { font-size: var(--text-xl); margin-bottom: var(--space-2); }
+    .section-city .loading-state p { color: var(--muted); font-size: var(--text-md); }
+
+    /* RESULTS. Shown whenever React renders it; it used to start hidden for
+       the pre-React page's own show/hide script. */
+    .section-city .results { display: block; }
+
+    .section-city .results-header {
+      display: flex;
+      align-items: flex-start;
+      justify-content: space-between;
+      margin-bottom: var(--space-2-5);
+      gap: var(--space-4);
+      flex-wrap: wrap;
+    }
+
+    /* The heading kept the browser's default h2 margins — about forty pixels
+       of whitespace around a twenty-eight pixel line — and the row added
+       twenty more below. Measured on a phone, two hundred pixels sat between
+       the last filter and the first event, which on a screen that tall is a
+       swipe spent on nothing. The row owns the spacing now. */
+    .section-city .results-header h2 { margin: 0; }
+
+    .section-city .results-title {
+      font-size: var(--text-2xl);
+      font-weight: var(--weight-display);
+      color: var(--text);
+    }
+
+    .section-city .results-count {
+      font-size: var(--text-md);
+      color: var(--muted);
+      margin-top: var(--space-1);
+    }
+
+    .section-city .results-subtitle {
+      font-size: var(--text-md);
+      color: var(--muted);
+      margin-top: var(--space-1);
+    }
+
+    .section-city .summary-box {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--accent) 12%, transparent) 0%, color-mix(in srgb, var(--warning) 6%, transparent) 100%);
+      border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4) var(--space-5);
+      margin-bottom: var(--space-5);
+    }
+
+    .section-city .summary-box .vibe {
+      font-size: var(--text-md);
+      color: var(--accent2);
+      font-style: italic;
+      margin-bottom: var(--space-2);
+    }
+
+    .section-city .summary-box .summary-text {
+      font-size: var(--text-lg);
+      color: var(--text);
+      line-height: 1.6;
+    }
+
+    .section-city .tips-row {
+      display: flex;
+      gap: var(--space-2);
+      margin-top: var(--space-3);
+      flex-wrap: wrap;
+    }
+
+    .section-city .tip-chip {
+      background: color-mix(in srgb, var(--ink) 5%, transparent);
+      border: 1px solid color-mix(in srgb, var(--ink) 8%, transparent);
+      border-radius: var(--radius-pill);
+      padding: var(--space-1) var(--space-3);
+      font-size: var(--text-md);
+      color: var(--muted);
+    }
+
+    /* EVENT GRID */
+    .section-city .events-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+      gap: var(--space-4);
+    }
+
+    .section-city .event-card {
+      /* Grid items default to min-width:auto, so the hero's calc(100% + 40px)
+         feeds back into track sizing and the column outgrows its container.
+         Letting the card shrink below min-content stops the blowout. */
+      min-width: 0;
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4);
+      transition: color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+      cursor: default;
+    }
+
+    @media (--fine) { .section-city .event-card:hover {
+      border-color: color-mix(in srgb, var(--accent) 40%, transparent);
+      transform: translateY(-2px);
+      box-shadow: var(--shadow);
+    } }
+
+    .section-city .card-top {
+      display: flex;
+      align-items: flex-start;
+      gap: var(--space-3);
+      margin-bottom: var(--space-3);
+    }
+
+    /* Sized to the title's first line and centered on it. At the largest
+       text size, times the icon's own 1.3em, it stood above and left of a
+       title the h4's default margin pushed down (iPhone, 2026-10-22). */
+    .section-city .card-emoji {
+      font-size: var(--text-3xl);
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .section-city .card-top .card-emoji {
+      display: flex;
+      align-items: center;
+      height: calc(var(--text-lg) * 1.3);
+      font-size: var(--text-lg);
+      line-height: 1;
+      flex-shrink: 0;
+    }
+
+    .section-city .card-meta {
+      flex: 1;
+    }
+
+    .section-city .card-title {
+      font-size: var(--text-lg);
+      font-weight: var(--weight-strong);
+      color: var(--text);
+      line-height: 1.3;
+      margin: 0 0 var(--space-1);
+    }
+
+    .section-city .card-category {
+      display: inline-block;
+      font-size: var(--text-xs);
+      
+
+      padding: var(--space-0-5) var(--space-2);
+      border-radius: var(--radius);
+      font-weight: var(--weight-strong);
+    }
+
+    /* A lighter tint with Increase Contrast: at 18% Arts and Comedy read
+       4.43 and 4.45 to 1 in the light theme there (iPhone simulator probe,
+       Oct 29), just under the 4.5 text needs. */
+    .section-city .card-category {
+      --cat-tint: 18%;
+    }
+    @media (prefers-contrast: more) {
+      .section-city .card-category {
+        --cat-tint: 8%;
+      }
+    }
+
+    .section-city .cat-Music { background: color-mix(in srgb, var(--cat-music) var(--cat-tint), var(--surface)); color: var(--cat-music); }
+    .section-city .cat-Food { background: color-mix(in srgb, var(--cat-food) var(--cat-tint), var(--surface)); color: var(--cat-food); }
+    .section-city .cat-Meetup { background: color-mix(in srgb, var(--cat-meetup) var(--cat-tint), var(--surface)); color: var(--cat-meetup); }
+    .section-city .cat-Arts { background: color-mix(in srgb, var(--cat-arts) var(--cat-tint), var(--surface)); color: var(--cat-arts); }
+    .section-city .cat-Outdoor { background: color-mix(in srgb, var(--cat-outdoor) var(--cat-tint), var(--surface)); color: var(--cat-outdoor); }
+    .section-city .cat-Market { background: color-mix(in srgb, var(--cat-market) var(--cat-tint), var(--surface)); color: var(--cat-market); }
+    .section-city .cat-Comedy { background: color-mix(in srgb, var(--cat-comedy) var(--cat-tint), var(--surface)); color: var(--cat-comedy); }
+    .section-city .cat-Sports { background: color-mix(in srgb, var(--cat-sports) var(--cat-tint), var(--surface)); color: var(--cat-sports); }
+    .section-city .cat-Community { background: color-mix(in srgb, var(--cat-community) var(--cat-tint), var(--surface)); color: var(--cat-community); }
+    .section-city .cat-Other { background: var(--surface-2); color: var(--muted); }
+
+    .section-city .card-venue {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1-5);
+      font-size: var(--text-md);
+      color: var(--muted);
+      margin-bottom: var(--space-1);
+    }
+
+    .section-city .card-time {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1-5);
+      font-size: var(--text-md);
+      color: var(--muted);
+    }
+
+    .section-city .card-desc {
+      font-size: var(--text-md);
+      color: var(--muted);
+      line-height: 1.6;
+      margin-bottom: var(--space-3);
+      margin-top: var(--space-2-5);
+    }
+
+    .section-city .card-lineup {
+      font-size: var(--text-md);
+      color: var(--accent);
+      margin-top: var(--space-1);
+      line-height: 1.5;
+    }
+
+    .section-city .nbhd-chip {
+      display: inline-block;
+      font-size: var(--text-xs);
+
+      
+      padding: var(--space-0-5) var(--space-1-5);
+      margin-left: var(--space-1);
+      border-radius: var(--radius-sm);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      white-space: nowrap;
+    }
+
+    /* Scraped text occasionally contains a bare URL with no break opportunity,
+       which otherwise widens its grid track and pushes the whole page sideways. */
+    .section-city .card-title, .section-city .card-desc, .section-city .card-venue, .section-city .event-source {
+      overflow-wrap: anywhere;
+    }
+
+    .section-city .card-footer {
+      display: flex;
+      flex-wrap: wrap;            /* Follow made five: at the largest Text Size they no longer fit one row */
+      gap: var(--space-2);
+      align-items: center;
+      justify-content: space-between;
+      margin-top: var(--space-3);
+      padding-top: var(--space-3);
+      border-top: 1px solid var(--border);
+    }
+
+    .section-city .price-tag {
+      font-size: var(--text-md);
+      font-weight: var(--weight-strong);
+      color: var(--green);
+      background: color-mix(in srgb, var(--positive) 10%, transparent);
+      padding: var(--space-1) var(--space-2-5);
+      border-radius: var(--radius);
+    }
+
+    .section-city .price-tag.paid {
+      color: var(--accent2);
+      background: color-mix(in srgb, var(--warning) 10%, transparent);
+    }
+
+    .section-city .more-link {
+      min-height: 24px;
+      font-size: var(--text-md);
+      color: var(--accent);
+      text-decoration: none;
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+      transition: opacity var(--dur-base) var(--ease-out);
+    }
+
+    @media (--fine) { .section-city .more-link:hover { opacity: 0.7; } }
+
+    /* ERROR */
+    .section-city .error-box {
+      background: color-mix(in srgb, var(--critical) 10%, transparent);
+      border: 1px solid color-mix(in srgb, var(--critical) 30%, transparent);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4);
+      color: var(--critical);
+      margin-bottom: var(--space-4);
+    }
+
+    /* NO EVENTS */
+    .section-city .no-events {
+      text-align: center;
+      padding: var(--space-8) var(--space-4);
+      color: var(--muted);
+    }
+
+    .section-city .no-events p { font-size: var(--text-lg); }
+
+    /* DIGEST BANNER */
+    .section-city .digest-banner {
+      background: linear-gradient(135deg, color-mix(in srgb, var(--positive) 10%, transparent) 0%, color-mix(in srgb, var(--positive) 5%, transparent) 100%);
+      border: 1px solid color-mix(in srgb, var(--positive) 25%, transparent);
+      border-radius: var(--radius-lg);
+      padding: var(--space-4) var(--space-4);
+      margin-top: var(--space-5);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: var(--space-4);
+      flex-wrap: wrap;
+    }
+
+    .section-city .digest-text h4 { font-size: var(--text-md); font-weight: var(--weight-strong); color: var(--green); }
+    .section-city .digest-text p { font-size: var(--text-md); color: var(--muted); margin-top: var(--space-1); }
+
+    /* FOOTER */
+    .section-city footer {
+      text-align: center;
+      padding: var(--space-6) var(--space-5);
+      color: var(--muted);
+      font-size: var(--text-md);
+      border-top: 1px solid var(--border);
+      margin-top: var(--space-6);
+    }
+
+    /* TOGGLE SWITCHES */
+    .section-city .toggle-group {
+      display: flex;
+      gap: var(--space-2-5);
+      flex-wrap: wrap;
+      align-items: center;
+    }
+
+    .section-city .toggle-label {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      cursor: pointer;
+      user-select: none;
+    }
+
+    .section-city .toggle-switch {
+      position: relative;
+      width: 44px;
+      height: 24px;
+      flex-shrink: 0;
+    }
+
+    .section-city .toggle-switch input {
+      opacity: 0;
+      width: 0;
+      height: 0;
+      position: absolute;
+    }
+
+    .section-city .toggle-track {
+      position: absolute;
+      inset: 0;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      transition: color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+    }
+
+    .section-city .toggle-track::after {
+      content: '';
+      position: absolute;
+      width: 16px;
+      height: 16px;
+      border-radius: var(--radius-round);
+      background: var(--muted);
+      top: 3px;
+      left: 3px;
+      transition: color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+    }
+
+    .section-city .toggle-switch input:checked + .toggle-track {
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    .section-city .toggle-switch input:checked + .toggle-track::after {
+      transform: translateX(20px);
+      background: var(--on-fill);
+    }
+
+    .section-city .toggle-text {
+      font-size: var(--text-md);
+      color: var(--text);
+      display: flex;
+      align-items: center;
+      gap: var(--space-1);
+    }
+
+    .section-city .toggle-text .toggle-sub {
+      font-size: var(--text-sm);
+      color: var(--muted);
+    }
+
+    .section-city .filter-sep {
+      width: 1px;
+      height: 24px;
+      background: var(--border);
+      margin: 0 var(--space-1);
+    }
+
+    /* SEARCH SENTENCE */
+    .section-city .search-sentence { padding: var(--space-1) 0 var(--space-2); }
+
+    .section-city .sentence-line {
+      display: flex;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: var(--space-1-5) var(--space-2-5);
+      margin-bottom: var(--space-3);
+      font-size: var(--text-xl);
+      line-height: 1.8;
+    }
+
+    .section-city .s-gray { color: var(--muted); font-weight: var(--weight-body); }
+
+    /* Slot wrapper */
+    .section-city .sentence-slot { position: relative; display: inline-flex; align-items: center; }
+
+    .section-city .slot-trigger {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      color: var(--accent);
+      font-weight: var(--weight-display);
+      border-bottom: 2px solid var(--accent);
+      cursor: pointer;
+      padding: var(--space-0-5) var(--space-1);
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      transition: background var(--dur-base) var(--ease-out);
+      user-select: none;
+      white-space: nowrap;
+    }
+    .section-city .slot-trigger.open { background: color-mix(in srgb, var(--accent) 12%, transparent); }
+    @media (--fine) { .section-city .slot-trigger:hover { background: color-mix(in srgb, var(--accent) 12%, transparent); } }
+
+    .section-city .slot-caret {
+      font-size: var(--text-md);
+      opacity: 0.85;
+      margin-left: var(--space-0-5);
+      transition: transform var(--dur-base) var(--ease-out);
+      line-height: 1;
+    }
+    .section-city .slot-trigger.open .slot-caret { transform: rotate(180deg); }
+
+    .section-city .slot-dropdown {
+      display: none;
+      position: absolute;
+      top: calc(100% + 6px);
+      left: 0;
+      background: var(--surface);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-sm);
+      padding: var(--space-3);
+      z-index: var(--z-popover);
+      min-width: 260px;
+      box-shadow: var(--shadow-lg);
+      flex-direction: column;
+      gap: var(--space-3);
+    }
+    .section-city .slot-dropdown.open { display: flex; }
+
+    /* Inline neighborhood select */
+    .section-city .inline-select {
+      background: transparent;
+      border: none;
+      border-bottom: 2px solid var(--accent);
+      color: var(--accent);
+      font-size: var(--text-input);
+      font-family: inherit;
+      font-weight: var(--weight-display);
+      cursor: pointer;
+      padding: var(--space-0-5) var(--space-5) var(--space-0-5) var(--space-1);
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      appearance: none;
+      -webkit-appearance: none;
+      background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%23e8612a'/%3E%3C/svg%3E");
+      background-repeat: no-repeat;
+      background-position: right 5px center;
+      transition: background-color var(--dur-base) var(--ease-out);
+    }
+    .section-city .inline-select:focus {
+      background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+      outline: none;
+    }
+    @media (--fine) { .section-city .inline-select:hover {
+      background-color: color-mix(in srgb, var(--accent) 12%, transparent);
+      outline: none;
+    } }
+    .section-city .inline-select option { background: var(--surface); color: var(--text); }
+
+    /* Date slot internals */
+    .section-city .date-quick-row { display: flex; gap: var(--space-1-5); flex-wrap: wrap; }
+
+    .section-city .date-quick-btn {
+      font-size: var(--text-md);
+      padding: var(--space-1) var(--space-3);
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      cursor: pointer;
+      transition: color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+    }
+    @media (--fine) { .section-city .date-quick-btn:hover { border-color: var(--accent); } }
+    .section-city .date-quick-btn.active { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
+
+    .section-city .date-picker-inline {
+      width: 100%;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: var(--text-md);
+      padding: var(--space-2) var(--space-2-5);
+    }
+
+    /* View switcher (List | Split | Map): filled accent chip only here so
+       FilterSheet keeps the shared FilterChips look (filters.css). */
+    .section-city .city-view-switch .filter-chip {
+      padding: var(--space-1) var(--space-3);
+      min-height: 2.75rem;
+    }
+    @media (--fine) {
+      .section-city .city-view-switch .filter-chip:hover { border-color: var(--accent); color: var(--text); }
+    }
+    .section-city .city-view-switch .filter-chip.active,
+    .section-city .city-view-switch .filter-chip.is-on,
+    .section-city .city-view-switch .filter-chip[aria-pressed='true'] {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: var(--on-fill);
+      font-weight: var(--weight-strong);
+    }
+
+    .section-city .sort-chip {
+      display: inline-flex; align-items: center;
+      padding: var(--space-1) var(--space-2-5); border-radius: var(--radius-pill);
+      border: 1.5px solid var(--border); background: var(--surface2);
+      color: var(--muted); cursor: pointer; font-size: var(--text-sm);
+      user-select: none; transition: color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+    }
+    @media (--fine) { .section-city .sort-chip:hover { border-color: var(--accent); color: var(--text); } }
+    /* A filled container rather than a tinted outline. The tinted version
+       measured 4.32:1 in light mode once the surfaces behind it became tonal —
+       the chip's own 10% tint was compositing over a background that had
+       itself moved. Tuning the percentage would have fixed this instance and
+       left the dependency in place; a solid fill does not depend on what is
+       behind it at all, and `--on-fill` is already verified against all four
+       accents in both themes. */
+    .section-city .sort-chip.active {
+      background: var(--accent);
+      border-color: var(--accent); color: var(--on-fill); font-weight: var(--weight-strong);
+    }
+
+    .section-city .ics-link {
+      display: inline-flex; align-items: center; min-height: 24px;
+      font-size: var(--text-sm); color: var(--muted); text-decoration: none;
+      border: 1px solid var(--border); border-radius: var(--radius);
+      padding: var(--space-0-5) var(--space-2); white-space: nowrap;
+    }
+    @media (--fine) { .section-city .ics-link:hover { border-color: var(--accent); color: var(--accent); } }
+
+    /* Source filter chips */
+    .section-city .source-chip {
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      padding: var(--space-1) var(--space-2-5);
+      border-radius: var(--radius-pill);
+      border: 1.5px solid var(--border);
+      background: var(--surface2);
+      color: var(--text);
+      cursor: pointer;
+      font-size: var(--text-sm);
+      font-weight: var(--weight-medium);
+      transition: color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+      user-select: none;
+    }
+    @media (--fine) { .section-city .source-chip:hover { border-color: var(--accent); } }
+    .section-city .source-chip.muted {
+      opacity: 0.4;
+      text-decoration: line-through;
+    }
+    .section-city .source-chip-count {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 0 var(--space-1);
+      font-size: var(--text-xs);
+      color: var(--muted);
+    }
+
+    /* Custom neighborhood inline input */
+    .section-city .inline-text-input {
+      background: var(--surface2);
+      border: none;
+      border-bottom: 2px solid var(--accent);
+      border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+      color: var(--text);
+      font-size: var(--text-input);
+      font-family: inherit;
+      padding: var(--space-0-5) var(--space-2);
+      outline: none;
+      width: 240px;
+    }
+
+    /* Pill row (wrapping horizontal pills inside a dropdown) */
+    .section-city .pill-row {
+      display: flex;
+      flex-wrap: wrap;
+      gap: var(--space-2);
+    }
+
+    /* WEEKEND + TIME */
+    .section-city .date-row { display: flex; align-items: center; gap: var(--space-2); }
+
+    .section-city .weekend-range {
+      font-size: var(--text-sm);
+      color: var(--accent);
+      margin-top: var(--space-1);
+      display: none;
+    }
+
+    .section-city .card-day {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1-5);
+      font-size: var(--text-sm);
+      color: var(--muted);
+      margin-top: var(--space-1);
+      font-weight: var(--weight-strong);
+
+    }
+
+    /* ZIP CODE SELECTOR */
+    .section-city .zip-selector {
+      display: flex;
+      flex-direction: column;
+      gap: var(--space-1-5);
+    }
+
+    .section-city .zip-nbhd-row {
+      display: flex;
+      align-items: center;
+      gap: var(--space-1-5);
+      flex-wrap: wrap;
+    }
+
+    .section-city .zip-nbhd-label {
+      font-size: var(--text-sm);
+      color: var(--muted);
+      min-width: 80px;
+      text-align: right;
+      padding-right: var(--space-1);
+      border-right: 1px solid var(--border);
+      flex-shrink: 0;
+    }
+
+    .section-city .zip-pill {
+      font-size: var(--text-md);
+      padding: var(--space-1) var(--space-2);
+      border-radius: var(--radius-pill);
+      border: 1px solid var(--border);
+      background: var(--surface2);
+      color: var(--muted);
+      cursor: pointer;
+      transition: color var(--dur-base) var(--ease-out), background-color var(--dur-base) var(--ease-out), border-color var(--dur-base) var(--ease-out), box-shadow var(--dur-base) var(--ease-out), opacity var(--dur-base) var(--ease-out), transform var(--dur-base) var(--ease-out);
+      user-select: none;
+      font-family: monospace;
+
+    }
+
+    @media (--fine) { .section-city .zip-pill:hover { border-color: var(--accent); color: var(--text); } }
+    .section-city .zip-pill.active { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
+
+    .section-city .zip-toggle-btn {
+      display: flex;
+      align-items: center;
+      gap: var(--space-2);
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      color: var(--text);
+      font-size: var(--text-md);
+      padding: var(--space-1-5) var(--space-3);
+      cursor: pointer;
+      transition: border-color var(--dur-base) var(--ease-out);
+    }
+    @media (--fine) { .section-city .zip-toggle-btn:hover { border-color: var(--accent); } }
+    .section-city .zip-toggle-btn.open { border-color: var(--accent); }
+
+    .section-city .zip-toggle-count {
+      background: var(--accent);
+      color: var(--on-fill);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-display);
+      border-radius: var(--radius);
+      padding: var(--space-0-5) var(--space-2);
+    }
+
+    .section-city .zip-toggle-arrow {
+      font-size: var(--text-md);
+      color: var(--muted);
+      transition: transform var(--dur-base) var(--ease-out);
+      margin-left: auto;
+    }
+    .section-city .zip-toggle-btn.open .zip-toggle-arrow { transform: rotate(180deg); }
+
+    .section-city .zip-panel {
+      display: grid;
+      grid-template-rows: 0fr;
+      transition: grid-template-rows var(--dur-base) var(--ease-out);
+      overflow: hidden;
+    }
+    .section-city .zip-panel.open { grid-template-rows: 1fr; }
+    .section-city .zip-panel > .zip-selector { min-height: 0; padding-top: var(--space-2-5); }
+
+    /* BADGES on cards */
+    .section-city .card-badges {
+      display: flex;
+      gap: var(--space-1-5);
+      margin-top: var(--space-1-5);
+      flex-wrap: wrap;
+    }
+
+    .section-city .badge {
+      /* inline-flex because a badge is now a glyph plus a word rather than a
+         string that happened to start with an emoji. Without it the icon sits
+         on the text baseline and the badge grows by its descender. */
+      display: inline-flex;
+      align-items: center;
+      gap: var(--space-1);
+      font-size: var(--text-xs);
+      padding: var(--space-0-5) var(--space-2);
+      border-radius: var(--radius);
+      font-weight: var(--weight-strong);
+
+    }
+
+    .section-city .badge-outdoor { background: color-mix(in srgb, var(--cat-outdoor) 15%, var(--surface)); color: var(--cat-outdoor); }
+    .section-city .badge-both { background: color-mix(in srgb, var(--cat-community) 15%, var(--surface)); color: var(--cat-community); }
+    .section-city .badge-soldout { background: color-mix(in srgb, var(--critical) 15%, var(--surface)); color: var(--critical); }
+    .section-city .badge-moved { background: color-mix(in srgb, var(--warning) 15%, var(--surface)); color: var(--warning); }
+    .section-city .event-card.sold-out { opacity: 0.6; }
+    .section-city .event-card.sold-out .card-title { text-decoration: line-through; }
+    .section-city .event-source { font-size: var(--text-xs); color: var(--muted); margin-top: var(--space-1-5); }
+
+    /* CARD HERO IMAGE */
+    /* The hero bleeds to the card's edges, so it is the card's padding wide on
+       each side — derived, not the magic `40px` that was here. That literal was
+       compensating for a negative margin written as `-var(--space-4)`, which is
+       invalid CSS: the unary minus cannot apply to a `var()` substitution, so
+       the browser dropped the whole declaration and the image overflowed its
+       card by exactly 40px. */
+    .section-city .card-hero {
+      width: calc(100% + var(--space-4) * 2);
+      height: 160px;
+      margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-4);
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      position: relative;
+      overflow: hidden;
+      flex-shrink: 0;
+    }
+
+    /* **A real `<img>`, not a CSS background.**
+       As a background it could not be lazy-loaded, and a city search renders
+       173 cards. Measured before this change: 134 hero images fetched eagerly,
+       131 of them below the fold, 21.7MB on one screen, the largest single
+       file 5.3MB. On a phone on cellular that is the whole page load spent on
+       pictures nobody has scrolled to.
+
+       `alt=""` is deliberate: the event's title sits directly beneath it, so
+       announcing the poster as well would read the same thing twice. */
+    .section-city .card-hero-img {
+      display: block;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      object-position: center top;
+    }
+    .section-city .card-hero::after {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+      background: linear-gradient(to bottom, transparent 45%, var(--card-bg) 100%);
+    }
+    .section-city .card-hero-badge {
+      position: absolute;
+      bottom: 10px;
+      left: 14px;
+      z-index: var(--z-raised);
+      display: flex;
+      align-items: center;
+      gap: var(--space-1-5);
+    }
+
+    /* RESPONSIVE
+       The grid itself is fluid via auto-fill/minmax, so these breakpoints only
+       handle the chrome that can't flow on its own. */
+    @media not (--expanded) {
+      .section-city .city-main { padding: var(--space-4) var(--space-4) var(--space-8); }
+      .section-city .card-hero { height: 150px; }
+    }
+
+    @media not (--expanded) {
+      .section-city .header-inner { height: auto; padding: var(--space-2-5) 0; flex-wrap: wrap; row-gap: var(--space-2-5); }
+      .section-city .row { flex-wrap: wrap; }
+      .section-city .slot-dropdown { min-width: 0; width: min(320px, calc(100vw - 32px)); }
+      .section-city .results-header { flex-direction: column; align-items: flex-start; gap: var(--space-2-5); }
+    }
+
+    @media not (--medium) {
+      .section-city .header-inner { justify-content: center; text-align: center; }
+      .section-city .row { flex-direction: column; align-items: stretch; }
+      .section-city .events-grid { grid-template-columns: 1fr; gap: var(--space-3); }
+      .section-city .card-hero { height: 175px; }
+      .section-city .slot-dropdown {
+        position: fixed; left: 16px; right: 16px; width: auto;
+        max-height: 60vh; overflow-y: auto; overscroll-behavior: contain;
+      }
+      .section-city .digest-banner { flex-direction: column; align-items: flex-start; gap: var(--space-3); }
+    }
+
+    /* SKELETON — shows the shape of what's loading instead of a bare spinner */
+    .section-city .skeleton-card {
+      background: var(--card-bg);
+      border: 1px solid var(--border);
+      border-radius: var(--radius-lg);
+      padding: 0 0 var(--space-4);
+      overflow: hidden;
+    }
+    .section-city .sk {
+      background: var(--skeleton);
+      background-size: 200% 100%;
+      animation: sk-shimmer 1.4s ease-in-out infinite;
+      border-radius: var(--radius-sm);
+    }
+    .section-city .sk-hero { height: 160px; border-radius: 0; }
+    .section-city .sk-line { height: 12px; margin: var(--space-3) var(--space-4) 0; }
+    .section-city .sk-line.title { height: 17px; width: 72%; margin-top: var(--space-4); }
+    .section-city .sk-line.short { width: 45%; }
+    .section-city .sk-line.mid   { width: 60%; }
+    @keyframes sk-shimmer {
+      0%   { background-position: 200% 0; }
+      100% { background-position: -200% 0; }
+    }
+
+    /* EMPTY STATE */
+    .section-city .empty-actions {
+      display: flex; flex-wrap: wrap; gap: var(--space-2);
+      justify-content: center; margin-top: var(--space-3);
+    }
+    .section-city .empty-action {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--text);
+      border-radius: var(--radius-pill);
+      padding: var(--space-1-5) var(--space-3);
+      font-size: var(--text-md);
+      cursor: pointer;
+      font-family: inherit;
+    }
+    @media (--fine) { .section-city .empty-action:hover { border-color: var(--accent); color: var(--accent); } }
+
+    /* THEME TOGGLE */
+    .section-city .theme-toggle {
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      color: var(--muted);
+      border-radius: var(--radius);
+      width: 34px; height: 30px;
+      display: inline-flex; align-items: center; justify-content: center;
+      cursor: pointer; font-size: var(--text-md); line-height: 1;
+      transition: border-color var(--dur-base) var(--ease-out), color var(--dur-base) var(--ease-out);
+    }
+    @media (--fine) { .section-city .theme-toggle:hover { border-color: var(--accent); color: var(--text); } }
+
+    /* TOAST */
+    .section-city .toast {
+      position: fixed;
+      bottom: calc(24px + var(--dock-h));
+      right: 24px;
+      /* Capped here rather than in the mobile block, because this rule sits
+         after the breakpoints and would otherwise win on source order. */
+      max-width: calc(100vw - 48px);
+      box-sizing: border-box;
+      background: var(--surface2);
+      border: 1px solid var(--border);
+      border-radius: var(--radius);
+      padding: var(--space-3) var(--space-4);
+      font-size: var(--text-md);
+      color: var(--text);
+      z-index: var(--z-toast);
+      opacity: 0;
+      transform: translateY(10px);
+      transition: color var(--dur-sheet) var(--ease-out), background-color var(--dur-sheet) var(--ease-out), border-color var(--dur-sheet) var(--ease-out), box-shadow var(--dur-sheet) var(--ease-out), opacity var(--dur-sheet) var(--ease-out), transform var(--dur-sheet) var(--ease-out);
+      pointer-events: none;
+    }
+
+    .section-city .toast.show {
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .section-city .event-count-badge {
+      background: var(--accent);
+      color: var(--on-fill);
+      font-size: var(--text-sm);
+      font-weight: var(--weight-display);
+      padding: var(--space-0-5) var(--space-2);
+      border-radius: var(--radius);
+      margin-left: var(--space-2);
+    }
+
+
+/* ── Controls ───────────────────────────────────────────────────────────────
+   Replaces the search sentence. Two zones, and the split is the whole idea:
+   the top row costs a request, everything below it is instant. They are
+   separated by a rule rather than a heading, because the reader learns the
+   difference by using it once.                                              */
+
+/* Not sticky. Three rows of chips come to roughly 300px, and pinning that
+   under a 54px shell bar left about half a laptop screen — more on a phone —
+   permanently spent on controls while reading a list of a hundred events.
+   The band heading below is what stays, because while scrolling the question
+   is "where am I in the day", not "how do I filter". Filtering is a scroll to
+   the top away, and it is instant when you get there. */
+.section-city .controls-bar {
+  background: var(--ground);
+  border-bottom: 1px solid var(--rule);
+}
+
+.section-city .controls {
+  max-width: max(1100px, var(--shell-max));
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4) var(--space-2);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* A pending fetch dims the facets rather than replacing them with a spinner:
+   the counts are about to change, and hiding the controls would move the
+   reader's target just as they reach for it. */
+.section-city .controls[data-loading='true'] .facet-rows {
+  opacity: 0.45;
+  pointer-events: none;
+}
+
+.section-city .when-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  flex-wrap: wrap;
+}
+
+.section-city .day-stepper {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+}
+
+.section-city .day-label {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+  min-width: 8.5em;
+  text-align: center;
+}
+
+.section-city .day-presets,
+.section-city .borough-picker {
+  display: flex;
+  gap: var(--space-1);
+}
+
+.section-city .day-presets button,
+.section-city .borough-picker button {
+  padding: var(--space-1) var(--space-2-5);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.section-city .day-presets button.on,
+.section-city .borough-picker button.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-fill);
+}
+
+.section-city .result-tally {
+  margin-left: auto;
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Facets ─────────────────────────────────────────────────────────────── */
+
+.section-city .facet-rows {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.section-city .facet-row {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+}
+
+.section-city .facet-label {
+  font-family: var(--font-body);
+  font-size: var(--text-2xs);
+
+  
+  color: var(--ink-dim);
+  padding-top: var(--space-1);
+  min-width: 3.2em;
+  flex-shrink: 0;
+}
+
+.section-city .facet-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.section-city .facet-gap {
+  width: 1px;
+  align-self: stretch;
+  background: var(--rule);
+  margin: var(--space-0-5) var(--space-1);
+}
+
+.section-city .chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+  transition: background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+@media (--fine) { .section-city .chip:hover:not(:disabled) { border-color: var(--accent); } }
+
+.section-city .chip.on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-fill);
+}
+
+/* Not hidden. A chip that disappears at zero makes the row reflow under the
+   cursor, and the reader loses the place they were aiming at. Grayed and
+   unclickable says the same thing and stays still. */
+.section-city .chip.out {
+  opacity: 0.32;
+  cursor: default;
+}
+
+.section-city .chip-count {
+  font-family: var(--font-body);
+  font-size: var(--text-2xs);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-dim);
+}
+
+.section-city .chip.on .chip-count { color: color-mix(in srgb, var(--on-fill) 80%, transparent); }
+
+.section-city .clear-all {
+  margin-left: var(--space-2);
+  padding: var(--space-1) var(--space-2);
+  border-radius: var(--radius-pill);
+  border: 1px dashed var(--rule);
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+@media (--fine) { .section-city .clear-all:hover { color: var(--accent); border-color: var(--accent); } }
+
+@media not (--medium) {
+  .section-city .facet-row { flex-direction: column; gap: var(--space-1); }
+  .section-city .facet-label { padding-top: 0; }
+  .section-city .day-label { min-width: 0; flex: 1; }
+  .section-city .result-tally { margin-left: 0; width: 100%; }
+
+  /* One line per row, swiped rather than wrapped. Wrapping put nineteen
+     neighborhood chips over six lines, and the whole control surface came to
+     about eleven hundred pixels — a full phone screen of filters to scroll
+     past before the first event. Scrolling sideways keeps every row one line
+     high and the results near the top, where the reason for opening the app
+     actually is. */
+  .section-city .facet-chips {
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    /* Both are load-bearing. A flex item sizes to max-content unless told
+       otherwise, so without them this row measured 797px inside a 375px
+       screen and scrolled the whole page sideways instead of scrolling
+       itself — the overflow-x above did nothing, because nothing was
+       overflowing: the row really was that wide. */
+    width: 100%;
+    min-width: 0;
+    /* Bleed to the edges so a half-visible chip signals more to the right,
+       rather than the row appearing to end at the padding. */
+    margin: 0 calc(-1 * var(--space-4));
+    padding: 0 var(--space-4);
+    scroll-padding-left: var(--space-4);
+    overscroll-behavior: contain;
+  }
+
+  .section-city .facet-chips::-webkit-scrollbar { display: none; }
+  .section-city .chip { flex-shrink: 0; }
+
+  /* The divider before Free/Outdoors collapses: a stretched 1px rule inside a
+     scrolling row renders as a stray tick. */
+  .section-city .facet-gap { display: none; }
+}
+
+
+/* ── Time groups ────────────────────────────────────────────────────────────
+   A day reads in order, so the results do too. The heading is quiet: it is a
+   signpost while scrolling, not a section title competing with the cards.   */
+
+.section-city .time-group { margin-bottom: var(--space-5); }
+
+.section-city .time-group-head {
+  /* Sticky under the controls. A hundred-event day is a long scroll, and the
+     band heading is the only thing on screen that says whether you are looking
+     at the morning or the evening — sliding it under the controls bar loses
+     exactly the thing you would look up. Falls back to a plain heading where
+     the custom property has not been published yet. */
+  position: sticky;
+  top: var(--sticky-top, var(--shell-bar-h, 0px));
+  z-index: var(--z-sticky);
+  background: var(--ground);
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-tight);
+  
+  color: var(--ink-dim);
+  margin: 0 0 var(--space-2);
+  padding: var(--space-1-5) 0 var(--space-1);
+  border-bottom: 1px solid var(--rule);
+}
+
+.section-city .time-group-count {
+  font-variant-numeric: tabular-nums;
+  color: var(--accent);
+}
+
+
+/* The one control that is typed rather than clicked. It sits in the top row
+   with the day because it is the fastest way to cut a hundred events to five,
+   not because it costs a request — it does not. */
+.section-city .event-search input {
+  background: var(--surface);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-input);
+  padding: var(--space-1) var(--space-3);
+  width: 15em;
+}
+
+.section-city .event-search input:focus {
+  outline: none;
+  border-color: var(--accent);
+}
+
+.section-city .event-search input::placeholder { color: var(--ink-dim); }
+
+@media not (--medium) {
+  .section-city .event-search { width: 100%; }
+  .section-city .event-search input { width: 100%; }
+}
+
+
+/* ── Under a finger: things you tap have to be tappable ─────────────────────
+   A finger, not a width: a phone on its side and an iPad get these too (the
+   presets were 29px on a phone turned sideways, iPhone simulator, Oct 29).
+   Measured on a 375px screen: chips 26px tall, day-stepper arrows 26x26,
+   presets 22px, sort and source chips 21-23px, the per-card "More info" link
+   15px. Every one is under the ~44px that a finger hits reliably, and the
+   chips are the controls this interface is built around.
+
+   36px (--row-h-xs) rather than 44 for the chip rows, and vertical padding
+   rather than a fixed height for the in-card links. The day presets and the
+   ‹ › steppers are one row, not three, so they take the full 44. A strict 44 on three filter rows would add
+   about 60px back to a control surface that was just cut from 1,100 to 430,
+   and 44 on 116 cards' worth of footer links would bloat every card. 36 is
+   the compromise: comfortably hittable without spending the space the
+   scrolling rows bought.                                                    */
+
+@media not (--fine) {
+  .section-city .chip,
+  .section-city .day-presets button,
+  .section-city .borough-picker button,
+  .section-city .sort-chip,
+  .section-city .source-chip,
+  .section-city .clear-all {
+    min-height: var(--row-h-xs);
+    padding-top: 0;
+    padding-bottom: 0;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .section-city .day-presets button { min-height: var(--row-h-sm); }
+
+  /* Inside a card, so height is bought rather than free: padding widens the
+     target without changing where the text sits. */
+  .section-city .more-link,
+  .section-city .ics-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: 32px;
+    padding: 0 var(--space-0-5);
+  }
+
+  .section-city .event-search input { min-height: var(--row-h-sm); }
+  .section-city .source-toggle { min-height: var(--row-h-xs); display: inline-flex; align-items: center; }
+}
+
+
+/* ── Results header ─────────────────────────────────────────────────────────
+   One line carrying three things that used to be three stacked rows: the
+   scope, the ordering, and a way into the source chips.                     */
+
+.section-city .results-header {
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.section-city .results-header h2 {
+  font-size: var(--text-xl);
+  margin-right: auto;
+}
+
+.section-city .sort-row {
+  display: flex;
+  gap: var(--space-1);
+  align-items: center;
+}
+
+.section-city .source-toggle {
+  background: none;
+  border: none;
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  padding: var(--space-1) var(--space-0-5);
+}
+
+@media (--fine) { .section-city .source-toggle:hover { color: var(--ink); } }
+
+/* A short count needs a reason attached to it, or it reads as a bad day. */
+.section-city .source-toggle.has-muted { color: var(--warning); }
+
+/* The disclosed row of source chips. It had no rule at all: the rewrite gave
+   the container a new class and the stylesheet still described the old one, so
+   eleven inline-flex buttons sat on a line separated by whatever whitespace the
+   markup happened to contain, and wrapped raggedly. */
+/* ── Saved events ───────────────────────────────────────────────────────────
+   A star on a card, and a list of what has been starred. Deliberately quiet:
+   on any given visit you are here for tonight, not for the list.           */
+
+.section-city .save-star {
+  /* At least the 24px WCAG 2.5.8 asks for; it measured 23 x 19. */
+  min-width: 24px;
+  min-height: 24px;
+  background: none;
+  border: none;
+  padding: var(--space-0-5) var(--space-1);
+  cursor: pointer;
+  font-size: var(--text-lg);
+  line-height: 1;
+  color: var(--ink-dim);
+}
+
+@media (--fine) { .section-city .save-star:hover { color: var(--accent); } }
+.section-city .save-star.on { color: var(--accent); }
+
+.section-city .saved-strip { margin-bottom: var(--space-4); }
+
+.section-city .saved-toggle {
+  min-height: 24px;
+  background: none;
+  border: none;
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  cursor: pointer;
+  padding: var(--space-1) var(--space-0-5);
+}
+
+@media (--fine) { .section-city .saved-toggle:hover { color: var(--ink); } }
+
+/* Under a finger: saving an event is the one thing done on a card, and the
+   star was 27 x 24. Negative margins keep the bigger target from moving the
+   title or the row it sits in. */
+@media not (--fine) {
+  .section-city .save-star {
+    min-width: var(--row-h-sm);
+    min-height: var(--row-h-sm);
+    margin: calc(-1 * var(--space-2-5));
+  }
+  .section-city .saved-toggle { min-height: var(--row-h-sm); }
+}
+
+.section-city .saved-list {
+  list-style: none;
+  margin: var(--space-1-5) 0 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.section-city .saved-list li {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  min-width: 0;
+}
+
+/* Past events stay visible — a night you went to still answers "what was that
+   place called" — but they should not read as things still to come. */
+.section-city .saved-list li.past { opacity: 0.55; }
+
+.section-city .saved-when {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+/* Sold out, cancelled or moved, as of saving: a word, never color alone. */
+.section-city .saved-status {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-strong);
+  white-space: nowrap;
+  color: var(--critical);
+}
+
+.section-city .saved-status.is-moved { color: var(--warning); }
+
+.section-city .saved-venue {
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Shown when the answer came from cache while a fresh harvest runs behind it.
+   Quiet: it is a fact about the data, not a warning. */
+.section-city .stale-note {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  color: var(--ink-dim);
+  white-space: nowrap;
+}
+
+/* "Nearby tonight" — where the events are when the chosen neighborhood has
+   none. A nudge sideways, so it sits above the Clear buttons and reads quieter
+   than them: clearing the filter is still the primary way out. */
+.section-city .empty-elsewhere {
+  margin-top: var(--space-3);
+}
+
+.section-city .empty-elsewhere p {
+  margin: 0 0 var(--space-1-5);
+  font-size: var(--text-xs);
+  
+  letter-spacing: var(--tracking-tight);
+  color: var(--ink-dim);
+}
+
+/* A source that was asked and returned nothing. Struck through like a muted
+   one, but not clickable and not the reader's doing — the muted style says "you
+   hid this", and these two say "it had nothing" and "it was never asked". */
+.section-city .source-chip.silent,
+.section-city .source-chip.unconfigured {
+  opacity: 0.55;
+  cursor: default;
+  border-style: dashed;
+}
+
+.section-city .source-chip.silent {
+  color: var(--warning);
+  border-color: var(--warning);
+}
+
+.section-city .source-chip.unconfigured {
+  color: var(--ink-dim);
+}
+
+.section-city .source-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  align-items: center;
+  margin-bottom: var(--space-3);
+}
+
+@media not (--medium) {
+  .section-city .results-header { flex-wrap: wrap; gap: var(--space-2); }
+  .section-city .results-header h2 { width: 100%; margin-right: 0; }
+}
+
+/* Space held for rows that arrive with the first two requests (App.jsx). */
+.section-city .facet-pending,
+.section-city .saved-toggle.is-pending { visibility: hidden; }
+/* A span, so it needs the button's box to have the button's height. */
+.section-city .saved-toggle.is-pending { display: inline-flex; align-items: center; }
+.section-city .saved-none {
+  margin: 0;
+  padding: var(--space-1) var(--space-0-5);
+  min-height: 24px;
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+}
+
+
+/* Follows (components/Follows.jsx): the list under the saved strip and the
+   sheet a card's Follow opens. */
+.section-city .following-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin-top: var(--space-1-5);
+}
+
+.section-city .follow-head {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  color: var(--ink-dim);
+}
+
+.section-city .following-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.section-city .following-list li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  min-height: 24px;
+}
+
+/* News is said in a word, never color alone. */
+.section-city .follow-new {
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-strong);
+  color: var(--accent);
+  white-space: nowrap;
+}
+
+.section-city .follow-import {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section-city .follow-sheet {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.section-city .follow-note {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--ink-dim);
+}
+
+.section-city .follow-choices {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.section-city .follow-choice {
+  width: 100%;
+  min-height: var(--row-h-sm);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+
+.section-city .follow-choice.is-on { border-color: var(--accent); }
+.section-city .follow-choice-name { font-weight: var(--weight-strong); min-width: 0; overflow-wrap: anywhere; }
+.section-city .follow-choice-kind { font-size: var(--text-xs); color: var(--ink-dim); white-space: nowrap; }
+.section-city .follow-choice.is-on .follow-choice-kind { color: var(--accent); }
+
+@media (--fine) { .section-city .follow-choice:hover { border-color: var(--accent); } }
+
+.section-city .follow-typed {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+}
+
+.section-city .follow-typed-row { display: flex; gap: var(--space-2); }
+
+.section-city .follow-typed-row input {
+  flex: 1;
+  min-width: 0;
+  min-height: var(--row-h-sm);
+  padding: var(--space-2) var(--space-3);
+  font: inherit;
+  font-size: max(16px, var(--text-md));
+  color: var(--ink);
+  background: var(--surface2);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+/* The toast's Undo: the toast itself takes no taps, its button does. */
+.section-city .toast-undo {
+  pointer-events: auto;
+  margin-left: var(--space-3);
+  min-height: 24px;
+  background: none;
+  border: none;
+  padding: 0;
+  font: inherit;
+  font-weight: var(--weight-strong);
+  color: var(--accent);
+  cursor: pointer;
+}
+
+/* ── List | Map (docs/specs/nyc-today.md) ──────────────────────────────────
+   The view and the Filters sheet on one line above the results. On a phone
+   the map takes the list's place; from --expanded up it sits beside the
+   list, held in view while the list scrolls.                                */
+
+.section-city .view-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-bottom: var(--space-3);
+}
+
+.section-city .view-row .filter-set {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section-city .filters-button {
+  min-height: var(--row-h-sm);
+}
+
+.section-city .city-split.is-map {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media not (--expanded) {
+  .section-city .city-split.is-map > .results { display: none; }
+}
+
+@media (--expanded) {
+  .section-city .city-split.is-map {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .section-city .city-split.is-map .events-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .section-city .city-split.is-map .city-map-wrap {
+    position: sticky;
+    top: calc(var(--sticky-top, var(--topbar-h)) + var(--space-3));
+  }
+}
+
+.section-city .city-map {
+  position: relative;
+  z-index: var(--z-base);
+  isolation: isolate;
+  height: calc(100dvh - var(--topbar-h) - var(--dock-h) - var(--space-8) * 3);
+  min-height: 20rem;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+@media (--expanded) {
+  .section-city .city-map { height: calc(100dvh - var(--topbar-h) - var(--space-8) * 2); }
+}
+
+.section-city .city-map-foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  margin-top: var(--space-2);
+}
+
+.section-city .city-map-note {
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* "You are here": the accent, ringed, so it reads on either map style. */
+.section-city .city-map-me {
+  display: block;
+  width: var(--space-4);
+  height: var(--space-4);
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-round);
+  background: var(--accent);
+  box-shadow: var(--shadow-sm);
+}
+
+/* The credit stays legible on the phone: the library's own is small. */
+.section-city .city-map .maplibregl-ctrl-attrib {
+  font-size: var(--text-2xs);
+}
+
+.section-city .filter-sheet {
+  display: grid;
+  gap: var(--space-4);
+  padding-bottom: var(--space-4);
+}
+
+.section-city .filter-sheet-actions {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding-top: var(--space-3);
+  background: var(--surface);
+}
+
+.section-city .filter-sheet-actions .btn-primary {
+  flex: 1;
+  min-height: var(--row-h-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-city .place-sheet {
+  display: grid;
+  gap: var(--space-2);
+}
+
+.section-city .place-sheet-note {
+  margin-bottom: var(--space-3);
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}

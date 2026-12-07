@@ -1,0 +1,20 @@
+[
+  { "name": "Entry JS (shell, Today, router)", "path": "dist/assets/index-*.js", "limit": "150 kB" },
+  { "name": "Entry CSS (tokens, palette, shell)", "path": "dist/assets/index-*.css", "limit": "35 kB" },
+  { "name": "Route: Date Night", "path": "dist/assets/dining-*.js", "limit": "250 kB" },
+  { "name": "Route: Recipe Box", "path": "dist/assets/kitchen-*.js", "limit": "250 kB" },
+  { "name": "Route: NYC Today", "path": "dist/assets/city-*.js", "limit": "250 kB" },
+  { "name": "Route: Career", "path": "dist/assets/career-*.js", "limit": "250 kB" },
+  { "name": "Route: Trip", "path": "dist/assets/trip-*.js", "limit": "250 kB" },
+  { "name": "Route: Money", "path": "dist/assets/money-*.js", "limit": "130 kB" },
+  { "name": "Lazy: Search", "path": "dist/assets/Search-*.js", "limit": "4 kB" },
+  { "name": "Lazy: Schedules", "path": "dist/assets/Schedules-*.js", "limit": "6 kB" },
+  { "name": "Lazy: Review", "path": "dist/assets/Review-*.js", "limit": "6 kB" },
+  { "name": "Lazy: Trip map", "path": "dist/assets/TripMap-*.js", "limit": "100 kB" },
+  { "name": "Lazy: Trip explore", "path": "dist/assets/Explore-*.js", "limit": "100 kB" },
+  { "name": "Lazy: NYC Today map (MapLibre GL)", "path": "dist/assets/CityMap-*.js", "limit": "250 kB" },
+  { "name": "Lazy: NYC Today map worker", "path": "dist/assets/maplibre-gl-worker-*.js", "limit": "135 kB" },
+  { "name": "Lazy: NYC Today map styles", "path": "dist/assets/CityMap-*.css", "limit": "10 kB" },
+  { "name": "Lazy: NYC Today filter and place sheets", "path": ["dist/assets/FilterSheet-*.js", "dist/assets/PlaceSheet-*.js"], "limit": "4 kB" },
+  { "name": "All five section stylesheets together", "path": ["dist/assets/dining-*.css", "dist/assets/kitchen-*.css", "dist/assets/city-*.css", "dist/assets/career-*.css", "dist/assets/trip-*.css"], "limit": "35 kB" }
+]

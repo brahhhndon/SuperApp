@@ -1,0 +1,87 @@
+/* Procedural SVG cover art + lazy photo fade-in for Recipe Box (Wave C2). */
+
+.section-kitchen .recipe-cover {
+  position: relative;
+  overflow: hidden;
+  display: block;
+  background: var(--k-surface);
+  pointer-events: none;
+}
+
+.section-kitchen .recipe-cover--card {
+  aspect-ratio: 16 / 6;
+  margin: calc(var(--space-4) * -1) calc(var(--space-4) * -1) var(--space-3);
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  border-bottom: 1px solid var(--k-paper-rule);
+}
+
+.section-kitchen .recipe-cover--detail {
+  aspect-ratio: 16 / 7;
+  border-radius: var(--radius);
+  border: 1px solid var(--k-rule);
+  margin-bottom: var(--space-3);
+}
+
+/* Harmonious culinary surface tints derived strictly from --k-* tokens. */
+.section-kitchen .recipe-cover-tone-0 {
+  background: color-mix(in srgb, var(--k-accent) 12%, var(--k-surface));
+}
+
+.section-kitchen .recipe-cover-tone-1 {
+  background: color-mix(in srgb, var(--k-paper-warning) 12%, var(--k-surface));
+}
+
+.section-kitchen .recipe-cover-tone-2 {
+  background: color-mix(in srgb, var(--k-paper-positive) 12%, var(--k-surface));
+}
+
+.section-kitchen .recipe-cover-tone-3 {
+  background: color-mix(in srgb, var(--k-paper-info) 12%, var(--k-surface));
+}
+
+.section-kitchen .recipe-cover-tone-4 {
+  background: color-mix(in srgb, var(--k-paper-critical) 11%, var(--k-surface));
+}
+
+.section-kitchen .recipe-cover-tone-5 {
+  background: color-mix(in srgb, var(--k-positive) 12%, var(--k-surface));
+}
+
+.section-kitchen .recipe-cover-svg {
+  display: block;
+  width: 100%;
+  height: 100%;
+}
+
+.section-kitchen .recipe-cover-img {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 0;
+  transition: opacity var(--dur-base) var(--ease-out);
+}
+
+.section-kitchen .recipe-cover-img.is-loaded {
+  opacity: 1;
+}
+
+/* Keep the card's favorite toggle readable over both SVG art and photos. */
+.section-kitchen .card:has(.recipe-cover) .favbtn {
+  background: color-mix(in srgb, var(--k-paper) 78%, transparent);
+  border-radius: var(--radius-round);
+}
+
+.section-kitchen .recipe-cover-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-kitchen .recipe-cover-img {
+    transition: none;
+  }
+}

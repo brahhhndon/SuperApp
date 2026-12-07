@@ -1,0 +1,26 @@
+# Upper bounds are deliberate. These were originally open-ended (">=22.0.0" and
+# friends), which meant a rebuild months later silently pulled a new major
+# version — that is how the container ended up on Gunicorn 26, whose
+# control-server changes broke startup under a bare uid. Majors are allowed in
+# only after they have been tried.
+
+# FastAPI + uvicorn, matching dining and kitchen. Flask, flask-cors and
+# gunicorn are gone: city is an ASGI app now, because a WSGI one cannot run the
+# scrapers — which are coroutines — on a shared event loop, and Phase 4 puts all
+# three sections in one process.
+#
+# Note what left with gunicorn: the version cap that this whole comment block
+# was originally written about. The 26-broke-startup-under-a-bare-uid incident
+# is now history rather than an active constraint.
+fastapi>=0.163.1,<1.0
+uvicorn[standard]>=0.54.0,<1.0
+
+# `openai` is gone too: it existed only for two routes that took a
+# caller-supplied OpenRouter key, and the web client never sent one. Provider
+# calls go through core/llm.py, which speaks to every provider over httpx and
+# charges the shared budget.
+#
+# `requests` is gone: every outbound call goes through core/fetch.py's pooled
+# httpx.AsyncClient now. httpx itself is declared in the repo-root
+# requirements.txt that core/ owns, and the Dockerfile installs both files in
+# one pip invocation so the resolver sees the whole set at once.

@@ -1,0 +1,2989 @@
+/* Scoped to .section-trip by hand.
+ *
+ * Built from the shared tokens and nothing else: the section contributes one
+ * accent (agave, in tokens.css) and takes ground, surface, ink and the status
+ * colors from :root.
+ *
+ * What this screen is for decides how loud each thing is. Two colors carry
+ * meaning — critical on a booking past its window or a place shut on the day,
+ * warning on hours that miss or cannot be trusted — and the accent marks the
+ * one state that can be acted on right now: "bookable now". Everything else is
+ * ink and dim ink, so the eye goes to the three that matter.
+ */
+
+/* One step up from the app's body size. The ladder is dense on a phone by
+   choice, and this section is the one read standing in the street: without a
+   size of its own, half its text fell back to the browser's 16px and the half
+   that mattered — notes, confirmations — sat at 11.5px. */
+.section-trip .trip {
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-7);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  font-size: var(--text-md);
+}
+
+/* ── Header ───────────────────────────────────────────────────────────── */
+
+.section-trip .trip-head {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+  align-items: flex-end;
+  justify-content: space-between;
+}
+
+.section-trip .trip-eyebrow {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--accent);
+}
+
+.section-trip .trip-head h1 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.05;
+  text-wrap: balance;
+}
+
+.section-trip .trip-sub {
+  margin: var(--space-1-5) 0 0;
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-trip .trip-sync {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+/* ── Buttons and links ────────────────────────────────────────────────── */
+
+.section-trip .trip-more:focus-visible,
+.section-trip .trip-link:focus-visible,
+.section-trip .trip-stop-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.section-trip .trip-link {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+}
+
+@media (--fine) { .section-trip .trip-link:hover {
+  text-decoration: underline;
+} }
+
+.section-trip .trip-more {
+  margin-top: var(--space-3);
+  padding: var(--space-1-5) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+/* ── Notices ──────────────────────────────────────────────────────────── */
+
+.section-trip .trip-banner {
+  margin: 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--rule));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-banner p {
+  margin: 0;
+}
+
+.section-trip .trip-banner p + p {
+  margin-top: var(--space-2);
+}
+
+.section-trip .trip-dim {
+  margin: 0;
+  color: var(--ink-dim);
+}
+
+.section-trip .trip-meta {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-trip .trip-footnote {
+  margin: var(--space-3) 0 0;
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+}
+
+.section-trip code {
+  font-family: var(--font-data);
+  font-size: var(--text-xs);
+}
+
+/* ── Cards ────────────────────────────────────────────────────────────── */
+
+.section-trip .trip-card {
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.section-trip .trip-panel {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+/* A section's contents sit in its fold body, so they lay out there. */
+.section-trip .fold-body {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+}
+
+.section-trip .fold-body > .trip-more {
+  align-self: flex-start;
+}
+
+.section-trip .trip-panel-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-bottom: var(--space-2);
+}
+
+.section-trip .trip-panel-head h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+.section-trip .trip-count {
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Setup ────────────────────────────────────────────────────────────── */
+
+.section-trip .trip-setup {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-3);
+}
+
+.section-trip .trip-setup h2 {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+}
+
+.section-trip .trip-steps {
+  margin: 0;
+  padding-left: var(--space-5);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* ── Stats ────────────────────────────────────────────────────────────── */
+
+.section-trip .trip-stats {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.section-trip .trip-stats > div {
+  /* Label, number and note on the same three rows in every card of a row
+     (subgrid), so a wrapped label or one card's note never lifts its
+     neighbors' numbers out of line (the sweep of 2026-10-25). */
+  display: grid;
+  grid-row: span 3;
+  grid-template-rows: subgrid;
+  row-gap: 0;
+  align-content: start;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.section-trip .trip-stats dt {
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+}
+
+.section-trip .trip-stats dd {
+  margin: var(--space-0-5) 0 0;
+  font-family: var(--font-body);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-trip .trip-stats .is-alert dd {
+  color: var(--critical);
+}
+
+.section-trip .trip-stats .is-warn dd {
+  color: var(--warning);
+}
+
+.section-trip .trip-stats dd.trip-stat-note {
+  margin-top: var(--space-0-5);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-body);
+}
+
+@media (--medium) {
+  .section-trip .trip-stats {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+  }
+}
+
+/* ── The two action lists ─────────────────────────────────────────────── */
+
+.section-trip .trip-panels {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (--expanded) {
+  .section-trip .trip-panels {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+}
+
+.section-trip .trip-tasks {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* On a phone the chip and the Notion link share the top line and the text
+   takes the full width under them; a chip in its own column would leave the
+   name a third of the screen wide. */
+.section-trip .trip-task {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  grid-template-areas:
+    "chip link"
+    "main main";
+  gap: var(--space-1-5) var(--space-3);
+  align-items: start;
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--rule);
+}
+
+.section-trip .trip-task:first-child {
+  border-top: 0;
+}
+
+.section-trip .trip-task > .trip-chip {
+  grid-area: chip;
+  justify-self: start;
+  max-width: 100%;
+  white-space: normal;
+  text-wrap: balance;
+}
+
+.section-trip .trip-task > .trip-link {
+  grid-area: link;
+}
+
+.section-trip .trip-task-main {
+  grid-area: main;
+  min-width: 0;
+}
+
+.section-trip .trip-task-name {
+  margin: 0;
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-task-detail {
+  margin: var(--space-1) 0 0;
+  font-size: var(--text-md);
+}
+
+.section-trip .trip-how {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+  overflow: hidden;
+}
+
+/* The right-hand column on a wide screen: hours, then events. */
+.section-trip .trip-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* ── Research ─────────────────────────────────────────────────────────── */
+
+.section-trip .trip-research {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+  margin: var(--space-2) 0 var(--space-3);
+}
+
+.section-trip .trip-research .trip-meta {
+  flex: 1 1 12rem;
+  min-width: 0;
+}
+
+/* A finding sits under what Notion says, set off by a rule on its leading
+   edge so it reads as a second opinion rather than as the plan. */
+.section-trip .trip-finding {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin-top: var(--space-2);
+  padding: var(--space-2) 0 var(--space-2) var(--space-3);
+  border-left: var(--stripe) solid var(--rule);
+}
+
+.section-trip .trip-finding.is-quiet {
+  color: var(--ink-dim);
+}
+
+.section-trip .trip-finding p {
+  margin: 0;
+}
+
+.section-trip .trip-finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section-trip .trip-finding-found {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-trip .trip-quote {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-style: italic;
+}
+
+/* ── Chips ────────────────────────────────────────────────────────────── */
+
+.section-trip .trip-chip {
+  display: inline-flex;
+  align-items: center;
+  padding: var(--space-0-5) var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  /* One line while it fits its row, wrapped inside it when not (button.css). */
+  text-wrap: balance;
+  min-inline-size: fit-content;
+  max-inline-size: 100%;
+}
+
+.section-trip .trip-chip.tone-critical {
+  border-color: color-mix(in srgb, var(--critical) 45%, var(--rule));
+  background: color-mix(in srgb, var(--critical) 14%, var(--surface));
+  color: var(--critical);
+}
+
+.section-trip .trip-chip.tone-warning {
+  border-color: color-mix(in srgb, var(--warning) 45%, var(--rule));
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
+  color: var(--warning);
+}
+
+.section-trip .trip-chip.tone-accent {
+  border-color: color-mix(in srgb, var(--accent) 50%, var(--rule));
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--accent);
+}
+
+.section-trip .trip-chip.tone-positive {
+  border-color: color-mix(in srgb, var(--positive) 40%, var(--rule));
+  background: color-mix(in srgb, var(--positive) 12%, var(--surface));
+  color: var(--positive);
+}
+
+.section-trip .trip-chip.tone-quiet {
+  background: var(--surface);
+}
+
+/* ── Days ─────────────────────────────────────────────────────────────── */
+
+.section-trip .trip-days {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+
+.section-trip .trip-stops {
+  position: relative;
+  margin: 0;
+  padding: 0 0 0 var(--space-4);
+  list-style: none;
+}
+
+.section-trip .trip-stops::before {
+  content: "";
+  position: absolute;
+  top: var(--space-4);
+  bottom: var(--space-4);
+  left: var(--space-1);
+  width: 2px;
+  border-radius: var(--radius-pill);
+  background: var(--rail-line);
+}
+
+/* The dot sits on the rail's center line. The now and open stops pull their box
+   out by --space-1-5 (and the open one has a 1px border), so each says how far,
+   and its dot steps back by that much. */
+.section-trip .trip-stop {
+  --rail-shift: 0px;
+  position: relative;
+}
+.section-trip .trip-stop.is-now { --rail-shift: var(--space-1-5); }
+.section-trip .trip-stop.is-open { --rail-shift: calc(var(--space-1-5) - 1px); }
+
+.section-trip .trip-stop::before {
+  content: "";
+  position: absolute;
+  top: var(--space-4);
+  left: calc(var(--space-1) + 1px - var(--space-2) / 2 - var(--space-4) + var(--rail-shift));
+  width: var(--space-2);
+  height: var(--space-2);
+  border-radius: var(--radius-round);
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface);
+}
+
+.section-trip .trip-stop.is-past::before,
+.section-trip .trip-stop.is-optional::before {
+  background: var(--rule);
+}
+
+.section-trip .trip-stop.is-now::before {
+  background: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 28%, var(--surface));
+}
+
+.section-trip .trip-stop + .trip-stop {
+  border-top: 1px solid var(--rule);
+}
+
+.section-trip .trip-stop-row {
+  width: 100%;
+  display: grid;
+  grid-template-columns: min(4.5em, 28vw) minmax(0, 1fr) auto;
+  grid-template-areas:
+    "time main  chev"
+    ".    marks chev";
+  gap: var(--space-1-5) var(--space-3);
+  align-items: start;
+  padding: var(--space-3) 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+.section-trip .trip-time {
+  grid-area: time;
+  padding-top: var(--space-0-5);
+  color: var(--ink-dim);
+  font-family: var(--font-data);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-trip .trip-stop-main {
+  grid-area: main;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.section-trip .trip-stop-name {
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .is-optional .trip-stop-name {
+  color: var(--ink-dim);
+}
+
+.section-trip .trip-stop-marks {
+  grid-area: marks;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+}
+
+.section-trip .trip-stop-detail {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: 0 0 var(--space-4);
+  font-size: var(--text-md);
+}
+
+.section-trip .trip-stop-detail p {
+  margin: 0;
+}
+
+/* A label inside a line ("Order", "Hours"): the size of a label, not of a
+   caption, so it can be found (2026-10-29: "Policy" and "Deposit"
+   were too small to read on the phone). In the section's accent, so the eye
+   finds Hours, Order and How to book down a long stop (Oct 30):
+   the same green as a link, which the palette solves for text on every
+   surface, and never underlined, which is what says a link. */
+.section-trip .trip-key {
+  margin-right: var(--space-1);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* A stop's facts as two columns: the labels down one side, every value
+   starting at the same place, so the eye runs down the labels and stops at
+   the one it wants. The label column is a fixed width; a long label wraps
+   inside it. Each fact is a row that wraps: at a large Text Size, where a
+   label and its value no longer fit side by side, the value goes under its
+   label rather than past the screen's edge (the Book tab was 465px wide on a
+   393px phone at the largest size). */
+.section-trip .trip-kv {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-kv > div {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-0-5) var(--space-3);
+}
+
+.section-trip .trip-kv dt {
+  flex: 0 0 var(--chip-col-status);
+  max-width: 100%;
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.section-trip .trip-kv dd {
+  flex: 1 1 var(--chip-col);
+  min-width: 0;
+  margin: 0;
+  font-size: var(--text-md);
+  overflow-wrap: anywhere;
+}
+
+.section-trip .trip-kv .is-booking dd {
+  font-variant-numeric: tabular-nums;
+}
+
+/* What is said once and needed rarely (the full policy): one tap away. */
+.section-trip .trip-terms {
+  margin-top: var(--space-1);
+}
+
+.section-trip .trip-terms .fold-head {
+  margin-bottom: var(--space-1);
+}
+
+.section-trip .trip-terms-title {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* A heading over a block of the stop (its notes), the size of the labels. */
+.section-trip .trip-label {
+  margin: 0 0 var(--space-1);
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-stop-notes {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule);
+}
+
+.section-trip .trip-place {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-2) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.section-trip .trip-place-name {
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-4);
+}
+
+@media (--medium) {
+  /* The chip column is a fixed width, so every row's title, detail and
+     buttons start at the same place whatever its date, time or status says
+     (2026-10-22: Booked, Book next and Deadlines each started their
+     text wherever that row's chip happened to end). A longer chip — a
+     flight's "Lands 11:45am (departs JFK 8:10am New York time)" — wraps
+     inside the column rather than pushing the row over. */
+  .section-trip .trip-task {
+    grid-template-columns: var(--chip-col) minmax(0, 1fr) auto;
+    grid-template-areas: "chip main link";
+  }
+
+  /* Lists whose chip is a short status ("Hours", "Sold out", "Calendar"):
+     the same fixed column, narrower, so the text does not sit after a gap. */
+  .section-trip .trip-tasks.is-status .trip-task {
+    grid-template-columns: var(--chip-col-status) minmax(0, 1fr) auto;
+  }
+
+  .section-trip .trip-stop-row {
+    grid-template-columns: 5em minmax(0, 1fr) auto auto;
+    grid-template-areas: "time main marks chev";
+  }
+
+  .section-trip .trip-stop-marks {
+    justify-content: flex-end;
+  }
+
+  .section-trip .trip-stop-detail {
+    padding-left: calc(5em + var(--space-3));
+  }
+}
+
+/* ── On the ground ────────────────────────────────────────────────────────
+   Used walking, one-handed, often in sun. Tap targets are at least 44px tall
+   (WCAG's AAA size; AA asks for 24) because a missed tap on a street corner
+   costs more than a missed tap at a desk, and the type that matters most —
+   the stop, the confirmation — is the largest on the card. */
+
+.section-trip .trip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.section-trip .trip-around-go {
+  justify-content: center;
+}
+
+.section-trip .trip-inline {
+  color: var(--accent);
+  font-weight: var(--weight-medium);
+  text-decoration: underline;
+  text-underline-offset: 0.15em;
+  overflow-wrap: anywhere;
+}
+
+/* The card the phone opens on during the trip. */
+.section-trip .trip-now {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-raised));
+  box-shadow: var(--edge-sheen), var(--shadow-hero);
+  color: var(--ink);
+}
+
+.section-trip .trip-now p {
+  margin: 0;
+}
+
+.section-trip .trip-now .fold-eyebrow {
+  font-weight: var(--weight-strong);
+}
+
+.section-trip .trip-now .fold-body {
+  gap: var(--space-2);
+}
+
+.section-trip .trip-now-label {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.section-trip .trip-now-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-display);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+/* At the door the booking is what is asked for: the Now card says it large. */
+.section-trip .trip-now .trip-kv .is-booking dd {
+  font-family: var(--font-data);
+  font-size: var(--text-lg);
+}
+
+.section-trip .trip-now-notes {
+  font-size: var(--text-md);
+}
+
+.section-trip .trip-now-then {
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule);
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-now-then strong {
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-reminders {
+  border-color: color-mix(in srgb, var(--warning) 40%, var(--rule));
+}
+
+/* Around me */
+.section-trip .trip-around .fold-body {
+  gap: var(--space-2);
+}
+
+.section-trip .trip-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  overflow-x: auto;
+  min-width: 0;
+  gap: var(--space-1-5);
+  padding-bottom: var(--space-1);
+  scrollbar-width: none;
+  overscroll-behavior: contain;
+}
+
+/* From a tablet up the rows wrap: a mouse has no swipe, and a hidden
+   scrollbar left the end of "Where" reachable only from the keyboard
+   (2026-10-22). A phone keeps the one-line swipe, where the pill cut
+   off at the edge says there is more. */
+@media (--medium) {
+  .section-trip .trip-filters {
+    flex-wrap: wrap;
+    overflow-x: visible;
+  }
+}
+
+.section-trip .trip-filter {
+  flex: 0 0 auto;
+  min-height: 2.75rem;
+  padding: var(--space-1-5) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.section-trip .trip-filter.is-on {
+  border-color: var(--accent);
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-filter:focus-visible,
+.section-trip .trip-inline:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.section-trip .trip-around-go {
+  align-self: stretch;
+}
+
+/* A nearby place's friend quote sits a beat below its walking time. */
+.section-trip .trip-near .trip-quote {
+  margin-top: var(--space-1);
+}
+
+.section-trip .trip-quote cite {
+  color: var(--ink-dim);
+  font-style: normal;
+}
+
+.section-trip .trip-badge {
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+}
+
+/* The day view, during the trip */
+.section-trip .trip-day.is-today {
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--rule));
+}
+
+/* A stop that is over reads quieter: its name in the dim ink the rest of the
+   row already uses. Not opacity, which took the dim text below 4.5:1 (3.5:1
+   in Lighthouse, 2026-10-28, once the demo trip was in the past). */
+.section-trip .trip-stop.is-past .trip-stop-row,
+.section-trip .trip-stop.is-past .trip-stop-row .trip-stop-name {
+  color: var(--ink-dim);
+}
+
+.section-trip .trip-stop.is-now {
+  margin-inline: calc(var(--space-1-5) * -1);
+  padding-inline: var(--space-2);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-raised));
+  box-shadow: var(--edge-sheen);
+  color: var(--ink);
+}
+
+/* The chevron: right while a stop is shut, down while it is open, the
+   shared fold mark's own turn. */
+.section-trip .trip-stop-chev {
+  grid-area: chev;
+  align-self: center;
+}
+
+.section-trip .trip-stop:not(.is-open) .trip-stop-chev {
+  transform: rotate(-45deg);
+}
+
+/* An open stop is a card of its own, raised and edged, with room around
+   it, so where it starts and ends reads at a glance: on the phone an open
+   stop ran straight into the next one (2026-10-30). Its place
+   cards step back down to the page's surface so they still read as cards
+   inside it. */
+.section-trip .trip-stop.is-open {
+  margin: var(--space-2) calc(var(--space-1-5) * -1);
+  padding-inline: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
+  border-radius: var(--radius-lg);
+  background: var(--surface-raised);
+  box-shadow: var(--edge-sheen);
+}
+
+.section-trip .trip-stop.is-open.is-now {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-raised));
+}
+
+.section-trip .trip-stop.is-open + .trip-stop {
+  border-top-color: transparent;
+}
+
+.section-trip .trip-stop.is-open .trip-place {
+  background: var(--surface);
+}
+
+/* What the last refresh brought in. Quiet: it confirms, it does not alarm. */
+.section-trip .trip-report {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-calendar p {
+  margin: 0;
+}
+
+/* ── Folding ──────────────────────────────────────────────────────────
+   The whole heading is the button, so a thumb can hit it anywhere along the
+   line, and the mark turns to say which way it will go. */
+.section-trip .trip-fold.is-folded .trip-panel-head {
+  margin-bottom: 0;
+}
+
+/* Sections land below the pinned tabs, not under them. */
+.section-trip .trip-fold {
+  scroll-margin-top: calc(var(--shell-bar-h, 3.5rem) + var(--space-8));
+}
+
+/* ── Booked, and booking links ───────────────────────────────────────── */
+.section-trip .trip-subhead {
+  margin: var(--space-4) 0 var(--space-1);
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-booklinks {
+  margin-top: var(--space-2);
+}
+
+.section-trip .trip-booked-row .trip-actions {
+  margin-top: var(--space-2);
+}
+
+/* ── Map and places ──────────────────────────────────────────────────── */
+.section-trip .trip-map-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+/* Leaflet stacks its panes and controls at z-index 400–1000. Isolated here,
+   they stay inside the map instead of riding over the pinned tabs and the
+   place sheet. */
+.section-trip .trip-map {
+  position: relative;
+  z-index: var(--z-base);
+  isolation: isolate;
+  height: min(62vh, 32rem);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.section-trip .trip-map .leaflet-tile-pane {
+  filter: var(--map-tiles);
+}
+
+.section-trip .trip-search {
+  width: 100%;
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+}
+
+.section-trip .trip-search:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+.section-trip .trip-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5) var(--space-3);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+.section-trip .trip-swatch {
+  flex: 0 0 auto;
+  display: inline-block;
+  width: 0.8em;
+  height: 0.8em;
+  border-radius: var(--radius-pill);
+}
+
+/* Pins. Each group sets `fill` for the SVG circle and `background` for its
+   swatch in the key, from the same token, so the two cannot drift. The
+   strongest group is the full accent; the rest step down to dim ink. */
+.section-trip .trip-pin {
+  stroke: var(--ground);
+  stroke-width: 1.5;
+  fill-opacity: 0.9;
+}
+
+.section-trip .trip-pin-must,
+.section-trip .trip-pin-today {
+  fill: var(--accent);
+  background: var(--accent);
+}
+
+.section-trip .trip-pin-worth,
+.section-trip .trip-pin-planned {
+  fill: color-mix(in srgb, var(--accent) 50%, var(--ink-dim));
+  background: color-mix(in srgb, var(--accent) 50%, var(--ink-dim));
+}
+
+.section-trip .trip-pin-nearby {
+  fill: var(--ink-dim);
+  background: var(--ink-dim);
+}
+
+.section-trip .trip-pin-none,
+.section-trip .trip-pin-other {
+  fill: color-mix(in srgb, var(--ink-dim) 45%, var(--surface));
+  background: color-mix(in srgb, var(--ink-dim) 45%, var(--surface));
+  fill-opacity: 0.75;
+}
+
+.section-trip .trip-pin.is-booked {
+  stroke: var(--positive);
+  stroke-width: 3;
+}
+
+.section-trip .trip-pin-me {
+  fill: var(--accent-career);
+  background: var(--accent-career);
+  stroke: var(--ink);
+  stroke-width: 2;
+}
+
+/* By friends: one hue, stepping down with how many recommended it, so the
+   order reads at a glance — and size says it again for anyone not reading
+   color. Which friends exactly is in the card and the list. */
+.section-trip .trip-pin-all3,
+.section-trip .trip-pin-two_lead {
+  fill: var(--accent);
+  background: var(--accent);
+}
+
+.section-trip .trip-pin-two,
+.section-trip .trip-pin-lead {
+  fill: color-mix(in srgb, var(--accent) 65%, var(--ink-dim));
+  background: color-mix(in srgb, var(--accent) 65%, var(--ink-dim));
+}
+
+.section-trip .trip-pin-one {
+  fill: color-mix(in srgb, var(--accent) 30%, var(--ink-dim));
+  background: color-mix(in srgb, var(--accent) 30%, var(--ink-dim));
+}
+
+.section-trip .trip-pin-research {
+  fill: color-mix(in srgb, var(--ink-dim) 45%, var(--surface));
+  background: color-mix(in srgb, var(--ink-dim) 45%, var(--surface));
+  fill-opacity: 0.75;
+}
+
+/* Who recommended it, in the list and near me. */
+.section-trip .trip-recs {
+  margin: var(--space-0-5) 0 0;
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+/* ── Editing ──────────────────────────────────────────────────────────── */
+.section-trip .trip-edit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.section-trip .trip-edit-form {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.section-trip .trip-field {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.section-trip .trip-field input,
+.section-trip .trip-field select,
+.section-trip .trip-field textarea {
+  min-height: 2.75rem;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-input);
+}
+
+.section-trip .trip-field input:focus-visible,
+.section-trip .trip-field select:focus-visible,
+.section-trip .trip-field textarea:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+
+/* What to order, under the place's name. */
+.section-trip .trip-order {
+  margin: var(--space-1) 0 0;
+  color: var(--ink);
+}
+
+/* The research pass's sources and conflicts, folded away: for checking, not reading. */
+.section-trip .trip-checked {
+  margin-top: var(--space-3);
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-checked summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-checked summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Check a night: the night and party side by side, the answer under them. */
+.section-trip .trip-live-row {
+  display: flex;
+  gap: var(--space-2);
+}
+
+.section-trip .trip-live-row .trip-field {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.section-trip .trip-live-row .trip-live-party {
+  flex: 0 0 6rem;
+}
+
+.section-trip .trip-live-answer {
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+/* What just changed, at the foot of the screen, above the home bar. */
+.section-trip .trip-notice {
+  position: fixed;
+  left: var(--space-4);
+  right: var(--space-4);
+  /* Clear of the home indicator, the timer tray and the Add/Search pill. */
+  bottom: calc(var(--space-4) + var(--dock-h));
+  z-index: var(--z-float);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+  max-width: 36rem;
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+}
+
+/* On a phone, one column in the order you need it; on a laptop, what is
+   happening beside what is around, rather than three full-width slabs. */
+.section-trip .trip-ground {
+  display: grid;
+  /* One column that never grows past the screen. Left implicit, the column
+     took its content's width, and Around me's chip row (nowrap, scrolls on
+     its own) made the whole Trip page 411px wide on a 393px phone once the
+     trip began (seen 2026-10-25; the tests pin the clock before the trip). */
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--space-4);
+}
+
+@media (--expanded) {
+  .section-trip .trip-ground {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+
+  .section-trip .trip-now {
+    padding: var(--space-5);
+  }
+}
+
+/* ── Tabs ─────────────────────────────────────────────────────────────────
+   Five places to be, pinned under the app's own bar: the plan, everything to
+   explore, what to book, the season, and the rest. One row on a phone. */
+
+.section-trip .trip-tabs {
+  /* The shared SectionTabs (shell.css), pinned under the app's bar so the
+     five places stay in reach down a long day. Layout only: until
+     2026-11-06 this row drew its own tabs in five equal columns that ran past
+     the content column to the window's edges. */
+  position: sticky;
+  top: var(--shell-bar-h, 3.5rem);
+  z-index: var(--z-sticky);
+  margin: 0;
+  background: var(--ground);
+}
+
+.section-trip .trip-seg-btn:focus-visible,
+.section-trip .trip-daychip:focus-visible,
+.section-trip .trip-placelink:focus-visible,
+.section-trip .trip-result-btn:focus-visible,
+.section-trip .trip-textbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.section-trip .trip-tabpanel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+/* A two- or four-way choice inside a tab: Day by day / Crawls, Top / All… */
+.section-trip .trip-seg {
+  display: flex;
+  /* Two equal halves while both labels fit; each on its own row once one
+     cannot (fit-content below): "Crawls" ran off the screen at the iPhone's
+     largest accessibility Text Size (simulator, Oct 29). */
+  flex-wrap: wrap;
+  gap: var(--space-0-5);
+  padding: var(--space-0-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.section-trip .trip-seg-btn {
+  flex: 1 1 0;
+  min-height: var(--row-h-sm);
+  padding: var(--space-1-5) var(--space-3);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: transparent;
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  white-space: nowrap;
+  min-inline-size: fit-content;
+  cursor: pointer;
+}
+
+.section-trip .trip-seg-btn.is-on {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-sm);
+}
+
+.section-trip .trip-seg-small {
+  flex: 0 0 auto;
+}
+
+.section-trip .trip-seg-small .trip-seg-btn {
+  padding-inline: var(--space-3);
+}
+
+@media (--fine) {
+  .section-trip .trip-seg-btn { min-height: 2.5rem; }
+  .section-trip .trip-seg-small .trip-seg-btn { min-height: 2.25rem; }
+}
+
+/* ── A day ────────────────────────────────────────────────────────────── */
+
+/* The wrapper carries the phone's bleed into the gutter, so the arrows and
+   the fades sit at the true edges of what scrolls. */
+.section-trip .trip-daystrip-wrap {
+  position: relative;
+  min-width: 0;
+  margin-inline: calc(var(--space-4) * -1);
+}
+
+.section-trip .trip-daystrip {
+  display: flex;
+  gap: var(--space-1-5);
+  overflow-x: auto;
+  min-width: 0;
+  padding: var(--space-1) var(--space-4);
+  scrollbar-width: none;
+  overscroll-behavior-x: contain;
+}
+
+.section-trip .trip-daystrip::-webkit-scrollbar {
+  display: none;
+}
+
+/* A fade on whichever side has more days: the row says it scrolls. A mask,
+   so it fades to whatever is behind it in either theme. */
+.section-trip .trip-daystrip-wrap.has-before .trip-daystrip {
+  mask-image: linear-gradient(to right, transparent 0, var(--mask-opaque) 2.75rem);
+}
+
+.section-trip .trip-daystrip-wrap.has-after .trip-daystrip {
+  mask-image: linear-gradient(to left, transparent 0, var(--mask-opaque) 2.75rem);
+}
+
+.section-trip .trip-daystrip-wrap.has-before.has-after .trip-daystrip {
+  mask-image: linear-gradient(to right, transparent 0, var(--mask-opaque) 2.75rem, var(--mask-opaque) calc(100% - 2.75rem), transparent 100%);
+}
+
+.section-trip .trip-daystrip.is-dragging,
+.section-trip .trip-daystrip.is-dragging .trip-daychip {
+  cursor: grabbing;
+  user-select: none;
+}
+
+/* The arrows are for a mouse. A finger already knows to swipe, and on a phone
+   they would sit on top of the chips they are meant to reveal. */
+.section-trip .trip-daystrip-arrow {
+  display: none;
+  position: absolute;
+  top: 50%;
+  z-index: var(--z-raised);
+  width: 2rem;
+  height: 2rem;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-50%);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.section-trip .trip-daystrip-arrow.is-before {
+  left: 0;
+}
+
+.section-trip .trip-daystrip-arrow.is-after {
+  right: 0;
+}
+
+@media (--fine) { .section-trip .trip-daystrip-arrow:hover {
+  border-color: var(--accent);
+} }
+
+@media (hover: hover) and (pointer: fine) {
+  .section-trip .trip-daystrip {
+    cursor: grab;
+  }
+
+  .section-trip .trip-daystrip-arrow:not([hidden]) {
+    display: inline-flex;
+  }
+
+  /* Room for the arrow on the side that has one, so it sits in the fade
+     rather than on top of a chip. */
+  .section-trip .trip-daystrip-wrap.has-before .trip-daystrip {
+    padding-left: 2.5rem;
+  }
+
+  .section-trip .trip-daystrip-wrap.has-after .trip-daystrip {
+    padding-right: 2.5rem;
+  }
+}
+
+.section-trip .trip-daychip {
+  position: relative;
+  flex: 0 0 3.5rem;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: var(--space-0-5);
+  padding: var(--space-1-5) 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  cursor: pointer;
+}
+
+.section-trip .trip-daychip-wd {
+  color: var(--ink-dim);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-daychip-n {
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+}
+
+.section-trip .trip-daychip.is-today {
+  border-color: var(--accent);
+}
+
+/* The Día de Muertos days carry a marigold dot. */
+.section-trip .trip-daychip.is-muertos::after {
+  content: "";
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: 0.4rem;
+  height: 0.4rem;
+  border-radius: var(--radius-pill);
+  background: var(--warning);
+}
+
+.section-trip .trip-daychip.is-on {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-fill);
+}
+
+.section-trip .trip-daychip.is-on .trip-daychip-wd {
+  color: var(--on-fill);
+}
+
+.section-trip .trip-dayhead {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-bottom: var(--space-3);
+}
+
+.section-trip .trip-dayhead-date {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-dayhead-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.1;
+  text-wrap: balance;
+}
+
+/* The day's items under its title, one to a line (dayTitle in lib.js): as
+   part of the heading they were five lines of display type. */
+.section-trip .trip-dayhead-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-5);
+  font-size: var(--text-md);
+  line-height: 1.35;
+}
+
+.section-trip .trip-warning {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--rule));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warning) 12%, var(--surface));
+  color: var(--ink);
+  font-size: var(--text-sm);
+}
+
+/* One sentence to a line (Guide.jsx `sentences`). */
+.section-trip div.trip-warning {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.section-trip .trip-warning > p {
+  margin: 0;
+}
+
+/* A closed stop shows the start of its note, two lines at most. */
+.section-trip .trip-stop-preview {
+  display: -webkit-box;
+  overflow: hidden;
+  margin-top: var(--space-0-5);
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  line-height: 1.4;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  line-clamp: 2;
+}
+
+.section-trip .trip-subtitle {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+/* ── A place's name that opens it, and a list of places ────────────────── */
+
+.section-trip .trip-placelink {
+  display: inline-flex;
+  align-items: baseline;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (--fine) { .section-trip .trip-placelink:hover {
+  border-color: var(--accent);
+} }
+
+.section-trip .trip-placelink-mark {
+  color: var(--accent);
+}
+
+.section-trip .trip-results {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+  overflow: hidden;
+}
+
+.section-trip .trip-alsonear .trip-results,
+.section-trip .fold-body .trip-results {
+  border: 0;
+  border-radius: 0;
+  background: transparent;
+}
+
+.section-trip .trip-result + .trip-result {
+  border-top: 1px solid var(--rule);
+}
+
+.section-trip .trip-result > .trip-actions {
+  padding: 0 var(--space-3) var(--space-3) calc(var(--space-3) + 1.4em);
+}
+
+.section-trip .trip-result-btn {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: var(--space-2-5);
+  align-items: start;
+  width: 100%;
+  padding: var(--space-3);
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  text-align: left;
+  cursor: pointer;
+}
+
+@media (--fine) { .section-trip .trip-result-btn:hover {
+  background: var(--surface-2);
+} }
+
+.section-trip .trip-result-btn > .trip-swatch {
+  margin-top: 0.35em;
+}
+
+.section-trip .trip-result-main {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+}
+
+.section-trip .trip-result-name {
+  font-weight: var(--weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.section-trip .trip-result-plan {
+  color: var(--accent);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-result-side {
+  max-width: 9rem;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: var(--space-1);
+  text-align: right;
+}
+
+.section-trip .trip-letters {
+  display: inline-flex;
+  gap: var(--space-0-5);
+}
+
+.section-trip .trip-letter {
+  min-width: 1.15rem;
+  padding: 0 var(--space-0-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-2xs);
+  line-height: 1.15rem;
+  text-align: center;
+}
+
+.section-trip .trip-saved {
+  color: var(--critical);
+}
+
+/* ── The explorer ─────────────────────────────────────────────────────── */
+
+.section-trip .trip-explore {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.section-trip .trip-filterset {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-width: 0;
+}
+
+.section-trip .trip-filter-label {
+  margin: var(--space-1) 0 0;
+  color: var(--ink-dim);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-explore-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.section-trip .trip-explore-bar > .trip-meta {
+  flex: 1 1 auto;
+  margin: 0;
+}
+
+.section-trip .trip-textbtn {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+.section-trip .trip-sort {
+  display: inline-flex;
+  flex-wrap: wrap;            /* the select goes under its label at the largest Text Size */
+  align-items: center;
+  gap: var(--space-1);
+  max-width: 100%;
+}
+
+.section-trip .trip-sort select {
+  min-height: 2.25rem;
+  padding: var(--space-1) var(--space-2);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-input);
+}
+
+.section-trip .trip-map-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+/* ── The place sheet ──────────────────────────────────────────────────────
+   A bottom sheet on a phone, a panel at the side on a laptop. */
+
+.section-trip .trip-sheet-name {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.section-trip .trip-sheet-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 0 var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+}
+
+.section-trip .trip-sheet-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+  margin: 0;
+}
+
+.section-trip .trip-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.section-trip .trip-fact {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+.section-trip .trip-fact dt {
+  color: var(--accent);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-fact dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-trip .trip-fact.is-friend .trip-quote {
+  font-size: var(--text-md);
+}
+
+.section-trip .trip-visits {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.section-trip .trip-visits li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-1-5);
+}
+
+/* ── Crawls ───────────────────────────────────────────────────────────── */
+
+.section-trip .trip-crawls {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.section-trip .trip-crawl .fold-body {
+  gap: var(--space-3);
+}
+
+.section-trip .trip-crawl-stops {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.section-trip .trip-crawl-stops li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1) var(--space-2);
+}
+
+.section-trip .trip-crawl-stops li::marker {
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-crawl-name {
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-crawl-tip {
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+/* ── Día de Muertos ───────────────────────────────────────────────────── */
+
+.section-trip .trip-muertos {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.section-trip .trip-callout {
+  border-color: color-mix(in srgb, var(--warning) 50%, var(--rule));
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+}
+
+.section-trip .trip-callout-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: var(--space-2) 0 0;
+  padding-left: var(--space-4);
+}
+
+/* A vertical line with a dot per event: filled marigold for the ones not to
+   miss, hollow for the rest, struck through for what was crossed off. */
+.section-trip .trip-timeline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+  margin: 0;
+  padding: 0 0 0 var(--space-5);
+  list-style: none;
+  border-left: var(--stripe) solid color-mix(in srgb, var(--warning) 55%, var(--rule));
+}
+
+.section-trip .trip-tl {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.section-trip .trip-tl::before {
+  content: "";
+  position: absolute;
+  top: 0.2em;
+  left: calc(var(--space-5) * -1 - 0.5rem - 1px);
+  width: 0.75rem;
+  height: 0.75rem;
+  border: 2px solid var(--warning);
+  border-radius: var(--radius-pill);
+  background: var(--ground);
+}
+
+.section-trip .trip-tl.is-big::before {
+  background: var(--warning);
+}
+
+.section-trip .trip-tl p {
+  margin: 0;
+}
+
+.section-trip .trip-tl-when {
+  color: var(--warning);
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+}
+
+.section-trip .trip-tl-on {
+  color: var(--ink);
+}
+
+.section-trip .trip-tl-name {
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  line-height: 1.25;
+}
+
+.section-trip .trip-tl-note {
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-tl-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1-5);
+  margin-top: var(--space-1);
+}
+
+.section-trip .trip-tl.is-skipped .trip-tl-name {
+  color: var(--ink-dim);
+  text-decoration: line-through;
+}
+
+.section-trip .trip-tl.is-skipped::before {
+  border-color: var(--ink-dim);
+}
+
+/* ── Booking progress ─────────────────────────────────────────────────── */
+
+.section-trip .trip-progress {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.section-trip .trip-progress-label {
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.section-trip .trip-progress-bar {
+  height: 0.5rem;
+  overflow: hidden;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.section-trip .trip-progress-bar span {
+  display: block;
+  height: 100%;
+  border-radius: var(--radius-pill);
+  background: var(--accent);
+}
+
+
+/* ── A booking, field by field ─────────────────────────────────────────── */
+
+.section-trip .trip-res {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.section-trip .trip-guide-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-2) 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* A fixed chip column, so every database name starts in the same place and
+   never touches its chip (2026-10-22). */
+.section-trip .trip-guide-status > li {
+  display: grid;
+  grid-template-columns: var(--chip-col-short) minmax(0, 1fr);
+  gap: var(--space-2);
+  align-items: baseline;
+}
+
+.section-trip .trip-guide-status > li > .trip-chip {
+  justify-self: start;
+}
+
+/* The alert cards: the sentence, the button and the note under it, evenly
+   spaced; the button sat on the sentence and the note on the button. */
+.section-trip .trip-push .fold-body,
+.section-trip .trip-calendar .fold-body {
+  gap: var(--space-3);
+}
+
+.section-trip .trip-push .fold-body > *,
+.section-trip .trip-calendar .fold-body > * {
+  margin-block: 0;
+}
+
+/* ── The map, readable ─────────────────────────────────────────────────── */
+
+.section-trip .trip-pin-home {
+  fill: var(--ink);
+  stroke: var(--ground);
+  stroke-width: 3;
+}
+
+/* Names show from street level in (TripMap's LABEL_ZOOM); further out they
+   would be a wall of text. Home always shows. */
+.section-trip .trip-pin-label {
+  padding: 0 var(--space-1);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-xs);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  box-shadow: none;
+}
+
+.section-trip .trip-pin-label::before {
+  display: none;
+}
+
+.section-trip .trip-map:not(.is-close) .trip-pin-label:not(.is-home) {
+  display: none;
+}
+
+.section-trip .trip-mapsplit {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.section-trip .trip-inview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+/* A Mac or the Yoga: the map and what is in it side by side, the list
+   scrolling on its own beside a map that stays put. */
+@media (--expanded) {
+  .section-trip .trip-mapsplit {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
+    align-items: start;
+  }
+
+  .section-trip .trip-mapsplit .trip-map {
+    height: min(78vh, 52rem);
+  }
+
+  .section-trip .trip-inview .trip-results {
+    max-height: min(74vh, 50rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+/* ── Getting there, leaving on time, tickets, write-ups ─────────────────── */
+
+.section-trip .trip-go {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: var(--space-1);
+}
+
+.section-trip .trip-go-alt {
+  padding-inline: var(--space-3);
+}
+
+.section-trip .trip-leave {
+  margin: var(--space-1) 0;
+}
+
+.section-trip .trip-leave-line {
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-trip .trip-leave-line.is-soon {
+  border-color: color-mix(in srgb, var(--warning) 55%, var(--rule));
+  background: color-mix(in srgb, var(--warning) 14%, var(--surface));
+}
+
+.section-trip .trip-leave-line.is-late {
+  border-color: color-mix(in srgb, var(--critical) 55%, var(--rule));
+  background: color-mix(in srgb, var(--critical) 14%, var(--surface));
+}
+
+.section-trip .trip-tickets {
+  margin: var(--space-1) 0;
+}
+
+.section-trip .trip-writeup-open {
+  margin-top: var(--space-2);
+}
+
+.section-trip .trip-writeup {
+  margin-top: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.section-trip .trip-writeup > .trip-meta {
+  margin: var(--space-2) 0 0;
+}
+
+.section-trip .trip-md {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  font-size: var(--text-sm);
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.section-trip .trip-md p,
+.section-trip .trip-md ul,
+.section-trip .trip-md ol {
+  margin: 0;
+}
+
+.section-trip .trip-md ul,
+.section-trip .trip-md ol {
+  padding-left: var(--space-5);
+}
+
+/* A long bullet runs to four or five lines on a phone; without room between
+   items the list read as one block (2026-10-25). */
+.section-trip .trip-md li + li {
+  margin-top: var(--space-2);
+}
+
+/* A long note as one sentence a paragraph (Prose in parts.jsx), and its
+   sources set back: the fact first, then where it came from. */
+.section-trip .trip-prose {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.section-trip .trip-prose p {
+  margin: 0;
+}
+
+.section-trip .trip-cite {
+  color: var(--ink-dim);
+}
+
+/* The short version (Prose's `pageId`, phase 4.11): the model's one line,
+   above the note it came from, at the note's size but set apart. */
+.section-trip .trip-gist {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-md-h {
+  margin: var(--space-2) 0 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+.section-trip .trip-md hr {
+  margin: var(--space-1) 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+}
+
+.section-trip .trip-md code {
+  font-family: var(--font-data);
+  font-size: var(--text-xs);
+}
+
+.section-trip .trip-md-todo {
+  list-style: none;
+  margin-left: calc(var(--space-5) * -1);
+}
+
+.section-trip .trip-md-todo.is-done {
+  color: var(--ink-dim);
+  text-decoration: line-through;
+}
+
+/* ── Tonight: a wide screen plans the night beside the day ─────────────── */
+
+.section-trip .trip-planwide {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  min-width: 0;
+}
+
+.section-trip .trip-tonight {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  min-width: 0;
+}
+
+.section-trip .trip-tonight-name {
+  margin: var(--space-1) 0 0;
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.15;
+}
+
+@media (--expanded) {
+  .section-trip .trip-planwide {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(20rem, 2fr);
+    align-items: start;
+  }
+
+  /* The day strip bleeds into the page gutter on a phone (a negative
+     margin the width of the gutter, so the first chip starts at the edge
+     and the row scrolls edge to edge). Beside the Tonight panel that same
+     bleed runs under the panel: the right-hand margin ate the grid gap and
+     the chips for the last days sat behind the card. No gutter to bleed
+     into here, so the strip keeps to its column. */
+  .section-trip .trip-planwide .trip-daystrip-wrap {
+    margin-inline: 0;
+  }
+
+  .section-trip .trip-planwide .trip-daystrip {
+    padding-inline: 0;
+  }
+
+  .section-trip .trip-tonight {
+    position: sticky;
+    top: calc(var(--sticky-top, var(--shell-bar-h, 3.5rem)) + var(--space-3));
+  }
+}
+
+
+/* ── Pull to refresh ───────────────────────────────────────────────────── */
+
+.section-trip .trip-pull {
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  overflow: hidden;
+  margin: calc(var(--space-5) * -1) 0 0;
+  transition: height var(--dur-fast) var(--ease-out);
+}
+
+.section-trip .trip-pull-label {
+  padding-bottom: var(--space-2);
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+}
+
+.section-trip .trip-pull-label.is-ready {
+  color: var(--accent);
+}
+
+
+.section-trip .trip-push p {
+  margin: 0 0 var(--space-2);
+}
+
+
+/* ── Weather and pesos ────────────────────────────────────────────────── */
+
+.section-trip .trip-dayhead-weather {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-trip .trip-pesos {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-3);
+  align-items: end;
+}
+
+.section-trip .trip-pesos-out {
+  margin: 0 0 var(--space-2);
+  font-family: var(--font-display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+  font-variant-numeric: tabular-nums;
+}
+
+
+/* The fingertip under each pin on a touch screen: painted (so it is hit-
+   tested) and invisible. */
+.section-trip .trip-pin-hit {
+  fill: var(--ink);
+  fill-opacity: 0;
+  pointer-events: all;
+}
+
+/* ── What the research pass wrote (2026-10-22) ────────────────────────── */
+
+.section-trip .trip-weather {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-2-5) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-inset);
+}
+
+.section-trip .trip-weather-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2) var(--space-4);
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+
+.section-trip .trip-weather-strip > div {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.section-trip .trip-weather-strip dt {
+  color: var(--ink-dim);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-weather-strip dd {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.section-trip .trip-weather-strip time {
+  font-family: var(--font-data);
+}
+
+.section-trip .trip-weather-strip .is-wet dd {
+  color: var(--warning);
+}
+
+.section-trip .trip-weather-note {
+  margin: 0;
+}
+
+.section-trip .trip-daynotes {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: var(--space-2-5) var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-inset);
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-daynote {
+  display: grid;
+  grid-template-columns: minmax(0, var(--day-col)) minmax(0, 1fr);
+  gap: var(--space-2);
+}
+
+.section-trip .trip-daynote dt,
+.section-trip .trip-tl-facts dt {
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+}
+
+.section-trip .trip-daynote dd,
+.section-trip .trip-tl-facts dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.section-trip .trip-tl-facts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-tl-facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 var(--space-1-5);
+}
+
+.section-trip .trip-hourscheck {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--space-1-5);
+}
+
+.section-trip .trip-backup {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--rule));
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--warning) 10%, var(--surface));
+}
+
+.section-trip .trip-bring {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.section-trip .trip-bring-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+}
+
+.section-trip .trip-bring-item input {
+  width: 1.25rem;
+  height: 1.25rem;
+  accent-color: var(--accent);
+}
+
+.section-trip .trip-bring-item input:checked + span {
+  color: var(--ink-dim);
+  text-decoration: line-through;
+}
+
+.section-trip .trip-fact.is-dim dd {
+  color: var(--ink-dim);
+}
+
+.section-trip .trip-daynote-list {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  margin: 0;
+  padding-left: var(--space-4);
+}
+
+/* ── Home: where we're staying, above the tabs (HomeCard in App.jsx) ─────── */
+.section-trip .trip-home {
+  margin-bottom: var(--space-3);
+}
+
+.section-trip .trip-home-short {
+  min-width: 0;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+
+.section-trip .trip-home-address {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  user-select: text;
+  -webkit-user-select: text;
+}
+
+/* ── Read a menu (MenuCard.jsx) ─────────────────────────────────────────────
+   The model's reading, set back: dimmer ink and an AI chip (docs/specs/ai.md),
+   with the price kept at full ink because it is what gets checked. */
+.section-trip .btn:focus-within {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.section-trip .trip-ai-note {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-menu {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.section-trip .trip-menu-section {
+  margin: 0 0 var(--space-1);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  color: var(--ink-dim);
+}
+
+.section-trip .trip-menu-items {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.section-trip .trip-menu-item {
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.section-trip .trip-menu-name {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: var(--space-3);
+  margin: 0;
+}
+
+.section-trip .trip-menu-original {
+  font-weight: var(--weight-medium);
+  min-width: 0;
+}
+
+.section-trip .trip-menu-price {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+}
+
+.section-trip .trip-menu-english,
+.section-trip .trip-menu-ask {
+  margin: var(--space-0-5) 0 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+
+/* ── Offline pack and Show driver (Offline.jsx) ────────────────────────────── */
+
+.section-trip .trip-offline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+  padding: 0;
+  list-style: none;
+}
+
+.section-trip .trip-offline-row {
+  display: grid;
+  grid-template-columns: 1.25rem 1fr;
+  gap: var(--space-2);
+  align-items: start;
+}
+
+.section-trip .trip-offline-row > span:last-child {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section-trip .trip-offline-mark { color: var(--ink-dim); font-weight: var(--weight-strong); }
+.section-trip .trip-offline-row.is-done .trip-offline-mark { color: var(--positive); }
+
+.section-trip .trip-offline-check {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: 44px;
+}
+
+/* Show driver: read through a car window, at arm's length, in sunlight. The
+   largest type in the app, on the plainest ground. */
+/* Centered by auto margins, not justify-content: a centered column taller
+   than the screen (a long address at the largest Text Size) overflowed
+   above the top too, where no scroll reaches, and "Por favor, lléveme a:"
+   sat 861px out of sight (Oct 30). Auto margins center what fits and start
+   at the top what does not. */
+.section-trip .trip-driver {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-modal);
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: var(--space-3);
+  padding: calc(var(--space-6) + env(safe-area-inset-top)) var(--space-5) calc(var(--space-6) + env(safe-area-inset-bottom));
+  background: var(--surface);
+  color: var(--ink);
+  overflow-y: auto;
+}
+
+.section-trip .trip-driver > :first-child {
+  margin-top: auto;
+}
+
+.section-trip .trip-driver > :last-child {
+  margin-bottom: auto;
+}
+
+.section-trip .trip-driver-ask,
+.section-trip .trip-driver-thanks { margin: 0; color: var(--ink-dim); font-size: var(--text-xl); }
+
+.section-trip .trip-driver-name {
+  margin: 0;
+  font-size: var(--text-display);
+  font-weight: var(--weight-display);
+  line-height: 1.1;
+  overflow-wrap: anywhere;
+}
+
+.section-trip .trip-driver-address {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-strong);
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.section-trip .trip-driver-area { margin: 0; font-size: var(--text-2xl); }
+.section-trip .trip-driver-close { align-self: flex-start; min-height: 48px; margin-top: var(--space-4); }
+
+/* The place sheet's body inside the shared Sheet (PlaceSheet.jsx): the
+   Sheet scrolls and pads; the body only lays out. */
+.section-trip .trip-place-sheet .trip-sheet-body {
+  overflow: visible;
+  padding: 0;
+}
+
+
+/* ── More than one trip (Trips.jsx, 2026-11-11) ───────────────────────── */
+
+/* The strip over the trip: what the screen is showing. Sized like the trip's own column so it
+   lines up with the screen under it. */
+.section-trip .trip-shell {
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: var(--space-3) var(--space-4) 0;
+}
+
+.section-trip .trip-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.section-trip .trip-bar-note {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  text-wrap: balance;
+}
+
+.section-trip .trip-bar-note:empty {
+  display: none;
+}
+
+/* A link that is a button (Make this the current trip): the link's look. */
+.section-trip button.trip-link {
+  padding: 0;
+  border: 0;
+  background: none;
+  font-family: inherit;
+  cursor: pointer;
+}
+
+/* In the bar's note a link or button is a tap target as tall as a row (it was about 20px: review L3). */
+.section-trip .trip-bar-note .trip-link {
+  display: inline-flex;
+  align-items: center;
+  min-height: var(--row-h-sm);
+}
+
+/* The other trips: a calm list, one row each, name over its dates. */
+.section-trip .trip-trips {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding-bottom: var(--space-7);
+}
+
+.section-trip .trip-trips-list {
+  list-style: none;
+  margin: 0 0 var(--space-2);
+  padding: 0;
+}
+
+.section-trip .trip-trips-row {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-0-5);
+  width: 100%;
+  min-height: var(--row-h-sm);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.section-trip .trip-trips-list > li:first-child > .trip-trips-row {
+  border-top: 0;
+}
+
+.section-trip .trip-trips-row:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.section-trip .trip-trips-name {
+  font-weight: var(--weight-strong);
+}
+
+.section-trip .trip-trips-meta {
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+
+@media (--fine) {
+  .section-trip .trip-trips-row:hover .trip-trips-name {
+    color: var(--accent);
+  }
+}
+
+/* ── Making and changing a trip, and adding to a day (2026-11-11) ──────────── */
+
+/* New trip and Edit trip, at the right of the bar. */
+.section-trip .trip-bar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-left: auto;
+}
+
+/* Two fields side by side where they are short (the dates, the zone and the currency). */
+.section-trip .trip-pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-2);
+}
+
+.section-trip .trip-error {
+  margin: 0;
+  color: var(--critical);
+  font-size: var(--text-sm);
+}
+
+/* A place search: its line is a trip-field; the matches are a list of buttons under it. */
+.section-trip .trip-place-search {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.section-trip .trip-place-search .trip-meta:empty {
+  display: none;
+}
+
+.section-trip .trip-place-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  overflow: hidden;
+}
+
+.section-trip .trip-place-list > li + li {
+  border-top: 1px solid var(--rule);
+}
+
+.section-trip .trip-place-option {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-0-5);
+  width: 100%;
+  min-height: var(--row-h-sm);
+  padding: var(--space-2) var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.section-trip .trip-place-option:focus-visible,
+.section-trip .trip-place-option[aria-selected='true'] {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* Under a list from Google or OpenStreetMap: the credit each asks for. Google's rules: 12-16px, weight 400,
+   normal letter spacing, a sans-serif (Roboto preferred), white / #1F1F1F / #5E5E5E (--credit-google), one line. */
+.section-trip .trip-place-credit {
+  margin: var(--space-1) 0 0;
+  color: var(--credit-google);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-body);
+  letter-spacing: normal;
+  white-space: nowrap;
+}
+
+.section-trip .trip-place-chosen {
+  margin: var(--space-1) 0 0;
+}
+
+@media (--fine) {
+  .section-trip .trip-place-option:hover {
+    background: var(--surface-2);
+  }
+}
+
+/* A trip being made: a bar and the step, or what stopped and what to do. */
+.section-trip .trip-setup-status {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.section-trip .trip-setup-bar {
+  width: 100%;
+  height: var(--space-2);
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  accent-color: var(--accent);
+  overflow: hidden;
+}
+
+.section-trip .trip-setup-bar::-webkit-progress-bar {
+  background: var(--surface-2);
+}
+
+.section-trip .trip-setup-bar::-webkit-progress-value {
+  background: var(--accent);
+}
+
+.section-trip .trip-setup-bar::-moz-progress-bar {
+  background: var(--accent);
+}
+
+.section-trip .trip-setup-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  padding: var(--space-3) 0;
+}
+
+/* A row of the list that is a trip being made is not a link: it does not look like one. */
+.section-trip .trip-trips-row.is-making {
+  cursor: default;
+  gap: var(--space-2);
+}
+
+/* The trash, set apart at the foot of the change sheet. */
+.section-trip .trip-danger {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-top: var(--space-3);
+  border-top: 1px solid var(--rule);
+}
+
+/* Under a day's stops: what to add. */
+.section-trip .trip-add {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.section-trip .trip-add[data-empty] {
+  padding: var(--space-4) 0;
+}
+
+.section-trip .trip-check {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-height: 2.75rem;
+  color: var(--ink);
+}
+.section-trip .trip-check input { margin-top: var(--space-1); flex: none; }
+
+/* ── Bookings from email, and the legs between stops (2026-11-14) ──────── */
+
+.section-trip .trip-mono {
+  font-family: var(--font-data);
+}
+
+.section-trip .trip-confirm {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+}
+
+.section-trip .trip-leg {
+  display: inline-flex;
+  align-items: center;
+  list-style: none;
+  margin: var(--space-1) 0;
+  padding: var(--space-0-5) var(--space-2-5);
+  border-radius: var(--radius-pill);
+  background: var(--surface-inset);
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}

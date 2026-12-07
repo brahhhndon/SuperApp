@@ -1,0 +1,797 @@
+# The super app: three sections, one container, one hostname.
+#
+# Phase 4. This replaced apps/dining, apps/kitchen and apps/city's own compose
+# files, and `ac7bde7` then deleted them — so the rollback this comment used to
+# describe ("docker compose up in each of those directories") has not been
+# possible for some time. A recovery path that does not exist is worse than
+# none, because you find that out during an incident.
+#
+# The rollback is git:
+#
+#     cd <app-dir>
+#     git log --oneline -15          # find the last commit that was known good
+#     git checkout <sha>
+#     docker compose up -d --build
+#
+# The data survives it. Every database and backup lives under ./data, which is
+# bind-mounted and gitignored, so checking out an older commit changes the code
+# and nothing else. Coming back is `git checkout main` and another `up -d`.
+#
+# The one thing to check on the way back: a migration applied by the newer code
+# is not undone by checking out the older code. Rolling back across a migration
+# means the older app meets a newer schema — usually fine, since every
+# migration here only adds, but worth knowing before rather than after.
+#
+# Pinned so the Docker network keeps its name if this folder is ever moved or
+# renamed. Compose derives the project name from the directory otherwise, and a
+# renamed network is a tunnel that cannot resolve the container.
+name: super-app
+
+services:
+  super-app:
+    build:
+      # The repo root: this image ships core/, all three sections and the built
+      # frontend, so nothing narrower would work.
+      context: .
+      dockerfile: Dockerfile
+
+    image: super-app:latest
+    container_name: super-app
+    restart: unless-stopped
+
+    # Where the port is published. Set in .env, not here, so your choice
+    # survives a git pull.
+    #
+    #   BIND_ADDR=127.0.0.1  cloudflared runs on the host — nothing on the LAN
+    #                        can reach this directly, which is what makes the
+    #                        Access identity trustworthy.
+    #   BIND_ADDR=0.0.0.0    reachable from the whole LAN. Only do this if you
+    #                        want to hit it directly from another machine.
+    ports:
+      # The default is 8090, not 8080, because 8080 is often taken (a
+      # download client held it on the original host). With the old default an unset HOST_PORT did not fall
+      # back to something harmless — it collided, and the container failed
+      # to bind. Confirmed 2026-10-12 against the host's own port list.
+      - "${BIND_ADDR:-127.0.0.1}:${HOST_PORT:-8090}:8080"
+
+    # Unraid shares are owned by nobody:users (99:100). Running as the usual
+    # uid 1000 would leave the container unable to write any of the three
+    # databases. Override with PUID/PGID in .env if your host differs.
+    #
+    # Note this is passed as environment rather than `user:` — the container has
+    # to start as root so the entrypoint can chown the volume, then it drops.
+    environment:
+      PUID: "${PUID:-99}"
+      PGID: "${PGID:-100}"
+      TZ: "${TZ:-America/New_York}"
+
+      # ── Storage ──────────────────────────────────────────────────────────
+      # One directory per section, so a restore or a wipe can be done to one
+      # without touching the other two.
+      #
+      # These MUST be different files and the app refuses to start if they are
+      # not: dining and kitchen both read DB_PATH, and both define a
+      # `schema_migrations` table with incompatible schemas. One variable for
+      # both means whichever migrates first wins and the other breaks on its
+      # first insert.
+      DINING_DB_PATH: /data/dining/tracker.db
+      KITCHEN_DB_PATH: /data/kitchen/recipes.db
+      CAREER_DB_PATH: /data/career/career.db
+      TRIP_DB_PATH: /data/trip/trip.db
+      MONEY_DB_PATH: /data/money/money.db
+      DIGEST_DIR: /data/city/digests
+
+      # Schedules you have changed on screen, for jobs in all four sections.
+      # Its own file rather than a table in one of the four above: a schedule
+      # belongs to no section — half the point of the screen is seeing all of
+      # them in one list — and putting it in one section's database makes that
+      # section's backup responsible for another section's settings.
+      #
+      # Fixed here like the others. Losing it is not data loss: every job falls
+      # back to the default in the code that registers it.
+      SCHEDULES_DB_PATH: /data/schedules.db
+
+      # Web Push to the installed app on a phone (core/push.py). The VAPID key
+      # pair and each phone's subscription live in their own small file, for
+      # the same reason the schedules do: they belong to no section. A new
+      # key pair would orphan every subscription, so this file is worth
+      # keeping. PUSH_CONTACT is the address the push services may write to
+      # about the sender; blank derives it from CF_ACCESS_ALLOWED_EMAILS.
+      PUSH_DB_PATH: /data/push.db
+      # Web vitals and friction reports (core/vitals.py); phase 2.2 grows this
+      # file into the full mirror. Its own file, like push and schedules.
+      MIRROR_DB_PATH: /data/mirror.db
+      # The mirror's schedule (core/mirror_jobs.py): a poll of every Notion
+      # source every 5 minutes, webhook hints every 15 seconds, a sweep nightly.
+      # Off unless .env says true (docs/runbooks/mirror.md has the turn-on steps).
+      MIRROR_SYNC_ENABLED: "${MIRROR_SYNC_ENABLED:-false}"
+      PUSH_CONTACT: "${PUSH_CONTACT:-}"
+
+      # A one-time history import, read at startup and renamed to
+      # <name>.imported once it lands. At the ROOT of the volume rather than
+      # under career/ so that dropping the file in is one step and does not
+      # require creating a directory first: on the host this is
+      # <appdata>/super-app/data/career-import.json.
+      CAREER_IMPORT_PATH: /data/career-import.json
+
+      # A monthly nudge, on the 1st at 09:00, through the same NOTIFY_URL
+      # everything else uses. Off is a reasonable choice — the same digest is
+      # at /api/career/review whenever you want it.
+      CAREER_REVIEW_ENABLED: "${CAREER_REVIEW_ENABLED:-true}"
+
+      # ── trip: a trip planned in Notion, read and checked here ─────────────
+      # An *internal integration* token, connected to the trip's page only —
+      # not a personal access token, which sees the whole workspace. It needs
+      # Read, Update and Insert content: the app's few edits go to Notion.
+      # Blank leaves the section showing how to connect it.
+      NOTION_TOKEN: "${NOTION_TOKEN:-}"
+      # Who added and last edited each restaurant, night and recipe
+      # (core/attribution.py). Not secrets: Notion user ids, set in .env and not
+      # in the repo. Blank reads every person in Notion as the owner; once the
+      # owner is named (id=me), any other Notion user reads as the partner. The
+      # integration's own user is asked of Notion once.
+      ATTRIBUTION_NOTION_USERS: "${ATTRIBUTION_NOTION_USERS:-}"
+      NOTION_BOT_USER_ID: "${NOTION_BOT_USER_ID:-}"
+      # Other automated writers in Notion (its assistants, connectors), by user id: their
+      # edits are the owner's tools at work, never the partner's.
+      ATTRIBUTION_NOTION_BOTS: "${ATTRIBUTION_NOTION_BOTS:-}"
+      # The trip's two databases. Pasted any way Notion shows them — a
+      # `collection://…` id, a bare id, or a link to the database.
+      TRIP_NOTION_ITINERARY: "${TRIP_NOTION_ITINERARY:-}"
+      TRIP_NOTION_PLACES: "${TRIP_NOTION_PLACES:-}"
+      # The guide's four databases are found beside the Itinerary by title;
+      # these only override that search. Blank is the normal setting.
+      TRIP_NOTION_DAYS: "${TRIP_NOTION_DAYS:-}"
+      TRIP_NOTION_MUERTOS: "${TRIP_NOTION_MUERTOS:-}"
+      TRIP_NOTION_CRAWLS: "${TRIP_NOTION_CRAWLS:-}"
+      TRIP_NOTION_CRAWL_STOPS: "${TRIP_NOTION_CRAWL_STOPS:-}"
+      # A morning message through NOTIFY_URL, from 45 days out to the last day,
+      # only when a booking window opens, a book-by date is today or tomorrow,
+      # or a stop crossed its window yesterday. Quiet mornings send nothing.
+      TRIP_DIGEST_ENABLED: "${TRIP_DIGEST_ENABLED:-true}"
+      # NYC Today: at 08:00 on a day you saved an event for, a message saying
+      # what and when, through NOTIFY_URL and the phone.
+      SAVED_REMINDER_ENABLED: "${SAVED_REMINDER_ENABLED:-true}"
+      # Alerts to the phone every few minutes on trip days (apps/trip/alerts.py):
+      # a booked stop an hour and fifteen minutes out, a deadline an hour out.
+      # Quiet when no phone has turned alerts on.
+      TRIP_PUSH_ALERTS_ENABLED: "${TRIP_PUSH_ALERTS_ENABLED:-true}"
+      # The trips: Travel Plans, Notion's database with a row per trip. Blank is the normal
+      # setting (it is the database Mexico City's page is in, found once and kept); the
+      # watch for new and changed trips runs every half hour (apps/trip/discovery.py).
+      TRIP_NOTION_TRIPS: "${TRIP_NOTION_TRIPS:-}"
+      TRIP_WATCH_ENABLED: "${TRIP_WATCH_ENABLED:-true}"
+      # "Where you're staying": a hotel or a street address found by Google Places API (New) Text
+      # Search (apps/trip/geocode.py, Pro fields only). Blank uses the free OpenStreetMap search
+      # (Photon), which finds streets and many hotels but not all.
+      GOOGLE_MAPS_API_KEY: "${GOOGLE_MAPS_API_KEY:-}"
+      # The same key, with the Routes API enabled on it, gives real transit times (apps/trip/transit.py).
+      # Flight status from FlightAware AeroAPI (apps/trip/flights.py): blank keeps it off.
+      AEROAPI_KEY: "${AEROAPI_KEY:-}"
+      TRIP_FLIGHTS_ENABLED: "${TRIP_FLIGHTS_ENABLED:-true}"
+
+      # ── money: banks and cards through Plaid, kept only in money.db ────────
+      # Read-only: Money asks Plaid for transactions, card statements,
+      # holdings and balances, and nothing that can move money. Blank leaves
+      # the section showing how to connect it. PLAID_ENV is sandbox or
+      # production. PLAID_REDIRECT_URI only for a bank's sign-in on the phone.
+      PLAID_CLIENT_ID: "${PLAID_CLIENT_ID:-}"
+      PLAID_SECRET: "${PLAID_SECRET:-}"
+      PLAID_ENV: "${PLAID_ENV:-}"
+      PLAID_REDIRECT_URI: "${PLAID_REDIRECT_URI:-}"
+      # Encrypts each bank's access token in money.db (32 random bytes,
+      # base64). Never in a backup; losing it means reconnecting each bank.
+      MONEY_TOKEN_KEY: "${MONEY_TOKEN_KEY:-}"
+      # The four daily syncs and the 5:05am statements-and-holdings pull.
+      MONEY_SYNC_ENABLED: "${MONEY_SYNC_ENABLED:-true}"
+      # Finnhub's free quotes (apps/money/market.py): each stock's day change
+      # and the S&P 500 line on Investments. Asked once, in the 5:05am pull,
+      # with ticker symbols only. Blank leaves both out; nothing else changes.
+      FINNHUB_API_KEY: "${FINNHUB_API_KEY:-}"
+      # The morning brief (server/brief.py): one push at 07:30 carrying the day
+      # in a sentence, only when something is fixed, never on a trip day. The
+      # time moves on /schedules; a phone switches the "brief" kind off.
+      BRIEF_PUSH_ENABLED: "${BRIEF_PUSH_ENABLED:-true}"
+      # At startup and nightly at 04:05, ask each provider with a key for its
+      # model list and fail the `model_catalog_check` job (one push, and a red
+      # row on /schedules) when a model id in use is not on it
+      # (core/model_check.py). Read-only GETs; no prompt is sent. The same
+      # switch runs `model_callable_probe` at 04:20: one tiny prompt to each
+      # free rung (never Claude); one that answers 402 or fails is skipped by
+      # the free ladder until the next probe passes.
+      MODEL_CHECK_ENABLED: "${MODEL_CHECK_ENABLED:-true}"
+
+      # ── Gmail, read on one label (core/mail.py; docs/runbooks/gmail.md) ────
+      # Off until MAIL_ENABLED=true and Connect Gmail (Display menu) is done.
+      # Uses the Calendar's GOOGLE_CLIENT_ID / GOOGLE_CLIENT_SECRET. Reads only
+      # messages carrying MAIL_LABEL, every 15 minutes, and keeps a few fields
+      # per message; the body for MAIL_RAW_DAYS (0-30) for re-reading.
+      MAIL_ENABLED: "${MAIL_ENABLED:-false}"
+      MAIL_LABEL: "${MAIL_LABEL:-SuperApp}"
+      MAIL_RAW_DAYS: "${MAIL_RAW_DAYS:-3}"
+      # Seals the Gmail refresh token in mirror.db (32 random bytes, base64).
+      # Blank falls back to MONEY_TOKEN_KEY. Losing it means pressing Connect again.
+      MAIL_TOKEN_KEY: "${MAIL_TOKEN_KEY:-}"
+      # Blank derives it from OAUTH_REDIRECT_URI: same host, /auth/gmail/callback.
+      MAIL_REDIRECT_URI: "${MAIL_REDIRECT_URI:-}"
+      # An email no markup or known sender explains goes to Claude Haiku (the
+      # personal-data model) and comes back as a draft to confirm. false: never.
+      MAIL_MODEL_FALLBACK: "${MAIL_MODEL_FALLBACK:-true}"
+      # true while the Google project's publishing status is Testing: the
+      # status then says the date Google will end the connection (7 days).
+      MAIL_GOOGLE_TESTING: "${MAIL_GOOGLE_TESTING:-false}"
+
+      # ── Notion as the backend for the other four sections ─────────────────
+      # The SuperApp page in Notion holds one child page per section and the
+      # databases under each (core/notion_hub.py). They are found by title
+      # under this page, so this is the only id; it defaults to the page made
+      # on 2026-10-19 and is here only to point at a copy. The same
+      # NOTION_TOKEN as the trip's — share the SuperApp page with that
+      # integration (••• → Connections) and every child inherits it.
+      NOTION_SUPERAPP_PAGE: "${NOTION_SUPERAPP_PAGE:-}"
+      # Date Night: the restaurant list, with Notion as the record — an edit
+      # here goes there as it is made; hourly, what was typed there comes back.
+      DINING_NOTION_SYNC_ENABLED: "${DINING_NOTION_SYNC_ENABLED:-true}"
+      # Career: the five record databases, the same way, hourly.
+      CAREER_NOTION_SYNC_ENABLED: "${CAREER_NOTION_SYNC_ENABLED:-true}"
+      # Recipe Box: a nightly copy of every recipe into Notion, with the
+      # ingredients and steps as the page. Notion shows; the app is the record.
+      KITCHEN_NOTION_SNAPSHOT_ENABLED: "${KITCHEN_NOTION_SNAPSHOT_ENABLED:-true}"
+      # NYC Today: a nightly copy of the events you starred.
+      CITY_NOTION_SNAPSHOT_ENABLED: "${CITY_NOTION_SNAPSHOT_ENABLED:-true}"
+
+      # ── Check now: one live availability check per press ──────────────────
+      # Resy's public web key, read from resy.com's own script; set only if
+      # Resy changes it and the automatic re-read fails. Not a secret: every
+      # visitor's browser sends it. Blank is the normal setting.
+      RESY_API_KEY: "${RESY_API_KEY:-}"
+      # OpenTable blocks requests from servers (Akamai, even through Byparr), so
+      # its Check now goes through Apify's OpenTable Availability Checker
+      # (clearpath/opentable-availability-api): read-only, no OpenTable
+      # account, about $0.003 a check. Blank leaves OpenTable unchecked.
+      APIFY_TOKEN: "${APIFY_TOKEN:-}"
+      # The trip's own clock. Notion stores times in UTC; every day and time
+      # the trip shows — and "now" on the phone — is in this zone.
+      TRIP_TIMEZONE: "${TRIP_TIMEZONE:-America/Mexico_City}"
+      # The friends whose lists and notes the trip's places carry, the lead first.
+      TRIP_FRIENDS: "${TRIP_FRIENDS:-}"
+      BACKUP_DIR: /data/backups
+
+      # The Google OAuth refresh token. On the volume beside dining's database,
+      # because the default is a path *relative to the working directory* —
+      # which lands inside the container's own filesystem and is destroyed by
+      # the next `up --build`. Getting this wrong means re-authorizing Google
+      # Calendar after every deploy, and the symptom is indistinguishable from
+      # never having authorized at all.
+      TOKEN_PATH: /data/dining/token.json
+
+      # Web-search results, cached across runs and across restarts. On the
+      # volume on purpose: the discovery job runs nightly, so a cache wiped by
+      # a deploy would be cold exactly when it matters. Safe to delete at any
+      # time — it rebuilds itself, and searching uncached is what this did
+      # before the cache existed.
+      CACHE_DIR: /data/cache
+      SEARCH_CACHE_TTL_SECONDS: "${SEARCH_CACHE_TTL_SECONDS:-259200}"
+
+      # ── Shared access gate ───────────────────────────────────────────────
+      # One gate for all three sections now, which is the point of the merge.
+      # Previously dining and kitchen each had their own and city had none.
+      #
+      # One AUD tag, because there is one Cloudflare Access application in front
+      # of one hostname. This is the setting that used to need three — see the
+      # note in the runbook about tags belonging to applications, not accounts.
+      # ── The solver, for outlets that have started refusing ───────────────
+      # A FlareSolverr-compatible anti-bot solver — byparr, FlareSolverr, or
+      # anything else answering POST /v1. Empty disables it and every fetch
+      # behaves exactly as it did before.
+      #
+      # It is a fallback on 403, never a transport: a solver drives a headless
+      # browser, so it is seconds where an ordinary fetch is milliseconds.
+      #
+      # On a host where the solver is another container, this has to be the
+      # *host* address and published port — super-app is on its own compose
+      # network and cannot resolve a container name on another one.
+      #
+      # Probe before trusting it:
+      #   python3 apps/city/scripts/probe_feeds.py --solver <url> <feed-url>
+      CITY_SOLVER_URL: "${CITY_SOLVER_URL:-}"
+      CITY_SOLVER_TIMEOUT_SECONDS: "${CITY_SOLVER_TIMEOUT_SECONDS:-45}"
+
+      CF_TEAM_DOMAIN: "${CF_TEAM_DOMAIN:-}"
+      CF_ACCESS_AUD: "${CF_ACCESS_AUD:-}"
+      CF_ACCESS_ALLOWED_EMAILS: "${CF_ACCESS_ALLOWED_EMAILS:-}"
+      # The partner's Google address(es), let in through the tunnel as the
+      # partner and held to core/access.py PARTNER_RULES. Blank lets no one in
+      # as the partner. Never also in CF_ACCESS_ALLOWED_EMAILS (the app refuses
+      # to start). Leave blank until docs/runbooks/partner-access.md says it is
+      # ready, and turn ACCESS_SHADOW_MODE off before she signs in.
+      CF_ACCESS_PARTNER_EMAILS: "${CF_ACCESS_PARTNER_EMAILS:-}"
+      # What the partner's screen calls the owner ("Robin’s accounts"): a name,
+      # not a secret. "Owner" until set (GET /api/me).
+      ACCESS_OWNER_NAME: "${ACCESS_OWNER_NAME:-}"
+      ACCESS_PARTNER_NAME: "${ACCESS_PARTNER_NAME:-}"
+      # Client IDs of Access service tokens (comma-separated), let in to
+      # GET /api/widgets and nothing else: the Home Screen widgets, off the
+      # tailnet. Blank lets no service token in (core/access.py).
+      CF_ACCESS_SERVICE_TOKENS: "${CF_ACCESS_SERVICE_TOKENS:-}"
+      # Keep this populated. Tailscale is the way back in if the Access config
+      # is wrong, and a wrong AUD refuses every tunnel request.
+      TRUSTED_NETWORKS: "${TRUSTED_NETWORKS:-}"
+      # Names the app answers to beyond an IP address, localhost, *.ts.net and
+      # the host of OAUTH_REDIRECT_URI (comma list). Any other Host gets 421,
+      # which is what stops DNS rebinding (core/access.py host_allowed).
+      ALLOWED_HOSTS: "${ALLOWED_HOSTS:-}"
+
+      # A request whose peer address is loopback is the container talking to
+      # itself, and is trusted. Measured on the real deployment: from inside the
+      # container the gate sees 127.0.0.1, while a curl from the *host* to the
+      # published port arrives as the bridge gateway (172.23.0.1) — so nothing
+      # outside the container can present as loopback.
+      #
+      # It has to be trusted because the diagnostics live there: check-sources.sh
+      # and check-merged.sh both reach the app from inside via `docker exec`, and
+      # both died on 403 the day ACCESS_SHADOW_MODE went to false.
+      #
+      # `core/access.py` defaults this **off** and this line turns it on: loopback
+      # only proves "not from outside" for a containerised app, and Starlette's
+      # TestClient reports 127.0.0.1 too, so a library default of true would have
+      # trusted every test client. The container is the thing that knows.
+      #
+      # Set it false if you run the app directly on a host rather than in a
+      # container, with cloudflared on that same host — there the tunnel's own
+      # connection is genuinely loopback.
+      TRUST_LOOPBACK: "${TRUST_LOOPBACK:-true}"
+
+      # Starts in shadow: the gate observes and refuses nothing. This deploy
+      # changes the shape of the setup underneath it — one hostname, one Access
+      # application, one AUD where there were three — which is exactly when the
+      # configuration is most likely to be wrong, and a wrong AUD looks like a
+      # correct one until a real token arrives.
+      #
+      # Watch GET /api/access-shadow until `would_refuse` is 0 over several days
+      # of ordinary use, then set this to false.
+      #
+      # There is no ACCESS_ENFORCED variable: `enforced` is derived from whether
+      # CF_TEAM_DOMAIN + CF_ACCESS_AUD + allowed emails, or TRUSTED_NETWORKS, are
+      # set at all. Setting one would have done nothing.
+      #
+      # Since Nov 14 the default is false and the server fails closed: a .env that
+      # went missing, or a gate left observing, stops the boot with the reason in
+      # the first lines of `docker logs` instead of admitting every request as you.
+      # ACCESS_ALLOW_OPEN=1 in .env is the deliberate way to run open or in shadow.
+      ACCESS_SHADOW_MODE: "${ACCESS_SHADOW_MODE:-false}"
+      ACCESS_FAIL_CLOSED: "true"
+      ACCESS_ALLOW_OPEN: "${ACCESS_ALLOW_OPEN:-}"
+
+      # ── LLM providers ────────────────────────────────────────────────────
+      # The reason all three share a process. core/budget.py keeps its window in
+      # memory, so three containers meant three windows and the free tiers were
+      # double-spent invisibly. One process, one window, one set of keys.
+      ANTHROPIC_API_KEY: "${ANTHROPIC_API_KEY:-}"
+      # Daily dollar ceiling on paid Claude calls (core/budget.py); "off" turns it off.
+      AI_DAILY_DOLLAR_CAP: "${AI_DAILY_DOLLAR_CAP:-3}"
+      GROQ_API_KEY: "${GROQ_API_KEY:-}"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      CEREBRAS_API_KEY: "${CEREBRAS_API_KEY:-}"
+      MISTRAL_API_KEY: "${MISTRAL_API_KEY:-}"
+
+      # Added after the merge. All optional — a blank key leaves the provider
+      # out of the pool entirely rather than in it returning errors.
+      #
+      # Cloudflare needs both halves: the token authorizes and the account id
+      # routes, because it goes in the URL rather than a header. One without the
+      # other produces a 404 that reads exactly like a retired model.
+      CLOUDFLARE_ACCOUNT_ID: "${CLOUDFLARE_ACCOUNT_ID:-}"
+      CLOUDFLARE_AI_API_TOKEN: "${CLOUDFLARE_AI_API_TOKEN:-}"
+      OPENROUTER_API_KEY: "${OPENROUTER_API_KEY:-}"
+      NVIDIA_API_KEY: "${NVIDIA_API_KEY:-}"
+      OPENCODE_ZEN_API_KEY: "${OPENCODE_ZEN_API_KEY:-}"
+      OLLAMA_API_KEY: "${OLLAMA_API_KEY:-}"
+
+      # Providers you have opted out of training with, in their own console.
+      # See .env.example — career refuses the rest.
+      LLM_TRAINING_OPTED_OUT: "${LLM_TRAINING_OPTED_OUT:-}"
+      LLM_REQUEST_CAPS_LIFTED: "${LLM_REQUEST_CAPS_LIFTED:-}"
+
+      # Model ids, all optional — each falls back to the last id known to work.
+      # They are here because this block is explicit rather than an env_file: a
+      # line added to .env and not listed here reaches nothing, silently, and
+      # the symptom is the provider carrying on with the old model as though
+      # you had never set it.
+      #
+      # Set one when a vendor retires a model, which they do on their own
+      # schedule. `bash scripts/check-llm-keys.sh` names the variable to set,
+      # and for OpenRouter prints the slugs that are free at that moment.
+      GROQ_MODEL: "${GROQ_MODEL:-}"
+      GEMINI_MODEL: "${GEMINI_MODEL:-}"
+      CEREBRAS_MODEL: "${CEREBRAS_MODEL:-}"
+      MISTRAL_MODEL: "${MISTRAL_MODEL:-}"
+      CLOUDFLARE_MODEL: "${CLOUDFLARE_MODEL:-}"
+      OPENROUTER_MODEL: "${OPENROUTER_MODEL:-}"
+      NVIDIA_MODEL: "${NVIDIA_MODEL:-}"
+      OPENCODE_MODEL: "${OPENCODE_MODEL:-}"
+      OLLAMA_MODEL: "${OLLAMA_MODEL:-}"
+      CLAUDE_MODEL: "${CLAUDE_MODEL:-}"
+      PERSONAL_MODEL: "${PERSONAL_MODEL:-}"
+      MONEY_AGENT_MODEL: "${MONEY_AGENT_MODEL:-}"
+      VISION_MODEL: "${VISION_MODEL:-}"
+      EMBED_MODEL: "${EMBED_MODEL:-}"
+      # Search by meaning through the on-server embedder below (server/meaning.py):
+      # with it set, personal fields are indexed too and nothing goes to Gemini.
+      # Set LOCAL_EMBED_URL= (blank) in .env to go back to free Gemini, public
+      # fields only.
+      LOCAL_EMBED_URL: "${LOCAL_EMBED_URL-http://embedder:8080}"
+      # ── dining's web search ──────────────────────────────────────────────
+      # Three backends, tried in this order: SearXNG, Brave, Tavily. The first
+      # one configured answers; the rest are fallbacks.
+      #
+      # SearXNG first on purpose — it is self-hosted, has no key, no quota and
+      # no per-query cost, which makes it the only one of the three that can be
+      # called freely. Point it at your own instance. Two things to get right:
+      # its settings.yml needs `json` in `formats`, or it answers with an HTML
+      # results page and the backend says so explicitly; and the URL has to be
+      # reachable from *this* container, so a host address rather than a
+      # container name unless both are on one Docker network.
+      WEB_SEARCH_SEARXNG_URL: "${WEB_SEARCH_SEARXNG_URL:-}"
+
+      # Brave moved to paid plans. Leave it blank and SearXNG covers this
+      # entirely — it is a fallback, not a requirement. The name really is
+      # BRAVE_SEARCH_API_KEY (the settings field is `brave_search_api_key`).
+      BRAVE_SEARCH_API_KEY: "${BRAVE_SEARCH_API_KEY:-}"
+      TAVILY_API_KEY: "${TAVILY_API_KEY:-}"
+
+      # Per-hour cap across whichever backend answers. Feature-private
+      # (`shared=False` in core/budget.py) so the inter-feature floors do not
+      # carve it up — this is dining's own pot, not a provider quota city or
+      # kitchen will ever draw on.
+      WEB_SEARCH_HOURLY_LIMIT: "${WEB_SEARCH_HOURLY_LIMIT:-100}"
+
+      # SearXNG's own cap, separate because it is self-hosted: no key, no quota,
+      # no per-query cost. One shared number would either ration something free
+      # or, raised to suit it, unleash spend on Brave and Tavily the moment
+      # either is configured.
+      WEB_SEARCH_SELFHOSTED_HOURLY_LIMIT: "${WEB_SEARCH_SELFHOSTED_HOURLY_LIMIT:-2000}"
+
+      # Results per query. Six was sized for a metered backend; more results
+      # mean more real article bodies reaching extraction, which is what
+      # actually limits how good the discoveries are — the thin ones come from
+      # Google News items carrying nothing but a headline.
+      WEB_SEARCH_RESULTS_PER_QUERY: "${WEB_SEARCH_RESULTS_PER_QUERY:-12}"
+
+      # ── Google Calendar (dining) ─────────────────────────────────────────
+      # The redirect URI registered with Google must be this app's own hostname
+      # plus /auth/google/callback — that path is deliberately not under a
+      # section prefix for exactly this reason.
+      GOOGLE_CLIENT_ID: "${GOOGLE_CLIENT_ID:-}"
+      GOOGLE_CLIENT_SECRET: "${GOOGLE_CLIENT_SECRET:-}"
+      # OAUTH_REDIRECT_URI, not GOOGLE_REDIRECT_URI — the settings field is
+      # `oauth_redirect_uri`. Point it at this app's hostname + the path below.
+      OAUTH_REDIRECT_URI: "${OAUTH_REDIRECT_URI:-}"
+      # The partner's own calendar (her drop alarms; docs/runbooks/partner-calendar.md).
+      # Blank derives it from OAUTH_REDIRECT_URI: same host, /auth/my-calendar/callback.
+      # Her token is sealed with MAIL_TOKEN_KEY (or MONEY_TOKEN_KEY), above.
+      PARTNER_CALENDAR_REDIRECT_URI: "${PARTNER_CALENDAR_REDIRECT_URI:-}"
+
+      # How often the calendar is re-read, and whether it is read at boot.
+      # Both decide a scheduled job, and neither was reachable.
+      SYNC_INTERVAL_HOURS: "${SYNC_INTERVAL_HOURS:-6}"
+      SYNC_ON_STARTUP: "${SYNC_ON_STARTUP:-true}"
+
+      # ── Backups ──────────────────────────────────────────────────────────
+      # Staggered so the three do not spike together now that they share a
+      # process: kitchen 03:00, dining 03:15, city 04:45.
+      #
+      # BACKUP_HOUR is deliberately absent. All three read that one name with
+      # different defaults (3, 3 and 4), so setting it here would collapse the
+      # staggering into a single hour — the same shape of collision as DB_PATH,
+      # and just as invisible. Leave them on their own defaults.
+      BACKUP_ENABLED: "${BACKUP_ENABLED:-true}"
+      BACKUP_KEEP: "${BACKUP_KEEP:-14}"
+
+      # ── Off-site backup, drill and dead-man's pings (core/backup_jobs.py) ─
+      # 04:50 every section's newest backup is checked; 04:52 the newest set
+      # plus the host .env goes to Cloudflare R2, encrypted; Sundays 07:30 the
+      # newest set is restored to scratch and compared with live. The R2 job
+      # says "not configured" until all four R2_* and BACKUP_ENCRYPTION_KEY
+      # are set. Keep a copy of BACKUP_ENCRYPTION_KEY OFF this server (Apple
+      # Passwords): without it nothing in the bucket can be read. See
+      # docs/runbooks/restore.md.
+      R2_ACCESS_KEY_ID: "${R2_ACCESS_KEY_ID:-}"
+      R2_SECRET_ACCESS_KEY: "${R2_SECRET_ACCESS_KEY:-}"
+      R2_ENDPOINT: "${R2_ENDPOINT:-}"
+      R2_BUCKET: "${R2_BUCKET:-}"
+      BACKUP_ENCRYPTION_KEY: "${BACKUP_ENCRYPTION_KEY:-}"
+      OFFSITE_BACKUP_ENABLED: "${OFFSITE_BACKUP_ENABLED:-true}"
+      OFFSITE_KEEP_DAILY: "${OFFSITE_KEEP_DAILY:-30}"
+      OFFSITE_KEEP_MONTHLY: "${OFFSITE_KEEP_MONTHLY:-12}"
+      BACKUP_CHECK_ENABLED: "${BACKUP_CHECK_ENABLED:-true}"
+      BACKUP_MAX_AGE_HOURS: "${BACKUP_MAX_AGE_HOURS:-26}"
+      # Targets backup_check stops expecting (comma-separated), for one retired.
+      BACKUP_CHECK_IGNORE: "${BACKUP_CHECK_IGNORE:-}"
+      RESTORE_DRILL_ENABLED: "${RESTORE_DRILL_ENABLED:-true}"
+      HOST_ENV_PATH: /run/super-app/host.env
+      # Healthchecks.io: unset means no pings. The slug form covers every check
+      # (backup, offsite-backup, restore-drill, nyc-source-probe);
+      # HEALTHCHECKS_URL_<SLUG> overrides one check with its own URL.
+      HEALTHCHECKS_PING_BASE: "${HEALTHCHECKS_PING_BASE:-}"
+      HEALTHCHECKS_URL_BACKUP: "${HEALTHCHECKS_URL_BACKUP:-}"
+      HEALTHCHECKS_URL_OFFSITE_BACKUP: "${HEALTHCHECKS_URL_OFFSITE_BACKUP:-}"
+      HEALTHCHECKS_URL_RESTORE_DRILL: "${HEALTHCHECKS_URL_RESTORE_DRILL:-}"
+      HEALTHCHECKS_URL_NYC_SOURCE_PROBE: "${HEALTHCHECKS_URL_NYC_SOURCE_PROBE:-}"
+
+      # ── Discovery ────────────────────────────────────────────────────────
+      # This was `false` in apps/dining/docker-compose.yml, and the code
+      # default is true — so the merge turns the nightly run on. Stated here
+      # rather than left to the default, because a scheduled job quietly
+      # starting is not something a deploy should do behind your back.
+      DISCOVERY_ENABLED: "${DISCOVERY_ENABLED:-true}"
+      DISCOVERY_HOUR: "${DISCOVERY_HOUR:-7}"
+
+      # The patient half of the pipeline, on its own timer between daily runs —
+      # it chases opening dates and costs a model call per row. Forwarded
+      # because it is a scheduled job you can want off, and it was not settable
+      # at all: an LLM job running every six hours with no way to stop it from
+      # .env.
+      DISCOVERY_RESEARCH_ENABLED: "${DISCOVERY_RESEARCH_ENABLED:-true}"
+      DISCOVERY_RESEARCH_INTERVAL_HOURS: "${DISCOVERY_RESEARCH_INTERVAL_HOURS:-6}"
+
+      # A push ten minutes before a reservation drop, independent of Google
+      # Calendar — which is otherwise the only way an alarm reaches you, and a
+      # channel this app cannot see the health of. Needs NOTIFY_URL.
+      DROP_PUSH_ENABLED: "${DROP_PUSH_ENABLED:-true}"
+
+      # ── Seeding ──────────────────────────────────────────────────────────
+      # Only ever fills an *empty* database. Safe to leave on.
+      SEED_ON_STARTUP: "${SEED_ON_STARTUP:-true}"
+
+      MAX_CONCURRENT_SEARCHES: "${MAX_CONCURRENT_SEARCHES:-3}"
+
+      # Recipe Box's weekly shopping list. Off unless asked for.
+      WEEKLY_SHOPPING_LIST: "${WEEKLY_SHOPPING_LIST:-false}"
+      WEEKLY_SHOPPING_LIST_HOUR: "${WEEKLY_SHOPPING_LIST_HOUR:-17}"
+
+      # NYC Today's nightly roundup. Off unless asked for — see .env.example.
+      DAILY_ROUNDUP_ENABLED: "${DAILY_ROUNDUP_ENABLED:-false}"
+      DAILY_ROUNDUP_HOUR: "${DAILY_ROUNDUP_HOUR:-7}"
+      DAILY_ROUNDUP_NEIGHBORHOOD: "${DAILY_ROUNDUP_NEIGHBORHOOD:-brooklyn}"
+
+      # A finished NYC Today search hands its events to Date Night, which turns
+      # food venues it has never heard of into discovery candidates — no model
+      # call anywhere in that path, because city has already parsed and
+      # geocoded them. Only works in the merged app; neither section imports
+      # the other. Set false if the candidates are not worth the review.
+      CITY_SEEDS_DINING: "${CITY_SEEDS_DINING:-true}"
+
+      # Which boroughs city searches. Defaults to brooklyn alone, which is the
+      # single largest lever on how much it finds and was previously impossible
+      # to change: the registry and every fetcher are borough-generic, but this
+      # line was missing, so setting it in .env did nothing at all.
+      #
+      # Measured 2026-09-03 against the NYC Parks feed — of 107 events starting
+      # that day, Brooklyn had 7 and all five boroughs had 95.
+      #
+      #   ENABLED_BOROUGHS=brooklyn,manhattan,queens,bronx,staten-island
+      ENABLED_BOROUGHS: "${ENABLED_BOROUGHS:-}"
+
+      # the skint: how many roundups one search may extract from, and the token
+      # ceiling for each. A roundup holds roughly forty events, so too low a
+      # ceiling is not a shorter answer but a truncated one that fails to parse.
+      SKINT_MAX_POSTS: "${SKINT_MAX_POSTS:-2}"
+      SKINT_MAX_TOKENS: "${SKINT_MAX_TOKENS:-4000}"
+
+      # Local blogs: the hyperlocal layer, ordered by apps/city/sources_registry.
+      # Every one of these is a **cost** knob. This source is the only one that
+      # spends a model call per source per post, so raising either of the first
+      # two multiplies what a single search costs from the pot dining and kitchen
+      # draw on — and pushes the search toward Cloudflare's 100-second abandon.
+      # Three sources at one post each is a deliberate floor, not a placeholder.
+      LOCAL_BLOGS_MAX_SOURCES: "${LOCAL_BLOGS_MAX_SOURCES:-3}"
+      LOCAL_BLOGS_MAX_POSTS: "${LOCAL_BLOGS_MAX_POSTS:-1}"
+      # Candidates looked at past the cap so an outlet whose newest post is news
+      # still gets a turn. Costs an HTTP request each, never a model call.
+      LOCAL_BLOGS_EXTRA_CANDIDATES: "${LOCAL_BLOGS_EXTRA_CANDIDATES:-2}"
+      # How far back a post may be published and still describe the day searched.
+      # A weekly neighborhood paper writes Thursday about the weekend.
+      LOCAL_BLOGS_LOOKBACK_DAYS: "${LOCAL_BLOGS_LOOKBACK_DAYS:-10}"
+      LOCAL_BLOGS_MAX_TOKENS: "${LOCAL_BLOGS_MAX_TOKENS:-4000}"
+      # Shortest prose worth a call, after the article fetch. A teaser has no
+      # event in it and reading one spends a call to be told nothing.
+      LOCAL_BLOGS_MIN_BODY: "${LOCAL_BLOGS_MIN_BODY:-500}"
+      # How listing-like a post must be before it earns a call. Lowering it
+      # spends calls on news; raising it past 4 admits only the skint's own
+      # shape. See _blog_listing_score — calibrated against 29 real posts.
+      LOCAL_BLOGS_MIN_LISTING_SCORE: "${LOCAL_BLOGS_MIN_LISTING_SCORE:-3}"
+
+      # Meetup is dormant. Its find-page scrape was retired in 2026-09 because
+      # robots.txt disallows location=, source= and dateRange= for every agent,
+      # and no allowed endpoint replaces it. Setting this only changes the
+      # source from "silent" to "not configured" — an API client still has to
+      # be written. See the Meetup note in apps/city/city.py.
+      MEETUP_API_TOKEN: "${MEETUP_API_TOKEN:-}"
+      # Ticketmaster's free Discovery key. Unset, the source shows as "not
+      # configured" on NYC Today and is never asked.
+      TICKETMASTER_API_KEY: "${TICKETMASTER_API_KEY:-}"
+
+      # Search tuning. Defaults here are the code's own defaults, so forwarding
+      # them changes nothing — it only makes them reachable, which they were
+      # not. Each is a knob someone might genuinely want during the source work.
+      EVENTBRITE_MAX_PAGES: "${EVENTBRITE_MAX_PAGES:-5}"
+      # Per borough, not per search: switching a borough on should add its
+      # parks rather than compete for one shared allowance.
+      PARKS_PER_BOROUGH: "${PARKS_PER_BOROUGH:-15}"
+
+      # How this identifies itself to Reddit, and the gap between its
+      # per-subreddit requests. The default agent names this project; a fork
+      # should set its own rather than inherit a block earned by someone else.
+      # Where failures go. Unset means notifications are off, which is a normal
+      # state and logged once at startup rather than failing every time.
+      LINK_CHECK_ENABLED: "${LINK_CHECK_ENABLED:-true}"
+      SOURCE_CHECK_ENABLED: "${SOURCE_CHECK_ENABLED:-true}"
+      # The 03:30 probe that asks every no-model source for tomorrow, so the
+      # 09:10 check has fresh runs to judge even on a week nobody searched.
+      SOURCE_PROBE_ENABLED: "${SOURCE_PROBE_ENABLED:-true}"
+      # Follows (apps/city/follows.py): at 07:10, ask the music sources about a
+      # slice of the weeks ahead (FOLLOWS_DAYS_PER_NIGHT of the next
+      # FOLLOWS_WINDOW_DAYS, a different slice each night) and push each person
+      # the shows their artists and venues announced.
+      FOLLOWS_ENABLED: "${FOLLOWS_ENABLED:-true}"
+      FOLLOWS_WINDOW_DAYS: "${FOLLOWS_WINDOW_DAYS:-56}"
+      FOLLOWS_DAYS_PER_NIGHT: "${FOLLOWS_DAYS_PER_NIGHT:-8}"
+      # Optional: "Import from Lidarr" follows every artist in the owner's
+      # Lidarr library (GET /api/v1/artist, read-only). Blank hides it.
+      LIDARR_URL: "${LIDARR_URL:-}"
+      LIDARR_API_KEY: "${LIDARR_API_KEY:-}"
+      CACHE_STALE_MAX_SECONDS: "${CACHE_STALE_MAX_SECONDS:-21600}"
+      SAVED_DB: "${SAVED_DB:-/data/city/saved_events.db}"
+
+      NOTIFY_URL: "${NOTIFY_URL:-}"
+      NOTIFY_TOKEN: "${NOTIFY_TOKEN:-}"
+
+      REDDIT_USER_AGENT: "${REDDIT_USER_AGENT:-}"
+      REDDIT_REQUEST_GAP_SECONDS: "${REDDIT_REQUEST_GAP_SECONDS:-1.5}"
+      SOURCE_TIMEOUT_SECONDS: "${SOURCE_TIMEOUT_SECONDS:-45}"
+
+      # Reddit's anonymous RSS throttles at roughly ten requests a minute. The
+      # gap between per-subreddit requests and how many subreddits one search
+      # polls are both *derived* from this and SOURCE_TIMEOUT_SECONDS — see
+      # `_reddit_plan`. Six subs at the old fixed 1.5s gap was 48 a minute, and
+      # five of six came back 429 on every run.
+      # **1.3, measured — not the ten that reddit's API guidance implies.** The
+      # anonymous RSS endpoints refuse a second request for 30-45 seconds: paced
+      # at exactly ten a minute the first answered 200 and all five after it
+      # 429'd, on this box and identically from a domestic line. Measured
+      # directly: 20s and 30s refused, 45s and 60s allowed.
+      #
+      # So a 90-second search affords one reddit request. The 30-minute per-sub
+      # cache is what turns that into coverage — each search spends its request
+      # on a subreddit that has no cached answer.
+      REDDIT_RATE_PER_MINUTE: "${REDDIT_RATE_PER_MINUTE:-1.3}"
+      REDDIT_MAX_SUBS: "${REDDIT_MAX_SUBS:-6}"
+      REDDIT_SUB_TTL_SECONDS: "${REDDIT_SUB_TTL_SECONDS:-1800}"
+      POPULARITY_WEIGHT: "${POPULARITY_WEIGHT:-4.0}"
+      RATE_LIMIT_SEARCHES: "${RATE_LIMIT_SEARCHES:-20}"
+      RATE_LIMIT_WINDOW_SECONDS: "${RATE_LIMIT_WINDOW_SECONDS:-300}"
+
+      # Security-relevant, and both default to off. Forwarded so the decision
+      # can be made in .env rather than being unreachable — TRUST_CF_ACCESS_HEADER
+      # in particular must stay false unless nothing but cloudflared can reach
+      # the port, since it makes a header sufficient proof of identity.
+      TRUST_CF_ACCESS_HEADER: "${TRUST_CF_ACCESS_HEADER:-false}"
+      COOKIE_SECURE: "${COOKIE_SECURE:-false}"
+
+    volumes:
+      # All three sections' data, one directory each underneath.
+      - ./data:/data
+      # The host .env, read-only, so the nightly off-site job can keep an
+      # encrypted copy of it (core/offsite.py): it holds MONEY_TOKEN_KEY, and a
+      # restore without it means re-linking every bank. The entrypoint copies
+      # it into the tmpfs below for the app user. Long form with
+      # create_host_path off, so a checkout with no .env fails to start rather
+      # than Docker quietly creating a *directory* called .env.
+      - type: bind
+        source: ./.env
+        target: /run/host.env
+        read_only: true
+        bind:
+          create_host_path: false
+    # In memory, never on disk: the app user's copy of that .env.
+    tmpfs:
+      - /run/super-app:mode=0700
+
+    # Hardening (review Nov 20, L3). The entrypoint runs as root only to fix
+    # ownership and then gosu drops to PUID:PGID, so the only capabilities it
+    # needs are the ones those lines use:
+    #   CHOWN         chown -R /data /home/app, and the .env copy
+    #   DAC_OVERRIDE  mkdir inside /data once it belongs to 99:100
+    #   FOWNER        chmod on /run/super-app and its .env after the chown
+    #   SETUID/SETGID gosu's setuid, setgid and setgroups
+    # The app itself, as 99:100 on port 8080, needs none. no-new-privileges
+    # works with gosu (it is not a setuid binary) and stops anything regaining
+    # root later. The limits keep one runaway process from making the host's
+    # OOM killer take other containers: about 230 MB live on Nov 20, and 4 GB
+    # leaves room for a night's backup and off-site encryption, which read a
+    # whole database into memory.
+    cap_drop:
+      - ALL
+    cap_add:
+      - CHOWN
+      - DAC_OVERRIDE
+      - FOWNER
+      - SETUID
+      - SETGID
+    security_opt:
+      - "no-new-privileges:true"
+    mem_limit: 4g
+    pids_limit: 512
+
+    # Five rotated files of 20 MB rather than the daemon's single 50 MB one, so
+    # a noisy morning does not push out the night before. They still go with
+    # the container: `up -d --force-recreate` starts a fresh set.
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+    # Liveness, not section health. `/livez` answers while the process is up
+    # and its event loop is serving; it reads no database. `/healthz` asks
+    # every section and returns 503 when one fails, and pointing this check at
+    # it meant autoheal restarted the whole app every few minutes over one
+    # locked career.db. A broken section shows on /healthz, /schedules and
+    # check-merged.sh instead.
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/livez"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # Longer than the single-app images: three lifespans run in sequence at
+      # startup, and kitchen's includes migrations and a possible first seed.
+      start_period: 40s
+
+  # The on-server embedder (embedder/Dockerfile): EmbeddingGemma 300M behind
+  # llama.cpp's server, for search by meaning over personal fields. No port is
+  # published: only super-app reaches it, by name, on this file's own network.
+  # It keeps nothing (the model is in the image, every request stands alone),
+  # so it has no volume, a read-only root and the app's uid.
+  embedder:
+    build:
+      context: ./embedder
+    image: super-app-embedder:latest
+    container_name: super-app-embedder
+    restart: unless-stopped
+    user: "${PUID:-99}:${PGID:-100}"
+    read_only: true
+    tmpfs:
+      - /tmp
+    # The model is 334 MB; the cap leaves room for four slots of working memory.
+    mem_limit: 1536m
+    # It starts as the app's uid and needs no capability at all (review Nov 20, L3).
+    cap_drop:
+      - ALL
+    security_opt:
+      - "no-new-privileges:true"
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "3"
+    healthcheck:
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:8080/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+# If cloudflared runs as its own container rather than on the host, put both on
+# one network and publish no port at all — that keeps the app unreachable from
+# the LAN, which is what makes the Access identity trustworthy. Create the
+# network once with `docker network create tunnel`, then uncomment the two
+# blocks below, delete the "ports:" section above, and point the tunnel's public
+# hostname at  http://super-app:8080
+#
+#     networks:
+#       - tunnel
+#
+# networks:
+#   tunnel:
+#     external: true

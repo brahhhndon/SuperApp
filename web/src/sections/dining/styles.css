@@ -1,0 +1,1165 @@
+/* Scoped to .section-dining by scripts/scope-section-css.mjs.
+ *
+ * Generated from dining/frontend/src/styles.css — edit that and re-run,
+ * or edit here and accept that the two have diverged.
+ *
+ * Every selector is prefixed with the section's wrapper class so three
+ * stylesheets can share one document. Deliberately a class on the wrapper
+ * rather than [data-section] on <html>: the latter would scope to the whole
+ * document, and kitchen's bare input/select/textarea rules would reach the
+ * shell's chrome.
+ * Dropped, because web/src/shared/tokens.css owns them:
+ *   :root, *, body, :root
+ *   @import url('https://fonts.googleapis.com/css2?family=Bodoni+Moda:opsz,wght@6..96,400;6..96,600;6..96,700&family=Karla:wght@300;400;500;600;700&family=Space+Mono:wght@400;700&display=swap')
+ */
+
+/* Ported from the v9 artifact's STYLES block, with additions for the pieces the
+   sandbox couldn't have: calendar-block editing, scan logging, sync status and
+   the prime-speed panel.
+
+   The Google Fonts @import is the only external request this app makes. Behind
+   a tunnel with no internet it degrades to the fallbacks below, which are
+   chosen to keep the same feel: a Didot-ish serif, a system sans, a mono. */
+
+.section-dining .dn-root {
+  background: var(--banquette);
+  color: var(--bone);
+  font-family: var(--body);
+  min-height: 100vh;
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+
+.section-dining .dn-eyebrow { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-xs); letter-spacing: var(--tracking-tight);  color: var(--brass); margin: 0 0 var(--space-1-5); }
+.section-dining .dn-title { font-family: var(--display); font-size: var(--text-3xl); line-height: 1.02; font-weight: var(--weight-display); margin: 0 0 var(--space-1); letter-spacing: var(--tracking-display); }
+.section-dining .dn-sub { font-size: var(--text-md); color: var(--bone-dim); margin: 0 0 var(--space-5); max-width: 42ch; line-height: 1.5; }
+
+.section-dining .dn-monthbar { display: flex; align-items: baseline; justify-content: space-between; border-bottom: 1px solid var(--hairline); padding-bottom: var(--space-2-5); margin-bottom: var(--space-3); }
+.section-dining .dn-month { font-family: var(--display); font-size: var(--text-2xl); font-weight: var(--weight-strong); margin: 0; }
+.section-dining .dn-month span { color: var(--bone-dim); font-weight: var(--weight-body); margin-left: var(--space-1-5); }
+.section-dining .dn-navbtns { display: flex; gap: var(--space-1-5); }
+
+.section-dining .dn-dow { display: grid; grid-template-columns: repeat(7, 1fr); gap: var(--space-1); font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight); color: var(--bone-dim);  margin-bottom: var(--space-1); text-align: center; }
+/* minmax(0, 1fr), not 1fr. A bare `1fr` is `minmax(auto, 1fr)`, and `auto`
+   floors each column at its min-content width — which here is the word
+   "winnable". On a phone that made the grid 404px wide inside a 343px column
+   and pushed Saturday off the right edge entirely, with no scrollbar to say
+   so. In an app about weekend reservations, Saturday. */
+.section-dining .dn-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
+
+.section-dining .dn-cell {
+  position: relative; aspect-ratio: 1 / 1.12;
+  border: 1px solid transparent; border-radius: var(--radius-sm);
+  background: var(--felt-lo); padding: var(--space-1) var(--space-1) var(--space-1);
+  text-align: left; cursor: pointer; color: inherit; font-family: inherit;
+  /* A button does not inherit font-size, so without this the calendar
+     cells fell through to the browser's own default — 13.333px in
+     Chrome, something else elsewhere, and off the ladder in every
+     browser. `font-family: inherit` beside it made that easy to miss. */
+  font-size: var(--text-sm);
+  display: flex; flex-direction: column;
+  transition: transform var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out);
+  animation: dn-in var(--dur-sheet) var(--ease-out) backwards;
+}
+@keyframes dn-in { from { opacity: 0; transform: translateY(5px); } }
+@media (--fine) { .section-dining .dn-cell:hover:not(:disabled) { transform: translateY(-2px); border-color: var(--brass); } }
+.section-dining .dn-cell:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+.section-dining .dn-cell.pad { background: none; cursor: default; }
+.section-dining .dn-cell.free { background: var(--felt); }
+.section-dining .dn-cell.busy { background: var(--felt-lo); cursor: default; opacity: 0.5; }
+.section-dining .dn-cell.booked { background: var(--felt-lo); cursor: default; opacity: 0.5; }
+.section-dining .dn-cell.maybe { background: var(--felt-lo); }
+.section-dining .dn-cell.past { opacity: 0.22; cursor: default; }
+.section-dining .dn-cell.sel { border-color: var(--brass); background: var(--felt); box-shadow: 0 0 0 1px var(--brass); }
+.section-dining .dn-cell.planned { border-color: var(--info); }
+.section-dining .dn-cell.scanned { box-shadow: 0 0 0 2px var(--ember); }
+.section-dining .dn-cell.scanned.sel { box-shadow: 0 0 0 2px var(--ember), 0 0 0 1px var(--brass); }
+
+.section-dining .dn-num { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-md); line-height: 1; }
+.section-dining .dn-cell.free .dn-num { color: var(--bone); }
+.section-dining .dn-cell.busy .dn-num { color: var(--bone-dim); }
+.section-dining .dn-today { position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: var(--radius-round); background: var(--brass); }
+.section-dining .dn-tag { font-size: var(--text-2xs); line-height: 1.15; color: var(--bone-dim); margin-top: auto; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
+.section-dining .dn-win { margin-top: auto; font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-lg); font-weight: var(--weight-display); color: var(--brass); line-height: 1; }
+.section-dining .dn-win small { display: block; font-size: var(--text-2xs); font-weight: var(--weight-body); letter-spacing: var(--tracking-tight); color: var(--bone-dim); margin-top: var(--space-0-5); }
+/* The booked tick. It was `dn-check`, the drop-check panel's class too, so
+   the panel's border, padding and fill drew a box round it (iPhone, 2026-10-22). */
+.section-dining .dn-tick { margin-top: auto; font-size: var(--text-md); color: var(--info); line-height: 1; }
+.section-dining .dn-agenda-what .dn-tick { margin: 0 var(--space-2) 0 0; }
+
+.section-dining .dn-legend { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0 var(--space-4); font-size: var(--text-xs); color: var(--bone-dim); font-family: var(--body); font-variant-numeric: tabular-nums; }
+.section-dining .dn-legend i { font-style: normal; color: var(--brass); }
+
+/* ── panels ─────────────────────────────────────────────────────────────── */
+
+.section-dining .dn-scanpanel { border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-3) var(--space-3); margin-bottom: var(--space-4); background: color-mix(in srgb, var(--critical) 5%, transparent); }
+.section-dining .dn-scanpanel .dn-bhead { padding: 0 0 var(--space-1-5); cursor: default; }
+.section-dining .dn-scanchips { display: flex; flex-wrap: wrap; gap: var(--space-1-5); margin: var(--space-2-5) 0; }
+.section-dining .dn-chip { display: inline-flex; align-items: center; gap: var(--space-1-5); background: var(--felt); border: 1px solid var(--hairline); border-radius: var(--radius-pill); padding: var(--space-1) var(--space-1-5) var(--space-1) var(--space-2-5); font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-xs); }
+.section-dining .dn-chip button { background: none; border: none; color: var(--bone-dim); cursor: pointer; font-size: var(--text-sm); padding: var(--space-0-5) var(--space-1); border-radius: var(--radius-round); }
+@media (--fine) { .section-dining .dn-chip button:hover { color: var(--ember); } }
+.section-dining .dn-confirmbtn { width: 100%; margin-top: var(--space-1); font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs);  padding: var(--space-2-5); border-radius: var(--radius-xs); border: 1px solid var(--ember); background: none; color: var(--ember); cursor: pointer; transition: color var(--dur-fast) var(--ease-out), background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), box-shadow var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out); }
+@media (--fine) { .section-dining .dn-confirmbtn:hover { background: var(--ember); color: var(--banquette); } }
+.section-dining .dn-confirmbtn:focus-visible { outline: 2px solid var(--brass); outline-offset: 2px; }
+.section-dining .dn-scantext { width: 100%; margin-top: var(--space-2-5); min-height: 130px; background: var(--felt-lo); border: 1px solid var(--hairline); border-radius: var(--radius-xs); color: var(--bone); font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-xs); padding: var(--space-2); resize: vertical; }
+
+.section-dining .dn-planned { border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: var(--space-3) var(--space-3) var(--space-3); margin-bottom: var(--space-5); background: color-mix(in srgb, var(--positive) 5%, transparent); }
+.section-dining .dn-planned .dn-bhead { padding: 0 0 var(--space-2-5); cursor: default; }
+/* Wraps, and the night's name may shrink: four controls on one unbreakable
+   line ran 8px past a 393px phone wherever the ✕ glyph came from a wider
+   fallback face (Linux WebKit in CI). */
+.section-dining .dn-prow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }
+.section-dining .dn-prow .dn-pjump { flex: 1 1 12rem; flex-wrap: wrap; min-width: 0; }
+.section-dining .dn-pjump { flex: 1; display: flex; align-items: baseline; gap: var(--space-2-5); background: none; border: none; padding: var(--space-2) var(--space-2); margin: 0; text-align: left; cursor: pointer; border-radius: var(--radius-xs); color: inherit; font-family: inherit; transition: background var(--dur-fast) var(--ease-out); }
+@media (--fine) { .section-dining .dn-pjump:hover { background: var(--felt); } }
+@media not (--fine) { .section-dining .dn-pjump { min-height: var(--row-h-sm); } }
+.section-dining .dn-pjump:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+/* A surprise of his, to his partner: a date and "Busy", not something to tap (PlannedNights.jsx). */
+.section-dining .dn-prow-busy .dn-pjump { cursor: default; color: var(--bone-dim); }
+.section-dining .dn-pdate { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-xs); color: var(--bone-dim); white-space: nowrap; }
+.section-dining .dn-pname { font-family: var(--display); font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.section-dining .dn-phold { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  color: var(--bone-dim); border: 1px solid var(--hairline); border-radius: var(--radius-pill); padding: var(--space-0-5) var(--space-2); white-space: nowrap; }
+
+.section-dining .dn-icsnote { font-size: var(--text-xs); color: var(--bone-dim); margin: var(--space-2) 0 0; line-height: 1.4; }
+
+.section-dining .dn-detail { border-top: 1px solid var(--hairline); padding-top: var(--space-4); }
+.section-dining .dn-dhead { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-1); }
+.section-dining .dn-dtitle { font-family: var(--display); font-size: var(--text-3xl); font-weight: var(--weight-strong); margin: 0; }
+.section-dining .dn-dnote { font-size: var(--text-md); color: var(--bone-dim); margin: 0 0 var(--space-5); line-height: 1.5; }
+
+.section-dining .dn-bucket { margin-bottom: var(--space-4); }
+
+.section-dining .dn-bhead {
+  min-height: 28px;
+  display: flex; align-items: center; gap: var(--space-2); width: 100%;
+  background: none; border: none; padding: var(--space-1-5) 0; margin: 0;
+  color: inherit; font-family: var(--body);
+  font-variant-numeric: tabular-nums; font-size: var(--text-2xs);
+  letter-spacing: var(--tracking-tight);  cursor: pointer;
+  text-align: left;
+}
+/* A panel that folds (the shared Fold): its heading reads like the panel
+   labels beside it, small and in the panel's color. */
+.section-dining .dn-btitle { font-family: var(--body); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.section-dining .dn-fold .fold-head { align-items: center; }
+.section-dining .dn-bhead .rule { flex: 1; height: 1px; background: var(--hairline); }
+.section-dining .dn-bhead .ct { color: var(--bone-dim); }
+.section-dining .dn-bhead .warn { color: var(--ember); font-size: var(--text-sm); }
+.section-dining .dn-chev { display: inline-block; font-size: var(--text-sm); color: var(--bone-dim); transition: transform var(--dur-base) var(--ease-out); transform: rotate(0deg); }
+.section-dining .dn-chev.open { transform: rotate(90deg); color: var(--brass); }
+
+.section-dining .dn-subhead {
+  display: flex; align-items: baseline; gap: var(--space-2); width: 100%;
+  padding: var(--space-2-5) 0 var(--space-1); margin: 0;
+  font-family: var(--body);
+  font-variant-numeric: tabular-nums; font-size: var(--text-2xs);
+   color: var(--bone-dim);
+}
+.section-dining .dn-subhead .ct { color: var(--bone-dim); opacity: 0.7; }
+.section-dining .dn-subhead:first-child { padding-top: 0; }
+
+.section-dining .dn-bsub { font-size: var(--text-sm); color: var(--bone-dim); margin: var(--space-1-5) 0 var(--space-3); line-height: 1.45; }
+.section-dining .dn-bbody { animation: dn-fade var(--dur-base) var(--ease-out); }
+@keyframes dn-fade { from { opacity: 0; } }
+
+.section-dining .dn-clash { border: 1px solid var(--ember); border-radius: var(--radius-xs); padding: var(--space-3) var(--space-3); margin-bottom: var(--space-3); background: color-mix(in srgb, var(--critical) 8%, transparent); }
+.section-dining .dn-clash h5 { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  color: var(--ember); margin: 0 0 var(--space-1); }
+.section-dining .dn-clash p { font-size: var(--text-md); line-height: 1.5; margin: 0; color: var(--bone); }
+.section-dining .dn-clash b { color: var(--ember); font-weight: var(--weight-strong); }
+
+/* ── restaurant cards ───────────────────────────────────────────────────── */
+
+.section-dining .dn-card { background: var(--felt); border-left: 2px solid var(--hairline); border-radius: var(--radius-xs); margin-bottom: var(--space-2); overflow: hidden; }
+.section-dining .dn-card.hot { border-left-color: var(--brass); }
+.section-dining .dn-card.ok { border-left-color: var(--sage); }
+.section-dining .dn-card.cold { border-left-color: var(--ember); }
+
+.section-dining .dn-chead { display: block; width: 100%; background: none; border: none; padding: var(--space-3) var(--space-3); margin: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+.section-dining .dn-crow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2-5); }
+.section-dining .dn-cname { font-family: var(--display); font-size: var(--text-xl); font-weight: var(--weight-strong); margin: 0; }
+.section-dining .dn-cmeta { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); color: var(--bone-dim); white-space: nowrap; }
+.section-dining .dn-cwhere { font-size: var(--text-sm); color: var(--bone-dim); margin: var(--space-0-5) 0 0; }
+.section-dining .dn-cwhere b { color: var(--bone); font-weight: var(--weight-medium); }
+
+.section-dining .dn-cverdict-row { display: flex; align-items: center; gap: var(--space-2); margin-top: var(--space-2); }
+.section-dining .dn-dot-status { width: 6px; height: 6px; border-radius: var(--radius-round); flex: none; }
+.section-dining .dn-cverdict-mini { font-size: var(--text-sm); line-height: 1.35; flex: 1; }
+.section-dining .dn-cverdict-mini b { font-weight: var(--weight-strong); }
+.section-dining .dn-cchev { font-size: var(--text-md); color: var(--bone-dim); flex: none; transition: transform var(--dur-base) var(--ease-out); }
+.section-dining .dn-cchev.open { transform: rotate(90deg); color: var(--brass); }
+
+.section-dining .dn-cbody { padding: 0 var(--space-3) var(--space-3); animation: dn-fade var(--dur-base) var(--ease-out); }
+
+.section-dining .dn-speed { display: inline-flex; align-items: center; gap: var(--space-1); margin-top: var(--space-0-5); font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  }
+.section-dining .dn-pips { display: inline-flex; gap: var(--space-0-5); }
+.section-dining .dn-pip { width: 11px; height: 3px; border-radius: var(--radius-xs); background: var(--hairline); }
+.section-dining .dn-pip.on { background: var(--ember); }
+.section-dining .dn-pip.on.s1 { background: var(--brass); }
+.section-dining .dn-pip.on.s2 { background: var(--sage); }
+.section-dining .dn-pip.on.s3 { background: var(--sage); }
+.section-dining .dn-speed span { color: var(--bone-dim); }
+
+.section-dining .dn-bar { margin: var(--space-3) 0 var(--space-2); }
+.section-dining .dn-track { position: relative; height: 2px; background: var(--hairline); border-radius: var(--radius-xs); margin: var(--space-4) 0 var(--space-4); }
+.section-dining .dn-fill { position: absolute; top: 0; bottom: 0; left: 0; background: var(--brass); border-radius: var(--radius-xs); }
+.section-dining .dn-fill.ok { background: var(--sage); }
+.section-dining .dn-mark { position: absolute; top: 50%; transform: translate(-50%, -50%); }
+.section-dining .dn-dot { width: 8px; height: 8px; border-radius: var(--radius-round); background: var(--bone); border: 2px solid var(--banquette); }
+.section-dining .dn-dot.brass { background: var(--brass); }
+.section-dining .dn-dot.sage { background: var(--sage); }
+.section-dining .dn-mlabel { position: absolute; left: 50%; transform: translateX(-50%); font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight); white-space: nowrap; color: var(--bone-dim);  }
+.section-dining .dn-mlabel.up { bottom: 11px; }
+.section-dining .dn-mlabel.down { top: 11px; }
+.section-dining .dn-mlabel.on { color: var(--brass); }
+
+.section-dining .dn-tip { font-size: var(--text-sm); color: var(--bone-dim); margin: var(--space-1-5) 0 0; line-height: 1.45; }
+.section-dining .dn-buzz { font-size: var(--text-sm); color: var(--brass); font-style: italic; margin: var(--space-1-5) 0 0; line-height: 1.45; }
+.section-dining .dn-conf { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); opacity: 0.65; }
+.section-dining .dn-badge { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  border: 1px solid; border-radius: var(--radius-xs); padding: var(--space-0-5) var(--space-1-5); white-space: nowrap; flex: none; }
+.section-dining .dn-badge.soon { color: var(--brass); border-color: var(--brass); }
+.section-dining .dn-badge.just { color: var(--sage); border-color: var(--sage); }
+.section-dining .dn-flag { font-size: var(--text-xs); color: var(--ember); margin: var(--space-1-5) 0 0; line-height: 1.4; }
+/* Notion's Sources: evidence, quiet until opened. */
+.section-dining .dn-sources { margin: var(--space-1-5) 0 0; font-size: var(--text-xs); color: var(--bone-dim); }
+.section-dining .dn-sources summary { cursor: pointer; min-height: var(--row-h-xs); display: flex; align-items: center; }
+.section-dining .dn-sources ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); display: flex; flex-direction: column; gap: var(--space-1); line-height: 1.4; }
+.section-dining .dn-override { font-size: var(--text-xs); color: var(--brass); margin: var(--space-1-5) 0 0; line-height: 1.4; }
+.section-dining .dn-scanline { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); color: var(--bone-dim); margin: var(--space-2) 0 0; line-height: 1.5; }
+.section-dining .dn-scanline b { color: var(--bone); }
+
+.section-dining .dn-actions { display: flex; gap: var(--space-2); margin-top: var(--space-3); flex-wrap: wrap; align-items: center; }
+/* "No public booking page": said, not a button that does nothing. */
+.section-dining .dn-nobook { align-self: center; color: var(--bone-dim); font-size: var(--text-sm); }
+/* A verdict that came from the platform rather than the pattern. */
+.section-dining .dn-live-tag { display: inline-block; margin-right: var(--space-1); padding: 0 var(--space-1); border: 1px solid var(--brass); border-radius: var(--radius-xs); color: var(--brass); font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); }
+
+.section-dining .dn-empty { font-size: var(--text-md); color: var(--bone-dim); line-height: 1.55; border: 1px dashed var(--hairline); border-radius: var(--radius-sm); padding: var(--space-4); }
+.section-dining .dn-foot { margin-top: var(--space-6); padding-top: var(--space-4); border-top: 1px solid var(--hairline); font-size: var(--text-xs); color: var(--bone-dim); line-height: 1.6; }
+.section-dining .dn-foot b { color: var(--bone); font-weight: var(--weight-medium); }
+.section-dining .dn-foot { display: flex; flex-direction: column; gap: var(--space-1-5); }
+.section-dining .dn-foot p,
+.section-dining .dn-foot ul { margin: 0; }
+.section-dining .dn-foot ul { padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-1); }
+
+/* ── forms: block editing, scan logging, settings ───────────────────────── */
+
+.section-dining .dn-form { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; margin-top: var(--space-2-5); }
+.section-dining .dn-field { display: flex; flex-direction: column; gap: var(--space-1); }
+.section-dining .dn-label { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  color: var(--bone-dim); }
+.section-dining .dn-input, .section-dining .dn-select, .section-dining .dn-textarea {
+  background: var(--felt-lo); border: 1px solid var(--hairline); border-radius: var(--radius-xs);
+  color: var(--bone); font-family: var(--body); font-size: var(--text-input); padding: var(--space-2) var(--space-2);
+}
+.section-dining .dn-input:focus, .section-dining .dn-select:focus, .section-dining .dn-textarea:focus { outline: none; border-color: var(--brass); }
+.section-dining .dn-textarea { width: 100%; min-height: 60px; font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-input); resize: vertical; }
+.section-dining .dn-input.grow { flex: 1; min-width: 140px; }
+
+.section-dining .dn-statusbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2-5);
+  border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: var(--space-2-5) var(--space-3);
+  margin-bottom: var(--space-4); font-family: var(--body);
+  font-variant-numeric: tabular-nums; font-size: var(--text-xs); color: var(--bone-dim);
+}
+.section-dining .dn-dot-live { width: 6px; height: 6px; border-radius: var(--radius-round); background: var(--bone-dim); flex: none; }
+.section-dining .dn-dot-live.on { background: var(--sage); }
+.section-dining .dn-dot-live.off { background: var(--ember); }
+.section-dining .dn-dot-live.busy { background: var(--brass); animation: dn-pulse 1.1s ease-in-out infinite; }
+.section-dining .dn-statusbar .grow { flex: 1 1 12em; line-height: 1.5; }
+/* The "How to connect" sheet (App.jsx ConnectSteps). */
+.section-dining .dn-connect { font-size: var(--text-md); line-height: 1.5; }
+.section-dining .dn-connect ol { padding-left: var(--space-5); display: grid; gap: var(--space-2); }
+.section-dining .dn-connect code { font-family: var(--font-data); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.section-dining .dn-connect-said { color: var(--bone-dim); font-size: var(--text-sm); overflow-wrap: anywhere; }
+.section-dining .dn-filtered { opacity: 0.6; }
+
+@keyframes dn-pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
+
+.section-dining .dn-undo {
+  display: flex; align-items: center; gap: var(--space-2-5);
+  font-size: var(--text-sm); color: var(--bone-dim);
+}
+
+.section-dining .dn-toast {
+  position: fixed; left: 50%; bottom: calc(22px + var(--dock-h)); transform: translateX(-50%);
+  background: var(--felt); border: 1px solid var(--brass); color: var(--bone);
+  font-family: var(--body);
+  font-variant-numeric: tabular-nums; font-size: var(--text-sm); padding: var(--space-2-5) var(--space-4); border-radius: var(--radius-sm);
+  max-width: 90vw; z-index: var(--z-toast); box-shadow: var(--shadow);
+}
+.section-dining .dn-toast.err { border-color: var(--ember); color: var(--ember); }
+
+.section-dining .dn-starred { color: var(--brass); }
+/* "Measure" on a Restaurants row: a Resy window still to read with Measure on Resy. */
+.section-dining .dn-todo-tag { display: inline-block; padding: 0 var(--space-1); border: 1px dashed var(--brass); border-radius: var(--radius-xs); color: var(--brass); font-family: var(--body); font-size: var(--text-2xs); font-weight: var(--weight-body); vertical-align: middle; }
+
+/* The section's four screens as tabs, above every one of them. Body face at
+   the reading size and a 44px target: Discoveries and Restaurants are half of
+   Date Night and were 9.5px links in a corner. Same ground as the page under
+   it, so the bar and the screen read as one surface. */
+.section-dining {
+  /* The Date Night page's column on a wide screen. */
+  --dn-column: min(1100px, calc(var(--shell-max) * 0.78));
+}
+/* As a board (Board.jsx, Large and up) the reader sizes the calendar
+   themselves, so the cap that kept a week readable gives way to the frame —
+   which the Display menu's Wide makes nearly the whole window. */
+.section-dining:has(.dn-root.is-board) { --dn-column: var(--shell-max); }
+.section-dining .dn-navbar {
+  /* The tabs themselves are the shared SectionTabs (shell.css); this is only
+     the band they sit in, under the top bar, across the window. */
+  margin: 0;
+  padding: var(--space-3) var(--space-4) 0;
+  border-bottom-color: var(--hairline);
+}
+@media not (--medium) {
+  /* The first tab's word under the page's own gutter. */
+  .section-dining .dn-navbar { padding: var(--space-2) var(--space-3) 0; }
+}
+
+.section-dining .dn-topbar { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.section-dining .dn-manage { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  color: var(--bone-dim); text-decoration: none; }
+@media (--fine) { .section-dining .dn-manage:hover { color: var(--brass); } }
+@media (pointer: coarse) { .section-dining button.dn-manage { min-height: var(--row-h-sm); display: inline-flex; align-items: center; } }
+
+/* ── admin screen ───────────────────────────────────────────────────────── */
+
+.section-dining .dn-adminform { border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: var(--space-3); margin-bottom: var(--space-4); background: var(--felt-lo); }
+.section-dining .dn-adminform .dn-form { align-items: flex-end; }
+.section-dining .dn-adminform .dn-field { margin-top: var(--space-2); }
+
+.section-dining .dn-check-label { display: inline-flex; align-items: center; gap: var(--space-2); font-size: var(--text-sm); color: var(--bone-dim); margin-top: var(--space-2-5); }
+.section-dining .dn-check-label input { accent-color: var(--brass); }
+
+.section-dining .dn-days { display: flex; flex-wrap: wrap; gap: var(--space-1); align-items: center; }
+.section-dining .dn-day { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  padding: var(--space-1-5) var(--space-2); border-radius: var(--radius-xs); border: 1px dashed var(--hairline); background: none; color: var(--bone-dim); cursor: pointer; }
+.section-dining .dn-day.on { border-style: solid; border-color: var(--sage); color: var(--sage); }
+
+.section-dining .dn-preview { border-left: 2px solid var(--brass); background: color-mix(in srgb, var(--accent) 6%, transparent); padding: var(--space-2-5) var(--space-3); margin: var(--space-3) 0; border-radius: var(--radius-xs); }
+.section-dining .dn-preview.bad { border-left-color: var(--ember); background: color-mix(in srgb, var(--critical) 6%, transparent); }
+.section-dining .dn-preview .head { margin: 0 0 var(--space-1-5); font-size: var(--text-md); color: var(--bone); line-height: 1.45; }
+.section-dining .dn-preview .row { margin: var(--space-1) 0 0; font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-xs); color: var(--bone-dim); line-height: 1.5; }
+.section-dining .dn-preview .row b { color: var(--bone); }
+
+/* Wraps at the largest Text Size: Launch pad's "Also coming up" ran 664px in a
+   393px phone (found Nov 1, once the demo had drops to list). */
+.section-dining .dn-alarmrow { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); font-size: var(--text-sm); }
+.section-dining .dn-alarmrow:last-of-type { border-bottom: none; }
+.section-dining .dn-alarmrow .when { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-xs); color: var(--sage); }
+.section-dining .dn-alarmrow .name { font-family: var(--display); font-size: var(--text-md); font-weight: var(--weight-strong); flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.section-dining .dn-alarmrow .nights { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); color: var(--bone-dim); white-space: nowrap; }
+
+.section-dining .dn-primerow { display: flex; align-items: baseline; gap: var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); font-size: var(--text-sm); }
+.section-dining .dn-primerow:last-of-type { border-bottom: none; }
+.section-dining .dn-primerow .name { font-family: var(--display); font-size: var(--text-md); font-weight: var(--weight-strong); flex: 1; }
+.section-dining .dn-primerow .move { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-xs); color: var(--brass); white-space: nowrap; }
+.section-dining .dn-primerow .move.same { color: var(--bone-dim); }
+.section-dining .dn-primerow .why { font-size: var(--text-xs); color: var(--bone-dim); flex-basis: 100%; line-height: 1.45; }
+
+@media (prefers-reduced-motion: reduce) {
+  .section-dining .dn-cell { animation: none; }
+  @media (--fine) { .section-dining .dn-cell:hover { transform: none; } }
+  .section-dining .dn-bbody, .section-dining .dn-cbody { animation: none; }
+}
+@media (--medium) {
+  /* Narrower than the other sections on purpose: this column is a seven-day
+     calendar and a list of nights, and a week stretched across a 1680px
+     frame puts Monday and Sunday too far apart to read as one week. It
+     still grows — just far less. */
+  .section-dining .dn-root {
+    padding: var(--space-6) var(--space-6) var(--space-8); margin: 0 auto;
+    max-width: var(--dn-column);
+  }
+  /* The tab bar sits where the shell's own tabs do, on every Date Night tab:
+     the inset is the shell row's margin and padding, and both kinds of tab
+     have the same padding, so "Tracker" starts under "Today". It used to
+     follow the page's column, which Tracker widens into a board, so the bar
+     jumped sideways between Tracker and the other three (2026-10-22). */
+  .section-dining .dn-navbar {
+    padding-inline: max(var(--space-4), calc((100% - var(--shell-max)) / 2 + var(--space-4)));
+  }
+  .section-dining .dn-title { font-size: var(--text-3xl); }
+
+  /* Same hierarchy as mobile, sized for a screen viewed from further away
+     rather than held in a hand. dn-tag's old one-off 9px override is gone —
+     it's on --text-2xs now like everything else its size, so it gets this
+     bump for free. */
+}
+
+/* ── Discoveries: the triage layout ──────────────────────────────────────────
+   Hand-written, unlike everything above it, which is the ported stylesheet.
+   The screen is a queue you work through rather than a page you read: on a
+   real box it held 39 rows across three areas, and 14 of Greenpoint's 19 were
+   in the one bucket least likely to need a decision. The old full-height cards
+   made that a very long scroll with no way to jump.
+
+   Three things do the work: tabs that move between areas, chips that narrow to
+   one kind of timing, and a row that is two lines until you ask for more. */
+
+.section-dining .dn-filters {
+  position: sticky;
+  /* Below the shell's nav, not on top of it. Both are sticky, and pinning this
+     one to `top: 0` put it at the same place with a higher z-index — the
+     section tabs vanished behind the area tabs the moment you scrolled, and
+     you could not switch sections without scrolling back up.
+
+     `--shell-bar-h` is measured and published by Shell.jsx rather than
+     hardcoded, because the bar's height includes `env(safe-area-inset-top)`.
+     The fallback covers the moment before the first measurement lands. */
+  top: var(--sticky-top, var(--shell-bar-h, 56px));
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+  padding: var(--space-3) 0 var(--space-3);
+  margin-bottom: var(--space-1-5);
+  /* The list scrolls under this, so it needs its own ground rather than the
+     page's — a transparent sticky bar shows the rows sliding through it. */
+  background: var(--banquette);
+  border-bottom: 1px solid var(--hairline);
+}
+
+.section-dining .dn-tabs {
+  display: flex;
+  gap: var(--space-1);
+  flex-wrap: wrap;
+}
+
+.section-dining .dn-tab {
+  font: inherit;
+  font-size: var(--text-md);
+  letter-spacing: .01em;
+  padding: var(--space-1-5) var(--space-3);
+  border: 1px solid transparent;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--bone-dim);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), background var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+@media (--fine) { .section-dining .dn-tab:hover { color: var(--bone); } }
+
+.section-dining .dn-tab.on {
+  color: var(--banquette);
+  background: var(--brass);
+  border-color: var(--brass);
+  font-weight: var(--weight-strong);
+}
+
+/* Counts are data, so they keep their own weight in both states rather than
+   fading into the label. */
+.section-dining .dn-tab .ct,
+.section-dining .dn-chip .ct,
+.section-dining .dn-subhead .ct {
+  font-family: var(--body);
+  font-size: var(--text-sm);
+  opacity: .75;
+  margin-left: var(--space-1);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-dining .dn-chips {
+  display: flex;
+  gap: var(--space-1-5);
+  flex-wrap: wrap;
+}
+
+.section-dining .dn-chip {
+  font: inherit;
+  font-family: var(--body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-sm);
+  letter-spacing: var(--tracking-tight);
+  
+  padding: var(--space-1) var(--space-2-5);
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--bone-dim);
+  cursor: pointer;
+  transition: color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out);
+}
+
+@media (--fine) { .section-dining .dn-chip:hover { border-color: var(--brass); color: var(--bone); } }
+
+.section-dining .dn-chip.on {
+  color: var(--brass);
+  border-color: var(--brass);
+  background: color-mix(in srgb, var(--brass) 12%, transparent);
+}
+
+/* ── A row ─────────────────────────────────────────────────────────────────── */
+
+.section-dining .dn-drow {
+  border-bottom: 1px solid var(--hairline);
+}
+
+.section-dining .dn-drow:last-child { border-bottom: none; }
+
+.section-dining .dn-drow-main {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  padding: var(--space-2) var(--space-0-5);
+}
+
+/* The whole left side is the expand control, so the target is the row rather
+   than a caret a few pixels wide. */
+.section-dining .dn-drow-toggle {
+  font: inherit;
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  background: none;
+  border: none;
+  padding: 0;
+  text-align: left;
+  cursor: pointer;
+  color: inherit;
+}
+
+.section-dining .dn-drow-caret {
+  font-size: var(--text-xs);
+  color: var(--bone-dim);
+  flex: none;
+  width: 10px;
+}
+
+.section-dining .dn-drow-text {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.section-dining .dn-drow-name {
+  font-family: var(--display);
+  font-size: var(--text-xl);
+  line-height: 1.15;
+  color: var(--bone);
+}
+
+.section-dining .dn-drow-name .dn-badge { margin-left: var(--space-2); vertical-align: 2px; }
+
+.section-dining .dn-drow-meta {
+  font-size: var(--text-md);
+  color: var(--bone-dim);
+  /* One line, ellipsised. A meta line that wraps turns a 2-line row into a
+     3-line one and undoes the density this layout exists for. */
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.section-dining .dn-drow-acts {
+  display: flex;
+  gap: var(--space-1-5);
+  flex: none;
+}
+
+.section-dining .dn-drow-detail {
+  padding: 0 var(--space-0-5) var(--space-3) var(--space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.section-dining .dn-drow-detail .dn-actions { margin-top: var(--space-0-5); }
+
+/* ── A collapsible timing header ─────────────────────────────────────────── */
+
+.section-dining .dn-subhead.toggle {
+  font: inherit;
+  font-family: var(--body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  letter-spacing: var(--tracking-tight);
+  
+  color: var(--bone-dim);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  width: 100%;
+  padding: var(--space-3) var(--space-0-5) var(--space-2);
+  background: none;
+  border: none;
+  border-top: 1px solid var(--hairline);
+  cursor: pointer;
+}
+
+@media (--fine) { .section-dining .dn-subhead.toggle:hover { color: var(--bone); } }
+.section-dining .dn-subhead.toggle:first-child { border-top: none; }
+
+@media not (--medium) {
+  /* Below this the actions and the meta line cannot share a row without one of
+     them being cut off, so the row becomes two full-width bands. */
+  .section-dining .dn-drow-main { flex-wrap: wrap; }
+  .section-dining .dn-drow-acts { width: 100%; padding-left: var(--space-4); }
+  .section-dining .dn-drow-meta { white-space: normal; }
+}
+
+
+/* ── Drop checks ────────────────────────────────────────────────────────────
+   Appears only when an alarm has fired and nothing has been recorded against
+   it, and disappears once answered. It is a question, not a screen.          */
+
+.section-dining .dn-check {
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  padding: var(--space-3);
+  margin-top: var(--space-2);
+  background: var(--surface-2);
+}
+
+.section-dining .dn-check-head {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+}
+
+.section-dining .dn-check-when {
+  font-family: var(--font-body);
+  font-variant-numeric: tabular-nums;
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+}
+
+.section-dining .dn-check-actions {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+}
+
+.section-dining .dn-check-time {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  font-size: var(--text-sm);
+  color: var(--ink-dim);
+}
+
+.section-dining .dn-check-time .dn-input { width: 8.5em; }
+
+/* The verdict is the payoff — what the observations now add up to — so it gets
+   the accent rule rather than sitting as another line of body text. */
+.section-dining .dn-check-verdict {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  flex-wrap: wrap;
+  margin-top: var(--space-2);
+  padding-top: var(--space-2);
+  border-top: 1px solid var(--rule);
+  font-size: var(--text-sm);
+}
+
+.section-dining .dn-count {
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-dining .dn-panel-note {
+  font-size: var(--text-sm);
+  color: var(--ink-dim);
+  margin: var(--space-1) 0 0;
+  max-width: 60ch;
+}
+
+/* "Worth checking next" — the restaurants a scan would actually move. Set off
+   from the proposals above it, which are a different statement: those say what
+   the record already shows, these say where there is no record yet. */
+.section-dining .dn-primegaps {
+  margin-top: var(--space-3);
+  padding-top: var(--space-2-5);
+  border-top: 1px solid var(--hairline);
+}
+
+/* The Drop Check panel. `.dn-panel-note` and `.dn-count` were written and these
+   three were not, so the panel rendered as a bare <section> with a browser
+   default <h2> and undimmed helper text — the one screen in dining that looked
+   like an unstyled document, in an app where everything else is set in Bodoni
+   on felt. Nothing failed; the panel is reached from a tab most days do not
+   open, so it simply looked wrong to whoever went looking. */
+
+.section-dining .dn-panel {
+  background: var(--felt);
+  border-left: 2px solid var(--hairline);
+  border-radius: var(--radius-xs);
+  padding: var(--space-3) var(--space-4);
+  margin-bottom: var(--space-4);
+}
+
+.section-dining .dn-panel-title {
+  font-family: var(--display);
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  margin: 0;
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2);
+}
+
+/* Explanatory text sitting beside a verdict — quieter than the verdict, and
+   the same quiet as every other secondary line in this section. */
+.section-dining .dn-muted {
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+
+/* ── The panels about tonight ──────────────────────────────────────────────
+   Five of them, and four disappear entirely when they have nothing to say — so
+   a fixed column count would leave gaps on a quiet day and a stacked column
+   made the page longest exactly when there was most to read. `auto-fit` sizes
+   to whatever actually rendered.
+
+   Below 900px they stack, which is correct: at that width a 20rem minimum
+   would be the whole screen anyway, and two half-width panels on a phone are
+   two unreadable panels.                                                    */
+@media (--expanded) {
+  .section-dining .dn-panels {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(20rem, 1fr));
+    gap: var(--space-4);
+    align-items: start;
+  }
+  /* The panels carry their own bottom margin for the stacked case; the grid's
+     gap replaces it, or every row gains a second gap underneath. */
+  .section-dining .dn-panels > * { margin-bottom: 0; }
+}
+
+/* ── The planning block: a night, and what is on it ────────────────────────
+   Two layouts for one pair of elements, and which one you get is about whether
+   there is room for both at once.
+
+   **Wide (Large and up): a docked column.** The detail is sticky beside the
+   calendar, so clicking through dates replaces its contents and nothing moves
+   — no scroll, no reflow, no hunting. That is the behavior worth having, and
+   it is why there is no close button at this width: closing a docked column
+   leaves a hole, and picking another night is the dismissal.
+
+   **Narrow: a sheet.** Not a modal — no scrim, and the calendar stays visible
+   and tappable behind it, because the thing you most often want after reading
+   one night is to try the next one. It is dismissible, since at this width it
+   genuinely does cover the page.
+
+   `--shell-bar-h` is published by the shell; the fallback keeps this correct
+   on the first frame, before the measurement lands.                         */
+.section-dining .dn-plan-main { min-width: 0; }
+
+@media (--large) {
+  .section-dining .dn-plan {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) clamp(20rem, 26vw, 26rem);
+    gap: var(--space-5);
+    align-items: start;
+  }
+  .section-dining .dn-detail {
+    position: sticky;
+    top: calc(var(--sticky-top, var(--shell-bar-h, 56px)) + var(--space-3));
+    max-height: calc(100vh - var(--sticky-top, var(--shell-bar-h, 56px)) - var(--space-6));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+  .section-dining .dn-detail.is-open {
+    padding: var(--space-4);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-lg);
+    background: var(--surface-raised);
+    box-shadow: var(--edge-sheen);
+  }
+  .section-dining .dn-dclose { display: none; }
+}
+
+@media not (--large) {
+  .section-dining .dn-detail.is-open {
+    position: fixed;
+    left: 0;
+    right: 0;
+    /* Its own padding clears the home indicator; nothing else is below it. */
+    bottom: var(--kb-inset, 0px);
+    z-index: var(--z-sheet);
+    max-height: min(70vh, 34rem);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    margin: 0;
+    padding: var(--space-4) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom, 0));
+    border-top: 1px solid var(--rule);
+    border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+    transition: transform var(--dur-sheet) var(--ease-spring);
+  }
+
+  /* The sheet rises rather than appearing. `@starting-style` means no
+     component has to know an animation exists; a browser without it gets the
+     sheet already in place, which is what this did before. */
+  @starting-style {
+    .section-dining .dn-detail.is-open { transform: translateY(100%); }
+  }
+
+  /* The page has to end above the sheet, or the last panel is unreachable. */
+  .section-dining .dn-root { padding-bottom: min(70vh, 34rem); }
+}
+
+/* The sheet's dismiss. Pinned to the header so it stays reachable while the
+   detail's own contents scroll under it. */
+.section-dining .dn-dclose {
+  margin-left: auto;
+  background: none;
+  border: 1px solid var(--hairline);
+  border-radius: var(--radius-pill);
+  color: var(--bone-dim);
+  cursor: pointer;
+  font: inherit;
+  font-size: var(--text-sm);
+  line-height: 1;
+  padding: var(--space-1-5) var(--space-2-5);
+}
+
+@media (--fine) { .section-dining .dn-dclose:hover { color: var(--bone); border-color: var(--bone-dim); } }
+
+/* ── Phone: shorten the masthead ────────────────────────────────────────────
+   This block used to hide the standfirst here and keep it on desktop, "where
+   there is room for a page to introduce itself". The standfirst is gone at
+   every width now: a laptop reader opens this section as often as a phone
+   reader, and reads the same sentence as often. The room was never the
+   argument — being read once was.
+
+   What remains is genuinely about width.                                    */
+
+@media not (--medium) {
+  .section-dining .dn-root { padding-top: var(--space-4); }
+  .section-dining .dn-eyebrow { margin-bottom: var(--space-0-5); }
+
+  /* The topbar is a baseline row of the eyebrow against three nav links.
+     At this width both halves wrap and interleave, and the title lands on top
+     of the result. Stacked, with the links on their own swipeable line. */
+  .section-dining .dn-topbar { flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+  .section-dining .dn-topbar > span {
+    display: flex;
+    gap: var(--space-2-5);
+    white-space: nowrap;
+    overflow-x: auto;
+    scrollbar-width: none;
+    max-width: 100%;
+    overscroll-behavior: contain;
+  }
+  .section-dining .dn-topbar > span::-webkit-scrollbar { display: none; }
+  /* The margin is what this override is for — the title lands on its own line
+     once the topbar stacks. It also pinned `font-size: 34px`, which is the
+     *desktop* step of `--text-3xl` applied inside a max-width query, so the one
+     screen size this rule exists for was the one getting the large size. The
+     base rule already reads the ladder; the ladder already has a phone step. */
+  .section-dining .dn-title { margin-top: var(--space-1-5); }
+}
+
+
+@media not (--medium) {
+  /* With the columns free to shrink, the cell is about 45px across and
+     "winnable" no longer fits. The number is the signal — the word only
+     labels it — so the word goes and the count stays, with the day's aria
+     label still saying "fast-selling spots still winnable" in full. */
+  .section-dining .dn-cell small { display: none; }
+  .section-dining .dn-cell { padding: var(--space-1) var(--space-1) var(--space-1); }
+}
+
+
+@media not (--medium) {
+  /* The open-for-dinner day picker was 38x28 per day, and its checkboxes were
+     13px square — the smallest targets anywhere in the app, in the form you
+     use to set up a restaurant in the first place. */
+  .section-dining .dn-day { min-height: 36px; min-width: 40px; }
+
+  /* The three links out of the tracker — Launch pad, Discoveries, Manage
+     restaurants — were 19px tall in a swipeable row, and they are the only way
+     to reach those screens. The collapsible section headers were 23. */
+  /* Discoveries' tier and timing chips. */
+  .section-dining .dn-chip,
+  .section-dining .dn-manage,
+  .section-dining .dn-bhead {
+    min-height: 36px;
+    display: inline-flex;
+    align-items: center;
+  }
+
+  .section-dining .dn-bhead { display: flex; }
+
+  .section-dining input[type="checkbox"] {
+    width: 20px;
+    height: 20px;
+  }
+
+  /* The label is the bigger target and it is what people actually tap. */
+  .section-dining label:has(input[type="checkbox"]) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--space-2);
+    min-height: 36px;
+  }
+}
+
+/* "Next up" — one line above the panels, saying which of them matters now.
+   Quiet by default; only a drop inside the hour earns the accent, because a
+   banner that is always loud is a banner you stop reading. */
+.section-dining .dn-nextup {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-2-5);
+  flex-wrap: wrap;
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-4);
+  border-left: 2px solid var(--hairline);
+  background: var(--felt);
+  border-radius: var(--radius-xs);
+  min-width: 0;
+}
+
+.section-dining .dn-nextup.urgent { border-left-color: var(--warning); }
+
+/* The kind is a StatusPill (NextUp.jsx KIND). */
+.section-dining .dn-nextup .dn-nextup-kind { align-self: center; }
+
+.section-dining .dn-nextup-detail {
+  font-size: var(--text-sm);
+  color: var(--bone-dim);
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+
+/* The scan panel's tint, moved out of an inline style on the component.
+   It was `rgba(217,169,60,0.04)` — the old brass, hardcoded twice in JSX,
+   where no stylesheet guard could see it and a palette change could not reach
+   it. Derived from the accent now, so it follows the section. */
+.section-dining .dn-scanpanel {
+  background: color-mix(in srgb, var(--accent) 5%, transparent);
+}
+
+
+/* ── The month as a list, on a phone ──────────────────────────────────────
+   The grid is for a laptop. Under 600px the same days read as rows: date,
+   what the night is, its state — the words the cell carried at 11px. */
+.section-dining .dn-agenda { display: none; }
+
+@media not (--medium) {
+  .section-dining .dn-dow,
+  .section-dining .dn-grid { display: none; }
+
+  .section-dining .dn-agenda {
+    display: flex;
+    flex-direction: column;
+    gap: var(--space-1);
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
+
+  .section-dining .dn-agenda-row {
+    display: grid;
+    grid-template-columns: 3.25rem minmax(0, 1fr) auto;
+    gap: var(--space-3);
+    align-items: center;
+    width: 100%;
+    min-height: 3rem;
+    padding: var(--space-2) var(--space-3);
+    border: 1px solid var(--hairline);
+    border-radius: var(--radius-sm);
+    background: var(--felt);
+    color: var(--bone);
+    font-family: var(--body);
+    font-size: var(--text-sm);
+    text-align: left;
+    cursor: pointer;
+  }
+
+  .section-dining .dn-agenda-row:disabled { cursor: default; }
+  .section-dining .dn-agenda-row.is-busy,
+  .section-dining .dn-agenda-row.is-booked { opacity: 0.6; }
+  .section-dining .dn-agenda-row.is-planned { border-color: var(--info); }
+  .section-dining .dn-agenda-row.sel { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass); }
+  .section-dining .dn-agenda-row:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
+
+  .section-dining .dn-agenda-date {
+    display: flex;
+    flex-direction: column;
+    line-height: 1.1;
+  }
+
+  .section-dining .dn-agenda-dow {
+    color: var(--bone-dim);
+    font-family: var(--body);
+    font-variant-numeric: tabular-nums;
+    font-size: var(--text-2xs);
+  }
+
+  .section-dining .dn-agenda-num {
+    font-family: var(--display);
+    font-size: var(--text-xl);
+    font-weight: var(--weight-strong);
+  }
+
+  .section-dining .dn-agenda-row.today .dn-agenda-num { color: var(--brass); }
+
+  .section-dining .dn-agenda-what {
+    min-width: 0;
+    overflow-wrap: anywhere;
+  }
+
+  /* The state is a StatusPill (Calendar.jsx agendaStatus): its word and its
+     status color, the same scale in every section. */
+  .section-dining .dn-agenda-state { justify-self: end; }
+}
+
+/* The tracker's place while its first load is in flight (App.jsx). Tall
+   enough that the footer and anything below do not ride up and then drop. */
+.section-dining .dn-loading { min-height: 100vh; }
+
+/* Finding a restaurant for a night: the Restaurants tab's filters (find.js). */
+.section-dining .dn-find { display: flex; flex-direction: column; gap: var(--space-2); margin-bottom: var(--space-4); }
+.section-dining .dn-find-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.section-dining .dn-find-count { margin: 0; flex: 1 1 auto; font-size: var(--text-sm); color: var(--bone-dim); font-variant-numeric: tabular-nums; }
+.section-dining .dn-find-empty { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); padding: var(--space-4) 0; color: var(--bone-dim); }
+.section-dining .dn-find-empty p { margin: 0; font-size: var(--text-md); }
+/* A filter row that folds, not a card: its heading is set like the filter labels' peers. */
+.section-dining .dn-find-more-title { font-family: var(--body); font-size: var(--text-md); font-weight: var(--weight-medium); }
+/* "Arrange these" under the panels on a phone and a laptop: quiet, like Home's. */
+.section-dining .dn-arrange {
+  display: block;
+  min-height: var(--row-h-sm);
+  margin: var(--space-3) auto;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--bone-dim);
+  font-family: var(--body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.section-dining .dn-arrange:focus-visible { outline: 2px solid var(--bone); outline-offset: 2px; }
+
+/* Measure all (2026-11-05): the run's status, then one row per place read,
+   ticked where Resy gave a number to save. */
+.section-dining .dn-measure-all { margin-top: var(--space-3); display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); }
+.section-dining .dn-measure-all-list { align-self: stretch; }
+.section-dining .dn-measure-all-status { margin: 0; color: var(--bone); font-variant-numeric: tabular-nums; }
+.section-dining .dn-measure-all-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-2); }
+.section-dining .dn-measure-all-list li { padding: var(--space-2) 0; border-top: 1px solid var(--hairline); }
+.section-dining .dn-measure-all-list li.is-off .dn-measure-all-name { color: var(--bone-dim); }
+.section-dining .dn-measure-all-list .dn-check-label { margin-top: 0; flex-wrap: wrap; color: var(--bone); }
+.section-dining .dn-measure-all-list .dn-muted { margin: var(--space-1) 0 0; }
+.section-dining .dn-measure-all-name { font-weight: var(--weight-body); }
+.section-dining .dn-measure-all-days { font-variant-numeric: tabular-nums; color: var(--brass); }
+.section-dining .dn-measure-all-saved { color: var(--bone-dim); font-size: var(--text-xs); }
+.section-dining .dn-measure-all-split { margin: var(--space-1) 0 0; color: var(--bone); font-size: var(--text-sm); border-left: 2px solid var(--brass); padding-left: var(--space-2); }
+
+/* Measure on Resy's own heading (AdminScreen.jsx): a chore, not the list. */
+.section-dining .dn-measure-head { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-2); margin: 0 0 var(--space-4); }
+.section-dining .dn-measure-head h3 { margin: 0; }
+
+/* Each person's say on a restaurant (2026-11-14): your two choices, theirs beside them. */
+.section-dining .dn-votes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
+.section-dining .dn-their-vote { color: var(--bone-dim); font-size: var(--text-sm); }
+.section-dining .dn-both-tag { color: var(--brass); }
+
+/* ── The airport board (components/AirportBoard.jsx, DropMode.jsx; 2026-11-14) ──
+   Phone first (430pt): one line per target at --row-h-lg, status left,
+   countdown right in Geist Mono with tabular figures (clock readouts). */
+.section-dining .dn-board { padding: var(--space-4); max-width: 720px; margin: 0 auto; display: flex; flex-direction: column; gap: var(--space-3); }
+.section-dining .dn-nextdrop {
+  display: grid; gap: var(--space-1); text-align: left; width: 100%;
+  padding: var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--accent) 35%, var(--rule));
+  border-radius: var(--radius-lg);
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-raised));
+  box-shadow: var(--edge-sheen), var(--shadow-hero);
+  color: var(--bone); font: inherit; cursor: pointer; min-height: 44px;
+}
+.section-dining .dn-nextdrop-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.section-dining .dn-nextdrop-name { font-family: var(--display); font-size: var(--text-lg); font-weight: var(--weight-display); overflow-wrap: anywhere; }
+.section-dining .dn-nextdrop-for { font-size: var(--text-sm); color: var(--bone-dim); font-variant-numeric: tabular-nums; }
+.section-dining .dn-nextdrop-count { font-family: var(--data); font-variant-numeric: tabular-nums; font-size: var(--text-3xl); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.section-dining .dn-board-metrics { display: flex; flex-wrap: wrap; gap: var(--space-1) var(--space-4); margin: 0; font-size: var(--text-sm); color: var(--bone-dim); font-variant-numeric: tabular-nums; }
+.section-dining .dn-drops-group { display: flex; flex-direction: column; }
+.section-dining .dn-drops-head { font-family: var(--body); font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--bone-dim); margin: var(--space-3) 0 var(--space-1); }
+.section-dining .dn-brow {
+  display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1-5) var(--space-3);
+  min-height: var(--row-h-lg); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline);
+}
+.section-dining .dn-brow-mid { display: flex; flex-direction: column; flex: 1 1 10rem; min-width: 0; gap: var(--space-0-5); }
+.section-dining .dn-brow-name {
+  background: none; border: none; padding: 0; color: var(--bone); font: inherit; text-align: left; cursor: pointer;
+  font-size: var(--text-md); font-weight: var(--weight-strong); overflow-wrap: anywhere;
+  min-height: 44px; display: inline-flex; align-items: center;
+}
+.section-dining .dn-brow-line { font-size: var(--text-xs); color: var(--bone-dim); font-variant-numeric: tabular-nums; }
+.section-dining .dn-brow-chips { font-size: var(--text-2xs); color: var(--bone-dim); }
+.section-dining .dn-brow-count { display: flex; flex-direction: column; align-items: flex-end; text-align: right; margin-left: auto; min-width: 0; }
+.section-dining .dn-brow-count-main { font-family: var(--data); font-variant-numeric: tabular-nums; font-size: var(--text-sm); font-weight: var(--weight-strong); white-space: nowrap; }
+.section-dining .dn-brow-count-sub { font-family: var(--data); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); color: var(--bone-dim); }
+.section-dining .dn-skipped,
+.section-dining .dn-history-fold { border-top: 1px solid var(--hairline); padding-top: var(--space-2); }
+.section-dining .dn-skipped summary,
+.section-dining .dn-history-fold summary { cursor: pointer; min-height: 44px; display: flex; align-items: center; font-weight: var(--weight-strong); }
+.section-dining .dn-skipped ul,
+.section-dining .dn-history-list,
+.section-dining .dn-history-patterns,
+.section-dining .dn-nightlist { list-style: none; margin: 0; padding: 0; }
+.section-dining .dn-skipped li { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: var(--space-2); padding: var(--space-1) 0; }
+.section-dining .dn-nights { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-dining .dn-nights > .btn[aria-pressed='true'] { border-color: var(--brass); }
+.section-dining .dn-nightrow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: var(--space-1) var(--space-2); align-items: center;
+  min-height: 44px; padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); font-variant-numeric: tabular-nums;
+}
+.section-dining .dn-nightrow-date { font-weight: var(--weight-strong); }
+.section-dining .dn-nightrow-count { font-size: var(--text-sm); }
+.section-dining .dn-nightrow-names { grid-column: 1 / -1; font-size: var(--text-xs); color: var(--bone-dim); }
+.section-dining .dn-history { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-dining .dn-history-patterns li { font-size: var(--text-sm); padding: var(--space-1) 0; }
+.section-dining .dn-history-list li { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1) var(--space-2); padding: var(--space-2) 0; border-bottom: 1px solid var(--hairline); }
+.section-dining .dn-history-name { font-weight: var(--weight-strong); }
+.section-dining .dn-history-when { font-size: var(--text-xs); color: var(--bone-dim); font-variant-numeric: tabular-nums; width: 100%; }
+.section-dining .dn-editwin { display: flex; flex-direction: column; gap: var(--space-3); }
+.section-dining .dn-editwin label,
+.section-dining .dn-dropmode-booked label,
+.section-dining .dn-dropmode-night { display: flex; flex-direction: column; gap: var(--space-1); font-size: var(--text-sm); }
+.section-dining .dn-editwin input,
+.section-dining .dn-dropmode-booked input,
+.section-dining .dn-dropmode-night select { font-size: var(--text-input); min-height: 44px; }
+.section-dining .dn-editwin-actions { display: flex; gap: var(--space-2); }
+
+/* Drop mode: full screen over everything but toasts. */
+.section-dining .dn-dropmode {
+  position: fixed; inset: 0; z-index: var(--z-modal); overflow-y: auto; overscroll-behavior: contain;
+  display: flex; flex-direction: column; gap: var(--space-3);
+  padding: calc(var(--space-4) + env(safe-area-inset-top)) var(--space-4) calc(var(--space-5) + env(safe-area-inset-bottom));
+  background: var(--banquette); color: var(--bone);
+}
+.section-dining .dn-dropmode-bar { display: flex; justify-content: space-between; align-items: center; gap: var(--space-2); }
+.section-dining .dn-dropmode-name { font-family: var(--display); font-size: var(--text-2xl); font-weight: var(--weight-display); margin: 0; overflow-wrap: anywhere; }
+.section-dining .dn-dropmode-for { margin: 0; color: var(--bone-dim); font-variant-numeric: tabular-nums; }
+.section-dining .dn-dropmode-clock { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-4) 0; }
+.section-dining .dn-dropmode-count { font-family: var(--data); font-variant-numeric: tabular-nums; font-size: var(--text-display); font-weight: var(--weight-display); line-height: 1.1; overflow-wrap: anywhere; }
+.section-dining .dn-dropmode-at { font-family: var(--data); font-variant-numeric: tabular-nums; font-size: var(--text-sm); color: var(--bone-dim); }
+.section-dining .dn-dropmode-open,
+.section-dining .dn-dropmode-big { min-height: 56px; font-size: var(--text-lg); justify-content: center; text-align: center; width: 100%; }
+.section-dining .dn-dropmode-answer { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-3); }
+.section-dining .dn-dropmode-big.is-missed { border-color: var(--ember); color: var(--ember); background: transparent; }
+.section-dining .dn-dropmode-booked { display: flex; flex-direction: column; gap: var(--space-3); }
+.section-dining .dn-dropmode-done { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.section-dining .dn-dropmode-backups h2 { font-family: var(--body); font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--bone-dim); margin: var(--space-2) 0; }
+.section-dining .dn-dropmode-backups ul { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+
+/* The Missed flow: amber and calm, the fact then at most three steps. */
+.section-dining .dn-missed { border-left: 2px solid var(--ember); padding: var(--space-2) var(--space-3); display: flex; flex-direction: column; gap: var(--space-2); }
+.section-dining .dn-missed-fact { margin: 0; font-size: var(--text-md); }
+.section-dining .dn-missed-steps { margin: 0; padding-left: var(--space-5); display: flex; flex-direction: column; gap: var(--space-3); }
+.section-dining .dn-missed-steps li { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); }
+.section-dining .dn-missed-detail { font-size: var(--text-xs); color: var(--bone-dim); }

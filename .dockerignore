@@ -1,0 +1,70 @@
+# What never belongs in a build context.
+#
+# There was no .dockerignore until Phase 4, and every image built from the repo
+# root — dining's and city's already did — was shipping ~760MB of virtualenvs and
+# node_modules to the daemon on every build. None of it was ever COPYed into an
+# image, so this changes no output, only how long a build takes and how much it
+# reads.
+#
+# Two entries are about correctness rather than speed, and are marked.
+
+# Virtualenvs. Built for this Mac's Python 3.9 and linked against its
+# interpreter; the image is 3.15 (Dockerfile) and pip-installs its own. Copying one in
+# would produce an environment that imports nothing.
+.venv/
+*/.venv/
+apps/*/.venv/
+apps/*/.venv-py/
+**/__pycache__/
+*.pyc
+
+# Node. The image runs `npm ci` itself, which is the point of a lockfile — a
+# copied node_modules could carry another platform's native builds.
+node_modules/
+**/node_modules/
+
+# Build output. The image builds the frontend in its own stage; a local dist
+# would be silently preferred over the one just built.
+web/dist/
+apps/*/frontend/dist/
+apps/*/client/dist/
+
+# CORRECTNESS: local databases and saved digests. These are real data — the
+# recipe box, the restaurant list, saved digests — and an image is a thing you
+# push to a registry. They must never be baked into one.
+data/
+apps/*/data/
+*.db
+*.db-shm
+*.db-wal
+ci-data/
+
+# CORRECTNESS: secrets. .env holds API keys and the Google client secret.
+# At any depth (sweep, Nov 5): a bare `.env` matches only the root, and the
+# folder COPYs (core/, server/, apps/dining/app/, web/) would carry a nested
+# one, or a stray token file, into an image layer.
+.env
+.env.*
+**/.env
+**/.env.*
+!.env.example
+!**/.env.example
+**/token.json
+**/client_secret*.json
+**/*.pem
+**/*.db
+**/*.db-wal
+**/*.db-shm
+**/*.sqlite
+**/*.sqlite3
+
+.git/
+.github/
+.gitignore
+*.md
+!apps/kitchen/CLAUDE.md
+.pytest_cache/
+.DS_Store
+
+# The Mac's 3.15 test venv (scripts/check-all.sh --image-python).
+.venv-image/

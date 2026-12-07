@@ -1,0 +1,1530 @@
+/* Money (sections/money). Scoped to `.section-money`; colors from the
+   section's own tone (teal, swatches.js) and the shared status tokens only.
+   Calm words and color (the Money doc, "What makes it indispensable"): above
+   usual is amber with words, never red; status is never color alone. */
+
+.section-money .money-page {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+  padding: var(--space-4) var(--space-4) var(--space-8);
+  max-width: var(--shell-max);
+  margin: 0 auto;
+}
+
+.section-money .money-stack {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-4);
+}
+
+.section-money .money-title { margin: 0; font-family: var(--font-display); font-size: var(--text-2xl); }
+/* The phone's top bar already says Money: the heading stays for screen
+   readers and focus, and only the update line shows. */
+@media not (--medium) {
+  .section-money .money-head .money-title {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+}
+.section-money .money-head { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: var(--space-1) var(--space-3); }
+.section-money .money-lede { margin: 0; color: var(--ink-dim); font-size: var(--text-md); max-width: 60ch; }
+.section-money .money-dim { margin: 0; color: var(--ink-dim); font-size: var(--text-sm); }
+.section-money .money-error { margin: 0; color: var(--critical); font-size: var(--text-sm); }
+.section-money .money-grow { flex: 1 1 auto; min-width: 0; }
+.section-money .money-sr {
+  position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+
+/* ── Cards and rows ─────────────────────────────────────────────────────── */
+
+.section-money .money-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+  color: var(--ink);
+}
+
+.section-money .money-card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.section-money .money-h2 { margin: 0; font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.section-money .money-h3 {
+  display: flex; align-items: center; gap: var(--space-1-5);
+  margin: var(--space-2) 0 0; font-size: var(--text-md); font-weight: var(--weight-strong);
+}
+.section-money .money-label { margin: 0; color: var(--ink-dim); font-size: var(--text-sm); font-weight: var(--weight-medium); }
+.section-money .money-link { color: var(--accent); font-size: var(--text-sm); }
+
+.section-money .money-big {
+  margin: 0;
+  font-size: var(--text-3xl);
+  font-weight: var(--weight-display);
+  font-variant-numeric: tabular-nums;
+}
+.section-money .money-big-2 {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-money .money-rows { margin: 0; padding: 0; list-style: none; }
+
+.section-money .money-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-h-md);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--rule);
+}
+.section-money .money-rows > li:first-child > .money-row,
+.section-money .money-rows > .money-row:first-child { border-top: 0; }
+.section-money .money-row-wrap { flex-wrap: wrap; }
+
+.section-money .money-row-main { display: flex; flex-direction: column; gap: var(--space-0-5); flex: 1 1 auto; min-width: 0; }
+.section-money .money-row-name { font-size: var(--text-md); font-weight: var(--weight-medium); overflow-wrap: anywhere; }
+.section-money .money-row-sub { margin: 0; color: var(--ink-dim); font-size: var(--text-xs); }
+.section-money .money-row-amount { font-variant-numeric: tabular-nums; font-size: var(--text-md); white-space: nowrap; }
+.section-money .money-in { font-weight: var(--weight-medium); }
+.section-money .money-up { color: var(--warning); }
+.section-money .money-change { color: var(--warning); font-size: var(--text-xs); }
+
+/* ── Safe to spend ──────────────────────────────────────────────────────── */
+
+.section-money .money-hero {
+  gap: var(--space-2);
+  border-color: color-mix(in srgb, var(--accent) 35%, var(--rule));
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface-raised));
+  box-shadow: var(--edge-sheen), var(--shadow-hero);
+}
+
+.section-money .money-bar {
+  display: flex;
+  gap: var(--space-0-5);
+  height: var(--space-6);
+  margin-top: var(--space-2);
+}
+.section-money .money-bar > span { min-width: var(--space-1); border-radius: var(--radius-xs); }
+
+/* Bills: the section's strong step. Cushion: hatched, money set aside. Safe
+   to spend: an outline in the accent, the room that is left. */
+.section-money .money-bar-bills { background: var(--tone-8); }
+.section-money .money-bar-cushion {
+  background: repeating-linear-gradient(45deg, var(--rule) 0 var(--space-0-5), var(--surface) var(--space-0-5) var(--space-1-5));
+}
+.section-money .money-bar-left { border: 2px solid var(--accent); background: color-mix(in srgb, var(--accent) 28%, var(--surface)); }
+
+.section-money .money-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-4);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+}
+.section-money .money-legend li { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.section-money .money-legend strong { color: var(--ink); font-weight: var(--weight-medium); font-variant-numeric: tabular-nums; }
+.section-money .money-swatch {
+  display: inline-block;
+  flex: none;
+  width: var(--space-3);
+  height: var(--space-3);
+  border-radius: var(--radius-xs);
+}
+
+.section-money .money-warn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--warning);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
+.section-money .money-explain { align-self: flex-start; }
+
+/* The sum, line by line, in the sheet. */
+.section-money .money-sum { display: flex; flex-direction: column; margin: 0; }
+.section-money .money-sum > div {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-3);
+  padding: var(--space-2) 0;
+  border-top: 1px solid var(--rule);
+}
+.section-money .money-sum dt { margin: 0; }
+.section-money .money-sum dd { margin: 0; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.section-money .money-sum-total { font-weight: var(--weight-strong); }
+
+.section-money .money-days { display: flex; flex-direction: column; gap: var(--space-1); margin: 0; padding: 0; list-style: none; }
+.section-money .money-days li {
+  display: grid;
+  grid-template-columns: 7rem 1fr auto;
+  align-items: center;
+  gap: var(--space-2);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+}
+.section-money .money-days li.is-low { color: var(--warning); font-weight: var(--weight-medium); }
+.section-money .money-days-date { white-space: nowrap; }
+.section-money .money-days-amount { white-space: nowrap; text-align: right; }
+.section-money .money-days-track { height: var(--space-1-5); border-radius: var(--radius-xs); background: var(--surface-2); overflow: hidden; }
+.section-money .money-days-track span { display: block; height: 100%; background: var(--accent); }
+
+/* ── Banners, review, the look-over link ────────────────────────────────── */
+
+.section-money .money-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid color-mix(in srgb, var(--warning) 45%, var(--rule));
+  border-radius: var(--radius);
+  background: var(--surface);
+  font-size: var(--text-sm);
+}
+
+.section-money .money-review-link {
+  flex-direction: row;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-h-md);
+  text-decoration: none;
+}
+.section-money .money-dot { width: var(--space-2); height: var(--space-2); border-radius: var(--radius-round); background: var(--accent); flex: none; }
+
+/* ── Activity ───────────────────────────────────────────────────────────── */
+
+.section-money .money-day { display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-day-head {
+  display: flex;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-money .money-tx {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  width: 100%;
+  min-height: var(--row-h-md);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.section-money .money-rows > li:first-child .money-tx { border-top: 0; }
+/* Still to look over: Copilot's dot, before the name. */
+.section-money .money-tx-new { display: inline-block; margin-inline-end: var(--space-1-5); vertical-align: middle; }
+.section-money .money-tx:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.section-money .money-tx.is-private .money-row-name { font-style: italic; }
+.section-money .money-tx.is-selected {
+  padding-inline: var(--space-2);
+  border-radius: var(--radius-sm);
+  background: var(--surface-inset);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+@media (--fine) {
+  .section-money .money-tx:hover {
+    background: var(--surface-inset);
+  }
+}
+
+.section-money .money-tx-inspector {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.section-money .money-tx-inspector-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-bottom: var(--space-2);
+  border-bottom: 1px solid var(--rule);
+}
+
+.section-money .money-tx-logo img { width: 100%; height: 100%; object-fit: cover; border-radius: inherit; }
+.section-money .money-tx-logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: var(--row-h-xs);
+  height: var(--row-h-xs);
+  border-radius: var(--radius-sm);
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-weight: var(--weight-strong);
+  overflow: hidden;
+}
+
+/* Anything a model said is dimmer and labeled (CLAUDE.md, components rule). */
+.section-money .money-ai { color: var(--ink-dim); font-style: italic; }
+.section-money .money-tag { color: var(--ink-dim); }
+
+.section-money .money-more { align-self: center; }
+
+/* Select in To look over: a picked row is marked by more than color (the
+   check in its logo, aria-pressed), and the bar with its count, total and
+   Accept stays in reach while you scroll the wave. On a phone it stands
+   above Add and Search at the thumb (shell.css .shell-reach). */
+.section-money .money-tx.is-picked .money-tx-logo { background: var(--accent); color: var(--on-fill); }
+.section-money .money-pick-bar {
+  position: sticky;
+  bottom: var(--space-4);
+  z-index: var(--z-sticky);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+  padding: var(--space-2) var(--space-2) var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+/* The count and Accept, then what else to do with them (PickBar.jsx). */
+.section-money .money-pick-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+.section-money .money-pick-move { flex: 1 1 10rem; }
+.section-money .money-pick-panel { display: flex; flex-direction: column; gap: var(--space-2); }
+@media not (--medium) {
+  .section-money .money-pick-bar { bottom: calc(var(--shell-dock-base, 0px) + var(--space-3)); }
+}
+
+/* ── The purchase sheet ─────────────────────────────────────────────────── */
+
+.section-money .money-field { display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-select,
+.section-money .money-input {
+  width: 100%;
+  min-height: var(--row-h-sm);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-input);
+}
+.section-money .money-select:focus-visible,
+.section-money .money-input:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+.section-money .money-why { margin: 0; color: var(--ink-dim); font-size: var(--text-xs); }
+/* Rename (X5): the bank's text over its two quiet buttons; in Settings the
+   edit form takes the row's whole width. */
+.section-money .money-rename { display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-rename-edit { flex: 1 1 100%; min-width: 0; }
+
+.section-money .money-said {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-size: var(--text-sm);
+}
+
+.section-money .money-offer {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
+  border-radius: var(--radius);
+}
+.section-money .money-offer p { margin: 0; font-size: var(--text-sm); }
+
+.section-money .money-switch {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--row-h-sm);
+  font-size: var(--text-md);
+}
+.section-money .money-switch input { width: 24px; height: 24px; accent-color: var(--accent); }
+
+.section-money .money-shown { margin: 0; font-weight: var(--weight-medium); }
+
+.section-money .money-chips { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
+.section-money .money-chip {
+  min-height: var(--row-h-xs);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.section-money .money-chip:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.section-money .money-chip[aria-pressed="true"] { border-color: var(--accent); background: var(--accent); color: var(--on-fill); }
+/* A chosen chip carries a check, as a chosen button does (button.css): never color alone. */
+.section-money .money-chip[aria-pressed="true"] { display: inline-flex; align-items: center; gap: var(--space-1-5); }
+.section-money .money-chip[aria-pressed="true"]::before {
+  content: "";
+  flex: none;
+  width: 0.32em;
+  height: 0.62em;
+  margin-block-start: -0.18em;
+  border: solid currentColor;
+  border-width: 0 var(--chevron-stroke) var(--chevron-stroke) 0;
+  transform: rotate(45deg);
+}
+.section-money .money-chip[data-pressed] { background: color-mix(in srgb, var(--ink) 12%, var(--surface)); }
+.section-money .money-chip[aria-pressed="true"][data-pressed] { background: var(--accent-hover); }
+/* The bills calendar (N18): a day's mark is its most pressing state, and
+   the list below says it in words. */
+.section-money .money-bills-day { flex-direction: column; gap: 0; }
+.section-money .money-bills-dots { font-size: var(--text-xs); line-height: 1; letter-spacing: 1px; color: var(--ink-dim); }
+.section-money .money-bills-day.is-late .money-bills-dots,
+.section-money .money-bills-state.is-late { color: var(--critical); }
+.section-money .money-bills-day.is-due .money-bills-dots,
+.section-money .money-bills-day.is-waiting .money-bills-dots,
+.section-money .money-bills-state.is-due,
+.section-money .money-bills-state.is-waiting { color: var(--warning); }
+.section-money .money-bills-day.is-paid .money-bills-dots,
+.section-money .money-bills-state.is-paid { color: var(--positive); }
+.section-money .money-bills-day.is-today { outline: 2px solid var(--accent); outline-offset: -2px; }
+/* Net worth over time (N16): one line, read by a finger or pointer. */
+.section-money button.money-stat-spark { border: 0; padding: 0; }
+.section-money .money-networth-svg { display: block; width: 100%; height: 9rem; touch-action: pan-y; }
+.section-money .money-networth-line { fill: none; stroke: var(--flow-worth); stroke-width: 2; }
+.section-money .money-networth-at { stroke: var(--ink-dim); stroke-width: 1; stroke-dasharray: 3 3; }
+
+.section-money .money-actions { display: flex; flex-wrap: wrap; gap: var(--space-2); }
+/* Whose an account is: three .btn choices that stay together (Settings). */
+.section-money .money-owner { display: inline-flex; gap: var(--space-1); }
+
+/* ── Spending ───────────────────────────────────────────────────────────── */
+
+.section-money .money-month { display: flex; align-items: center; gap: var(--space-2); }
+.section-money .money-month .money-h2 { text-align: center; }
+.section-money .money-step { min-width: var(--row-h-sm); }
+/* The period is a native picker set in the heading's own type: a phone gives it its wheel. */
+.section-money .money-period { display: block; }
+.section-money .money-period-select { width: 100%; font: inherit; text-align: center; text-align-last: center; }
+
+.section-money .money-history {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  align-items: end;
+  gap: var(--space-1);
+  height: var(--row-h-lg);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.section-money .money-history li { display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: var(--space-0-5); height: 100%; }
+.section-money .money-history-bar { width: 100%; border-radius: var(--radius-xs) var(--radius-xs) 0 0; background: var(--tone-6); }
+.section-money .money-history li.is-this .money-history-bar { background: var(--accent); }
+.section-money .money-history-label { color: var(--ink-dim); font-size: var(--text-2xs); white-space: nowrap; }
+
+.section-money .money-cats { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.section-money .money-cat-top { display: flex; justify-content: space-between; gap: var(--space-2); }
+.section-money .money-cat-open {
+  width: 100%;
+  min-height: var(--row-h-xs);
+  align-items: center;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+/* A row that is a link (Overview's top categories, shops, Coming up): the
+   row's own look, not a link's (roadmap N11). */
+.section-money a.money-cat-open,
+.section-money a.money-row-open { display: flex; color: var(--ink); text-decoration: none; }
+.section-money button.money-row-open { width: 100%; background: none; border-left: 0; border-right: 0; border-bottom: 0;
+  color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+.section-money button.money-row-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+/* A row's name that opens its sheet (Recurring, N14): the name's look, a
+   44px target on the phone. */
+.section-money .money-name-open { display: inline-flex; align-items: center; min-height: var(--row-h-xs);
+  padding: 0; border: 0; background: none; color: inherit; font: inherit; text-align: start; cursor: pointer; }
+.section-money .money-name-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+@media (hover: hover) and (pointer: fine) { .section-money .money-name-open:hover { text-decoration: underline; } }
+.section-money a.money-sankey-link { color: inherit; text-decoration: none; }
+@media (hover: hover) and (pointer: fine) {
+  .section-money a.money-sankey-link:hover { text-decoration: underline; }
+}
+.section-money a.money-sankey-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+.section-money .money-account-line { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money a.money-row-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+@media (hover: hover) and (pointer: fine) {
+  .section-money a.money-row-open:hover .money-row-name { text-decoration: underline; }
+}
+.section-money .money-cat-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+@media (hover: hover) and (pointer: fine) {
+  .section-money .money-cat-open:hover .money-row-name { text-decoration: underline; }
+}
+.section-money .money-cat-bar {
+  position: relative;
+  height: var(--space-2);
+  margin: var(--space-1) 0;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+}
+.section-money .money-cat-fill { display: block; height: 100%; border-radius: var(--radius-xs); background: var(--accent); }
+.section-money .money-cat-fill.is-over { background: var(--warning); }
+/* Bills are neutral in every Money chart (SpendingCharts.jsx); teal is for what you can touch. */
+.section-money .money-cat-fill.is-bill { background: var(--tone-8); }
+.section-money .money-cat-usual {
+  position: absolute;
+  top: calc(var(--space-1) * -1);
+  bottom: calc(var(--space-1) * -1);
+  width: 2px;
+  background: var(--ink);
+}
+
+/* ── Recurring ──────────────────────────────────────────────────────────── */
+
+/* "I cancelled it": under the subscription's own lines, the size of its words. */
+.section-money .money-quiet { align-self: flex-start; margin-top: var(--space-1); font-size: var(--text-sm); }
+
+/* ── Before the first bank ──────────────────────────────────────────────── */
+
+.section-money .money-connect { gap: var(--space-5); }
+.section-money .money-checks { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.section-money .money-checks li { display: flex; gap: var(--space-3); align-items: baseline; font-size: var(--text-sm); }
+.section-money .money-check-state {
+  flex: none;
+  min-width: 4.5rem;
+  color: var(--warning);
+  font-weight: var(--weight-strong);
+}
+.section-money .money-checks li.is-done .money-check-state { color: var(--positive); }
+
+@media (--expanded) {
+  .section-money .money-page { padding-top: var(--space-6); }
+  .section-money .money-hero .money-big { font-size: var(--text-display); line-height: 1.05; }
+}
+
+/* On a large screen Overview is two columns (Overview.jsx draws them): the
+   questions on the left, what you have in a rail on the right. Each column
+   stacks its own cards, so a short card never leaves a hole beside it, which
+   the auto-fit grid before did on every row (audit, 2026-11-06). */
+@media (--large) {
+  .section-money .money-columns {
+    display: grid;
+    grid-template-columns: minmax(0, 2fr) minmax(18rem, 1fr);
+    align-items: start;
+    gap: var(--space-6);
+  }
+}
+
+/* ── Settings ───────────────────────────────────────────────────────────── */
+
+.section-money .money-form { display: flex; flex-direction: column; gap: var(--space-3); }
+.section-money .money-warn-text { margin: 0; color: var(--warning); font-size: var(--text-sm); }
+.section-money .money-select-small { width: auto; min-width: 8rem; }
+.section-money .money-input-small { width: 7rem; flex: none; text-align: right; font-variant-numeric: tabular-nums; }
+
+/* Categories: each category, its subcategories indented under it. */
+.section-money .money-subcats { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-subcats > li + li { border-top: 1px solid var(--rule); padding-top: var(--space-2); }
+.section-money .money-subcat-head { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.section-money .money-subcat-head .money-h3 { margin: 0; }
+.section-money .money-subcats .money-rows,
+.section-money .money-subcat-add { padding-inline-start: var(--space-4); }
+.section-money .money-subcat-name { flex: 1 1 12rem; min-width: 0; }
+.section-money .money-subcat-add { display: flex; flex-direction: column; gap: var(--space-2); padding-block: var(--space-2); }
+
+/* ── Activity's search, filters and sort (activityFilters.js) ───────────── */
+
+.section-money .money-filters { display: flex; flex-direction: column; gap: var(--space-2); min-width: 0; }
+
+.section-money .money-search-row { display: flex; gap: var(--space-2); align-items: stretch; }
+.section-money .money-search { position: relative; flex: 1 1 auto; min-width: 0; display: flex; }
+.section-money .money-search > svg {
+  position: absolute; inset-inline-start: var(--space-3); top: 50%; translate: 0 -50%;
+  width: var(--space-4); height: var(--space-4); color: var(--ink-dim); pointer-events: none;
+}
+.section-money .money-search .money-input { padding-inline-start: var(--space-7); }
+.section-money .money-sort { flex: 0 0 auto; display: flex; }
+.section-money .money-sort .money-select { width: auto; }
+
+.section-money .money-more-toggle,
+.section-money button.money-link {
+  align-self: flex-start;
+  min-height: var(--row-h-xs);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--accent);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.section-money .money-more-toggle:focus-visible,
+.section-money button.money-link:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.section-money .money-more-filters {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+.section-money .money-field-pair { display: grid; grid-template-columns: 1fr 1fr; gap: var(--space-2); }
+.section-money .money-field-pair .money-input { min-width: 0; }
+
+@media (--medium) {
+  .section-money .money-more-filters { grid-template-columns: 1fr 1fr; }
+}
+
+.section-money .money-applied { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
+
+.section-money .money-filter-sum {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+/* ── Insights: forecast, cash flow, month in review, trips (insights.py) ──── */
+
+.section-money .money-switch-small { min-height: var(--row-h-xs); font-size: var(--text-sm); }
+.section-money .money-review-open { align-self: flex-start; }
+
+/* The forecast: one line on one scale, the cushion dashed, the low day a dot.
+   Dots are HTML over the SVG so they stay round as the chart stretches. */
+.section-money .money-forecast { position: relative; margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-forecast-svg {
+  display: block;
+  width: 100%;
+  height: calc(var(--space-8) * 2);
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.section-money .money-forecast-area { fill: color-mix(in srgb, var(--accent) 12%, transparent); stroke: none; }
+.section-money .money-forecast-line { fill: none; stroke: var(--accent); stroke-width: 2; stroke-linejoin: round; }
+.section-money .money-forecast-cushion { stroke: var(--ink-dim); stroke-width: 1; stroke-dasharray: 4 4; vector-effect: non-scaling-stroke; }
+.section-money .money-forecast-cross { stroke: var(--rule); stroke-width: 1; }
+.section-money .money-forecast-dot {
+  position: absolute;
+  width: var(--space-2-5);
+  height: var(--space-2-5);
+  margin: calc(var(--space-2-5) / -2) 0 0 calc(var(--space-2-5) / -2);
+  border: 2px solid var(--surface);
+  border-radius: var(--radius-round);
+  background: var(--ink);
+  pointer-events: none;
+}
+.section-money .money-forecast-dot.is-low { background: var(--accent); }
+.section-money .money-forecast-read {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-1) var(--space-3);
+  min-height: var(--row-h-xs);
+  align-items: center;
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.section-money .money-forecast-read strong { font-weight: var(--weight-medium); }
+.section-money .money-forecast-key { display: inline-flex; align-items: center; gap: var(--space-1-5); color: var(--ink-dim); }
+.section-money .money-forecast-swatch {
+  width: var(--space-4);
+  height: 0;
+  border-top: 2px solid var(--accent);
+}
+.section-money .money-forecast-swatch.is-cushion { border-top: 1px dashed var(--ink-dim); }
+
+/* Cash flow: in beside out, a month a column, on one scale. */
+.section-money .money-flow {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  gap: var(--space-1);
+  height: calc(var(--space-8) * 1.5);
+  margin: var(--space-2) 0 0;
+  padding: 0;
+  list-style: none;
+}
+.section-money .money-flow li { display: flex; min-width: 0; }
+.section-money .money-flow-month {
+  display: flex;
+  flex: 1 1 auto;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-end;
+  gap: var(--space-0-5);
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+}
+.section-money .money-flow-month:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.section-money .money-flow-month[aria-pressed="true"] { background: var(--surface-2); }
+.section-money .money-flow-bars { display: flex; flex: 1 1 auto; align-items: flex-end; justify-content: center; gap: var(--space-0-5); }
+.section-money .money-flow-in,
+.section-money .money-flow-out { width: 40%; border-radius: var(--radius-xs) var(--radius-xs) 0 0; }
+.section-money .money-flow-in { background: var(--flow-in); }
+.section-money .money-flow-out { background: var(--flow-out); }
+.section-money .money-flow .money-history-label { text-align: center; }
+.section-money .money-flow li.is-this .money-history-label { color: var(--ink); font-weight: var(--weight-medium); }
+.section-money .money-flow-swatch { width: var(--space-2-5); height: var(--space-2-5); border-radius: var(--radius-xs); }
+.section-money .money-flow-swatch.is-in { background: var(--flow-in); }
+.section-money .money-flow-swatch.is-out { background: var(--flow-out); }
+
+/* A month's three numbers, side by side; the review's lines under them. */
+.section-money .money-review { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-review-numbers {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+}
+.section-money .money-review-numbers div { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
+.section-money .money-review-numbers dt { color: var(--ink-dim); font-size: var(--text-xs); }
+.section-money .money-review-numbers dd {
+  margin: 0;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-money .money-trip-form { display: grid; gap: var(--space-3); }
+.section-money .money-forecast-plot { position: relative; }
+
+/* ── Cards: name and balance, where the statement stands, then the detail ── */
+
+.section-money .money-cardrow {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-3) 0;
+  border-top: 1px solid var(--rule);
+}
+.section-money .money-rows > .money-cardrow:first-child { border-top: 0; padding-top: var(--space-1); }
+.section-money .money-cardrow-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.section-money .money-cardrow-top .money-row-name { min-width: 0; }
+.section-money .money-cardrow-balance {
+  flex: none;
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.section-money .money-cardrow-due {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  margin: 0;
+  color: var(--ink);
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+}
+.section-money .money-cardrow-due strong { font-weight: var(--weight-strong); }
+.section-money .money-cardrow-due > svg { flex: none; width: var(--space-4); height: var(--space-4); }
+.section-money .money-cardrow-due.is-soon,
+.section-money .money-cardrow-due.is-late { color: var(--warning); }
+.section-money .money-cardrow-due.is-paid,
+.section-money .money-cardrow-due.is-zero { color: var(--positive); }
+.section-money .money-cardrow-due.is-none { color: var(--ink-dim); }
+.section-money .money-cardrow-meta { margin: 0; color: var(--ink-dim); font-size: var(--text-xs); font-variant-numeric: tabular-nums; }
+
+/* Connect Coinbase (CoinbaseKey.jsx): the steps, then the two boxes. */
+.section-money .money-coinbase { padding-top: var(--space-3); border-top: 1px solid var(--rule); }
+.section-money .money-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding-left: var(--space-5);
+  color: var(--ink);
+}
+.section-money .money-steps a {
+  color: var(--accent);
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+  text-underline-offset: 2px;
+}
+@media (hover: hover) and (pointer: fine) { .section-money .money-steps a:hover { text-decoration-color: var(--accent); } }
+.section-money .money-keybox { min-height: calc(var(--row-h-sm) * 3); resize: vertical; word-break: break-all; }
+
+/* Claude's words (AskMoney.jsx, SubscriptionCheck.jsx): dimmer ink and a
+   label, so they never read as Money's own figures (docs/specs/ai.md). */
+.section-money .money-ai-block { display: flex; flex-direction: column; gap: var(--space-2); color: var(--ink-dim); }
+.section-money .money-ai-label { margin: 0; font-size: var(--text-xs); color: var(--ink-dim); }
+.section-money .money-ask { display: flex; gap: var(--space-2); align-items: center; }
+.section-money .money-ask .money-input { flex: 1; min-width: 0; }
+.section-money .money-answer-summary { margin: 0; font-size: var(--text-md); }
+.section-money .money-answer-figures { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; }
+.section-money .money-answer-figures dt { font-size: var(--text-xs); }
+.section-money .money-answer-figures dd { margin: 0; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
+.section-money .money-small { font-size: var(--text-xs); }
+
+/* Ask Money v2 (X14): the thread, a chart from a tool's numbers, proposals
+   as previews, and "What was sent". */
+.section-money .money-ask-thread,
+.section-money .money-ask-proposals,
+.section-money .money-ask-sent-list,
+.section-money .money-ask-bars { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.section-money .money-ask-turn { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-ask-turn + .money-ask-turn { padding-top: var(--space-3); border-top: 1px solid var(--rule); }
+.section-money .money-ask-question { margin: 0; color: var(--ink); font-weight: var(--weight-medium); }
+.section-money .money-ask-chart { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; color: var(--ink-dim); }
+.section-money .money-ask-key { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: 0; }
+.section-money .money-ask-key > span { display: inline-flex; align-items: center; gap: var(--space-1); }
+.section-money .money-ask-bars { gap: var(--space-2); }
+.section-money .money-ask-bars li { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
+.section-money .money-ask-bar-label { font-size: var(--text-xs); overflow-wrap: anywhere; }
+.section-money .money-ask-bar-line { display: flex; align-items: center; gap: var(--space-2); }
+.section-money .money-ask-bar { height: var(--space-2); min-width: 2px; max-width: 70%; border-radius: 0 var(--radius-xs) var(--radius-xs) 0; }
+.section-money .money-ask-bar.is-in { background: var(--flow-in); }
+.section-money .money-ask-bar.is-out { background: var(--flow-out); }
+.section-money .money-ask-bar-value { font-size: var(--text-xs); font-variant-numeric: tabular-nums; white-space: nowrap; }
+.section-money .money-ask-proposal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+}
+.section-money .money-ask-proposal-title { margin: 0; color: var(--ink); font-weight: var(--weight-medium); }
+.section-money .money-ask-proposal .money-dim { margin: 0; }
+.section-money .money-ask-sent summary { min-height: var(--row-h-sm); cursor: pointer; color: var(--ink-dim); font-size: var(--text-xs); }
+.section-money .money-ask-sent-list { gap: var(--space-1); padding-left: var(--space-3); }
+.section-money .money-ask-sent-data {
+  max-height: calc(var(--row-h-sm) * 6);
+  margin: 0;
+  overflow: auto;
+  padding: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.section-money .money-ask-here { padding: 0; border: 0; background: transparent; box-shadow: none; }
+
+/* The purchase sheet as an inset grouped list (2026-11-08, shared/InsetList.jsx):
+   the amount and one quiet line, one primary action for a purchase not looked
+   over, then the groups. */
+.section-money .money-tx-sheet { gap: var(--space-5); }
+.section-money .money-tx-head { display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-tx-head .money-dim { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.section-money .money-tx-primary { display: flex; flex-direction: column; gap: var(--space-1-5); }
+.section-money .money-tx-primary .btn { width: 100%; }
+.section-money .money-tx-sheet .money-said { min-height: var(--row-h-sm); }
+.section-money .inset-body .money-quiet { margin-top: 0; }
+/* What it is: its choices as rows, the one it is checked. */
+.section-money .money-kinds { display: flex; flex-direction: column; }
+.section-money .money-kind {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: var(--row-h-sm);
+  padding: var(--space-2) 0;
+  border: 0;
+  border-top: 1px solid var(--rule);
+  background: transparent;
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-md);
+  text-align: start;
+  cursor: pointer;
+}
+.section-money .money-kind:first-child { border-top: 0; }
+.section-money .money-kind[aria-pressed="true"] { color: var(--accent); font-weight: var(--weight-medium); }
+.section-money .money-kind:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+.section-money .money-private { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* "Discard changes?": asked in the sheet, above the rows, before an unsaved change goes. */
+.section-money .money-discard {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.section-money .money-discard-h { margin: 0; font-size: var(--text-md); font-weight: var(--weight-strong); }
+
+/* A shop's rule on the purchase sheet (TransactionSheet.jsx): one line, and Stop beside it. */
+.section-money .money-rule { display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-rule-line {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-1) var(--space-2);
+  margin: 0; color: var(--ink-dim); font-size: var(--text-sm);
+}
+
+/* "This repeats" on the purchase sheet (TransactionSheet.jsx). */
+.section-money .money-repeats { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-repeat-form { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* A split purchase (X6): its lines, and the form that makes them. */
+.section-money .money-split { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-split-lines { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.section-money .money-split-line {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-h-sm);
+  padding-block: var(--space-1);
+}
+.section-money .money-split-line + .money-split-line { border-top: 1px solid var(--rule); }
+.section-money .money-split-form { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-split-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  min-width: 0;
+}
+.section-money .money-split-pair { display: grid; grid-template-columns: minmax(0, 1fr) 7rem; gap: var(--space-2); }
+.section-money .money-split-amount .money-input { text-align: right; font-variant-numeric: tabular-nums; }
+.section-money .money-split-row-end { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); flex-wrap: wrap; }
+.section-money .money-split-row-end .money-quiet { margin-top: 0; }
+.section-money .money-split-left { margin: 0; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+
+/* Tags (X7): a purchase's as chips that come off with a tap, and a field to add one. */
+.section-money .money-tags { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-tag-list { margin: 0; padding: 0; list-style: none; }
+.section-money .money-chip.is-on { border-color: var(--accent); }
+.section-money .money-tag-add { display: flex; gap: var(--space-2); }
+.section-money .money-tag-add .money-input { flex: 1 1 auto; min-width: 0; }
+.section-money .money-tag-totals { display: flex; flex-wrap: wrap; gap: var(--space-1-5); }
+
+/* ── Overview's three kinds of card (Overview.jsx, 2026-11-06) ──────────── */
+
+/* A card's mark beside its heading, in the section's accent. */
+.section-money .money-h2 { display: flex; align-items: center; gap: var(--space-2); }
+.section-money .money-h2-icon { flex: none; color: var(--accent); }
+
+/* A number with its comparison under it. */
+.section-money .money-stat { display: flex; flex-direction: column; gap: var(--space-0-5); }
+.section-money .money-stat-note { margin: 0; color: var(--ink-dim); font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.section-money .money-stat-note.money-up { color: var(--warning); }
+.section-money .money-stat-spark { flex-direction: row; align-items: center; justify-content: space-between; gap: var(--space-4); }
+
+/* Needs you: each line an icon on a tint of its status, then the words. */
+.section-money .money-needs-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-h-sm);
+  margin: 0;
+  padding: var(--space-1) 0;
+  color: var(--ink);
+  font-size: var(--text-md);
+  text-decoration: none;
+}
+.section-money .money-rows > li + li > .money-needs-row { border-top: 1px solid var(--rule); }
+.section-money a.money-needs-row:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+.section-money .money-needs-title { font-weight: var(--weight-medium); }
+.section-money .money-needs-row.is-item {
+  flex-direction: column;
+  align-items: stretch;
+  gap: var(--space-1);
+  padding: var(--space-2) 0 var(--space-3);
+}
+.section-money .money-needs-head { display: flex; align-items: center; gap: var(--space-2-5); min-width: 0; }
+.section-money .money-needs-head .money-needs-title { flex: 1 1 auto; min-width: 0; }
+.section-money .money-needs-row.is-item .shell-needs-actions { margin-top: var(--space-1-5); }
+.section-money .money-needs-icon {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--row-h-xs);
+  height: var(--row-h-xs);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, currentColor 14%, transparent);
+}
+.section-money .money-needs-row.is-accent .money-needs-icon { color: var(--accent); }
+.section-money .money-needs-row.is-warning .money-needs-icon { color: var(--warning); }
+.section-money .money-needs-row.is-critical .money-needs-icon { color: var(--critical); }
+.section-money .money-needs-row.is-good { color: var(--ink-dim); }
+.section-money .money-needs-row.is-good .money-needs-icon { color: var(--positive); }
+@media (hover: hover) and (pointer: fine) {
+  .section-money a.money-needs-row:hover .money-grow { text-decoration: underline; }
+}
+
+/* What you have: a quiet list on the page itself, no box. A rule above
+   each one keeps them apart. */
+.section-money .money-panel {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-3) var(--space-1) 0;
+  border-top: 1px solid var(--rule);
+}
+.section-money .money-panel .money-h2 { font-size: var(--text-md); }
+.section-money .money-row-tight { min-height: var(--row-h-sm); padding: var(--space-1-5) 0; }
+.section-money .money-group { display: flex; flex-direction: column; }
+.section-money .money-group-head {
+  margin: var(--space-2) 0 0;
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+}
+
+/* The month's biggest categories, tighter than Spending's. */
+.section-money .money-cats-tight { gap: var(--space-2); }
+.section-money .money-cats-tight .money-cat-bar { margin: var(--space-0-5) 0; }
+
+/* A category sheet's types narrow its purchases: the chosen one is marked
+   (aria-pressed, a tinted row and a heavier name: never color alone). */
+.section-money .money-type-pick {
+  width: calc(100% + 2 * var(--space-1));
+  margin-inline: calc(-1 * var(--space-1));
+  padding-inline: var(--space-1);
+  border-radius: var(--radius-xs);
+}
+.section-money .money-type-pick[aria-pressed="true"] { background: var(--surface-2); }
+.section-money .money-type-pick[aria-pressed="true"] .money-row-name { color: var(--ink); font-weight: var(--weight-strong); }
+.section-money .money-buys-only { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
+.section-money .money-buys-only .money-quiet { margin-top: 0; }
+/* A purchase's type or category, one tap and a pick away. */
+.section-money .money-buy { align-items: flex-start; }
+.section-money .money-buy-pick { align-self: flex-start; width: auto; max-width: 100%; min-height: var(--row-h-xs); padding: var(--space-1) var(--space-2); }
+
+/* The pace line: this month solid, usual dashed, today a dot. */
+.section-money .money-pace { position: relative; margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-pace-svg {
+  display: block;
+  width: 100%;
+  height: calc(var(--space-8) * 2);
+  touch-action: pan-y;
+  cursor: crosshair;
+}
+.section-money .money-pace-usual { fill: none; stroke: var(--ink-dim); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.section-money .money-pace-base { stroke: var(--rule); stroke-width: 1; }
+
+/* Net worth's line: a shape to glance at beside the number. */
+.section-money .money-spark { position: relative; flex: 0 1 auto; width: calc(var(--space-8) * 3); height: var(--space-8); }
+.section-money .money-spark-svg { display: block; width: 100%; height: 100%; overflow: visible; }
+.section-money .money-spark-dot {
+  position: absolute;
+  width: var(--space-2);
+  height: var(--space-2);
+  margin: calc(var(--space-2) / -2) 0 0 calc(var(--space-2) / -2);
+  border-radius: var(--radius-round);
+  background: var(--accent);
+}
+
+/* The two columns' own spacing: the rail's quiet lists sit closer together. */
+.section-money .money-main { min-width: 0; }
+.section-money .money-rail { min-width: 0; gap: var(--space-3); }
+
+/* ── Spending's charts (SpendingCharts.jsx, 2026-11-06) ─────────────────── */
+
+/* A month with nothing in it is an outline, not a short bar. */
+.section-money .money-history-bar.is-empty { background: none; border: 1px dashed var(--rule); }
+
+/* A category's year: bars on one scale, usual dashed across. */
+.section-money .money-year { margin: 0; display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-year-svg { display: block; width: 100%; height: calc(var(--space-8) * 1.5); touch-action: pan-y; }
+.section-money .money-year-bar { fill: var(--tone-6); }
+.section-money .money-year-bar.is-this { fill: var(--accent); }
+.section-money .money-year-bar.is-at { fill: var(--tone-8); }
+.section-money .money-year-bar.is-this.is-at { fill: var(--accent-hover); }
+.section-money .money-year-labels {
+  display: grid;
+  grid-template-columns: repeat(12, 1fr);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  color: var(--ink-dim);
+  font-size: var(--text-2xs);
+  text-align: center;
+}
+.section-money .money-year-labels .is-this { color: var(--ink); font-weight: var(--weight-medium); }
+.section-money .money-private-name { font-style: italic; }
+
+/* The month as a calendar: each day a cell shaded by what went out. */
+.section-money .money-cal { display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-cal-row { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--space-1); }
+.section-money .money-cal-weekday { color: var(--ink-dim); font-size: var(--text-2xs); text-align: center; }
+.section-money .money-cal-day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: space-between;
+  min-width: 0;
+  min-height: var(--row-h-sm);
+  padding: var(--space-1);
+  border: 0;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-variant-numeric: tabular-nums;
+  text-align: start;
+  cursor: pointer;
+}
+.section-money .money-cal-day:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+/* The steps stop at 60%: ink on the darkest keeps 4.5:1 in both themes
+   (75% with --on-fill measured 3.8 in light and 4.1 in dark), and the date
+   turns from dim ink to ink where dim would fall under it. */
+.section-money .money-cal-day.is-1 { background: color-mix(in srgb, var(--flow-out) 15%, var(--surface-2)); }
+.section-money .money-cal-day.is-2 { background: color-mix(in srgb, var(--flow-out) 30%, var(--surface-2)); }
+.section-money .money-cal-day.is-3 { background: color-mix(in srgb, var(--flow-out) 45%, var(--surface-2)); }
+.section-money .money-cal-day.is-4 { background: color-mix(in srgb, var(--flow-out) 60%, var(--surface-2)); }
+.section-money .money-cal-date { font-size: var(--text-2xs); color: var(--ink-dim); }
+.section-money .money-cal-day.is-2 .money-cal-date,
+.section-money .money-cal-day.is-3 .money-cal-date,
+.section-money .money-cal-day.is-4 .money-cal-date { color: var(--ink); }
+.section-money .money-cal-amount { max-width: 100%; overflow: hidden; font-size: var(--text-2xs); font-weight: var(--weight-medium); text-overflow: clip; white-space: nowrap; }
+.section-money .money-cal-day.is-income::after {
+  content: '';
+  position: absolute;
+  top: var(--space-1);
+  right: var(--space-1);
+  width: var(--space-1-5);
+  height: var(--space-1-5);
+  border-radius: var(--radius-round);
+  background: var(--flow-in);
+}
+.section-money .money-cal-key.is-1 { background: color-mix(in srgb, var(--flow-out) 15%, var(--surface-2)); }
+.section-money .money-cal-key.is-4 { background: color-mix(in srgb, var(--flow-out) 60%, var(--surface-2)); }
+.section-money .money-cal-income-key {
+  display: inline-block;
+  width: var(--space-1-5);
+  height: var(--space-1-5);
+  border-radius: var(--radius-round);
+  background: var(--flow-in);
+}
+@media (hover: hover) and (pointer: fine) {
+  .section-money .money-cal-day:hover { outline: 1px solid var(--accent); }
+}
+
+/* Money's meanings on its lines (tokens.css): this month's spending is
+   money out; net worth is blue. */
+.section-money .money-pace .money-forecast-line { stroke: var(--flow-out); }
+.section-money .money-pace .money-forecast-area { fill: color-mix(in srgb, var(--flow-out) 14%, transparent); }
+.section-money .money-pace .money-forecast-dot.is-low { background: var(--flow-out); }
+.section-money .money-pace .money-forecast-swatch:not(.is-cushion, .is-last) { border-top-color: var(--flow-out); }
+/* Cash flow's last month: dotted, in dim ink, under this month's line. */
+.section-money .money-flow-last { margin-block-end: var(--space-3); }
+.section-money .money-flow-last-line { fill: none; stroke: var(--ink-dim); stroke-width: 2; stroke-dasharray: 0.5 4; stroke-linecap: round; }
+.section-money .money-forecast-swatch.is-last { border-top: 2px dotted var(--ink-dim); }
+.section-money .money-flow-last-said { margin: 0; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.section-money .money-spark .money-forecast-line { stroke: var(--flow-worth); }
+.section-money .money-spark-dot { background: var(--flow-worth); }
+
+/* Where it went: a Sankey on a wide screen, one stacked bar on a phone. */
+.section-money .money-sankey { position: relative; }
+.section-money .money-sankey-svg { display: block; width: 100%; height: calc(var(--space-8) * 5); }
+.section-money .money-sankey-node.is-in { fill: var(--flow-in); }
+.section-money .money-sankey-node.is-out { fill: var(--flow-out); }
+.section-money .money-sankey-node.is-worth { fill: var(--flow-worth); }
+.section-money .money-sankey-node.is-neutral { fill: var(--tone-8); }
+.section-money .money-sankey-ribbon { opacity: 0.32; }
+.section-money .money-sankey-ribbon.is-in { fill: var(--flow-in); }
+.section-money .money-sankey-ribbon.is-out { fill: var(--flow-out); }
+.section-money .money-sankey-ribbon.is-worth { fill: var(--flow-worth); }
+.section-money .money-sankey-ribbon.is-neutral { fill: var(--tone-8); }
+.section-money .money-sankey-label {
+  position: absolute;
+  translate: 0 -50%;
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  pointer-events: none;
+}
+.section-money .money-sankey-label strong { color: var(--ink); font-weight: var(--weight-medium); }
+.section-money .money-flowbar > .is-in,
+.section-money .money-flowkey.is-in { background: var(--flow-in); }
+.section-money .money-flowbar > .is-out,
+.section-money .money-flowkey.is-out { background: var(--flow-out); }
+.section-money .money-flowbar > .is-worth,
+.section-money .money-flowkey.is-worth { background: var(--flow-worth); }
+.section-money .money-flowbar > .is-neutral,
+.section-money .money-flowkey.is-neutral { background: var(--tone-8); }
+
+/* A screen that couldn't read (Problem.jsx): the words, then Try again. */
+.section-money .money-problem { display: flex; flex-direction: column; gap: var(--space-2); }
+
+/* Investments (Investments.jsx): every holding by account, and one holding.
+   A gain or loss is always words and a sign; the color only repeats them. */
+.section-money .money-stack-tight { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-gain { color: var(--positive); }
+.section-money .money-loss { color: var(--critical); }
+.section-money .money-hold-open {
+  width: 100%;
+  min-height: var(--row-h-sm);
+  border-inline: 0;
+  border-bottom: 0;
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  text-align: start;
+  cursor: pointer;
+}
+.section-money .money-hold-open:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-radius: var(--radius-xs); }
+@media (hover: hover) and (pointer: fine) {
+  .section-money .money-hold-open:hover .money-row-name { text-decoration: underline; }
+}
+.section-money .money-hold-figures { display: flex; flex-direction: column; align-items: flex-end; gap: var(--space-0-5); text-align: end; }
+.section-money .money-hold-figures .money-row-sub { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.section-money .money-hold-account { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2); }
+.section-money .money-hold-account .money-h3 { display: block; }
+.section-money .money-hold-in { display: flex; flex-direction: column; align-items: flex-end; white-space: normal; text-align: end; }
+.section-money .money-hold-more,
+.section-money .money-hold-back,
+.section-money .money-stack-tight > button.money-link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--row-h-sm);
+}
+.section-money .money-hold-readonly { margin-top: var(--space-3); }
+
+/* Investments, version 2 (Portfolio.jsx, roadmap X12). Shares as lengths in
+   one hue, net worth's blue, each with its name, dollars and percent on the
+   line above, so the bar only repeats the words. Two lines, never three
+   columns: a phone's 430pt holds a long account name and its figure. */
+.section-money .money-alloc { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.section-money .money-alloc li {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: var(--space-1) var(--space-2);
+  font-size: var(--text-sm);
+}
+.section-money .money-alloc-name { min-width: 0; overflow-wrap: anywhere; }
+.section-money .money-alloc-value { font-variant-numeric: tabular-nums; white-space: nowrap; text-align: end; }
+.section-money .money-alloc-track {
+  grid-column: 1 / -1;
+  height: var(--space-2);
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.section-money .money-alloc-track span { display: block; height: 100%; background: var(--flow-worth); }
+.section-money .money-alloc-h { margin: var(--space-3) 0 var(--space-1); font-size: var(--text-sm); font-weight: var(--weight-medium); color: var(--ink-dim); }
+.section-money .money-stat-note + .money-alloc,
+.section-money .money-alloc + .money-small,
+.section-money .money-inv-note { margin-top: var(--space-2); }
+.section-money .money-block { display: block; }
+.section-money .money-sum dd.money-sum-stack { display: flex; flex-direction: column; align-items: flex-end; white-space: normal; text-align: end; }
+/* Against the S&P 500: yours solid in net worth's blue, the index dashed in
+   the dim ink, named in the key and the readout as well. */
+.section-money .money-bench-svg { display: block; width: 100%; height: 10rem; touch-action: pan-y; }
+.section-money .money-bench-ours { fill: none; stroke: var(--flow-worth); stroke-width: 2.5; }
+.section-money .money-bench-spy { fill: none; stroke: var(--ink-dim); stroke-width: 1.5; stroke-dasharray: 5 4; }
+.section-money .money-bench-base { stroke: var(--rule); stroke-width: 1; }
+.section-money .money-bench-key { display: inline-block; flex: none; width: var(--space-4); height: 0; }
+.section-money .money-bench-key.is-ours { border-top: 3px solid var(--flow-worth); }
+.section-money .money-bench-key.is-spy { border-top: 2px dashed var(--ink-dim); }
+.section-money .money-day-change { margin-top: 0; }
+
+/* Hide amounts (roadmap X16, hideAmounts.js): every element whose own text
+   holds an amount is marked `data-amt` while the eye is on, and blurs. Chart
+   labels go entirely (a blurred SVG label is still legible in WebKit). No
+   transition: a filter is neither transform nor opacity. In the background
+   Money blurs whole, so the app switcher's picture shows nothing. */
+.section-money .money-head-tools { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; gap: var(--space-2); }
+@media (--medium) {
+  .section-money .money-head-tools { justify-content: flex-end; }
+}
+/* Filters and the CSV download share a line (roadmap X15). */
+.section-money .money-filter-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
+.section-money .money-export { display: inline-flex; align-items: center; gap: var(--space-1); }
+:root[data-money-hide] .section-money [data-amt] { filter: blur(0.4em); user-select: none; }
+:root[data-money-hide] .section-money text[data-amt] { opacity: 0; }
+/* A field being typed in shows what is typed (an amount field or menu is marked as a whole). */
+:root[data-money-hide] .section-money :is(input, select)[data-amt]:focus { filter: none; }
+:root[data-money-away] .section-money { filter: blur(var(--space-3)); }
+
+/* Need you, one at a time (roadmap X3, ReviewCards.jsx). The card swipes
+   (right approves, left skips) while the page still scrolls; its buttons
+   sit below it and never move as the cards change. */
+.section-money .money-onecard { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-onecard-body {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+  touch-action: pan-y pinch-zoom;
+}
+.section-money .money-onecard-body p { margin: 0; }
+.section-money .money-onecard-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.section-money .money-onecard-guess { font-size: var(--text-md); }
+
+/* Rules, version 2 (roadmap X8): a rule's conditions, and what a rule would
+   move, each with a tick to untick (RulesList.jsx, RulePreview.jsx). */
+.section-money .money-rule-form,
+.section-money .money-rule-preview { display: flex; flex-direction: column; gap: var(--space-2); flex-basis: 100%; }
+.section-money .money-rule-preview p { margin: 0; }
+.section-money .money-rule-picks { max-height: 22rem; overflow-y: auto; overscroll-behavior: contain; }
+.section-money .money-rule-pick {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+  min-height: var(--row-h-sm);
+  cursor: pointer;
+}
+.section-money .money-rule-pick input { flex: none; width: 24px; height: 24px; accent-color: var(--accent); }
+
+/* Debts and the payoff planner (Debts.jsx, roadmap X11). The two ways to
+   pay are two tall buttons side by side from --medium, one above the other
+   on a phone; the chosen one says "chosen" and takes the accent's border.
+   Past due is a word in the critical color, never the color alone. */
+.section-money .money-debt-methods { display: grid; grid-template-columns: 1fr; gap: var(--space-2); }
+@media (--medium) {
+  .section-money .money-debt-methods { grid-template-columns: 1fr 1fr; }
+}
+.section-money .money-debt-method {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+  min-height: var(--row-h-sm);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  text-align: start;
+  cursor: pointer;
+}
+.section-money .money-debt-method[aria-pressed="true"] { border-color: var(--accent); box-shadow: inset 0 0 0 1px var(--accent); }
+.section-money .money-debt-method:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.section-money .money-debt-method-name { font-size: var(--text-md); font-weight: var(--weight-strong); }
+.section-money .money-debt-method-result { font-variant-numeric: tabular-nums; }
+.section-money .money-debt-late { color: var(--critical); font-weight: var(--weight-medium); }
+.section-money .money-debt-detail { display: flex; flex-direction: column; gap: var(--space-1); padding: var(--space-2) 0; border-top: 1px solid var(--rule); }
+.section-money .money-debt-detail h4 { margin: 0; }
+.section-money .money-debt-include {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--row-h-sm);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+.section-money .money-debt-include input { flex: none; width: 24px; height: 24px; accent-color: var(--accent); }
+/* Goals (Goals.jsx): a goal's bar is a span, inside its row's button. */
+.section-money .money-goal-bar { display: block; }
+/* Settings' top (2026-11-08): "Find a setting" and "Your changes"
+   (FindSetting.jsx, YourChanges.jsx). iOS's inset grouped list: each group a
+   row with its count and a chevron; inside, rows with the label left, the
+   value right and a chevron when the row opens something. */
+.section-money .money-find { display: flex; flex-direction: column; gap: var(--space-2); }
+.section-money .money-find-results {
+  padding: 0 var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+.section-money .money-chev {
+  flex: 0 0 auto;
+  width: var(--chevron);
+  height: var(--chevron);
+  margin-inline: var(--space-1);
+  border-right: var(--chevron-stroke) solid var(--ink-dim);
+  border-bottom: var(--chevron-stroke) solid var(--ink-dim);
+  transform: rotate(-45deg);
+}
+.section-money .money-change-row { min-height: var(--row-h-sm); }
+.section-money .money-card-head .money-change-count,
+.section-money .money-change-count {
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
+  font-variant-numeric: tabular-nums;
+}
+.section-money .money-change-groups { display: flex; flex-direction: column; }
+.section-money .money-change-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding-block: var(--space-1);
+  border-top: 1px solid var(--rule);
+}
+.section-money .money-change-group .money-h3 { margin: 0; }
+.section-money .money-change-group.is-folded { gap: 0; }
+.section-money .money-change-group .fold-summary { padding-block-end: var(--space-2); }
+.section-money .money-change-group .fold-body { display: flex; flex-direction: column; gap: var(--space-3); padding-block-end: var(--space-2); }
+.section-money .money-change-part { display: flex; flex-direction: column; gap: var(--space-1); }
+.section-money .money-change-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+.section-money .money-change-rows {
+  padding: 0 var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-2);
+}
+.section-money .money-private-ways .money-row { min-height: var(--row-h-sm); }
+.section-money .money-change-item { display: flex; align-items: center; gap: var(--space-2); border-top: 1px solid var(--rule); }
+.section-money .money-change-item > .money-row { flex: 1 1 auto; min-width: 0; border-top: 0; }
+.section-money .money-rows > .money-change-item:first-child { border-top: 0; }
+
+/* ── Acting on a shop and on a whole search (2026-11-09) ───────────────── */
+
+/* Select and "Select all N" beside a searched or filtered list's sum. */
+.section-money .money-results-tools { display: flex; flex-wrap: wrap; gap: var(--space-2); align-items: center; }
+/* "Stop keeping it private" opens under its shop's row, the row's width. */
+.section-money .money-stop-private { flex-basis: 100%; }
+
+/* Who paid (Spending): the month's shares as one bar, and each of twelve
+   months as a bar of its own. Identity is never the color alone: each share
+   is named and given its percent beside it. A 2px gap of the surface keeps
+   neighbours apart. */
+.section-money .money-who-bar { display: flex; gap: var(--space-0-5); height: var(--space-4); margin: var(--space-1) 0; }
+.section-money .money-who-seg { min-width: 4px; border-radius: var(--radius-xs); background: var(--tone-8); }
+/* The three shares' colors are the person's own (accents.js sets --share-me, --share-partner and
+   --share-both on <html> when they choose; none chosen is today's colors, the same for both). */
+.section-money .money-who-seg.is-me { background: var(--share-me, var(--accent)); }
+.section-money .money-who-seg.is-partner { background: var(--share-partner, var(--info-9)); }
+.section-money .money-who-seg.is-both { background: var(--share-both, var(--tone-8)); }
+.section-money .money-who-dot {
+  display: inline-block; width: var(--space-2); height: var(--space-2); margin-right: var(--space-1-5);
+  border-radius: var(--radius-round); background: var(--tone-8);
+}
+.section-money .money-who-dot.is-me { background: var(--share-me, var(--accent)); }
+.section-money .money-who-dot.is-partner { background: var(--share-partner, var(--info-9)); }
+.section-money .money-who-dot.is-both { background: var(--share-both, var(--tone-8)); }
+/* A switch with a track and a thumb (the tile's "Split by who paid"): the whole label is the 44px
+   target; on is the accent track with the thumb at the far end, so it never rests on color alone. */
+.section-money .money-cats-head { align-items: center; margin-block-end: var(--space-1); }
+.section-money .money-toggle {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--row-h-sm);
+  cursor: pointer;
+  font-size: var(--text-sm);
+}
+.section-money .money-toggle input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+.section-money .money-toggle-track {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  inline-size: var(--row-h-sm);
+  block-size: var(--space-5);
+  padding: var(--space-0-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-round);
+  background: var(--surface-2);
+}
+.section-money .money-toggle-thumb {
+  inline-size: calc(var(--space-5) - 2 * var(--space-0-5) - 2px);
+  block-size: calc(var(--space-5) - 2 * var(--space-0-5) - 2px);
+  border-radius: var(--radius-round);
+  background: var(--ink-dim);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+.section-money .money-toggle-label { white-space: nowrap; }
+.section-money .money-toggle input:checked + .money-toggle-track { background: var(--accent); border-color: var(--accent); }
+.section-money .money-toggle input:checked + .money-toggle-track .money-toggle-thumb {
+  background: var(--ground);
+  transform: translateX(calc(var(--row-h-sm) - var(--space-5)));
+}
+.section-money .money-toggle input:focus-visible + .money-toggle-track { outline: 2px solid var(--ink); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .section-money .money-toggle-thumb { transition: none; } }
+
+/* A category's shares by who paid, under its bar: the same segments as Who paid, slimmer. */
+.section-money .money-cat-who { display: flex; gap: var(--space-0-5); height: var(--space-1); margin: var(--space-1) 0; }
+.section-money .money-cat-who .money-who-seg { min-width: 2px; border-radius: var(--radius-xs); }
+.section-money .money-paid-by { margin: 0; }
+.section-money .money-who-year {
+  display: grid; grid-template-columns: repeat(12, 1fr); align-items: end; gap: var(--space-1);
+  height: var(--row-h-lg); margin: var(--space-2) 0 var(--space-2); padding: 0; list-style: none;
+}
+.section-money .money-who-year li { display: flex; flex-direction: column; align-items: center; gap: var(--space-0-5); height: 100%; }
+.section-money .money-who-col { display: flex; flex-direction: column; gap: var(--space-0-5); flex: 1; width: 100%; min-height: 4px; }
+.section-money .money-who-col .money-who-seg { min-height: 2px; min-width: 0; }
+.section-money .money-who-col.is-empty { border: 1px dashed var(--rule); border-radius: var(--radius-xs); }
+.section-money .money-who-year li.is-this .money-history-label { color: var(--ink); font-weight: var(--weight-medium); }
+
+
+/* Work expenses (WorkExpenses.jsx): the tile's total, a trip's suggestions, and the stacked monthly bars.
+   A segment is a named trip, always keyed in the legend and in the table: color is never the only carrier. */
+.section-money .money-work-total { margin: 0; font-size: var(--text-md); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
+.section-money .money-work-find { display: flex; flex-direction: column; gap: var(--space-2); padding-top: var(--space-2); }
+.section-money .money-work-pick { display: flex; align-items: center; gap: var(--space-2); min-height: var(--row-h-sm); flex: 1; min-width: 0; }
+.section-money .money-work-pick input { flex: none; }
+.section-money .money-work-tools { display: flex; flex-direction: column; gap: var(--space-3); padding-top: var(--space-3); }
+.section-money .money-work-bars li { min-width: 0; }
+.section-money .money-work-bar {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  min-height: var(--space-1);
+  overflow: hidden;
+  border-radius: var(--radius-xs) var(--radius-xs) 0 0;
+  background: var(--tone-6);
+}
+.section-money .money-work-seg { display: block; flex-basis: 0; min-height: 1px; }
+.section-money .money-work-swatch { display: inline-block; width: var(--space-2-5); height: var(--space-2-5); border-radius: var(--radius-xs); }
+.section-money .is-spending { background: var(--accent); }
+.section-money .is-none { background: var(--tone-8); }
+.section-money .is-violet { background: var(--swatch-violet-9); }
+.section-money .is-amber { background: var(--swatch-amber-9); }
+.section-money .is-rose { background: var(--swatch-rose-9); }
+.section-money .is-lime { background: var(--swatch-lime-9); }
+.section-money .is-indigo { background: var(--swatch-indigo-9); }
+.section-money .money-work-bar:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.section-money .money-table { width: 100%; border-collapse: collapse; font-size: var(--text-sm); font-variant-numeric: tabular-nums; }
+.section-money .money-table th, .section-money .money-table td { padding: var(--space-1-5) var(--space-2); border-bottom: 1px solid var(--rule); text-align: start; }
+.section-money .money-table thead th { color: var(--ink-dim); font-weight: var(--weight-medium); }
+.section-money .money-work-trip { display: block; }
+.section-money .money-work-trip .money-row-main { display: flex; flex-direction: column; gap: var(--space-1); width: 100%; }
+.section-money .money-work-head { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }

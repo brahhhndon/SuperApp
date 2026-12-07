@@ -1,0 +1,108 @@
+version: 2
+
+# Grouped and monthly. It was weekly, which opened twelve pull requests in one
+# six-minute batch — each triggering a fourteen-job CI run, which is how a
+# 2,000-minute Actions allowance vanished in three days of September. Monthly
+# loses no coverage: these are version bumps, not security advisories, and
+# GitHub raises those separately and immediately regardless of this schedule. Minors and patches are grouped; majors
+# arrive separately because those are the ones that actually need reading — and
+# because every requirements file caps its majors deliberately, after a rebuild
+# silently pulled Gunicorn 26 and broke startup under a bare uid.
+#
+# Rewritten when the per-app deployments were retired. The previous version
+# watched three Dockerfiles and a frontend that no longer exist, and watched
+# neither web/ — the actual frontend — nor the repo root, where core's
+# dependencies and the only remaining Dockerfile live.
+updates:
+  # ── Python ─────────────────────────────────────────────────────────────
+  # One entry per requirements file. They install together in a single pip
+  # invocation in the Dockerfile, so the resolver sees the whole set at once.
+  # The pip groups take every update, without update-types: Dependabot opened
+  # each range bump (>=a,<b to >=c,<b) as its own pull request when the groups
+  # were limited to minor and patch (13 of them on Dec 7). Majors stay out
+  # anyway, because every requirements file caps them with <N.
+  - package-ecosystem: pip
+    directory: /
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    groups:
+      core-python:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /apps/dining
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    groups:
+      dining-python:
+        patterns: ["*"]
+
+  - package-ecosystem: pip
+    directory: /apps/kitchen
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    groups:
+      kitchen-python:
+        patterns: ["*"]
+
+  # Career's own file holds WeasyPrint, python-docx and the PDF reader, the parsers
+  # that read uploaded files (added Nov 20: nothing watched it).
+  - package-ecosystem: pip
+    directory: /apps/career
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    groups:
+      career-python:
+        patterns: ["*"]
+  - package-ecosystem: pip
+    directory: /apps/city
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    groups:
+      city-python:
+        patterns: ["*"]
+
+  # ── JavaScript ─────────────────────────────────────────────────────────
+  # web/ is the frontend for all three sections. apps/kitchen keeps a
+  # package.json only for vitest, which runs lib/ as the reference
+  # implementation the Python parity tests compare against.
+  - package-ecosystem: npm
+    directory: /web
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    # The screenshot baselines are rendered in the Playwright 1.64.1 image, and
+    # src/shared/native.test.js holds the pin to it: move it on purpose, with a
+    # baseline refresh, not in a grouped bump (#252, Dec 6).
+    ignore:
+      - dependency-name: "@playwright/test"
+    groups:
+      web-npm-minor:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  - package-ecosystem: npm
+    directory: /apps/kitchen
+    schedule: { interval: monthly }
+    open-pull-requests-limit: 3
+    groups:
+      kitchen-npm-minor:
+        patterns: ["*"]
+        update-types: [minor, patch]
+
+  # ── Shared ─────────────────────────────────────────────────────────────
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: monthly }
+    groups:
+      actions:
+        patterns: ["*"]
+
+  # The only Dockerfile now. The three per-app ones went with the merge.
+  - package-ecosystem: docker
+    directory: /
+    schedule: { interval: monthly }
+  # The embedder sidecar's llama.cpp image (added Nov 20). A bump changes the
+  # scores: run scripts/meaning-calibrate.py after it deploys.
+  - package-ecosystem: docker
+    directory: /embedder
+    schedule: { interval: monthly }

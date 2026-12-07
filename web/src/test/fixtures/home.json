@@ -1,0 +1,104 @@
+{
+  "at": "2026-10-22T18:30:00",
+  "date": "2026-10-22",
+  "hero": {
+    "detail": "Books open: Don Angie — for Thu Oct 29",
+    "href": "/today",
+    "kind": "needs",
+    "label": "Needs you",
+    "section": "dining",
+    "time": "",
+    "title": "Don Angie releases tables at 9:00am"
+  },
+  "tiles": {
+    "career": {
+      "href": "/career",
+      "line": "6 achievements · 2 talks",
+      "more": "Up to date",
+      "quiet": true
+    },
+    "city": {
+      "href": "/city",
+      "line": "Today · Jazz on the Roof",
+      "more": "8:00pm · Public Records",
+      "quiet": false
+    },
+    "dining": {
+      "href": "/dining",
+      "line": "Sat · Don Angie",
+      "more": "7:30pm · confirmed",
+      "quiet": false
+    },
+    "kitchen": {
+      "href": "/kitchen#week",
+      "line": "Tonight · Miso-honey salmon with soba",
+      "more": "3 this week",
+      "pantry_matched": 6,
+      "pantry_total": 6,
+      "quiet": false
+    },
+    "money": {
+      "href": "/money",
+      "line": "$5,620 safe to spend",
+      "more": "Nothing leaving before payday",
+      "pacing": {
+        "days_left": 8,
+        "per_day": 702.5,
+        "ratio": 1.0,
+        "series": [
+          {
+            "balance": 6120.0,
+            "date": "2026-10-22"
+          },
+          {
+            "balance": 6118.1,
+            "date": "2026-10-23"
+          },
+          {
+            "balance": 6116.2,
+            "date": "2026-10-24"
+          },
+          {
+            "balance": 6114.3,
+            "date": "2026-10-25"
+          },
+          {
+            "balance": 6112.4,
+            "date": "2026-10-26"
+          },
+          {
+            "balance": 6110.5,
+            "date": "2026-10-27"
+          },
+          {
+            "balance": 6108.6,
+            "date": "2026-10-28"
+          },
+          {
+            "balance": 6106.7,
+            "date": "2026-10-29"
+          },
+          {
+            "balance": 9554.8,
+            "date": "2026-10-30"
+          }
+        ],
+        "short": false
+      },
+      "quiet": false
+    },
+    "today": {
+      "href": "/today",
+      "line": "1 thing needs you now",
+      "more": "2 more today",
+      "quiet": false
+    },
+    "trip": {
+      "href": "/trip#plan",
+      "line": "Mexico City tomorrow",
+      "more": "2 bookings made",
+      "quiet": false
+    }
+  },
+  "trip": null
+}

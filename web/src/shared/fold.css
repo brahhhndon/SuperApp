@@ -1,0 +1,92 @@
+/* A card that folds to its heading (Fold.jsx). Behavior only: the card's
+   look stays the section's own (its className), and this adds the heading
+   button, the chevron and the folded state. */
+
+.fold-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.fold-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  margin: 0;
+}
+
+/* The whole heading row is the target: 44px on the phone (DESIGN.md §3). */
+.fold-toggle {
+  width: 100%;
+  min-height: var(--row-h-sm);
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+.fold-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: var(--radius-sm);
+}
+
+.fold-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.fold-count {
+  flex: 0 0 auto;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-body);
+  font-variant-numeric: tabular-nums;
+}
+
+.fold-eyebrow {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--accent);
+}
+
+.fold-mark {
+  flex: 0 0 auto;
+  /* Fixed, not em: under a small heading (Schedules' groups) 0.5em was a
+     6px chevron. */
+  width: var(--chevron);
+  height: var(--chevron);
+  margin-left: auto;
+  border-right: var(--chevron-stroke) solid var(--ink-dim);
+  border-bottom: var(--chevron-stroke) solid var(--ink-dim);
+  transform: rotate(45deg) translateY(-25%);
+  transition: transform var(--dur-fast) var(--ease-out);
+}
+
+.fold.is-folded .fold-mark {
+  transform: rotate(-45deg);
+}
+
+/* Plain flow, so a card's contents keep the spacing (and the collapsing
+   margins) they had before it folded. A section that lays its cards out as
+   a column says so itself (Trip). */
+.fold-body {
+  display: block;
+}
+
+.fold-summary {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fold-mark { transition: none; }
+}

@@ -1,0 +1,177 @@
+"""The recurring detector and Safe to spend, against hand counts."""
+
+from __future__ import annotations
+
+from datetime import date
+
+import pytest
+
+from apps.money import db, recurring, safe, sorting, store
+from apps.money.tests.conftest import add_account, add_login, insert, plaid_tx
+
+TODAY = date(2026, 10, 30)
+
+
+def _monthly(conn, account, merchant, amounts, start_month=6, day=7, **kw):
+    txs = [plaid_tx(account, a, "2026-{:02d}-{:02d}".format(start_month + i, day), merchant=merchant, **kw)
+           for i, a in enumerate(amounts)]
+    ids = insert(conn, *txs)
+    sorting.sort_new(conn, ids, claude=False)
+    return ids
+
+
+def _stream(conn, merchant):
+    return conn.execute("SELECT * FROM recurring WHERE name = ?", (merchant,)).fetchone()
+
+
+@pytest.fixture
+def card(conn):
+    return add_account(conn, add_login(conn), "amex", "credit", "credit card", name="Amex")
+
+
+class TestRecurring:
+    def test_three_on_rhythm_is_established_and_the_next_date_follows(self, conn, card):
+        _monthly(conn, card, "Spotify", [11.99, 11.99, 11.99, 11.99], start_month=7,
+                 primary="ENTERTAINMENT", detailed="ENTERTAINMENT_MUSIC_AND_AUDIO")
+        recurring.detect(conn, TODAY)
+        s = _stream(conn, "Spotify")
+        assert (s["cadence"], s["status"], s["count"], s["next_date"], s["variable"]) == (
+            "monthly", "established", 4, "2026-11-07", 0)
+
+    def test_two_is_only_early(self, conn, card):
+        _monthly(conn, card, "Peloton", [44, 44], start_month=9)
+        recurring.detect(conn, TODAY)
+        assert _stream(conn, "Peloton")["status"] == "early"
+
+    def test_a_new_price_is_noticed(self, conn, card):
+        _monthly(conn, card, "Netflix", [17.99, 17.99, 17.99, 19.99], start_month=7,
+                 primary="ENTERTAINMENT", detailed="ENTERTAINMENT_TV_AND_MOVIES")
+        recurring.detect(conn, TODAY)
+        s = _stream(conn, "Netflix")
+        assert (s["previous_amount"], s["last_amount"], s["price_changed_on"], s["variable"]) == (
+            17.99, 19.99, "2026-10-07", 0)
+
+    def test_a_bill_that_swings_is_variable_not_a_price_change(self, conn, card):
+        _monthly(conn, card, "Con Edison", [82.10, 104.55, 95.20, 110.40], start_month=7,
+                 primary="RENT_AND_UTILITIES", detailed="RENT_AND_UTILITIES_GAS_AND_ELECTRICITY")
+        recurring.detect(conn, TODAY)
+        s = _stream(conn, "Con Edison")
+        assert (s["variable"], s["previous_amount"], s["kind"]) == (1, None, "bill")
+
+    def test_it_ends_when_a_charge_does_not_come(self, conn, card):
+        _monthly(conn, card, "Hulu", [17.99, 17.99, 17.99], start_month=5, day=14)
+        recurring.detect(conn, TODAY)
+        assert _stream(conn, "Hulu")["status"] == "ended"
+
+    def test_a_yearly_charge_counts_after_two(self, conn, card):
+        ids = insert(conn, plaid_tx(card, 139, "2024-11-12", merchant="Amazon Prime"),
+                     plaid_tx(card, 139, "2025-11-12", merchant="Amazon Prime"))
+        sorting.sort_new(conn, ids, claude=False)
+        recurring.detect(conn, TODAY)
+        s = _stream(conn, "Amazon Prime")
+        assert (s["cadence"], s["status"], s["next_date"]) == ("yearly", "established", "2026-11-12")
+
+    def test_your_answer_survives_the_next_run(self, conn, card):
+        _monthly(conn, card, "Spotify", [11.99] * 4, start_month=7)
+        recurring.detect(conn, TODAY)
+        recurring.answer(conn, _stream(conn, "Spotify")["id"], "not_one")
+        recurring.detect(conn, TODAY)
+        assert _stream(conn, "Spotify")["answer"] == "not_one"
+
+    def test_irregular_charges_are_not_a_subscription(self, conn, card):
+        ids = insert(conn, *[plaid_tx(card, 5, d, merchant="Blue Bottle")
+                             for d in ("2026-10-01", "2026-10-03", "2026-10-09", "2026-10-21", "2026-10-22")])
+        sorting.sort_new(conn, ids, claude=False)
+        recurring.detect(conn, TODAY)
+        s = _stream(conn, "Blue Bottle")
+        assert s is None or s["status"] != "established"
+
+
+class TestSafeToSpend:
+    @pytest.fixture
+    def setup(self, conn, card):
+        login = add_login(conn, "Coastal")
+        chk = add_account(conn, login, "chk", "depository", "checking", current=6200, available=6120,
+                          name="Coastal checking")
+        # Paychecks every other Friday, the last on Oct 16 and Oct 30.
+        pays = [plaid_tx(chk, -3450, d, merchant="Acme Payroll", primary="INCOME", detailed="INCOME_SALARY")
+                for d in ("2026-08-21", "2026-09-04", "2026-09-18", "2026-10-02", "2026-10-16", "2026-10-30")]
+        rent = [plaid_tx(chk, 2400, "2026-{:02d}-09".format(m), merchant="Rent Co", primary="RENT_AND_UTILITIES",
+                         detailed="RENT_AND_UTILITIES_RENT") for m in (7, 8, 9, 10)]
+        ids = insert(conn, *(pays + rent))
+        sorting.sort_new(conn, ids, claude=False)
+        # The Amex statement: $1,284.16 due Nov 5, $200 paid since.
+        store.upsert_statements(conn, [{"account_id": card, "last_statement_issue_date": "2026-10-10",
+                                        "last_statement_balance": 1284.16, "next_payment_due_date": "2026-11-05",
+                                        "minimum_payment_amount": 40, "aprs": []}])
+        paid = insert(conn, plaid_tx(card, -200, "2026-10-20", merchant=None, name="PAYMENT RECEIVED",
+                                     primary="LOAN_PAYMENTS", detailed="LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"))
+        sorting.sort_new(conn, paid, claude=False)
+        recurring.detect(conn, TODAY)
+        conn.commit()
+        return chk
+
+    def test_the_sum_written_out_matches_a_hand_count(self, conn, setup):
+        s = safe.compute(conn, TODAY)
+        assert s["payday"] == {"date": "2026-11-13", "how": "found", "amount": 3450.0, "name": "Acme Payroll"}
+        assert [(x["name"], x["date"], x["amount"]) for x in s["leaving"]] == [
+            ("Amex statement", "2026-11-05", 1084.16),
+            ("Rent Co", "2026-11-09", 2400.0),
+        ]
+        # 6,120 available, less 3,484.16 leaving, less the 500 cushion.
+        assert s["checking_total"] == 6120.0
+        assert s["safe"] == 2135.84
+        assert s["low"] == {"date": "2026-11-09", "balance": 2635.84}
+        assert s["short"] == 0
+
+    def test_dipping_below_the_cushion_says_how_short_and_when(self, conn, setup):
+        conn.execute("UPDATE accounts SET available = 3000 WHERE id = ?", (setup,))
+        s = safe.compute(conn, TODAY)
+        assert s["low"]["date"] == "2026-11-09" and s["short"] == round(500 - (3000 - 3484.16), 2)
+
+    def test_a_pinned_payday_and_cushion_are_used(self, conn, setup):
+        db.set_setting(conn, "payday", "2026-11-06")
+        db.set_setting(conn, "cushion", "0")
+        s = safe.compute(conn, TODAY)
+        assert s["payday"]["how"] == "set"
+        assert [x["name"] for x in s["leaving"]] == ["Amex statement"]
+        assert s["safe"] == round(6120 - 1084.16, 2)
+
+    def test_a_statement_paid_in_full_is_not_counted(self, conn, setup, card):
+        paid = insert(conn, plaid_tx(card, -1084.16, "2026-10-25", merchant=None, name="PAYMENT",
+                                     primary="LOAN_PAYMENTS", detailed="LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"))
+        sorting.sort_new(conn, paid, claude=False)
+        assert [x["name"] for x in safe.compute(conn, TODAY)["leaving"]] == ["Rent Co"]
+
+    def test_a_statement_due_after_payday_is_not_counted(self, conn, setup):
+        login = add_login(conn, "Capital One")
+        c1 = add_account(conn, login, "c1", "credit", "credit card", name="Capital One")
+        store.upsert_statements(conn, [{"account_id": c1, "last_statement_issue_date": "2026-10-20",
+                                        "last_statement_balance": 612.30, "next_payment_due_date": "2026-11-18",
+                                        "aprs": []}])
+        assert "Capital One statement" not in [x["name"] for x in safe.compute(conn, TODAY)["leaving"]]
+
+    def test_with_nothing_connected_it_says_so(self, conn):
+        s = safe.compute(conn, TODAY)
+        assert s["connected"] is False and s["payday"]["how"] == "month_end"
+
+
+class TestHabitsAreNotSubscriptions:
+    """Found in the demo (Nov 1): weekly dinners out at different prices each
+    time came up as a subscription."""
+
+    def test_a_weekly_dinner_at_varying_prices_is_not_recurring(self, conn, card):
+        from datetime import timedelta
+        start = date(2026, 9, 3)
+        ids = insert(conn, *[plaid_tx(card, amount, (start + timedelta(days=7 * i)).isoformat(), merchant="Corner Bistro",
+                                      primary="FOOD_AND_DRINK", detailed="FOOD_AND_DRINK_RESTAURANT")
+                             for i, amount in enumerate([42.10, 118.40, 63.00, 95.75, 51.20, 140.00, 77.30])])
+        sorting.sort_new(conn, ids, claude=False)
+        recurring.detect(conn, TODAY)
+        assert _stream(conn, "Corner Bistro") is None
+
+    def test_a_utility_at_varying_amounts_still_is(self, conn, card):
+        _monthly(conn, card, "Con Edison", [82.10, 104.55, 95.20, 110.40], start_month=7,
+                 primary="RENT_AND_UTILITIES", detailed="RENT_AND_UTILITIES_GAS_AND_ELECTRICITY")
+        recurring.detect(conn, TODAY)
+        assert _stream(conn, "Con Edison") is not None

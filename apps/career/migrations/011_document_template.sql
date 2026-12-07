@@ -1,0 +1,12 @@
+-- Which layout a document was rendered in.
+--
+-- Stored on the document rather than chosen at render time. A stored document
+-- is a record of what was sent, and "what was sent" includes what it looked
+-- like — reopening last month's résumé and finding it in a layout you picked
+-- yesterday is the same class of dishonesty as letting its text be edited.
+--
+-- Unconstrained on purpose. A CHECK here would mean a migration every time a
+-- layout is added or renamed, and `render.styles_for` already falls back to the
+-- default for a name it does not know: a document whose stylesheet has been
+-- removed still has to draw.
+ALTER TABLE documents ADD COLUMN template TEXT NOT NULL DEFAULT 'classic';

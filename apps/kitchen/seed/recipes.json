@@ -1,0 +1,3639 @@
+[
+  {
+    "id": "31a19b2a-aa20-44a2-b495-e1309ead35f9",
+    "title": "Slow cooker white bean and rosemary soup",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Italian",
+    "protein": "Vegetarian",
+    "prep_time": 15,
+    "cook_time": 300,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 6,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Crusty bread, simple green salad.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "2 cans (15 oz each) white beans, drained and rinsed\n1 onion, diced\n2 carrots, diced\n2 celery stalks, diced\n3 cloves garlic, minced\n6 cups vegetable broth\n2 sprigs fresh rosemary\n1 parmesan rind, optional but recommended\n2 cups chopped kale or spinach\nSalt and pepper\nCrusty bread, for serving",
+    "instructions": "1. Combine the white beans, onion, carrots, celery, garlic, broth, rosemary sprigs, and parmesan rind (if using — it adds a lot of savory depth as it slowly softens) in the slow cooker.\n2. Cover and cook on low 6-8 hours, or high 3-4 hours, until the vegetables are completely tender and the broth tastes rich.\n3. Remove and discard the rosemary sprigs and the parmesan rind (or leave the rind in if it has mostly dissolved).\n4. Stir in the kale or spinach and let it wilt in the residual heat, about 5 minutes with the lid off.\n5. For a heartier, creamier texture, you can mash about a cup of the beans against the side of the pot before serving.\n6. Season generously with salt and pepper to taste, and serve with crusty bread for dipping.",
+    "equipment": [
+      "Slow Cooker"
+    ],
+    "tools": [
+      "Slow cooker"
+    ],
+    "steps": [
+      {
+        "t_minus": 315,
+        "label": "Everything in — beans, veg, broth, parmesan rind",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 300,
+        "label": "Low 6-8 hrs or high 3-4 hrs",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 15,
+        "label": "Pull rosemary and rind, stir in the greens",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 8,
+        "label": "Mash some beans for body",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 4,
+        "label": "Season, warm the bread",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "2926f320-0737-483b-849e-1d08bc51a7c7",
+    "title": "Slow cooker chicken tinga tacos",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Chicken",
+    "prep_time": 15,
+    "cook_time": 240,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 6,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Smoky chipotle chicken, warm tortillas, slaw, lime crema.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "2 lb boneless, skinless chicken thighs\n1 can (14 oz) fire-roasted crushed tomatoes\n2-3 chipotle peppers in adobo, minced, plus 1 tbsp of the adobo sauce\n1 onion, sliced\n3 cloves garlic, minced\n1 tsp cumin\n1 tsp dried oregano\nTortillas, shredded cabbage, and lime crema (Greek yogurt + lime juice), for serving",
+    "instructions": "1. Combine the chicken, crushed tomatoes, minced chipotles with their adobo sauce, onion, garlic, cumin, and oregano in the slow cooker. Start with 2 chipotles if you are unsure about heat level — you can stir in more sauce at the end.\n2. Cover and cook on low 6-7 hours, or high 3.5-4 hours, until the chicken shreds effortlessly with a fork and reads at least 165°F internally.\n3. Shred the chicken directly in the pot with two forks, stirring it back into the smoky tomato sauce so every piece is coated.\n4. Taste and add more of the reserved adobo sauce if you want more heat and smokiness.\n5. Serve in warmed tortillas topped with shredded cabbage and a drizzle of lime crema (Greek yogurt whisked with lime juice and a pinch of salt).",
+    "equipment": [
+      "Slow Cooker"
+    ],
+    "tools": [
+      "Slow cooker",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 255,
+        "label": "Everything into the slow cooker",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 242,
+        "label": "Low 6-7 hrs or high 3.5-4 hrs",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 18,
+        "label": "Shred chicken into the sauce, check 165°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 10,
+        "label": "Shred cabbage, whisk lime crema",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 4,
+        "label": "Warm tortillas, assemble",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "35cc760b-f154-4032-97ee-e4c45b0733d2",
+    "title": "Slow cooker Moroccan chicken stew",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Middle Eastern",
+    "protein": "Chicken",
+    "prep_time": 15,
+    "cook_time": 270,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 6,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Apricots, chickpeas, couscous on the side. Start in the morning for dinner — low and slow, minimal hands-on.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "2 lb boneless, skinless chicken thighs\n1 onion, diced\n3 cloves garlic, minced\n1 can (14 oz) diced tomatoes\n2 cups chicken broth\n1/2 cup dried apricots, chopped\n1 can chickpeas, drained and rinsed\n2 tsp ground cumin\n1 tsp ground cinnamon\n1 tsp ground ginger\n1/2 tsp cayenne\nCouscous, for serving\nFresh cilantro and toasted almonds",
+    "instructions": "1. Combine the chicken, onion, garlic, diced tomatoes, broth, apricots, chickpeas, cumin, cinnamon, ginger, and cayenne directly in the slow cooker insert. No need to sear the chicken first — this is a true dump-and-go recipe.\n2. Cover and cook on low 6-7 hours, or on high 3.5-4 hours, until the chicken is completely tender, shreds easily, and reads at least 165°F internally.\n3. Using two forks, shred the chicken right in the pot and stir it back into the sauce, which should have thickened slightly and taste rich from the long cook.\n4. Taste and adjust seasoning — long slow cooks sometimes need a bit more salt at the end than you would expect.\n5. For the couscous: bring an equal volume of water or broth to a boil in a small saucepan, pour it over the dry couscous in a heatproof bowl, cover with a plate, and let stand 5 minutes before fluffing with a fork.\n6. Serve the stew hot over the couscous, topped with fresh cilantro and toasted almonds for crunch.",
+    "equipment": [
+      "Slow Cooker"
+    ],
+    "tools": [
+      "Slow cooker",
+      "Saucepan",
+      "Heatproof bowl",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 285,
+        "label": "Everything into the slow cooker — no searing",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 270,
+        "label": "Low 6-7 hrs or high 3.5-4 hrs",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 20,
+        "label": "Shred chicken in the pot, check 165°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 12,
+        "label": "Couscous: boiling water, cover 5 min",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 4,
+        "label": "Season, top with cilantro and almonds",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "c25362c7-0854-4c07-ba7f-46d4e3f4994f",
+    "title": "Crispy air fryer chickpea and cauliflower bowl",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Vegetarian",
+    "prep_time": 15,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Rice, tahini-lemon sauce.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1 can chickpeas, drained, rinsed, and patted very dry\n1 head cauliflower, cut into florets\n2 tbsp olive oil, divided\n1 tsp cumin\n1 tsp smoked paprika\n2 cups cooked rice\n1/4 cup tahini, 2 tbsp lemon juice, water to thin\nFresh parsley",
+    "instructions": "1. Rinse 3/4 cup of jasmine rice under cold water until it runs clear, then combine with 1 1/4 cups of water in a saucepan. Bring to a boil, cover, reduce to low, and cook 15 minutes. Leave covered off the heat 10 minutes, then fluff with a fork.\n2. Pat the chickpeas as dry as possible with a towel — any leftover moisture will steam instead of crisp them in the air fryer.\n3. Toss the chickpeas and cauliflower florets together with the olive oil, cumin, and smoked paprika until evenly coated.\n4. Air fry at 400°F for 15-18 minutes, shaking the basket every 5 minutes or so, until the chickpeas are crisp and the cauliflower is golden and tender.\n5. Whisk the tahini, lemon juice, and enough water (usually 2-3 tbsp) in a small bowl to reach a pourable, drizzle-able consistency.\n6. Divide rice among bowls, top with the crispy chickpeas and cauliflower.\n7. Drizzle generously with the tahini sauce and finish with fresh parsley.",
+    "equipment": [
+      "Air Fryer",
+      "Stovetop"
+    ],
+    "tools": [
+      "Air fryer",
+      "Saucepan",
+      "Small mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 35,
+        "label": "Pat chickpeas very dry, cut cauliflower",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Toss with oil, cumin, paprika",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 24,
+        "label": "Air fry 15-18 min, shaking every 5",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 14,
+        "label": "Rice on to cook",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 8,
+        "label": "Whisk tahini-lemon sauce",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 2,
+        "label": "Build bowls, drizzle, add parsley",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "9f84046f-a13f-478a-ab3f-2d6f36c316ff",
+    "title": "Air fryer harissa chicken thighs, couscous",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Chicken",
+    "prep_time": 15,
+    "cook_time": 20,
+    "passive_time": 20,
+    "passive_why": "Marinate",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Roasted carrots on the side.",
+    "swaps": "",
+    "time_saver": "Marinate overnight for deeper flavor with zero added day-of time.",
+    "ingredients": "4 boneless, skinless chicken thighs\n2 tbsp harissa paste\n1 tbsp olive oil\n1 cup couscous\n1 cup water or chicken broth, for the couscous\n2 carrots, cut into 1/2-inch coins\n1/4 cup plain Greek yogurt\n1 tsp lemon juice\nSalt, for the yogurt\nFresh parsley",
+    "instructions": "1. Toss the chicken thighs with harissa and olive oil, coating evenly. Marinate at least 20 minutes at room temperature, or cover and refrigerate overnight for more depth of flavor.\n2. Arrange chicken in the air fryer basket in a single layer, without crowding.\n3. Air fry at 400°F for 16-18 minutes, flipping halfway through, until the chicken is charred in spots and reaches 165°F internally.\n4. Cut the carrots into 1/2-inch coins or 3-inch batons. Toss on a sheet pan with 1 tbsp olive oil, salt, and pepper and roast at 425°F for 20-25 minutes, flipping once, until browned at the edges and easily pierced with a knife. (Air fryer alternative: 380°F for 12-14 minutes, shaking the basket once.)\n5. Bring 1 cup of water or chicken broth to a full boil in a small saucepan. Put 1 cup of dry couscous in a heatproof bowl, pour the boiling liquid over it, and immediately cover the bowl with a plate or lid so no steam escapes. Let stand off the heat 5 minutes — the couscous is pre-steamed and dried, so it only needs to rehydrate, not cook. Fluff with a fork to separate the grains.\n6. Stir the Greek yogurt with a pinch of salt and a squeeze of lemon and use it straight from the fridge — the cold drizzle against the hot harissa chicken is the point.\n7. Serve the chicken over the couscous with the carrots alongside, the seasoned yogurt drizzled over, and a scatter of fresh parsley.",
+    "equipment": [
+      "Air Fryer",
+      "Stovetop"
+    ],
+    "tools": [
+      "Air fryer",
+      "Oven",
+      "Saucepan",
+      "Rimmed sheet pan",
+      "Mixing bowl",
+      "Heatproof bowl",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 35,
+        "label": "Toss chicken with harissa and oil",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Carrots on to roast or steam",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 20,
+        "label": "Air fry chicken 16-18 min, flipping halfway",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 9,
+        "label": "Boiling water over couscous, cover 5 min",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 3,
+        "label": "Fluff couscous, plate with yogurt and parsley",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "cb0d363f-d5a6-4cb8-860a-87b26d7a5fa1",
+    "title": "Air fryer salmon bite tacos",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Salmon",
+    "prep_time": 20,
+    "cook_time": 12,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Slaw, avocado, chipotle crema, warm tortillas.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb salmon, cut into 1-inch chunks\n1 tbsp olive oil\n1 tsp chili powder\n1/2 tsp garlic powder\n8 small tortillas\n2 cups shredded cabbage\n1 avocado, sliced\n1/4 cup plain Greek yogurt\n1 tbsp lime juice\n1/2 tsp chipotle powder",
+    "instructions": "1. Toss the salmon chunks with olive oil, chili powder, and garlic powder in a medium bowl until evenly coated.\n2. Arrange in a single layer in the air fryer basket, without overcrowding (work in two batches if your basket is small).\n3. Air fry at 400°F for 7-8 minutes, shaking the basket halfway through, until the salmon is lightly crisp at the edges and reaches 125-130°F at the center of the largest piece.\n4. Whisk Greek yogurt, lime juice, and chipotle powder together for the crema; taste and adjust the chipotle to your spice preference.\n5. Warm the tortillas and fill with the salmon bites, shredded cabbage, and avocado.\n6. Drizzle generously with the chipotle crema before serving.",
+    "equipment": [
+      "Air Fryer"
+    ],
+    "tools": [
+      "Air fryer",
+      "Medium mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 32,
+        "label": "Cut salmon into chunks, toss with spices",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 24,
+        "label": "Whisk chipotle crema",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 18,
+        "label": "Shred cabbage, slice avocado",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 11,
+        "label": "Air fry 7-8 min, shaking halfway",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 3,
+        "label": "Warm tortillas, assemble",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "378eadc4-30c6-452a-b806-0b01f40cdf6a",
+    "title": "Sous vide salmon, soy-ginger glaze, jasmine rice",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Asian",
+    "protein": "Salmon",
+    "prep_time": 15,
+    "cook_time": 45,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Sesame bok choy on the side.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "4 salmon fillets\n1 tbsp olive oil (for the bag)\n3 tbsp soy sauce, 2 tbsp honey, 1 tbsp rice vinegar, 1 tsp grated ginger (glaze)\n1.5 cups jasmine rice, cooked\n1 bunch bok choy\n1 tsp sesame oil\nSesame seeds",
+    "instructions": "1. Season the salmon lightly with salt, then seal in a sous vide bag with a drizzle of olive oil.\n2. Set the sous vide circulator to 122°F (50°C) for a medium-rare, sushi-like texture, or 130°F (54°C) if you prefer it more traditionally cooked. Cook 30-40 minutes — salmon does not need long in the bath.\n3. While it cooks, whisk soy sauce, honey, rice vinegar, and ginger together in a small saucepan and simmer over medium-low heat 3-4 minutes, until slightly thickened and glossy.\n4. Sauté the bok choy in sesame oil over medium-high heat, 3-4 minutes, until the leaves wilt and the stems are just tender-crisp.\n5. Remove the salmon from the bag and pat dry. For a firmer, more traditional finish, sear briefly (30-45 seconds per side) in a hot pan; otherwise brush directly with the glaze.\n6. Serve over jasmine rice with the bok choy, extra glaze spooned over the top, and a scatter of sesame seeds.",
+    "equipment": [
+      "Sous Vide",
+      "Stovetop"
+    ],
+    "tools": [
+      "Sous vide circulator",
+      "Sous vide bags",
+      "Saucepan"
+    ],
+    "steps": [
+      {
+        "t_minus": 60,
+        "label": "Season and bag salmon, bath to 122°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 52,
+        "label": "Salmon in the bath",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 30,
+        "label": "Rice on to cook",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 18,
+        "label": "Simmer the soy-ginger glaze",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 10,
+        "label": "Sauté bok choy in sesame oil",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 4,
+        "label": "Salmon out, pat dry, glaze (sear if you like)",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "756254dc-15ff-495a-b75d-46986aba92ad",
+    "title": "Sous vide chicken, cast-iron sear, Mediterranean farro",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Chicken",
+    "prep_time": 15,
+    "cook_time": 90,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Roasted veg and feta over farro. Bath time is mostly hands-off — set it and prep everything else.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "4 boneless, skinless chicken breasts\nSalt, pepper, 1 tbsp olive oil (for the bag)\n1 tbsp olive oil (for searing)\n1 cup farro, cooked\n1 cup cherry tomatoes, halved\n1/2 cucumber, diced\n1/4 cup kalamata olives\n1/4 cup crumbled feta\n2 tbsp olive oil and 1 tbsp lemon juice (dressing)",
+    "instructions": "1. Season the chicken breasts with salt and pepper, then seal in a sous vide bag with a drizzle of olive oil, spreading the pieces so they are not overlapping.\n2. Set the sous vide circulator to 149°F (65°C) and cook 1.5-2 hours — this is a wide, forgiving window, so it is fine if dinner runs a little late.\n3. While the chicken cooks, make the farro: bring a saucepan of salted water to a boil, add 2/3 cup farro, and simmer uncovered 25-30 minutes until chewy-tender, then drain. Toss in a large bowl with the cherry tomatoes, cucumber, olives, and feta, then dress with the olive oil and lemon juice.\n4. Remove the chicken from the bag and pat it very dry with paper towels — this step matters for getting a good sear, since the bag leaves the surface wet.\n5. Heat a cast iron skillet over high heat until it is very hot. Sear the chicken 1-2 minutes per side, just until deeply golden — it is already fully cooked from the sous vide bath, so this step is purely about color and a bit of crust.\n6. Let rest 2-3 minutes, slice, and serve over the farro salad.",
+    "equipment": [
+      "Sous Vide",
+      "Cast Iron",
+      "Oven"
+    ],
+    "tools": [
+      "Sous vide circulator",
+      "Sous vide bags",
+      "Cast iron skillet",
+      "Saucepan",
+      "Large mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 105,
+        "label": "Season and bag chicken, bath to 149°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 98,
+        "label": "Chicken in the bath — walk away",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 35,
+        "label": "Farro on to cook",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 18,
+        "label": "Build the farro salad, whisk dressing",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 8,
+        "label": "Chicken out, pat very dry",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 5,
+        "label": "Sear in ripping-hot cast iron, 1-2 min a side",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "29d8295f-ff0a-4f64-a4fa-f46ce544f849",
+    "title": "Southwestern grilled chicken fajita platter",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Chicken",
+    "prep_time": 20,
+    "cook_time": 20,
+    "passive_time": 30,
+    "passive_why": "Marinate",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Peppers, onions, warm tortillas, cilantro-lime rice, black beans.",
+    "swaps": "",
+    "time_saver": "Marinate the chicken the night before to skip that step on grill night.",
+    "ingredients": "1.5 lb boneless, skinless chicken breasts\n2 tbsp olive oil\n1 tbsp chili powder\n1 tsp cumin\n1 tsp garlic powder\n2 bell peppers, sliced\n1 onion, sliced\n8 small tortillas\n1 cup cooked cilantro-lime rice (rice tossed with lime juice and chopped cilantro)\n1 can black beans, warmed\nSalsa and lime wedges",
+    "instructions": "1. Rinse 1/2 cup of jasmine rice under cold water until it runs clear, then combine with 3/4 cup of water in a saucepan. Bring to a boil, cover, reduce to low, and cook 15 minutes. Leave covered off the heat 10 minutes, then fluff with a fork.\n2. Toss the chicken with 1 tbsp olive oil, chili powder, cumin, and garlic powder in a large bowl or zip-top bag. Marinate 30 minutes at room temperature if time allows, though it is fine to cook right away too.\n3. Toss the sliced peppers and onion with the remaining olive oil.\n4. Preheat the grill to medium-high heat.\n5. Grill chicken 6-7 minutes per side, until it reaches 165°F internally and has good grill marks. Let rest 5 minutes, then slice against the grain.\n6. Grill the peppers and onion in a grill basket or a foil packet with holes poked in it, 8-10 minutes, tossing once or twice, until tender and lightly charred.\n7. Warm the tortillas on the grill for about 20 seconds per side.\n8. Serve the sliced chicken and vegetables with warm tortillas, cilantro-lime rice, black beans, salsa, and lime wedges, letting everyone build their own.",
+    "equipment": [
+      "Grill"
+    ],
+    "tools": [
+      "Outdoor grill",
+      "Saucepan",
+      "Large mixing bowl",
+      "Instant-read thermometer",
+      "Zip-top bag"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Season chicken, slice peppers and onion",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 30,
+        "label": "Grill heating, rice and beans warming",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 24,
+        "label": "Chicken on, 6-7 min per side to 165°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 14,
+        "label": "Peppers and onion in a grill basket",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 7,
+        "label": "Rest chicken, warm tortillas on the grill",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 3,
+        "label": "Slice against the grain, plate everything",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "8547822e-784c-4071-baec-9c0827e013c3",
+    "title": "Grilled salmon, charred lemon, broccolini, orzo",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Salmon",
+    "prep_time": 15,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Lemon-dill orzo, grilled broccolini alongside.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "4 salmon fillets\n2 tbsp olive oil, divided\n2 lemons, halved\n1 bunch broccolini\n1 cup orzo (whole wheat)\n2 tbsp fresh dill, chopped\nSalt and pepper",
+    "instructions": "1. Bring a saucepan of salted water to a boil and cook the orzo according to package directions. Drain, then toss in a bowl with 1 tbsp olive oil and the dill to keep it from sticking while everything else cooks.\n2. Preheat the grill to medium-high and oil the grates well.\n3. Brush salmon and broccolini with the remaining olive oil and season with salt and pepper.\n4. Place the lemon halves cut-side down on the grill and cook 2-3 minutes, until nicely charred.\n5. Grill salmon skin-side down first, 4-5 minutes without moving it, then flip carefully and cook 2-3 minutes more, until it reaches 125-130°F at the thickest point and is still moist in the center.\n6. Grill broccolini directly on the grates (or in a grill basket if the stalks are thin), turning occasionally, 4-5 minutes, until tender-crisp with good char marks.\n7. Serve salmon and broccolini over the orzo, finishing with a squeeze of the charred lemon over everything.",
+    "equipment": [
+      "Grill"
+    ],
+    "tools": [
+      "Outdoor grill",
+      "Saucepan",
+      "Mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 35,
+        "label": "Orzo on, grill heating",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 26,
+        "label": "Toss orzo with oil and dill",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 22,
+        "label": "Oil and season salmon and broccolini",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 16,
+        "label": "Lemons cut-side down to char",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 12,
+        "label": "Salmon skin-side down, undisturbed",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 6,
+        "label": "Flip salmon, broccolini on",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "fd1fe9d4-d41e-4daa-9882-bcf18514f35a",
+    "title": "Grilled chicken shawarma platter",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Middle Eastern",
+    "protein": "Chicken",
+    "prep_time": 25,
+    "cook_time": 20,
+    "passive_time": 120,
+    "passive_why": "Marinate, ideally overnight",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Grilled flatbread, tomato-cucumber salad, tahini sauce, pickled onions. Marinate the thighs at least 2 hours, ideally overnight.",
+    "swaps": "",
+    "time_saver": "Marinate the chicken the night before — cook time is unchanged, but there is no day-of prep left.",
+    "ingredients": "1.5 lb boneless, skinless chicken thighs\n2 tbsp olive oil\n2 tsp cumin, 2 tsp paprika, 1 tsp coriander, 1/2 tsp cinnamon, 1/2 tsp cayenne\n3 cloves garlic, minced\nJuice of 1 lemon\n4 flatbreads or pitas\n1 cucumber and 2 tomatoes, diced\nSauce:\n1/2 cup plain Greek yogurt\n2 tbsp tahini\n1 tbsp lemon juice\nPickled red onions (thinly sliced onion + vinegar)",
+    "instructions": "1. Combine the cumin, paprika, coriander, cinnamon, cayenne, garlic, lemon juice, and olive oil in a bowl. Add chicken and turn to coat thoroughly.\n2. Marinate at least 2 hours, ideally overnight, covered in the fridge — this is a spice-forward marinade that really benefits from time.\n3. Preheat a grill to medium-high heat (around 400-450°F) and oil the grates.\n4. Grill chicken 6-7 minutes per side, until well charred in spots and cooked through to 165°F internally. Let rest 5 minutes.\n5. Grill the flatbreads briefly, about 30 seconds per side, just until warmed and lightly marked.\n6. Toss the cucumber and tomatoes together for a quick salad.\n7. Whisk yogurt, tahini, and lemon juice for the sauce.\n8. Slice the chicken against the grain and assemble the platter with flatbread, salad, pickled onions, and sauce for everyone to build their own.",
+    "equipment": [
+      "Grill"
+    ],
+    "tools": [
+      "Outdoor grill",
+      "Mixing bowl",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 45,
+        "label": "Grill to medium-high, oil the grates",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 36,
+        "label": "Chicken on the grill, 6-7 min per side",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 24,
+        "label": "Dice cucumber and tomato",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 16,
+        "label": "Whisk yogurt-tahini sauce",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 10,
+        "label": "Rest chicken, warm flatbreads on the grill",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 4,
+        "label": "Slice against the grain, build the platter",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "4d479228-15ae-48ba-aac5-f939ba9a2c99",
+    "title": "Chicken shawarma bowls, tahini, pickled onion",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Middle Eastern",
+    "protein": "Chicken",
+    "prep_time": 20,
+    "cook_time": 35,
+    "passive_time": 20,
+    "passive_why": "Marinate",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Holds up well cold.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb boneless, skinless chicken thighs\n2 tbsp olive oil\n2 tsp cumin, 2 tsp paprika, 1 tsp coriander, 1/2 tsp cinnamon\n3 cloves garlic, minced\nJuice of 1 lemon\n1.5 cups rice, cooked\n1/2 red onion, thinly sliced, quick-pickled in vinegar\n1/4 cup tahini, 2 tbsp lemon juice, water to thin",
+    "instructions": "1. Rinse 3/4 cup of jasmine rice under cold water until it runs clear, then combine with 1 1/4 cups of water in a saucepan. Bring to a boil, cover, reduce to low, and cook 15 minutes. Leave covered off the heat 10 minutes, then fluff with a fork.\n2. Combine olive oil, cumin, paprika, coriander, cinnamon, garlic, and lemon juice in a bowl. Toss with the chicken and marinate at least 20 minutes, or overnight for more flavor.\n3. For the pickled onion, combine the thinly sliced red onion with enough vinegar to cover in a small jar or bowl; let sit at least 15 minutes (it keeps well in the fridge for over a week).\n4. Roast the chicken at 425°F for 20-22 minutes, or sear in a hot skillet 6-7 minutes per side, until it reaches 165°F internally. Let rest 5 minutes, then slice.\n5. Whisk tahini, lemon juice, and enough water to make a pourable sauce.\n6. Divide rice and sliced chicken among containers, topped with pickled onion.\n7. Store the tahini sauce separately and drizzle on just before eating.",
+    "equipment": [
+      "Oven"
+    ],
+    "tools": [
+      "Oven",
+      "Large skillet or saute pan",
+      "Saucepan",
+      "Mixing bowl",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 55,
+        "label": "Mix marinade, coat chicken",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 42,
+        "label": "Slice onion into vinegar to pickle",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 38,
+        "label": "Rice on, oven to 425°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Chicken roasting to 165°F",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 14,
+        "label": "Whisk tahini sauce",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 6,
+        "label": "Rest and slice chicken, portion",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "916bb259-dea5-4487-a9db-1b92e926abe8",
+    "title": "Blackened shrimp and cauliflower rice bowls",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Shrimp",
+    "prep_time": 15,
+    "cook_time": 25,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Pico de gallo on the side.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb shrimp, peeled and deveined\n2 tsp smoked paprika\n1 tsp garlic powder\n1/2 tsp cayenne\n1 tbsp olive oil\n1 head cauliflower, riced\n1 tomato, diced\n1/4 red onion, diced\n2 tbsp cilantro, chopped\n1 tbsp lime juice",
+    "instructions": "1. Pat shrimp dry and toss with smoked paprika, garlic powder, cayenne, and olive oil.\n2. Cook in a very hot cast iron skillet, 2-3 minutes per side, until charred in spots and just opaque through the center — do not overcrowd the pan or the shrimp will steam instead of sear.\n3. In the same skillet (no need to clean it — the browned bits add flavor), sauté the cauliflower rice 5-6 minutes over medium-high heat, stirring occasionally, until tender.\n4. Combine the diced tomato, red onion, cilantro, and lime juice in a small bowl for a quick pico de gallo; season with salt.\n5. Divide cauliflower rice, shrimp, and pico de gallo among containers.",
+    "equipment": [
+      "Stovetop",
+      "Cast Iron"
+    ],
+    "tools": [
+      "Cast iron skillet",
+      "Large skillet or saute pan",
+      "Small mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Pat shrimp dry, toss with spices",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 32,
+        "label": "Dice tomato and onion for pico",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 22,
+        "label": "Cast iron to high heat",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 18,
+        "label": "Sear shrimp 2-3 min per side",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 10,
+        "label": "Cauliflower rice in the same pan",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 4,
+        "label": "Portion into containers",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "803c4bb8-8f5f-4f59-a181-3dd8d1fcf1e9",
+    "title": "Greek turkey meatballs, farro, tzatziki",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Turkey",
+    "prep_time": 20,
+    "cook_time": 35,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb ground turkey\n1/4 cup breadcrumbs\n1 egg\n2 cloves garlic, minced\n2 tbsp fresh dill, chopped\n1 tsp dried oregano\n1 cup farro, cooked\nTzatziki: 1/2 cup plain Greek yogurt, 1/2 cucumber grated and squeezed dry, 1 tbsp lemon juice",
+    "instructions": "1. Bring a saucepan of salted water to a boil, add 2/3 cup of farro, and simmer uncovered 25-30 minutes (about 20 for pearled) until chewy-tender. Drain well.\n2. In a bowl, gently combine turkey, breadcrumbs, egg, garlic, dill, and oregano — mix just until combined, as overworking the meat makes tough meatballs.\n3. Shape into 16-18 meatballs, about the size of a golf ball.\n4. Bake at 400°F for 18-20 minutes, until they reach 165°F internally, or pan-sear in a lightly oiled skillet over medium heat, turning every couple minutes, 8-10 minutes total.\n5. For the tzatziki, squeeze the grated cucumber firmly in a towel to remove excess liquid, then stir together with Greek yogurt and lemon juice; season with salt.\n6. Divide farro and meatballs among containers. Store tzatziki separately and add just before eating.",
+    "equipment": [
+      "Oven",
+      "Stovetop"
+    ],
+    "tools": [
+      "Oven",
+      "Large skillet or saute pan",
+      "Saucepan",
+      "Mixing bowl",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 55,
+        "label": "Farro on, oven to 400°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 45,
+        "label": "Mix and shape meatballs — do not overwork",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 32,
+        "label": "Meatballs in to 165°F",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 20,
+        "label": "Grate and squeeze cucumber, mix tzatziki",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 6,
+        "label": "Portion; tzatziki separate",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "1db0829a-b06b-4f02-8c2d-5c40011e9c32",
+    "title": "White bean and orzo bowls",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Italian",
+    "protein": "Vegetarian",
+    "prep_time": 15,
+    "cook_time": 30,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Roasted veggies, parmesan, lemon.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1 cup orzo (whole wheat)\n2 cans white beans, drained and rinsed\n2 cups cherry tomatoes, halved\n1 zucchini, diced\n2 tbsp olive oil\n1 clove garlic, minced\n1/4 cup grated parmesan\n2 tbsp lemon juice",
+    "instructions": "1. Bring a saucepan of salted water to a boil and cook the orzo according to package directions; drain and set aside.\n2. Toss cherry tomatoes and diced zucchini with 1 tbsp olive oil, spread on a sheet pan, and roast at 425°F for 15-18 minutes, until the tomatoes are blistered and the zucchini is tender.\n3. Warm the white beans in a skillet with the garlic and remaining olive oil over medium heat, 3-4 minutes, just until heated through and fragrant.\n4. Combine the orzo, roasted vegetables, and warmed white beans in a large bowl. Toss with lemon juice and season with salt and pepper.\n5. Divide among containers and top with parmesan.",
+    "equipment": [
+      "Oven",
+      "Stovetop"
+    ],
+    "tools": [
+      "Oven",
+      "Large skillet or saute pan",
+      "Saucepan",
+      "Rimmed sheet pan",
+      "Large mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 45,
+        "label": "Oven to 425°F, dice zucchini, halve tomatoes",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 36,
+        "label": "Vegetables in to roast",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 30,
+        "label": "Orzo on to cook",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 16,
+        "label": "Warm beans with garlic and oil",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 6,
+        "label": "Toss with lemon, portion, top with parmesan",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "1a1daf26-9c0a-4c5c-85ea-7f357dfab59c",
+    "title": "Salmon soba bowls, sesame-ginger",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Asian",
+    "protein": "Salmon",
+    "prep_time": 15,
+    "cook_time": 25,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Edamame, shredded carrot. Keep dressing separate.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "4 salmon fillets\nSalt and pepper\n8 oz soba noodles (whole wheat)\n1 cup shelled edamame\n1 carrot, shredded\n3 tbsp soy sauce\n1 tbsp rice vinegar\n1 tbsp sesame oil\n1 tsp grated ginger\n1 tsp honey",
+    "instructions": "1. Season salmon with salt and pepper and roast at 400°F for 12-15 minutes, until it reaches 125-130°F at the thickest point. Let cool slightly, then flake into large pieces or slice.\n2. Bring a saucepan of water to a boil and cook the soba noodles according to package directions, then drain in a colander and rinse immediately under cold water to stop the cooking and remove excess starch.\n3. Whisk the soy sauce, rice vinegar, sesame oil, ginger, and honey together in a small bowl for the dressing.\n4. Divide noodles, salmon, edamame, and shredded carrot among meal-prep containers.\n5. Store the dressing separately in small containers and toss everything together just before eating, so the noodles do not sit soggy in the sauce all week.",
+    "equipment": [
+      "Oven",
+      "Stovetop"
+    ],
+    "tools": [
+      "Oven",
+      "Saucepan",
+      "Small mixing bowl",
+      "Colander or strainer"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Oven to 400°F, season salmon",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 32,
+        "label": "Salmon roasting to 125-130°F",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 22,
+        "label": "Soba on, then rinse under cold water",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 14,
+        "label": "Whisk sesame-ginger dressing",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 6,
+        "label": "Portion; dressing in separate containers",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "3379d209-ff6a-4f34-8aa6-3fa9e4994448",
+    "title": "Harissa chicken bowls, couscous",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Chicken",
+    "prep_time": 20,
+    "cook_time": 30,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Roasted carrots and chickpeas, harissa-yogurt drizzle.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb boneless, skinless chicken thighs\n2 tbsp harissa paste\n1 tbsp olive oil\n1 cup couscous\n1 cup water or broth, for the couscous\n3 carrots, cut into 1/2-inch coins\n1/4 cup plain Greek yogurt\n1 tbsp lemon juice",
+    "instructions": "1. Toss the chicken with harissa and olive oil in a large bowl, coating evenly (harissa varies a lot in heat by brand, so taste a tiny bit first if you are unsure of yours).\n2. Roast at 425°F for 20-22 minutes, or sear in a hot skillet 6-7 minutes per side, until the chicken reaches 165°F internally.\n3. Bring 1 cup of water or broth to a full boil in a small saucepan. Put the dry couscous in a heatproof bowl, pour the boiling liquid over, and cover the bowl tightly with a plate or lid. Let stand off the heat 5 minutes undisturbed, then fluff with a fork.\n4. Cut the carrots into 1/2-inch coins, toss with a little olive oil and salt, and roast on a sheet pan at 425°F for about 20 minutes — put them in alongside the chicken so they finish together.\n5. Whisk the Greek yogurt with the lemon juice and a pinch of salt in a small bowl. Keep it cold; it goes on as a cool contrast to the harissa.\n6. Divide couscous, chicken, and carrots among containers. Store the yogurt drizzle separately and add just before eating.",
+    "equipment": [
+      "Oven",
+      "Stovetop"
+    ],
+    "tools": [
+      "Oven",
+      "Large skillet or saute pan",
+      "Saucepan",
+      "Rimmed sheet pan",
+      "Large mixing bowl",
+      "Small mixing bowl",
+      "Heatproof bowl",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 50,
+        "label": "Toss chicken with harissa, oven to 425°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 40,
+        "label": "Carrots and chicken in to roast",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 20,
+        "label": "Boiling water over couscous, cover 5 min",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 12,
+        "label": "Fluff couscous, whisk yogurt drizzle",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 5,
+        "label": "Portion; keep drizzle separate",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "b051fd40-2fdf-43d6-a6ac-12e859d6ab9b",
+    "title": "Greek chickpea and farro salad",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Vegetarian",
+    "prep_time": 20,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Gets better after a day or two — good for the back half of the week.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1 cup farro, cooked and cooled\n2 cans chickpeas, drained and rinsed\n1 cucumber, diced\n2 tomatoes, diced\n1/2 red onion, finely diced\n1/2 cup crumbled feta\n1/4 cup kalamata olives\n3 tbsp olive oil\n2 tbsp red wine vinegar\n1 tsp dried oregano",
+    "instructions": "1. Bring a saucepan of salted water to a boil, add 2/3 cup of farro, and simmer uncovered 25-30 minutes (about 20 for pearled) until chewy-tender. Drain well, then spread on a plate to cool to room temperature — warm farro will wilt the vegetables and melt the feta.\n2. In a large bowl, combine the farro, chickpeas, cucumber, tomatoes, red onion, feta, and olives.\n3. Whisk olive oil, red wine vinegar, and oregano together, season with salt and pepper, and pour over the salad. Toss well to coat.\n4. Divide among containers. This one actually improves after sitting a day or two in the fridge as the flavors meld, making it a good one to make first if you are prepping multiple lunches at once.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Saucepan",
+      "Large mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Farro on to cook",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Dice cucumber, tomato, onion",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 18,
+        "label": "Whisk the vinaigrette",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 12,
+        "label": "Farro must cool before combining",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 5,
+        "label": "Toss everything, portion out",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "be856957-dafc-416f-9b75-a349f5b164f8",
+    "title": "Turkey taco bowls",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Turkey",
+    "prep_time": 15,
+    "cook_time": 25,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Black beans, cabbage slaw, salsa.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb ground turkey\n1 tbsp olive oil\n2 tbsp taco seasoning (chili powder, cumin, paprika, garlic powder)\n1 can black beans, drained and rinsed\n1 cup corn\n2 cups shredded cabbage\n1 cup cooked rice\nSalsa, for serving",
+    "instructions": "1. Rinse 1/2 cup of jasmine rice under cold water until it runs clear, then combine with 3/4 cup of water in a saucepan. Bring to a boil, cover, reduce to low, and cook 15 minutes. Leave covered off the heat 10 minutes, then fluff with a fork.\n2. Heat olive oil in a skillet over medium-high heat. Add turkey and cook, breaking it into small pieces with a wooden spoon, until browned throughout and it reaches 165°F internally, 6-7 minutes.\n3. Stir in the taco seasoning (chili powder, cumin, paprika, and garlic powder) along with a splash of water (about 2-3 tbsp); simmer 3-4 minutes so the seasoning fully coats the meat and the mixture thickens slightly.\n4. Divide rice among containers, then top with seasoned turkey, black beans, corn, and shredded cabbage.\n5. Store salsa in a small separate container and add just before eating.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Large skillet or saute pan",
+      "Saucepan",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Rice on, shred the cabbage",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Brown turkey to 165°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 18,
+        "label": "Add seasoning and a splash of water",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 12,
+        "label": "Simmer to thicken",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 6,
+        "label": "Portion into containers, salsa separate",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "e8718031-710f-4b34-baee-5842ca929624",
+    "title": "Teriyaki salmon or chicken, rice, broccoli",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Asian",
+    "protein": "Salmon",
+    "prep_time": 15,
+    "cook_time": 30,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Holds well cold or reheated.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "4 salmon fillets or 1.5 lb chicken thighs\n1/4 cup soy sauce\n2 tbsp honey\n1 tbsp rice vinegar\n1 tsp grated ginger\n1 clove garlic, minced\n3/4 cup jasmine rice (about 2 cups cooked)\n1 1/4 cups water, for the rice\n4 cups broccoli florets\n1 tsp sesame oil\nSalt, for the broccoli",
+    "instructions": "1. Whisk the soy sauce, honey, rice vinegar, ginger, and garlic together in a small bowl for the teriyaki sauce. Pour half into a second bowl or measuring cup and set it aside for basting — do not baste with marinade the raw protein has sat in.\n2. Put the salmon or chicken in a shallow dish or zip-top bag with the first half of the sauce and marinate 15-20 minutes at room temperature.\n3. Preheat the oven to 400°F and start the rice: rinse 3/4 cup dry jasmine rice, combine with 1 1/4 cups water in a saucepan, bring to a boil, then cover, reduce to low, and cook 15 minutes. Leave it covered off the heat until serving.\n4. Line a rimmed sheet pan with foil or parchment. Toss the broccoli florets with the sesame oil and a pinch of salt and spread on one half of the pan. Put the marinated protein on the other half.\n5. Roast 12-15 minutes for salmon, until it reaches 125-130°F at the thickest point, or 20-25 minutes for chicken thighs, until they reach 165°F internally. Brush with the reserved sauce halfway through. The broccoli should come out browned at the tips and tender-crisp; pull it early to its own plate if it darkens before the protein is done.\n6. Fluff the rice and divide it among containers with the protein and broccoli, spooning any remaining reserved sauce over the top.",
+    "equipment": [
+      "Oven",
+      "Stovetop"
+    ],
+    "tools": [
+      "Oven",
+      "Saucepan",
+      "Rimmed sheet pan",
+      "Small mixing bowl",
+      "Instant-read thermometer",
+      "Parchment paper",
+      "Zip-top bag"
+    ],
+    "steps": [
+      {
+        "t_minus": 45,
+        "label": "Whisk teriyaki, start marinating",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 35,
+        "label": "Rice on, oven to 400°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Protein in, basting halfway",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 12,
+        "label": "Steam or roast the broccoli",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 5,
+        "label": "Toss broccoli with sesame oil, portion",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "dcaddc39-03dd-488d-8ce3-ff715d5bd700",
+    "title": "Southwestern chicken and quinoa bowls",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Chicken",
+    "prep_time": 20,
+    "cook_time": 30,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Black beans, corn, roasted peppers. Lime-yogurt crema on the side.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb boneless, skinless chicken breasts\n1 tbsp olive oil\n1 tbsp chili powder\n1 tsp cumin\n1 cup quinoa, cooked\n1 can black beans, drained and rinsed\n1 cup corn\n1 red bell pepper, diced\n1/4 cup plain Greek yogurt\n2 tbsp lime juice",
+    "instructions": "1. Rinse 2/3 cup of quinoa in a fine-mesh strainer, then combine with 1 1/3 cups of water in a saucepan. Bring to a boil, cover, reduce to low, and simmer 15 minutes until the liquid is absorbed. Rest covered 5 minutes and fluff.\n2. Toss chicken with olive oil, chili powder, and cumin until evenly coated.\n3. Cook in a skillet over medium-high heat, 6-7 minutes per side, until it reaches 165°F internally. Let rest 5 minutes, then slice into strips.\n4. Whisk Greek yogurt and lime juice together for the crema, adding a splash of water if it needs thinning.\n5. Divide quinoa among containers, then top with sliced chicken, black beans, corn, and diced bell pepper.\n6. Store the crema in a separate small container and add right before eating.",
+    "equipment": [
+      "Stovetop",
+      "Oven"
+    ],
+    "tools": [
+      "Large skillet or saute pan",
+      "Saucepan",
+      "Colander or strainer",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 50,
+        "label": "Quinoa on, season chicken",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 38,
+        "label": "Cook chicken to 165°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 24,
+        "label": "Rest chicken, dice pepper, drain beans",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 12,
+        "label": "Whisk lime crema into small containers",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 6,
+        "label": "Slice chicken, portion everything",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "4cc19974-fcb9-4c15-99e2-0683667f9d02",
+    "title": "Mediterranean chicken bowls, farro, tzatziki",
+    "category": "Meal prep",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Chicken",
+    "prep_time": 20,
+    "cook_time": 30,
+    "passive_time": 20,
+    "passive_why": "Marinate",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Lemon chicken, cucumber-tomato salad. Keep tzatziki separate.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb boneless, skinless chicken thighs\n2 tbsp olive oil\nJuice of 1 lemon\n2 cloves garlic, minced\n1 tsp dried oregano\n1 cup farro, cooked\n1 cucumber, diced\n2 tomatoes, diced\nTzatziki: 1/2 cup plain Greek yogurt, 1 tbsp lemon juice, 1/2 cucumber grated and squeezed dry, 1 clove garlic minced",
+    "instructions": "1. Bring a saucepan of salted water to a boil, add 2/3 cup of farro, and simmer uncovered 25-30 minutes (about 20 for pearled) until chewy-tender. Drain well.\n2. Combine olive oil, lemon juice, garlic, and oregano in a bowl. Add chicken and toss to coat; marinate at least 20 minutes, or up to overnight in the fridge.\n3. Cook chicken in a skillet over medium-high heat, 5-6 minutes per side, until it reaches 165°F internally and is nicely browned. Let rest 5 minutes, then slice.\n4. For the tzatziki, grate the cucumber, then squeeze it firmly in a clean kitchen towel or paper towels to remove as much liquid as possible — skipping this step makes watery tzatziki. Stir together with Greek yogurt, garlic, and lemon juice; season with salt.\n5. Toss the diced cucumber and tomatoes together for a quick salad.\n6. Divide farro among meal-prep containers, top with sliced chicken and the cucumber-tomato salad.\n7. Store the tzatziki in a separate small container and add it just before eating, so the farro does not get soggy sitting in it.",
+    "equipment": [
+      "Oven",
+      "Stovetop"
+    ],
+    "tools": [
+      "Large skillet or saute pan",
+      "Saucepan",
+      "Mixing bowl",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 50,
+        "label": "Marinate chicken, farro on to cook",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 36,
+        "label": "Grate and squeeze cucumber for tzatziki",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Cook chicken to 165°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 16,
+        "label": "Rest chicken, dice cucumber and tomato",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 6,
+        "label": "Slice chicken, portion into containers",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "2241edbc-4e03-4d5d-a7e2-021f83e54bb6",
+    "title": "Carrot cake, Greek yogurt cream cheese frosting",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "American",
+    "protein": "n/a",
+    "prep_time": 25,
+    "cook_time": 50,
+    "passive_time": 30,
+    "passive_why": "Chill after frosting for clean slices",
+    "servings": 12,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Greek yogurt lightens the frosting.",
+    "time_saver": "",
+    "ingredients": "2 cups all-purpose flour\n2 tsp baking soda\n1 tsp cinnamon\n1/2 tsp salt\n1 cup neutral oil\n1 cup granulated sugar\n1/2 cup brown sugar\n4 eggs\n3 cups grated carrots\n1/2 cup chopped walnuts, optional\nFrosting:\n8 oz cream cheese, softened\n1/2 cup plain Greek yogurt\n1/4 cup butter, softened\n2 cups powdered sugar",
+    "instructions": "1. Preheat oven to 350°F and grease two 9-inch round cake pans, lining the bottoms with parchment.\n2. Whisk the flour, baking soda, cinnamon, and salt together in a medium bowl.\n3. In a large bowl, whisk oil and both sugars together, then beat in the eggs one at a time until smooth.\n4. Fold in the dry ingredients just until combined, then fold in the grated carrots and walnuts.\n5. Divide the batter evenly between the two pans and smooth the tops.\n6. Bake 30-35 minutes, until the tops spring back when lightly pressed and a toothpick comes out clean.\n7. Cool in the pans 10 minutes, then turn out onto racks to cool completely — the cake must be fully cool before frosting, or the frosting will slide off.\n8. For the frosting, beat cream cheese, Greek yogurt, and butter together until smooth with no lumps. Gradually beat in the powdered sugar until light and spreadable.\n9. Place one cake layer on a plate, spread with a layer of frosting, top with the second layer, then frost the top and sides. Chill 20-30 minutes before slicing for cleaner cuts.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "9-inch round cake pan",
+      "Large mixing bowl",
+      "Medium mixing bowl",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 75,
+        "label": "Oven to 350°F, grate the carrots",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 62,
+        "label": "Whisk wet, fold in dry, then carrots",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 52,
+        "label": "Divide between pans, bake 30-35 min",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 22,
+        "label": "Cool 10 min, turn out onto racks",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 14,
+        "label": "Beat the frosting while cakes cool",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 5,
+        "label": "Frost only once fully cool",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "e11478a0-2b57-419e-ae98-ffe0d6d06308",
+    "title": "Cinnamon rolls with honey glaze",
+    "category": "Baking",
+    "status": "Want to try",
+    "cuisine": "American",
+    "protein": "n/a",
+    "prep_time": 40,
+    "cook_time": 25,
+    "passive_time": 105,
+    "passive_why": "Two rises",
+    "servings": 12,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Weekend project — most of the time is proofing.",
+    "swaps": "",
+    "time_saver": "Assemble the night before and let the second rise happen in the fridge overnight, then bake straight from the fridge in the morning.",
+    "ingredients": "Dough:\n3 1/2 cups flour\n1/4 cup sugar\n2 1/4 tsp instant yeast\n1 tsp salt\n1 cup warm milk\n1 egg\n1/4 cup melted butter\nFilling:\n1/2 cup softened butter\n3/4 cup brown sugar\n2 tbsp cinnamon\nGlaze:\n1 cup powdered sugar\n2 tbsp honey\n2-3 tbsp milk",
+    "instructions": "1. Combine flour, sugar, yeast, and salt in a stand mixer bowl. Add warm milk, egg, and melted butter; mix with the dough hook until a shaggy dough forms.\n2. Knead 8 minutes on medium speed, until smooth, elastic, and only slightly tacky.\n3. Place in an oiled bowl, cover, and let rise 1-1.5 hours at room temperature until doubled.\n4. Turn the dough out onto a floured counter and roll into a rectangle, roughly 12x18 inches, with a rolling pin. Spread with the softened butter, then sprinkle evenly with brown sugar and cinnamon, pressing gently so it sticks.\n5. Starting from the long edge, roll up tightly into a log. Using unflavored dental floss or a sharp knife, slice into 12 even rolls.\n6. Arrange in a greased 9x13-inch pan, leaving a little space between each for expansion.\n7. Cover and let rise 45 minutes to 1 hour, until puffy and touching — or cover tightly and refrigerate overnight, pulling them out to sit at room temperature 30-45 minutes before baking.\n8. Bake at 350°F for 22-25 minutes, until golden brown on top and the centers are cooked through (a toothpick in the middle roll should come out clean).\n9. Whisk the glaze ingredients together and drizzle generously over the rolls while still warm, so it melts slightly into the layers.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Stand or hand mixer",
+      "9x13-inch pan",
+      "Mixing bowl",
+      "Rolling pin"
+    ],
+    "steps": [
+      {
+        "t_minus": 65,
+        "label": "Mix and knead dough 8 min",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 50,
+        "label": "Roll out, butter, sugar, cinnamon",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 40,
+        "label": "Roll up, slice 12, into the pan",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 32,
+        "label": "Oven to 350°F while they puff",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 28,
+        "label": "Bake 22-25 min",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 4,
+        "label": "Whisk glaze, drizzle while warm",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "edeaa7dd-1ba3-4045-b0b5-da25c2090c92",
+    "title": "Pistachio cardamom shortbread",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Middle Eastern",
+    "protein": "n/a",
+    "prep_time": 15,
+    "cook_time": 35,
+    "passive_time": 60,
+    "passive_why": "Dough log chills before slicing",
+    "servings": 20,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1 cup butter, softened\n2/3 cup powdered sugar\n1/2 tsp ground cardamom\n2 cups all-purpose flour\n1/4 tsp salt\n1/2 cup finely chopped pistachios",
+    "instructions": "1. In a stand mixer or a large bowl with a hand mixer, beat the butter and powdered sugar together until smooth and creamy, about 1-2 minutes — no need to whip it fluffy, just fully combined.\n2. Beat in the cardamom.\n3. Add flour and salt and mix on low just until a soft dough comes together; fold in the chopped pistachios by hand.\n4. Turn the dough out onto plastic wrap and shape into a log about 2 inches in diameter. Wrap tightly and chill at least 1 hour, or up to 3 days, until firm enough to slice cleanly.\n5. Preheat oven to 325°F. Slice the log into rounds about 1/3-inch thick and place on a lined baking sheet.\n6. Bake 15-18 minutes, until the edges are just barely golden — shortbread should stay pale, so pull it before it browns much.\n7. Cool on the pan a few minutes before transferring to a rack; they will firm up as they cool.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Stand or hand mixer",
+      "Rimmed sheet pan",
+      "Large mixing bowl",
+      "Wire cooling rack"
+    ],
+    "steps": [
+      {
+        "t_minus": 50,
+        "label": "Beat butter, sugar, cardamom",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 42,
+        "label": "Mix in flour, fold in pistachios",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 35,
+        "label": "Shape into a log, wrap, chill",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 25,
+        "label": "Oven to 325°F, slice into rounds",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 18,
+        "label": "Bake 15-18 min — keep them pale",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "3a82eec6-4131-4c72-b424-ad8bcbf055d9",
+    "title": "Honey baklava bars",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Middle Eastern",
+    "protein": "n/a",
+    "prep_time": 30,
+    "cook_time": 40,
+    "passive_time": 240,
+    "passive_why": "Must cool fully so syrup sets",
+    "servings": 20,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "More forgiving than full baklava.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1 lb phyllo dough, thawed according to package directions\n1 cup butter, melted\n2 cups chopped walnuts or pistachios\n1 tsp cinnamon\nSyrup:\n3/4 cup honey\n1/2 cup sugar\n1/2 cup water\n1 tbsp lemon juice",
+    "instructions": "1. Preheat oven to 350°F and butter a 9x13-inch baking pan generously.\n2. Mix the chopped walnuts or pistachios with the cinnamon in a bowl.\n3. Keep the phyllo covered with a damp towel while you work, as it dries out and cracks quickly once exposed to air. Layer 8 sheets of phyllo in the pan, brushing each sheet fully with melted butter before adding the next.\n4. Sprinkle about a third of the nut mixture evenly over the buttered phyllo.\n5. Repeat with 8 more sheets (buttering each), another third of the nuts, then a final layer of 8 buttered phyllo sheets on top.\n6. Using a sharp knife, cut all the way through into diamond or square shapes before baking — cutting after baking will shatter the crisp layers.\n7. Bake 35-40 minutes, until deep golden brown and crisp throughout.\n8. While it bakes, simmer the syrup ingredients in a small saucepan 5 minutes, until slightly thickened.\n9. Pour the warm syrup evenly over the baklava the moment it comes out of the oven — pouring hot syrup over a hot pan is what lets it soak in properly rather than pooling.\n10. Let cool completely, uncovered, for at least 4 hours (or overnight) before serving so the layers set and stay crisp.",
+    "equipment": [
+      "Oven"
+    ],
+    "tools": [
+      "Oven",
+      "Saucepan",
+      "9x13-inch pan",
+      "Mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 70,
+        "label": "Oven to 350°F, butter the pan, chop nuts",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 58,
+        "label": "Layer phyllo and nuts in thirds",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 44,
+        "label": "Cut into shapes before baking",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 40,
+        "label": "Bake 35-40 min until deep golden",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 20,
+        "label": "Simmer the syrup",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 1,
+        "label": "Pour warm syrup over hot baklava",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "c1e33a50-cc46-40e9-a655-548dbc25e238",
+    "title": "Ricotta lemon cake",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Italian",
+    "protein": "n/a",
+    "prep_time": 15,
+    "cook_time": 45,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 10,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Dense and moist rather than sweet-heavy.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1 1/2 cups all-purpose flour\n1 1/2 tsp baking powder\n1/2 tsp salt\n1 cup ricotta cheese\n1 cup granulated sugar\n3 eggs\n1/2 cup olive oil\nZest of 2 lemons, plus 2 tbsp juice",
+    "instructions": "1. Preheat oven to 350°F and grease a 9-inch round cake pan, lining the bottom with parchment.\n2. Whisk flour, baking powder, and salt together in a bowl.\n3. In a separate large bowl, whisk ricotta, sugar, eggs, olive oil, lemon zest, and lemon juice together until smooth and well combined — a few small ricotta curds are fine.\n4. Fold in the dry ingredients just until no streaks of flour remain.\n5. Pour into the pan and smooth the top. Bake 40-45 minutes, until deeply golden and a toothpick inserted in the center comes out clean.\n6. Cool in the pan 15 minutes before turning out onto a rack. This cake is dense and moist, so let it cool most of the way before slicing for clean cuts.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "9-inch round cake pan",
+      "Large mixing bowl",
+      "Wire cooling rack",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 60,
+        "label": "Oven to 350°F, grease and line pan",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 54,
+        "label": "Zest lemons, whisk dry ingredients",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 48,
+        "label": "Whisk ricotta, sugar, eggs, oil, lemon",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 42,
+        "label": "Fold in dry, into the oven",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 16,
+        "label": "Cool 15 min before turning out",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "23ba5174-9359-48d5-8f97-bf32dcd89f34",
+    "title": "Ginger molasses cookies",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "American",
+    "protein": "n/a",
+    "prep_time": 15,
+    "cook_time": 25,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 24,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "2 1/4 cups all-purpose flour\n2 tsp baking soda\n1/2 tsp salt\n2 tsp ground ginger\n1 tsp cinnamon\n1/2 tsp ground cloves\n3/4 cup butter, softened\n1 cup brown sugar\n1 egg\n1/4 cup molasses\nGranulated sugar, for rolling",
+    "instructions": "1. Whisk the flour, baking soda, salt, ginger, cinnamon, and cloves together in a medium bowl.\n2. In a stand mixer or a large bowl with a hand mixer, beat the butter and brown sugar together 2 minutes until light and fluffy.\n3. Beat in the egg, then the molasses, mixing until fully combined (the batter will look slightly curdled at this stage — that is normal).\n4. Add the dry ingredients and mix just until a soft dough forms.\n5. Roll dough into balls (about 1.5 tablespoons each) and roll each in granulated sugar to coat.\n6. Place on a lined baking sheet, spacing well apart, as they will spread and crackle.\n7. Bake at 350°F for 10-12 minutes, until the tops have cracked and look set but the centers are still soft to the touch — they will firm up as they cool into a chewy texture.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Stand or hand mixer",
+      "Rimmed sheet pan",
+      "Large mixing bowl",
+      "Medium mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Oven to 350°F, whisk dry and spices",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 33,
+        "label": "Cream butter and brown sugar",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 27,
+        "label": "Add egg and molasses, then dry",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 18,
+        "label": "Roll balls, coat in granulated sugar",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 11,
+        "label": "Bake 10-12 min until cracked and set",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "54426cbb-1472-4528-8d1e-b369d452e65c",
+    "title": "Pistachio rosewater cake",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Middle Eastern",
+    "protein": "n/a",
+    "prep_time": 25,
+    "cook_time": 40,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 10,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Showy for guests.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1 3/4 cups all-purpose flour\n1 cup finely ground pistachios\n1 1/2 tsp baking powder\n1/2 tsp salt\n1 cup butter, softened\n1 1/4 cups granulated sugar\n3 eggs\n1 tsp rosewater\n1/2 cup milk\nChopped pistachios and dried rose petals, for topping (optional)",
+    "instructions": "1. Preheat oven to 350°F and grease a 9-inch round cake pan, lining the bottom with parchment.\n2. Whisk the flour, ground pistachios, baking powder, and salt together in a medium bowl.\n3. In a stand mixer or a large bowl with a hand mixer, beat the butter and sugar together 2-3 minutes until pale and fluffy.\n4. Beat in the eggs one at a time, then the rosewater — start with 1 tsp and taste the batter if you want to adjust, as rosewater brands vary in strength.\n5. Add about a third of the dry ingredients, then half the milk, alternating and ending with the dry ingredients, mixing on low just until combined after each addition.\n6. Pour into the pan and smooth the top. Bake 35-40 minutes, until golden and a toothpick inserted in the center comes out clean.\n7. Cool in the pan 10 minutes, then turn out onto a rack to cool completely.\n8. Top with chopped pistachios (and rose petals, if using) just before serving.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Stand or hand mixer",
+      "9-inch round cake pan",
+      "Large mixing bowl",
+      "Medium mixing bowl",
+      "Wire cooling rack",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 65,
+        "label": "Oven to 350°F, grind pistachios, prep pan",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 55,
+        "label": "Cream butter and sugar until pale",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 48,
+        "label": "Add eggs and rosewater",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 43,
+        "label": "Alternate dry and milk, into the pan",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 38,
+        "label": "Bake 35-40 min",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 12,
+        "label": "Cool 10 min, turn out, top with pistachios",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "7b59954f-2b6f-4ded-8856-fb53628a5d98",
+    "title": "Cardamom snickerdoodles",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Indian",
+    "protein": "n/a",
+    "prep_time": 15,
+    "cook_time": 25,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 24,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "2 3/4 cups all-purpose flour\n2 tsp cream of tartar\n1 tsp baking soda\n1/2 tsp salt\n1 cup butter, softened\n1 1/2 cups granulated sugar\n2 eggs\n1 tsp vanilla extract\nFor rolling:\n1/4 cup sugar\n2 tsp cinnamon\n1 tsp ground cardamom",
+    "instructions": "1. Whisk the flour, cream of tartar, baking soda, and salt together in a medium bowl.\n2. In a stand mixer or a large bowl with a hand mixer, beat the butter and sugar together 2-3 minutes until light and fluffy.\n3. Beat in the eggs one at a time, then the vanilla.\n4. Add the dry ingredients and mix just until combined into a soft dough.\n5. In a small bowl, mix the sugar, cinnamon, and cardamom for rolling.\n6. Scoop dough into balls (about 1.5 tablespoons each) and roll each one in the spiced sugar until fully coated.\n7. Place on a lined baking sheet, spacing about 2 inches apart.\n8. Bake at 375°F for 9-11 minutes, until the edges look set and the tops have cracked slightly but the centers are still soft and puffy — they firm up significantly as they cool, so pull them before they look fully done.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Stand or hand mixer",
+      "Rimmed sheet pan",
+      "Large mixing bowl",
+      "Medium mixing bowl",
+      "Small mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Oven to 375°F, whisk dry ingredients",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 34,
+        "label": "Cream butter and sugar, add eggs",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 27,
+        "label": "Mix in dry, make the spiced sugar",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 18,
+        "label": "Roll balls and coat in spiced sugar",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 10,
+        "label": "Bake 9-11 min — pull while centers are soft",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "cc02510b-561c-4cd1-a271-4009866747a7",
+    "title": "Flourless chocolate espresso torte",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "French",
+    "protein": "n/a",
+    "prep_time": 25,
+    "cook_time": 35,
+    "passive_time": 60,
+    "passive_why": "Cools completely in the pan",
+    "servings": 10,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "8 oz dark chocolate, chopped\n3/4 cup butter\n1 cup granulated sugar\n4 eggs\n1/4 cup cocoa powder\n1 tbsp instant espresso powder\nPinch of salt\nPowdered sugar, for dusting",
+    "instructions": "1. Preheat oven to 375°F. Grease a 9-inch springform pan and line the bottom with a circle of parchment.\n2. Melt the chocolate and butter together, either in a heatproof bowl set over barely simmering water or in short 20-second bursts in the microwave, stirring between each, until smooth.\n3. Whisk in the sugar until combined.\n4. Whisk in the eggs one at a time, making sure each is fully incorporated before adding the next.\n5. Whisk in the cocoa powder, espresso powder, and salt until the batter is smooth and glossy.\n6. Pour into the prepared pan and bake 25-30 minutes, until the top has formed a thin, crackly crust and the center still jiggles slightly when the pan is nudged — it will continue to set as it cools.\n7. Cool completely in the pan on a rack; the torte will sink and crack slightly in the middle, which is normal and expected for a flourless cake.\n8. Run a knife around the edge, release the springform, and dust with powdered sugar just before serving.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "9-inch springform pan",
+      "Heatproof bowl",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 60,
+        "label": "Oven to 375°F, grease and line springform",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 54,
+        "label": "Melt chocolate and butter together",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 46,
+        "label": "Whisk in sugar, then eggs one at a time",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 38,
+        "label": "Whisk in cocoa and espresso powder",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 33,
+        "label": "Bake 25-30 min — center still jiggles",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 3,
+        "label": "Cool fully, release, dust with sugar",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "21244805-00d9-4144-8e21-73d19a6bfc74",
+    "title": "Chocolate babka",
+    "category": "Baking",
+    "status": "Want to try",
+    "cuisine": "Other",
+    "protein": "n/a",
+    "prep_time": 45,
+    "cook_time": 35,
+    "passive_time": 210,
+    "passive_why": "Two rises, first can be overnight",
+    "servings": 10,
+    "difficulty": "Hard",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Weekend project — long proof, plan the day around it.",
+    "swaps": "",
+    "time_saver": "Make the dough a day ahead and let the first rise happen overnight in the fridge — keeps the long process off a single day.",
+    "ingredients": "Dough:\n3 1/4 cups flour\n1/4 cup sugar\n2 1/4 tsp instant yeast\n1 tsp salt\n3/4 cup warm milk\n2 eggs\n1/2 cup softened butter, cut into pieces\nFilling:\n6 oz dark chocolate, melted\n1/4 cup butter, melted\n1/3 cup cocoa powder\n1/3 cup sugar\nSyrup:\n1/4 cup sugar\n1/4 cup water",
+    "instructions": "1. In a stand mixer bowl, combine flour, sugar, yeast, and salt. With the dough hook on low, add the warm milk and eggs and mix until a shaggy dough forms.\n2. Increase to medium and add the softened butter a couple tablespoons at a time, waiting for each addition to be mostly absorbed before adding more. Knead 8-10 minutes total, until the dough is smooth, elastic, and pulls cleanly from the bowl.\n3. Shape into a ball, place in an oiled bowl, cover, and refrigerate overnight (this slow cold rise develops flavor and makes the dough easier to handle) — or let rise at room temperature 1.5-2 hours until doubled if you need it sooner.\n4. Whisk the filling ingredients together into a spreadable paste.\n5. On a floured surface, roll the chilled dough into a large rectangle, roughly 12x16 inches. Spread the chocolate filling evenly, leaving a small border.\n6. Roll up tightly from the long side into a log. Using a sharp knife, slice the log lengthwise down the middle, exposing the layers. Twist the two halves around each other, keeping the cut sides facing up as much as possible, and tuck into a greased 9x5-inch loaf pan.\n7. Cover loosely and let rise 1-1.5 hours at room temperature, until visibly puffy and nearly filling the pan.\n8. Bake at 350°F for 30-35 minutes, tenting with foil around minute 20 if the top is browning too quickly. It is done when a skewer inserted into the thickest part comes out clean of raw dough.\n9. While it bakes, simmer the syrup ingredients until the sugar dissolves. Brush the warm syrup generously over the babka as soon as it comes out of the oven.\n10. Cool at least 30 minutes in the pan before slicing — it is very soft right out of the oven.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Stand or hand mixer",
+      "9x5-inch loaf pan",
+      "Mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 80,
+        "label": "Mix dough, add butter gradually, knead",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 62,
+        "label": "Whisk the chocolate filling",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 55,
+        "label": "Roll out, spread filling, roll into a log",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 44,
+        "label": "Slice lengthwise, twist, into the pan",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 38,
+        "label": "Oven to 350°F while it proofs",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 35,
+        "label": "Bake, tenting with foil if needed",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 2,
+        "label": "Brush with warm syrup immediately",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "7fde560a-ae5f-4144-bc2c-44380e929d7f",
+    "title": "One-bowl chocolate chunk oat bars",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "American",
+    "protein": "n/a",
+    "prep_time": 10,
+    "cook_time": 30,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 16,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "2 cups rolled oats\n1 cup all-purpose flour\n1/2 tsp baking soda\n1/2 tsp salt\n1/2 cup melted butter or oil, slightly cooled\n2/3 cup brown sugar\n1 egg\n1 tsp vanilla extract\n1 cup chocolate chunks",
+    "instructions": "1. Preheat oven to 350°F and line an 8x8-inch pan with parchment.\n2. In a large bowl, mix oats, flour, baking soda, and salt.\n3. Add the melted butter, brown sugar, egg, and vanilla directly to the same bowl and stir until fully combined and no dry patches remain.\n4. Fold in the chocolate chunks.\n5. Press the mixture firmly and evenly into the pan — pressing firmly is what keeps the bars from crumbling apart later.\n6. Bake 22-25 minutes, until golden at the edges and just set in the center; it will still look slightly soft, which is fine.\n7. Cool completely in the pan, at least an hour, before lifting out and cutting into bars — cutting warm will make them fall apart.",
+    "equipment": [
+      "Oven"
+    ],
+    "tools": [
+      "Oven",
+      "8x8-inch pan",
+      "Large mixing bowl",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Oven to 350°F, line the pan",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 35,
+        "label": "Mix everything in one bowl",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Press firmly into the pan",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 25,
+        "label": "Bake 22-25 min",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 2,
+        "label": "Cool completely before cutting",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "11d4b174-7e6c-4800-a8f3-853f9cdf3c0d",
+    "title": "Double chocolate tahini cookies",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Middle Eastern",
+    "protein": "n/a",
+    "prep_time": 15,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 20,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1/2 cup tahini\n1/2 cup butter, softened\n3/4 cup brown sugar\n1/4 cup granulated sugar\n1 egg\n1 tsp vanilla extract\n1 1/2 cups all-purpose flour\n1/4 cup cocoa powder\n1/2 tsp baking soda\n1/4 tsp salt\n3/4 cup chocolate chips",
+    "instructions": "1. Stir the tahini well before measuring so the oil is evenly distributed.\n2. In a stand mixer or a large bowl with a hand mixer, beat the tahini, butter, and both sugars together 2 minutes until light and creamy.\n3. Beat in the egg and vanilla until smooth.\n4. Whisk flour, cocoa powder, baking soda, and salt in a separate bowl, sifting the cocoa if it is lumpy.\n5. Stir the dry ingredients into the wet just until combined, then fold in the chocolate chips.\n6. Scoop onto a lined baking sheet, spacing about 2 inches apart.\n7. Bake at 350°F for 10-11 minutes, until the edges look set but the centers are still soft — they will firm up as they cool, so do not overbake.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Stand or hand mixer",
+      "Rimmed sheet pan",
+      "Large mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 35,
+        "label": "Oven to 350°F, stir the tahini",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 30,
+        "label": "Beat tahini, butter, sugars, egg",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 23,
+        "label": "Sift in cocoa and flour, fold in chips",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 15,
+        "label": "Scoop onto lined sheets",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 11,
+        "label": "Bake 10-11 min",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "5c4e2b6e-0c96-4a09-bb78-c93bc9658ed7",
+    "title": "Fudgy olive oil brownies, flaky salt",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "n/a",
+    "prep_time": 10,
+    "cook_time": 35,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 16,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Olive oil instead of butter.",
+    "time_saver": "",
+    "ingredients": "3/4 cup olive oil\n1 1/4 cups granulated sugar\n3 eggs\n1 tsp vanilla extract\n3/4 cup cocoa powder\n1/2 cup all-purpose flour\n1/2 tsp baking powder\n1/2 tsp salt\n1/2 cup chocolate chips\nFlaky sea salt, for topping",
+    "instructions": "1. Preheat oven to 350°F and line an 8x8-inch pan with parchment, leaving an overhang for easy lifting.\n2. Whisk the olive oil and sugar together in a large bowl until well combined.\n3. Whisk in the eggs one at a time, then the vanilla, until the mixture looks glossy and slightly thickened.\n4. In a separate bowl, whisk cocoa powder, flour, baking powder, and salt to break up any cocoa clumps.\n5. Fold the dry ingredients into the wet just until no streaks of flour remain — a few strokes past that is fine, but do not overmix or the brownies will be cakey instead of fudgy.\n6. Fold in the chocolate chips and pour the batter into the pan, spreading evenly.\n7. Bake 25-30 minutes, until the top has a shiny, crackly crust and a toothpick inserted in the center comes out with a few moist crumbs clinging to it (not wet batter, but not perfectly clean either — that is the fudgy zone).\n8. Sprinkle with flaky salt while still warm. Cool completely in the pan before lifting out and cutting, or the center will be too soft to slice cleanly.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "8x8-inch pan",
+      "Large mixing bowl",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 45,
+        "label": "Oven to 350°F, line the pan",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 40,
+        "label": "Whisk oil and sugar, then eggs",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 34,
+        "label": "Fold in cocoa, flour, chips",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 30,
+        "label": "Bake 25-30 min",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 2,
+        "label": "Flaky salt while warm; cool fully before cutting",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "b15cdd2d-c8b6-4aec-9d53-6f08d8a1206f",
+    "title": "Rosemary focaccia",
+    "category": "Baking",
+    "status": "Want to try",
+    "cuisine": "Italian",
+    "protein": "n/a",
+    "prep_time": 20,
+    "cook_time": 25,
+    "passive_time": 135,
+    "passive_why": "Two rises",
+    "servings": 8,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Pairs well with pasta nights. Most of the time is rise, not hands-on.",
+    "swaps": "",
+    "time_saver": "Cold-proof the dough overnight in the fridge, then shape and bake same day — much less active time than a same-day rise.",
+    "ingredients": "3 1/2 cups bread flour\n2 1/4 tsp instant yeast\n2 tsp salt\n1 1/2 cups warm water (about 105°F, warm to the touch but not hot)\n1/4 cup olive oil, divided, plus more for the pan\n2 tbsp fresh rosemary, roughly chopped\nFlaky salt, for topping",
+    "instructions": "1. In a stand mixer bowl, combine flour, yeast, and salt.\n2. With the dough hook running on low, add the warm water and 2 tbsp olive oil. Mix 6-8 minutes, until the dough is smooth, elastic, and pulls cleanly away from the sides of the bowl (it will still be a soft, slightly sticky dough — that is normal for focaccia).\n3. Transfer to a well-oiled bowl, turning once to coat, cover, and let rise 1-1.5 hours at room temperature until doubled — or refrigerate overnight for a slower, more flavorful cold proof (bring to room temp for 30 minutes before shaping if you do this).\n4. Generously oil a rimmed sheet pan. Turn the dough out onto it and press it out toward the edges with oiled fingers, dimpling deeply all over. If it resists and springs back, let it rest 10 minutes and continue.\n5. Cover loosely and let rise 30-45 minutes more, until visibly puffy.\n6. Drizzle with the remaining olive oil, letting it pool in the dimples, then press in the rosemary and a generous sprinkle of flaky salt.\n7. Bake at 425°F for 20-25 minutes, until deeply golden brown on top and the bottom sounds hollow when tapped. Cool at least 10 minutes on a rack before slicing.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Stand or hand mixer",
+      "Rimmed sheet pan",
+      "Mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 45,
+        "label": "Mix and knead dough 6-8 min",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 35,
+        "label": "Oil the pan, press dough out and dimple",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Oven to 425°F while it puffs",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 26,
+        "label": "Oil, rosemary, flaky salt",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 23,
+        "label": "Bake until deep golden",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 10,
+        "label": "Cool on a rack before slicing",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "a1a29ed2-62a8-487f-830f-0006fc13ed5f",
+    "title": "Olive oil citrus cake",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Italian",
+    "protein": "n/a",
+    "prep_time": 20,
+    "cook_time": 45,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 10,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1 3/4 cups all-purpose flour\n1 tsp baking powder\n1/2 tsp baking soda\n1/2 tsp salt\n3 eggs\n1 cup granulated sugar\n3/4 cup olive oil\n1/2 cup plain Greek yogurt\nZest of 1 orange and 1 lemon\n1/4 cup fresh orange juice",
+    "instructions": "1. Preheat oven to 350°F and grease a 9-inch round cake pan, lining the bottom with a circle of parchment for easy release.\n2. Whisk flour, baking powder, baking soda, and salt together in a bowl.\n3. In a separate large bowl, beat eggs and sugar with a hand mixer 2-3 minutes, until pale, thick, and roughly doubled in volume — this whipped structure is important since there is no creamed butter here.\n4. With the mixer on low, stream in the olive oil, then beat in the yogurt, orange and lemon zest, and orange juice until smooth.\n5. Add the dry ingredients and fold gently with a spatula just until no streaks remain.\n6. Pour into the pan and smooth the top. Bake 35-40 minutes, until the top is golden, springs back when lightly pressed, and a toothpick comes out clean.\n7. Cool in the pan 10 minutes, then run a knife around the edge and turn out onto a rack to cool completely before slicing.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Stand or hand mixer",
+      "9-inch round cake pan",
+      "Large mixing bowl",
+      "Wire cooling rack",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 65,
+        "label": "Oven to 350°F, grease and line the pan",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 60,
+        "label": "Zest and juice the citrus",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 52,
+        "label": "Whip eggs and sugar until pale and doubled",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 45,
+        "label": "Stream in oil, add yogurt and citrus",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 40,
+        "label": "Fold in dry, into the oven",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 12,
+        "label": "Cool 10 min, turn out",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "292c05d9-89a1-441e-bf7d-211cbcd9ac6f",
+    "title": "Lemon olive oil bars",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "n/a",
+    "prep_time": 15,
+    "cook_time": 35,
+    "passive_time": 90,
+    "passive_why": "Must cool fully before cutting",
+    "servings": 16,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Olive oil instead of butter.",
+    "time_saver": "",
+    "ingredients": "1 cup all-purpose flour\n1/2 cup granulated sugar\n1/4 tsp salt\n1/2 cup olive oil\n2 eggs\nZest and juice of 2 lemons\n1/2 cup granulated sugar (for the filling)\n2 tbsp flour (for the filling)\nPowdered sugar, for dusting",
+    "instructions": "1. Preheat oven to 350°F and line an 8x8-inch pan with parchment, leaving an overhang on two sides for easy lifting.\n2. Mix 1 cup flour, 1/2 cup sugar, and salt in a bowl. Drizzle in the olive oil and stir until the mixture looks like damp sand and clumps when pressed.\n3. Press firmly and evenly into the bottom of the pan. Bake 15 minutes, until just set and very lightly golden at the edges.\n4. While the crust bakes, whisk the eggs, remaining sugar, lemon zest and juice, and 2 tbsp flour together until smooth.\n5. Pour the lemon filling over the hot crust as soon as it comes out of the oven.\n6. Bake 18-20 minutes more, until the filling is set and no longer jiggles in the center when the pan is nudged.\n7. Cool completely in the pan on a rack — at least 1-2 hours — before lifting out using the parchment overhang.\n8. Dust generously with powdered sugar right before cutting into bars (dust too early and it will dissolve into the filling).",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "8x8-inch pan",
+      "Mixing bowl",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 50,
+        "label": "Oven to 350°F, line the pan",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 45,
+        "label": "Press crust into pan, bake 15 min",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 38,
+        "label": "Whisk lemon filling while crust bakes",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Pour filling over the hot crust",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 24,
+        "label": "Bake until set",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 3,
+        "label": "Dust with powdered sugar, cut",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "9e86923e-6cf3-4503-bad7-3af60c67bac6",
+    "title": "Greek yogurt banana bread",
+    "category": "Baking",
+    "status": "Want to try",
+    "cuisine": "American",
+    "protein": "n/a",
+    "prep_time": 15,
+    "cook_time": 55,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 10,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Greek yogurt replaces part of the butter.",
+    "time_saver": "",
+    "ingredients": "3 ripe bananas, mashed (the more speckled and brown, the better)\n1/2 cup plain Greek yogurt\n1/3 cup melted butter or oil, cooled slightly\n2/3 cup brown sugar\n2 eggs\n1 tsp vanilla extract\n1 3/4 cups all-purpose flour\n1 tsp baking soda\n1/2 tsp salt\n1 tsp cinnamon",
+    "instructions": "1. Preheat oven to 350°F and grease a 9x5-inch loaf pan (or line with parchment for easy removal).\n2. Mash the bananas well in a large bowl until mostly smooth with a few small lumps.\n3. Whisk in the Greek yogurt, cooled melted butter, brown sugar, eggs, and vanilla until smooth.\n4. In a separate bowl, whisk flour, baking soda, salt, and cinnamon.\n5. Add the dry ingredients to the wet and fold together with a spatula just until no streaks of flour remain — a few lumps are fine, and overmixing will make the loaf dense.\n6. Pour batter into the pan, smoothing the top.\n7. Bake 50-55 minutes, until the top is deeply golden, the loaf has pulled slightly from the sides, and a toothpick inserted in the center comes out clean or with a few moist crumbs. Tent loosely with foil after 35 minutes if it is browning too fast.\n8. Cool in the pan 10 minutes, then turn out onto a wire rack to cool completely before slicing.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "9x5-inch loaf pan",
+      "Large mixing bowl",
+      "Wire cooling rack",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 70,
+        "label": "Oven to 350°F, grease the loaf pan",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 65,
+        "label": "Mash bananas, whisk in wet ingredients",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 58,
+        "label": "Fold in dry — do not overmix",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 55,
+        "label": "Into the oven",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 12,
+        "label": "Cool in pan 10 min, then turn out",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "3b2cf2ac-c354-4b49-82be-d959c8e37c30",
+    "title": "Tahini chocolate chip cookies",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "Middle Eastern",
+    "protein": "n/a",
+    "prep_time": 15,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 20,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1/2 cup tahini\n1/2 cup butter, softened\n3/4 cup brown sugar\n1/4 cup granulated sugar\n1 egg\n1 tsp vanilla extract\n1 3/4 cups all-purpose flour\n1/2 tsp baking soda\n1/4 tsp salt\n1 cup chocolate chips\nSesame seeds, for topping",
+    "instructions": "1. Stir the tahini well before measuring — it separates in the jar and you want a smooth, well-combined consistency.\n2. Beat tahini, butter, and both sugars together until light and creamy, about 2 minutes.\n3. Beat in the egg and vanilla until fully incorporated.\n4. Whisk flour, baking soda, and salt in a separate bowl, then stir into the wet ingredients just until combined.\n5. Fold in the chocolate chips.\n6. Scoop dough into balls onto a lined baking sheet, then press a few sesame seeds onto the top of each.\n7. Bake at 350°F for 10-12 minutes until the edges are set and lightly golden but the centers still look a touch soft — they firm up as they cool.\n8. Let cool on the pan a few minutes before moving to a rack.",
+    "equipment": [
+      "Oven",
+      "Mixer"
+    ],
+    "tools": [
+      "Oven",
+      "Rimmed sheet pan",
+      "Mixing bowl",
+      "Wire cooling rack"
+    ],
+    "steps": [
+      {
+        "t_minus": 35,
+        "label": "Oven to 350°F, stir the tahini well",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 30,
+        "label": "Beat tahini, butter, sugars",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 24,
+        "label": "Add egg and vanilla, then dry ingredients",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 16,
+        "label": "Scoop and top with sesame seeds",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 11,
+        "label": "Bake 10-12 min",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "fb42194b-69f3-41cf-bb09-10d9d362c268",
+    "title": "Brown butter chocolate chip cookies, flaky salt",
+    "category": "Dessert",
+    "status": "Want to try",
+    "cuisine": "American",
+    "protein": "n/a",
+    "prep_time": 25,
+    "cook_time": 25,
+    "passive_time": 30,
+    "passive_why": "Dough chills (optional but better)",
+    "servings": 24,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1 cup (2 sticks) butter\n2 1/4 cups all-purpose flour\n1 tsp baking soda\n1 tsp salt\n1 cup brown sugar\n1/2 cup granulated sugar\n2 eggs\n2 tsp vanilla extract\n2 cups chocolate chips\nFlaky sea salt, for topping",
+    "instructions": "1. Melt butter in a light-colored saucepan over medium heat (light-colored so you can see the color change). Once melted, it will foam, then the foam will subside and brown specks will form at the bottom. Swirl the pan often and cook 5-7 minutes total, until it smells nutty and the color is a deep amber. Pour into a heatproof bowl right away to stop the cooking, and let cool 10-15 minutes until just warm, not hot.\n2. Whisk flour, baking soda, and salt together in a separate bowl.\n3. Beat the browned butter with both sugars until well combined — it will not get fluffy the way room-temperature butter does, and that is fine.\n4. Beat in the eggs one at a time, then the vanilla, until the mixture looks glossy.\n5. Add the dry ingredients and stir just until no streaks of flour remain — overmixing makes tough cookies.\n6. Fold in the chocolate chips.\n7. Chill the dough at least 30 minutes (or up to 24 hours) if you have time; this deepens the flavor and keeps the cookies from spreading too thin.\n8. Scoop onto a parchment-lined baking sheet, spacing well apart, and bake at 375°F for 10-12 minutes, until the edges are set and golden but the centers still look slightly underdone.\n9. Sprinkle with flaky salt the moment they come out of the oven. Let cool on the pan 5 minutes before transferring — they will finish setting up as they cool.",
+    "equipment": [
+      "Oven",
+      "Mixer",
+      "Stovetop"
+    ],
+    "tools": [
+      "Oven",
+      "Saucepan",
+      "Rimmed sheet pan",
+      "Mixing bowl",
+      "Heatproof bowl",
+      "Parchment paper"
+    ],
+    "steps": [
+      {
+        "t_minus": 50,
+        "label": "Brown the butter, pour off to cool",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 38,
+        "label": "Whisk dry ingredients",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 32,
+        "label": "Beat butter and sugars, add eggs",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 26,
+        "label": "Fold in flour and chips",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 22,
+        "label": "Chill the dough (worth it)",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 14,
+        "label": "Scoop onto sheets, oven to 375°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 5,
+        "label": "Bake, then flaky salt straight out",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "6013d60f-f97c-4c15-8071-90fc3653cd1e",
+    "title": "Southwestern quinoa salad, lime dressing",
+    "category": "Dinner",
+    "status": "In rotation",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Vegetarian",
+    "prep_time": 20,
+    "cook_time": 15,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "https://thebeachhousekitchen.com/southwestern-quinoa-salad-lime-dressing-cotija-cheese/",
+    "notes": "Old favorite. Holds up as leftovers.",
+    "swaps": "Go light on cotija; extra lime instead.",
+    "time_saver": "",
+    "ingredients": "1 cup quinoa, rinsed well\n2 cups water or vegetable broth\n1 can (15 oz) black beans, drained and rinsed\n1 cup corn kernels\n1 red bell pepper, diced small\n1/2 red onion, finely diced\n1/4 cup chopped cilantro, plus more to serve\n1/3 cup crumbled cotija cheese\n3 tbsp fresh lime juice (about 2 limes)\n2 tbsp olive oil\n1 tsp ground cumin\n1/2 tsp chili powder\nSalt and pepper to taste",
+    "instructions": "1. Cook the quinoa in the water or broth, then fluff it and let it cool.\n2. Whisk the lime dressing.\n3. Toss the quinoa with the beans, corn, pepper, onion and cilantro, dress it, and top with the cotija.\nFull method: the recipe at the link.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Saucepan",
+      "Large mixing bowl",
+      "Small mixing bowl",
+      "Colander or strainer"
+    ],
+    "steps": [
+      {
+        "t_minus": 35,
+        "label": "Rinse quinoa, get it simmering",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 32,
+        "label": "Whisk the lime dressing",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 28,
+        "label": "Dice pepper and onion, drain beans",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 15,
+        "label": "Quinoa done — spread out to cool",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 5,
+        "label": "Toss everything, fold in cotija and cilantro",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "14bc97c2-d02f-4753-bf4b-edb74f1084ce",
+    "title": "Honey ginger sesame noodles",
+    "category": "Dinner",
+    "status": "In rotation",
+    "cuisine": "Asian",
+    "protein": "Vegetarian",
+    "prep_time": 15,
+    "cook_time": 15,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Whole wheat or soba noodles; halve the oil.",
+    "time_saver": "",
+    "ingredients": "8 oz whole wheat or soba noodles\n3 tbsp low-sodium soy sauce\n2 tbsp honey\n1 tbsp rice vinegar\n1 tbsp sesame oil\n1 tbsp grated fresh ginger\n2 cloves garlic, minced\n1 tbsp neutral oil, for stir-frying\n2 cups mixed vegetables (broccoli, carrots, snap peas), thinly sliced or cut into matchsticks so they cook fast\n2 green onions, sliced\n1 tbsp sesame seeds, toasted if you have time",
+    "instructions": "1. Bring a pot of water to a boil and cook noodles according to the package directions until just al dente — they will finish softening slightly when tossed with the hot sauce later. Drain, but do not rinse (the starch helps the sauce cling).\n2. While the noodles cook, whisk soy sauce, honey, rice vinegar, sesame oil, ginger, and garlic together in a small bowl.\n3. Heat neutral oil in a large skillet or wok over medium-high heat until shimmering. Add the broccoli, carrots, and snap peas and stir-fry, tossing frequently, 3-4 minutes until crisp-tender and just starting to char in spots.\n4. Add the cooked noodles and the sauce to the skillet. Toss constantly with tongs for about 2 minutes so the sauce reduces slightly and coats every strand.\n5. Remove from heat, top with green onions and sesame seeds, and serve immediately while hot.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Large skillet or saute pan",
+      "Large pot or Dutch oven",
+      "Small mixing bowl",
+      "Tongs"
+    ],
+    "steps": [
+      {
+        "t_minus": 30,
+        "label": "Water on to boil, whisk the sauce",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 24,
+        "label": "Slice vegetables into matchsticks",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 14,
+        "label": "Noodles in",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 8,
+        "label": "Stir-fry vegetables",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 3,
+        "label": "Add noodles and sauce, toss to coat",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "73e18fe1-41e6-4e2f-b7bc-1c262c7fe708",
+    "title": "Lemon garlic butter salmon",
+    "category": "Dinner",
+    "status": "In rotation",
+    "cuisine": "Mediterranean",
+    "protein": "Salmon",
+    "prep_time": 10,
+    "cook_time": 15,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Half the butter, finish with olive oil + lemon.",
+    "time_saver": "",
+    "ingredients": "4 salmon fillets (5-6 oz each), skin on if possible\n2 tbsp butter\n1 tbsp olive oil\n3 cloves garlic, minced\n1 lemon, zest and juice\n1 tbsp fresh parsley, chopped\nSalt and pepper to taste",
+    "instructions": "1. Take the salmon out of the fridge 10-15 minutes before cooking so it comes closer to room temperature and cooks more evenly. Pat both sides very dry with paper towels on a plate or cutting board — this is the key to a crisp sear.\n2. Season both sides generously with salt and pepper.\n3. Heat olive oil in a cast iron skillet over medium-high heat until it shimmers. Lay the salmon in skin-side down and press gently for the first 10 seconds so the skin makes full contact.\n4. Sear undisturbed 4-5 minutes until the skin is deeply golden and releases easily from the pan — if it sticks, it needs another minute.\n5. Flip the salmon, reduce heat to medium, and add the butter, garlic, and lemon zest to the pan.\n6. As the butter melts and foams, tilt the pan and spoon the butter over the salmon repeatedly for 2-3 minutes, until the fish is just cooked through — 125-130°F at the thickest point for moist medium, up to 145°F if you prefer it fully firm.\n7. Remove from heat, squeeze fresh lemon juice over the top, and scatter with parsley before serving.",
+    "equipment": [
+      "Stovetop",
+      "Cast Iron"
+    ],
+    "tools": [
+      "Cast iron skillet",
+      "Cutting board"
+    ],
+    "steps": [
+      {
+        "t_minus": 25,
+        "label": "Salmon out of the fridge to temper",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 12,
+        "label": "Pat very dry, season both sides",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 10,
+        "label": "Cast iron on to heat",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 8,
+        "label": "Sear skin-side down, undisturbed",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 3,
+        "label": "Flip, add butter and garlic, baste",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "fe4a9e45-562e-4238-b1ac-f0c7a46ba118",
+    "title": "Spicy fish tacos",
+    "category": "Dinner",
+    "status": "In rotation",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Other seafood",
+    "prep_time": 20,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Greek yogurt–lime crema instead of mayo based.",
+    "time_saver": "",
+    "ingredients": "1.5 lb white fish fillets (cod or tilapia), cut into large pieces\n1 tbsp chili powder\n1 tsp smoked paprika\n1/2 tsp cayenne, more or less to taste\n1 tbsp olive oil\n8 small corn or flour tortillas\n2 cups shredded cabbage\n1/2 cup plain Greek yogurt\n2 tbsp lime juice\n1 clove garlic, minced\n1/4 cup chopped cilantro\nLime wedges, for serving",
+    "instructions": "1. Pat the fish dry, then toss with chili powder, smoked paprika, cayenne, and olive oil until evenly coated. Let it sit 10 minutes while you prep everything else.\n2. Whisk the Greek yogurt, lime juice, and garlic together in a small bowl for the crema; season with a pinch of salt and set aside.\n3. Heat a nonstick or cast iron skillet over medium-high heat. Cook the fish 3-4 minutes per side, without moving it too much, until it flakes easily with a fork and the spice coating has browned lightly.\n4. Break the fish into large flakes right in the pan.\n5. Warm the tortillas in a dry skillet, about 20-30 seconds per side, or wrap in foil and warm in a 350°F oven for 10 minutes.\n6. Fill tortillas with fish, cabbage, a drizzle of crema, and cilantro.\n7. Serve immediately with lime wedges on the side.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Oven",
+      "Cast iron skillet",
+      "Large skillet or saute pan",
+      "Small mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Season fish, let it sit",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 32,
+        "label": "Whisk yogurt-lime crema",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 26,
+        "label": "Shred cabbage, chop cilantro",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 14,
+        "label": "Cook fish, 3-4 min per side",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 5,
+        "label": "Warm tortillas, assemble",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "f03ae720-af51-479f-9de2-5f8520131875",
+    "title": "Coconut milk braised black pepper chicken",
+    "category": "Dinner",
+    "status": "In rotation",
+    "cuisine": "Asian",
+    "protein": "Chicken",
+    "prep_time": 15,
+    "cook_time": 35,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Light coconut milk; serve over cauliflower rice.",
+    "time_saver": "Swap the stovetop simmer for the Instant Pot: sauté the aromatics, then pressure cook ~15–18 min instead of a 35 min simmer.",
+    "ingredients": "1.5 lb boneless, skinless chicken thighs, cut into 1.5-inch chunks\n1 tbsp neutral oil\n1 onion, sliced\n3 cloves garlic, minced\n1 tbsp fresh ginger, grated\n1.5 tsp coarsely ground black pepper (freshly cracked if possible — it is the whole point of the dish)\n1 can (13.5 oz) light coconut milk\n2 tbsp soy sauce\n1 tbsp brown sugar\n1 head cauliflower, riced (or 4 cups pre-riced)\n2 green onions, sliced",
+    "instructions": "1. Pat the chicken dry and season lightly with salt. Heat oil in a large pot or Dutch oven over medium-high heat.\n2. Working in batches so the pan is not crowded, brown the chicken pieces 4-5 minutes, turning occasionally, until golden on a couple of sides (it does not need to cook through yet). Remove and set aside.\n3. Lower heat to medium, add the onion to the same pot, and cook 3 minutes, scraping up any browned bits, until softened.\n4. Add garlic, ginger, and black pepper; cook 1 minute, stirring, until fragrant.\n5. Stir in coconut milk, soy sauce, and brown sugar, then return the chicken and any accumulated juices to the pot.\n6. Bring to a gentle simmer and cook uncovered 20-25 minutes, stirring occasionally, until the chicken is tender (165°F internally) and the sauce has reduced and thickened enough to coat the back of a spoon.\n7. While the sauce finishes, sauté the cauliflower rice in a separate pan with a little oil over medium-high heat, 5-6 minutes, until tender but not mushy.\n8. Taste the sauce and adjust with more pepper or a splash of soy sauce if needed. Serve chicken and sauce over the cauliflower rice, topped with green onions.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Large pot or Dutch oven",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 50,
+        "label": "Cut and season chicken, slice onion",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 42,
+        "label": "Brown chicken in batches",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 35,
+        "label": "Aromatics and pepper, then add liquid",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 30,
+        "label": "Braise uncovered, stirring now and then",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 8,
+        "label": "Cauliflower rice in a second pan",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "681841d0-fd32-4129-be6b-218975ff1a68",
+    "title": "Shrimp pad thai",
+    "category": "Dinner",
+    "status": "In rotation",
+    "cuisine": "Asian",
+    "protein": "Shrimp",
+    "prep_time": 20,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Cut the sugar by a third, double the bean sprouts.",
+    "time_saver": "",
+    "ingredients": "8 oz rice noodles\n1 lb shrimp, peeled and deveined\n2 tbsp neutral oil, divided\n2 eggs, beaten\n2 cloves garlic, minced\n2 cups bean sprouts\n3 green onions, chopped\n1/4 cup crushed peanuts\nLime wedges\nSauce:\n3 tbsp fish sauce\n3 tbsp brown sugar\n2 tbsp rice vinegar\n1 tbsp tamarind paste or extra lime juice",
+    "instructions": "1. Put the rice noodles in a large bowl and cover with warm (not boiling) water. Soak 20-25 minutes, until pliable but still a little firm — they will finish cooking in the pan. Drain well in a colander.\n2. Whisk the fish sauce, brown sugar, rice vinegar, and tamarind paste together in a small bowl until the sugar dissolves; set aside.\n3. Pat shrimp dry and season lightly with salt.\n4. Heat 1 tbsp oil in a large skillet or wok over medium-high heat. Pour in the eggs and scramble quickly, breaking into small curds. Remove and set aside.\n5. Add the remaining oil and garlic to the same pan; cook 15-20 seconds until fragrant, then add shrimp and cook 2-3 minutes until just pink and opaque throughout.\n6. Add the drained noodles and sauce to the pan. Toss constantly with tongs for 2-3 minutes, letting the noodles absorb the sauce and finish softening.\n7. Fold in the scrambled eggs, bean sprouts, and half the green onions; toss just to combine and warm through.\n8. Plate immediately, topped with remaining green onions, crushed peanuts, and lime wedges.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Large skillet or saute pan",
+      "Large mixing bowl",
+      "Small mixing bowl",
+      "Colander or strainer",
+      "Tongs"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Rice noodles into warm water to soak",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 36,
+        "label": "Whisk sauce, prep garnishes",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 16,
+        "label": "Drain noodles",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 14,
+        "label": "Scramble eggs, set aside",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 10,
+        "label": "Cook shrimp, then noodles and sauce",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 3,
+        "label": "Fold in eggs and sprouts, plate",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "bd954e7e-577f-4c5c-9238-4e5db437e503",
+    "title": "Lemon butter dijon chicken and orzo",
+    "category": "Dinner",
+    "status": "In rotation",
+    "cuisine": "Mediterranean",
+    "protein": "Chicken",
+    "prep_time": 15,
+    "cook_time": 30,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Whole wheat orzo, less butter.",
+    "time_saver": "",
+    "ingredients": "4 boneless, skinless chicken breasts, pounded to an even 3/4-inch thickness\n2 tbsp butter, divided\n1 tbsp olive oil\n2 tbsp Dijon mustard\n1 lemon, zest and juice\n1 cup orzo (whole wheat)\n2 cups chicken broth\n2 cups baby spinach\nSalt and pepper",
+    "instructions": "1. On a cutting board, pound the chicken to an even 3/4-inch thickness between two sheets of plastic wrap, using a meat mallet or the bottom of a heavy skillet — this helps it cook evenly and stay juicy. Season both sides with salt and pepper.\n2. Heat olive oil and 1 tbsp butter in a large cast iron skillet over medium-high heat until the butter stops foaming.\n3. Sear chicken 5-6 minutes per side until deeply golden and it reaches 165°F internally. Remove to a plate and tent with foil.\n4. Add orzo to the same skillet (no need to wipe it out — those browned bits add flavor) and toast, stirring, for 1 minute.\n5. Pour in the broth, scraping up any browned bits from the bottom. Bring to a simmer, cover, and cook 10-12 minutes, stirring once or twice, until the orzo is tender and most of the liquid is absorbed.\n6. Stir in the remaining butter, Dijon mustard, lemon zest and juice, and spinach, stirring until the spinach wilts, about 1 minute.\n7. Slice the rested chicken and return it to the skillet (or nestle it on top) to warm through in the sauce before serving.",
+    "equipment": [
+      "Stovetop",
+      "Cast Iron"
+    ],
+    "tools": [
+      "Cast iron skillet",
+      "Large skillet or saute pan",
+      "Instant-read thermometer",
+      "Meat mallet",
+      "Cutting board"
+    ],
+    "steps": [
+      {
+        "t_minus": 45,
+        "label": "Pound chicken even, season",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 38,
+        "label": "Sear chicken both sides to 165°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 25,
+        "label": "Rest chicken, toast orzo in same pan",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 22,
+        "label": "Orzo simmers covered",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 6,
+        "label": "Butter, Dijon, lemon, spinach; slice chicken",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "ba2e0ffd-7830-49b0-802e-913961b9d384",
+    "title": "Indian coconut butter cauliflower",
+    "category": "Dinner",
+    "status": "In rotation",
+    "cuisine": "Indian",
+    "protein": "Vegetarian",
+    "prep_time": 15,
+    "cook_time": 30,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Greek yogurt stirred in at the end instead of cream.",
+    "time_saver": "",
+    "ingredients": "1 large head cauliflower, cut into florets\n2 tbsp neutral oil, divided\n1 onion, diced\n3 cloves garlic, minced\n1 tbsp fresh ginger, grated\n2 tsp garam masala\n1 tsp ground turmeric\n1/2 tsp cayenne, optional\n1 can (14 oz) crushed tomatoes\n1 can (13.5 oz) light coconut milk\n1/4 cup plain Greek yogurt\nCooked rice, for serving\nFresh cilantro",
+    "instructions": "1. Rinse 3/4 cup of jasmine rice under cold water until it runs clear, then combine with 1 1/4 cups of water in a saucepan. Bring to a boil, cover, reduce to low, and cook 15 minutes. Leave covered off the heat 10 minutes, then fluff with a fork.\n2. Toss the cauliflower florets with 1 tbsp oil and a pinch of salt in a large bowl, then spread on a sheet pan. Roast at 425°F for 20-25 minutes, flipping once, until deeply browned at the edges — or air fry at 400°F for 12-15 minutes, shaking the basket halfway.\n3. While the cauliflower roasts, heat the remaining oil in a large pot over medium heat. Cook the onion, stirring occasionally, 5-6 minutes until soft and starting to turn golden.\n4. Add garlic and ginger; cook 1 minute until fragrant.\n5. Stir in garam masala, turmeric, and cayenne; toast the spices 30 seconds, stirring constantly so they do not burn.\n6. Add the crushed tomatoes and coconut milk. Bring to a simmer and cook 10 minutes, stirring occasionally, until slightly thickened.\n7. Stir the roasted cauliflower into the sauce and simmer 5 more minutes so it soaks up flavor.\n8. Take the pot off the heat before stirring in the Greek yogurt — adding it off heat keeps it from splitting.\n9. Taste and adjust salt. Serve over rice with fresh cilantro.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Air fryer",
+      "Oven",
+      "Saucepan",
+      "Large pot or Dutch oven",
+      "Rimmed sheet pan",
+      "Large mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 45,
+        "label": "Oven on, cut and toss cauliflower",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 38,
+        "label": "Cauliflower roasting",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 36,
+        "label": "Cook onion, then garlic, ginger, spices",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 24,
+        "label": "Add tomatoes and coconut milk, simmer",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 10,
+        "label": "Fold in cauliflower, simmer 5 more",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 3,
+        "label": "Off heat, stir in yogurt",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "1a97734b-9952-44f1-8fe8-55adc1a060ec",
+    "title": "Gingery coconut sweet potato and rice stew",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Asian",
+    "protein": "Vegetarian",
+    "prep_time": 15,
+    "cook_time": 35,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "Instant Pot cuts this from a 35 min simmer to about 12–15 min at pressure.",
+    "ingredients": "2 tbsp neutral oil\n1 onion, diced\n2 tbsp fresh ginger, grated\n3 cloves garlic, minced\n2 large sweet potatoes, peeled and cut into 3/4-inch cubes\n1 can (13.5 oz) coconut milk\n3 cups vegetable broth\n3/4 cup jasmine rice, rinsed\n1 tbsp soy sauce\nSalt to taste\nLime wedges and cilantro, for serving",
+    "instructions": "1. Heat oil in a large pot over medium heat. Cook onion, stirring occasionally, 4-5 minutes until soft and translucent.\n2. Add ginger and garlic, cooking 1 minute until fragrant, being careful not to let the garlic brown.\n3. Add sweet potatoes, coconut milk, broth, rinsed rice, and soy sauce; stir to combine.\n4. Bring to a boil, then reduce heat to low, cover, and simmer 20-25 minutes, stirring once halfway through, until the rice is tender and the sweet potatoes are easily pierced with a fork.\n5. If the stew looks too thick, thin with a splash more broth; if too thin, simmer uncovered a few extra minutes.\n6. Season with salt to taste. Ladle into bowls and finish with a squeeze of lime and fresh cilantro.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Large pot or Dutch oven"
+    ],
+    "steps": [
+      {
+        "t_minus": 50,
+        "label": "Peel and cube sweet potatoes, dice onion",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 40,
+        "label": "Cook onion, add ginger and garlic",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 33,
+        "label": "Everything in, bring to a boil",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 28,
+        "label": "Simmer covered until rice is tender",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 4,
+        "label": "Season, set out lime and cilantro",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "b852123e-b363-4855-881d-d6c6585b6ad1",
+    "title": "Mushrooms on toast",
+    "category": "Breakfast",
+    "status": "In rotation",
+    "cuisine": "American",
+    "protein": "Vegetarian",
+    "prep_time": 10,
+    "cook_time": 10,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 2,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "https://cooking.nytimes.com/recipes/1018716-mushrooms-on-toast",
+    "notes": "",
+    "swaps": "Good whole grain bread; less butter, more thyme.",
+    "time_saver": "",
+    "ingredients": "2 tbsp butter or olive oil\n1 lb mixed mushrooms, sliced\n2 cloves garlic, minced\n1 tsp fresh thyme leaves\n2 tbsp dry white wine or broth\n2 tbsp crème fraîche or Greek yogurt\n4 slices whole grain bread, toasted\nSalt and pepper\nFresh parsley",
+    "instructions": "1. Brown the mushrooms in hot butter, in batches so they don't steam, then add the garlic and thyme.\n2. Deglaze with the wine, take the pan off the heat and stir in the crème fraîche; season.\n3. Spoon onto the toast and finish with parsley.\nFull method: the recipe at the link.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Large skillet or saute pan"
+    ],
+    "steps": [
+      {
+        "t_minus": 20,
+        "label": "Slice mushrooms",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 15,
+        "label": "Mushrooms into a hot pan, leave them alone",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 7,
+        "label": "Garlic and thyme, then deglaze",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 4,
+        "label": "Toast the bread",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 2,
+        "label": "Off heat, stir in crème fraîche, spoon over",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "075a8f1f-9310-451d-a57e-11c368104d62",
+    "title": "Honey garlic chicken thighs over cauliflower rice",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Asian",
+    "protein": "Chicken",
+    "prep_time": 15,
+    "cook_time": 25,
+    "passive_time": 30,
+    "passive_why": "Marinate",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Same sauce family as the soba bowls, lighter base.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb boneless, skinless chicken thighs\n1 tbsp neutral oil\n3 cloves garlic, minced\n1/4 cup honey\n3 tbsp soy sauce\n1 tbsp rice vinegar\n1 head cauliflower, riced\n1 tbsp sesame oil\n2 green onions, sliced\nSesame seeds",
+    "instructions": "1. Whisk the honey, soy sauce, garlic, and rice vinegar together in a small bowl for the sauce.\n2. Place chicken in a bowl or zip-top bag with half the sauce; marinate at least 30 minutes at room temperature, or refrigerate overnight for deeper flavor. Reserve the other half of the sauce separately.\n3. Heat oil in a large cast iron skillet over medium-high heat. Remove chicken from the marinade (discard that portion) and sear 5-6 minutes per side until golden and cooked through to 165°F internally.\n4. Add the reserved (unused) sauce to the skillet and let it bubble 2-3 minutes, spooning it over the chicken, until slightly thickened and glossy.\n5. Meanwhile, in a separate pan, sauté the cauliflower rice in sesame oil over medium-high heat 5-6 minutes, stirring occasionally, until tender with a little bite left.\n6. Slice or leave the chicken whole, plate over the cauliflower rice, spoon extra glaze on top, and finish with green onions and sesame seeds.",
+    "equipment": [
+      "Stovetop",
+      "Cast Iron"
+    ],
+    "tools": [
+      "Cast iron skillet",
+      "Large skillet or saute pan",
+      "Small mixing bowl",
+      "Instant-read thermometer",
+      "Zip-top bag"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Whisk honey-garlic sauce, marinate thighs",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 25,
+        "label": "Cauliflower rice in the pan",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 20,
+        "label": "Sear thighs, then reduce sauce",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 6,
+        "label": "Rest chicken, scallions + sesame",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "247c3d83-f49e-491c-afa9-1bc70b4e7038",
+    "title": "Greek lemon chicken with orzo, olives, feta",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Chicken",
+    "prep_time": 20,
+    "cook_time": 35,
+    "passive_time": 30,
+    "passive_why": "Marinate",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Close cousin to the lemon-dijon orzo dish you already like.",
+    "swaps": "Whole wheat orzo.",
+    "time_saver": "",
+    "ingredients": "4 boneless, skinless chicken thighs\n2 lemons, zest and juice, divided\n2 tbsp olive oil, divided\n2 cloves garlic, minced\n1 tsp dried oregano\n1 cup orzo (whole wheat)\n2 cups chicken broth\n1/2 cup kalamata olives, halved\n1/2 cup crumbled feta\n2 tbsp fresh dill, chopped",
+    "instructions": "1. In a bowl, combine the juice and zest of 1 lemon, 1 tbsp olive oil, garlic, and oregano. Add chicken and turn to coat. Marinate at least 30 minutes at room temperature, or cover and refrigerate overnight.\n2. Heat remaining olive oil in a large cast iron or other oven-safe deep skillet over medium-high heat. Sear chicken 4-5 minutes per side until golden brown (it does not need to be fully cooked yet); remove to a plate.\n3. Add orzo to the same skillet and toast 1 minute, stirring, until lightly golden.\n4. Pour in the broth, scraping up any browned bits. Bring to a simmer.\n5. Nestle the chicken back into the skillet along with the olives and remaining lemon zest and juice.\n6. Cover and simmer 12-15 minutes, stirring the orzo gently once or twice so it does not stick, until the chicken reaches 165°F and the orzo is tender.\n7. Remove from heat, sprinkle feta and dill over the top, and let sit 2 minutes before serving so the feta softens slightly.",
+    "equipment": [
+      "Stovetop",
+      "Cast Iron"
+    ],
+    "tools": [
+      "Oven",
+      "Cast iron skillet",
+      "Large skillet or saute pan",
+      "Mixing bowl",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 55,
+        "label": "Marinate chicken in lemon, oregano, garlic",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 35,
+        "label": "Sear chicken, build the orzo in the same pan",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 22,
+        "label": "Simmer orzo covered",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 6,
+        "label": "Olives, feta, dill off the heat",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "6c749670-8729-4e6d-ad16-7757f3402978",
+    "title": "Chicken shawarma bowls, yogurt-tahini sauce",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Middle Eastern",
+    "protein": "Chicken",
+    "prep_time": 20,
+    "cook_time": 40,
+    "passive_time": 30,
+    "passive_why": "Marinate",
+    "servings": 4,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Greek yogurt base for the sauce; roast, don't fry.",
+    "time_saver": "",
+    "ingredients": "1.5 lb boneless, skinless chicken thighs\n2 tbsp olive oil\n2 tsp ground cumin\n2 tsp paprika\n1 tsp ground coriander\n1/2 tsp cinnamon\n1/2 tsp cayenne\n3 cloves garlic, minced\nJuice of 1 lemon\nCooked rice or couscous, for serving\nSauce:\n1/2 cup plain Greek yogurt\n2 tbsp tahini\n1 tbsp lemon juice\n1 clove garlic minced\nwater to thin\nChopped cucumber, tomato, and parsley, for topping",
+    "instructions": "1. In a large bowl, whisk together olive oil, cumin, paprika, coriander, cinnamon, cayenne, garlic, and lemon juice.\n2. Add chicken and toss to coat thoroughly. Cover and marinate at least 30 minutes at room temperature, though overnight in the fridge gives noticeably better flavor.\n3. To roast: arrange chicken on a lined sheet pan and roast at 425°F for 20-25 minutes, flipping halfway, until charred at the edges and cooked through to 165°F. To grill: cook over medium-high heat 6-7 minutes per side.\n4. Let the chicken rest 5 minutes, then slice against the grain into strips.\n5. Whisk yogurt, tahini, lemon juice, garlic, and enough water (a tablespoon or two) to reach a pourable, drizzle-able consistency.\n6. If using couscous rather than rice, pour an equal volume of boiling water or broth over it in a heatproof bowl, cover with a plate, and let stand 5 minutes before fluffing.\n7. Build bowls with the rice or couscous, sliced chicken, cucumber, tomato, and parsley, finished with a generous drizzle of the yogurt-tahini sauce.",
+    "equipment": [
+      "Oven",
+      "Grill"
+    ],
+    "tools": [
+      "Outdoor grill",
+      "Oven",
+      "Rimmed sheet pan",
+      "Large mixing bowl",
+      "Heatproof bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 60,
+        "label": "Mix marinade, coat chicken",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 45,
+        "label": "Oven to 425°F, rice or couscous on",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 38,
+        "label": "Chicken in to roast",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 20,
+        "label": "Chop cucumber, tomato, parsley",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 12,
+        "label": "Whisk yogurt-tahini sauce",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 6,
+        "label": "Rest chicken 5 min, then slice",
+        "kind": "passive"
+      }
+    ]
+  },
+  {
+    "id": "d68477e4-e912-40da-87c0-fd8fae0ba2f3",
+    "title": "Miso-honey glazed salmon with soba",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Asian",
+    "protein": "Salmon",
+    "prep_time": 15,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "",
+    "time_saver": "Air fryer works well here for a smaller batch — skips the oven preheat entirely.",
+    "ingredients": "4 salmon fillets\n2 tbsp white miso paste\n2 tbsp honey\n1 tbsp soy sauce\n1 tbsp rice vinegar\n1 tsp grated ginger\n8 oz soba noodles (whole wheat)\n2 tbsp sesame oil\n2 green onions, sliced\nSesame seeds",
+    "instructions": "1. Whisk the miso, honey, soy sauce, rice vinegar, and ginger together in a small bowl until the miso is fully dissolved — a fork helps break up any lumps.\n2. Pat salmon dry and coat generously with the miso mixture, reserving a couple tablespoons of glaze for later.\n3. Place salmon on a lined baking sheet. Broil on high for 6-8 minutes, watching closely after minute 5, or bake at 425°F for 10-12 minutes, until the glaze is caramelized and bubbling and the salmon reaches 125-130°F at its thickest point (145°F for fully cooked).\n4. While the salmon cooks, bring a pot of water to a boil and cook soba noodles according to package directions. Drain and rinse immediately under cold water — this stops the cooking and washes off excess starch so the noodles do not clump.\n5. Toss the noodles with sesame oil and the reserved glaze.\n6. Plate salmon over the noodles, topped with green onions and sesame seeds.",
+    "equipment": [
+      "Oven"
+    ],
+    "tools": [
+      "Oven",
+      "Large pot or Dutch oven",
+      "Rimmed sheet pan",
+      "Small mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 35,
+        "label": "Mix miso-honey glaze, coat salmon",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 25,
+        "label": "Salmon into a hot oven",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 14,
+        "label": "Soba on to boil, then rinse cold",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 5,
+        "label": "Toss noodles with dressing, plate",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "db0fde8d-a9de-4270-894f-3c3b41001204",
+    "title": "Sheet-pan Mediterranean salmon",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mediterranean",
+    "protein": "Salmon",
+    "prep_time": 15,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Lemon, olives, cherry tomatoes. One pan.",
+    "swaps": "",
+    "time_saver": "Air fryer is a good swap if you are not doubling the batch — no preheat needed.",
+    "ingredients": "4 salmon fillets\n2 cups cherry tomatoes\n1/2 cup kalamata olives\n1 lemon, thinly sliced\n2 tbsp olive oil\n2 cloves garlic, minced\n1 tsp dried oregano\nSalt and pepper\nFresh parsley",
+    "instructions": "1. Preheat oven to 400°F.\n2. Toss cherry tomatoes and olives with 1 tbsp olive oil on a sheet pan and spread in a single layer. Roast 8 minutes, until the tomatoes just start to blister.\n3. Push the tomatoes and olives to one side of the pan. Pat salmon dry, season with salt and pepper, and place on the other side.\n4. Drizzle salmon with the remaining olive oil, scatter garlic and oregano over the top, and lay lemon slices over each fillet.\n5. Roast 10-12 minutes more, until the salmon reaches 125-130°F at the thickest point for a moist finish, or up to 145°F if you prefer it firmer.\n6. Finish with fresh parsley and serve everything straight off the pan, spooning the roasted tomatoes and pan juices over the fish.",
+    "equipment": [
+      "Oven"
+    ],
+    "tools": [
+      "Oven",
+      "Rimmed sheet pan"
+    ],
+    "steps": [
+      {
+        "t_minus": 35,
+        "label": "Oven to 400°F, halve tomatoes",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 26,
+        "label": "Tomatoes and olives roast first",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 18,
+        "label": "Add salmon, garlic, oregano, lemon slices",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 14,
+        "label": "Everything roasts together",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 2,
+        "label": "Parsley, spoon pan juices over",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "1e536f8e-e5b1-466f-81a4-3d12999e3440",
+    "title": "Turkey bolognese, whole wheat pasta",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Italian",
+    "protein": "Turkey",
+    "prep_time": 20,
+    "cook_time": 50,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 6,
+    "difficulty": "Medium",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Heavy on the soffritto, light on oil. Freezes well.",
+    "time_saver": "Instant Pot pressure cooks the sauce in about 20 min instead of a 50 min simmer — sauté first, then pressure cook.",
+    "ingredients": "1.5 lb ground turkey\n1 tbsp olive oil\n1 onion, finely diced\n2 carrots, finely diced\n2 celery stalks, finely diced\n3 cloves garlic, minced\n1 can (28 oz) crushed tomatoes\n2 tbsp tomato paste\n1/2 cup low-sodium chicken or vegetable broth\n1 tsp dried oregano\n1 lb whole wheat pasta\nParmesan, for serving",
+    "instructions": "1. Heat olive oil in a large pot or Dutch oven over medium heat. Add onion, carrots, and celery (the soffritto); cook, stirring occasionally, 8-10 minutes until softened and just starting to turn golden — this base is where most of the flavor comes from, so do not rush it.\n2. Add garlic and cook 1 minute until fragrant.\n3. Add the ground turkey, breaking it into small pieces with a wooden spoon, and cook until no longer pink and it reaches 165°F internally, about 6-7 minutes.\n4. Push the meat to one side, add tomato paste to the cleared space, and cook it alone for 1 minute to deepen its flavor before stirring it into the meat.\n5. Add crushed tomatoes, broth, and oregano. Bring to a gentle simmer.\n6. Simmer uncovered 35-40 minutes, stirring every 10 minutes or so, until the sauce has thickened and no longer looks watery.\n7. Taste and season with salt and pepper. Cook pasta according to package directions, reserving a splash of pasta water.\n8. Toss the pasta with the sauce, loosening with pasta water if needed, and serve topped with parmesan.\nMake-ahead note: this freezes well for up to 3 months — portion into containers once fully cooled.",
+    "equipment": [
+      "Stovetop"
+    ],
+    "tools": [
+      "Large pot or Dutch oven",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 70,
+        "label": "Finely dice onion, carrot, celery",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 58,
+        "label": "Soffritto cooks down slowly",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 48,
+        "label": "Brown turkey, bloom tomato paste",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 40,
+        "label": "Add tomatoes and broth, simmer",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 12,
+        "label": "Pasta water on, cook pasta",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 3,
+        "label": "Toss with sauce, loosen with pasta water",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "93e04489-b4a0-440c-a058-0621b9523845",
+    "title": "One-pan chicken and orzo skillet",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Italian",
+    "protein": "Chicken",
+    "prep_time": 15,
+    "cook_time": 25,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "Tomato, spinach, parmesan. Light on butter.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "4 boneless, skinless chicken thighs, cut into pieces\n1 tbsp olive oil\n1 onion, diced\n2 cloves garlic, minced\n1 cup orzo (whole wheat)\n1 can (14 oz) diced tomatoes\n2 cups chicken broth\n2 cups baby spinach\n1/4 cup grated parmesan\nSalt and pepper",
+    "instructions": "1. Heat olive oil in a large cast iron or deep skillet over medium-high heat. Season chicken with salt and pepper and brown 5-6 minutes, stirring occasionally, until golden on most sides. It does not need to be fully cooked through yet; remove to a plate.\n2. Add onion to the same skillet and cook 4 minutes until softened, scraping up any browned bits. Add garlic and cook 1 minute.\n3. Stir in orzo, diced tomatoes (with their juices), and broth. Return the chicken and any accumulated juices to the skillet.\n4. Bring to a simmer, then cover and cook 12-15 minutes, stirring every few minutes so the orzo does not stick to the bottom, until the orzo is tender and the chicken reaches 165°F.\n5. Stir in the spinach and let it wilt, about 1 minute.\n6. Remove from heat, top with parmesan, and let sit 2 minutes before serving.",
+    "equipment": [
+      "Stovetop",
+      "Cast Iron"
+    ],
+    "tools": [
+      "Cast iron skillet",
+      "Large skillet or saute pan",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Cut and season chicken, dice onion",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 32,
+        "label": "Brown chicken, set aside",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 26,
+        "label": "Onion and garlic, then orzo and liquid",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 18,
+        "label": "Simmer covered, stirring occasionally",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 4,
+        "label": "Wilt spinach, top with parmesan",
+        "kind": "quick"
+      }
+    ]
+  },
+  {
+    "id": "41263473-103a-4c36-aa7d-9bd1a8070ada",
+    "title": "Blackened shrimp tacos, cabbage slaw",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Shrimp",
+    "prep_time": 20,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "",
+    "swaps": "Greek yogurt–lime crema.",
+    "time_saver": "",
+    "ingredients": "1.5 lb shrimp, peeled and deveined\n2 tsp smoked paprika\n1 tsp garlic powder\n1/2 tsp cayenne\n1/2 tsp dried oregano\n1 tbsp olive oil\n8 small tortillas\n2 cups shredded cabbage\n1/4 cup plain Greek yogurt\n2 tbsp lime juice\nCilantro and lime wedges",
+    "instructions": "1. Pat shrimp very dry (this matters for a good blackened crust). Toss with smoked paprika, garlic powder, cayenne, oregano, and olive oil until evenly coated.\n2. Heat a cast iron skillet over high heat until it is smoking hot — this is what gives the \"blackened\" char without overcooking the shrimp.\n3. Add shrimp in a single layer, working in batches if needed to avoid crowding. Cook 2-3 minutes per side until deeply charred in spots and just opaque through the center.\n4. Whisk the Greek yogurt with the lime juice and a pinch of salt in a small bowl for a quick crema. Toss half with the shredded cabbage in a large bowl and keep the rest for drizzling.\n5. Warm tortillas in a dry skillet or over an open flame, about 20-30 seconds per side.\n6. Fill tortillas with shrimp and the dressed slaw, top with extra crema, cilantro, and a squeeze of lime.",
+    "equipment": [
+      "Stovetop",
+      "Cast Iron"
+    ],
+    "tools": [
+      "Cast iron skillet",
+      "Large skillet or saute pan",
+      "Large mixing bowl",
+      "Small mixing bowl"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Pat shrimp dry, toss with spices",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 32,
+        "label": "Shred cabbage, whisk yogurt-lime crema",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 20,
+        "label": "Dress the slaw",
+        "kind": "quick"
+      },
+      {
+        "t_minus": 14,
+        "label": "Cast iron to smoking hot",
+        "kind": "passive"
+      },
+      {
+        "t_minus": 9,
+        "label": "Sear shrimp 2-3 min per side",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 3,
+        "label": "Warm tortillas, assemble",
+        "kind": "hands-on"
+      }
+    ]
+  },
+  {
+    "id": "375f880a-9ab2-4320-ad4c-35f891dfff80",
+    "title": "Southwestern chicken and quinoa bowl",
+    "category": "Dinner",
+    "status": "Want to try",
+    "cuisine": "Mexican / Southwestern",
+    "protein": "Chicken",
+    "prep_time": 20,
+    "cook_time": 20,
+    "passive_time": 0,
+    "passive_why": "",
+    "servings": 4,
+    "difficulty": "Easy",
+    "rating": 0,
+    "favorite": false,
+    "url": "",
+    "notes": "The quinoa salad, built out into a full dinner.",
+    "swaps": "",
+    "time_saver": "",
+    "ingredients": "1.5 lb boneless, skinless chicken breasts\n1 tbsp olive oil\n1 tbsp chili powder\n1 tsp cumin\n1 cup quinoa, cooked\n1 can black beans, drained and rinsed\n1 cup corn\n1 avocado, sliced\n1/4 cup plain Greek yogurt\n2 tbsp lime juice\nCilantro",
+    "instructions": "1. Rinse 2/3 cup of quinoa in a fine-mesh strainer, then combine with 1 1/3 cups of water in a saucepan. Bring to a boil, cover, reduce to low, and simmer 15 minutes until the liquid is absorbed. Rest covered 5 minutes and fluff.\n2. Toss chicken with olive oil, chili powder, and cumin, coating evenly. Let sit 10-15 minutes if time allows.\n3. Grill over medium-high heat or sear in a hot skillet, 6-7 minutes per side, until the chicken reaches 165°F internally and has good color on both sides.\n4. Let the chicken rest 5 minutes before slicing — this keeps it juicy rather than losing all its moisture the moment you cut it.\n5. Whisk Greek yogurt and lime juice together for the crema, thinning with a little water if it is too thick to drizzle.\n6. Divide quinoa among bowls; top with sliced chicken, black beans, corn, and avocado.\n7. Drizzle with crema and finish with cilantro. Serve immediately, or pack components separately for meal prep.",
+    "equipment": [
+      "Stovetop",
+      "Grill"
+    ],
+    "tools": [
+      "Outdoor grill",
+      "Large skillet or saute pan",
+      "Saucepan",
+      "Colander or strainer",
+      "Instant-read thermometer"
+    ],
+    "steps": [
+      {
+        "t_minus": 40,
+        "label": "Quinoa on, season chicken",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 30,
+        "label": "Grill or sear chicken to 165°F",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 16,
+        "label": "Rest chicken, whisk lime crema",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 8,
+        "label": "Slice avocado, drain beans",
+        "kind": "hands-on"
+      },
+      {
+        "t_minus": 3,
+        "label": "Slice chicken, build bowls",
+        "kind": "hands-on"
+      }
+    ]
+  }
+]

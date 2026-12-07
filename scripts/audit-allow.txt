@@ -1,0 +1,8 @@
+# Advisories in requirements.lock accepted after review (scripts/audit-lock.py; second review, Nov 20).
+#
+# One per line: the advisory id OSV prints, why it is accepted, and the date to review it again, last:
+#
+#   GHSA-xxxx-xxxx-xxxx  no fixed release yet; we never call the affected parser  2026-12-31
+#
+# From the day after that date the entry fails pre-push until someone looks again: fix it, or give it a
+# new date and say why. Keep the dates close (a month or two). An empty list is the normal state.

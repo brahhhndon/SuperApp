@@ -1,0 +1,73 @@
+/* Running cook timer chips inside CookMode and /__states. */
+
+.timer-list {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  overflow-x: auto;
+  scrollbar-width: none;
+}
+
+@media (--medium) {
+  .timer-list { flex-direction: column; overflow-x: visible; }
+}
+
+.timer-chip {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: 44px;
+  max-width: 100%;
+  padding-left: var(--space-2-5);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+}
+
+.timer-chip-name {
+  max-width: 9rem;
+  overflow: hidden;
+  font-size: var(--text-sm);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.timer-chip-clock {
+  color: var(--ink);
+  font-family: var(--font-data);
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.timer-chip.is-held .timer-chip-clock { color: var(--ink-dim); }
+.timer-chip.is-done .timer-chip-clock { color: var(--accent-kitchen); font-family: var(--font-body); font-weight: var(--weight-strong); }
+
+.timer-chip-button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: none;
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-variant-numeric: tabular-nums;
+  cursor: pointer;
+}
+
+/* "+1": a word, not a glyph, so it reads as a minute more. */
+.timer-chip-button.is-text { font-weight: var(--weight-strong); }
+
+.timer-chip-button:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .timer-chip-button:hover { background: var(--surface); }
+}

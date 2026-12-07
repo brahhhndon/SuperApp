@@ -1,0 +1,4 @@
+Phase 1.8 (2026-10-22): the codebase is migrated, so the edit hook now blocks
+raw colors, px font sizes, raw width media queries and frame blur, and runs
+the full stylelint config (web/stylelint.config.mjs). Delete this file only to
+go back to the lenient checks, which nothing should need.

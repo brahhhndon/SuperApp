@@ -1,0 +1,199 @@
+/* ArrangeList: your order and what shows (ArrangeList.jsx). */
+
+.arrange {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.arrange-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  border-top: 1px solid var(--rule);
+}
+
+.arrange-row {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  min-height: var(--row-h-md);
+  border-bottom: 1px solid var(--rule);
+}
+
+/* The grip (ArrangeList.jsx): hold it, then drag. Only it takes the touch,
+   so the rest of the list still scrolls under a finger; iOS's link preview
+   and text selection would otherwise answer the same long press. 44px, like
+   the Move buttons beside it, but borderless so it reads as a handle and not
+   as one more button to tap. */
+.arrange-grip {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: var(--row-h-sm);
+  height: var(--row-h-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink-dim);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .arrange-grip:hover {
+    color: var(--ink);
+  }
+}
+
+.arrange-grip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* While a row is carried: nothing in the list selects, and the carried row
+   sits above the rows making way for it. */
+.arrange-list.is-sorting {
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+
+.arrange-list.is-sorting .arrange-grip {
+  cursor: grabbing;
+}
+
+.arrange-row.is-carried {
+  position: relative;
+  z-index: var(--z-raised);
+  background: var(--surface);
+  box-shadow: var(--shadow);
+}
+
+.arrange-name {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-medium);
+}
+
+.arrange-row.is-hidden .arrange-name,
+.arrange-row.is-hidden .icon {
+  color: var(--ink-dim);
+}
+
+.arrange-state {
+  font-weight: var(--weight-body);
+}
+
+.arrange-move {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: var(--row-h-sm);
+  height: var(--row-h-sm);
+  padding: 0;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.arrange-move:disabled {
+  color: var(--ink-dim);
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+.arrange-show {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--row-h-sm);
+  padding-inline: var(--space-1);
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+/* One width for "Shown" and "Hidden", so a row's buttons do not shift. */
+.arrange-show span {
+  min-inline-size: 6ch;
+}
+
+.arrange-show input {
+  /* 24px: WCAG 2.5.8's floor, which routes.spec.js holds every input to.
+     The label around it is the 44px target a finger actually hits. */
+  width: 24px;
+  height: 24px;
+  accent-color: var(--accent);
+}
+
+.arrange-move:focus-visible,
+.arrange-show:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.arrange-note {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.arrange-reset {
+  align-self: flex-start;
+}
+
+/* Sending an order to the other devices (ArrangeSheet.jsx). */
+
+.arrange-devices {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: var(--space-2);
+  margin-top: var(--space-4);
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--rule);
+}
+
+.arrange-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2) var(--space-3);
+}
+
+.arrange-offer p {
+  margin: 0;
+}
+
+.arrange-devices .arrange-note:empty {
+  display: none;
+}
+
+/* The Arrange button under an arrangeable screen (ArrangeButton.jsx). */
+
+.arrange-open {
+  display: block;
+  min-height: var(--row-h-sm);
+  margin: var(--space-3) auto 0;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  cursor: pointer;
+}
+
+.arrange-open:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}

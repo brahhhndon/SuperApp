@@ -1,0 +1,325 @@
+/* Cross-section context chips, Quick-plan shelf (DnD + tap alternative),
+ * and deterministic Suggest weeknights preview bar for WeekTab (Wave C Phase 2).
+ * Scoped to .section-kitchen using --k-* color tokens only; no backdrop-filter. */
+
+.section-kitchen .weekhead {
+  flex-wrap: wrap;
+  justify-content: space-between;
+}
+
+.section-kitchen .weekhead-nav {
+  display: flex;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.section-kitchen .weekhead-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.section-kitchen .week-suggest-btn,
+.section-kitchen .week-shelf-toggle {
+  min-height: var(--row-h-sm);
+}
+
+/* ── Cross-section context chips inside day cells ────────────────────────── */
+.section-kitchen .week-context {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1);
+}
+
+.section-kitchen .week-ctx-chip {
+  display: inline-flex;
+  align-items: center;
+  min-width: 0;
+  padding: var(--space-0-5) var(--space-1-5);
+  border: 1px solid var(--k-rule);
+  border-left: var(--stripe-strong) solid var(--k-accent);
+  border-radius: var(--radius-sm);
+  background: var(--k-ground);
+  color: var(--k-text);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+
+.section-kitchen .week-ctx-chip.is-dining {
+  border-left-color: var(--k-accent);
+}
+
+.section-kitchen .week-ctx-chip.is-busy {
+  border-left-color: var(--k-muted);
+}
+
+.section-kitchen .week-ctx-chip.is-trip {
+  border-left-color: var(--k-paper-info);
+}
+
+.section-kitchen .week-ctx-chip.is-event {
+  border-left-color: var(--k-paper-warning);
+}
+
+/* ── Suggest weeknights inline preview bar ───────────────────────────────── */
+.section-kitchen .week-suggest-bar {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--k-paper-rule);
+  border-left: var(--stripe-strong) solid var(--k-accent);
+  border-radius: var(--radius-lg);
+  background: var(--k-paper);
+  color: var(--k-paper-ink);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.section-kitchen .week-suggest-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.section-kitchen .week-suggest-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  color: var(--k-paper-ink);
+}
+
+.section-kitchen .week-suggest-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.section-kitchen .week-suggest-empty {
+  margin: 0;
+  font-size: var(--text-sm);
+  color: var(--k-paper-muted);
+}
+
+.section-kitchen .week-suggest-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+@media (--medium) {
+  .section-kitchen .week-suggest-list {
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  }
+}
+
+.section-kitchen .week-suggest-item {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-2-5);
+  border: 1px solid var(--k-paper-rule);
+  border-radius: var(--radius);
+  background: var(--k-surface);
+  color: var(--k-text);
+  min-width: 0;
+}
+
+.section-kitchen .week-suggest-day {
+  flex: none;
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  font-variant-numeric: tabular-nums;
+  color: var(--k-muted);
+}
+
+.section-kitchen .week-suggest-recipe {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  overflow-wrap: anywhere;
+}
+
+.section-kitchen .week-suggest-shuffle {
+  flex: none;
+  min-height: var(--row-h-sm);
+}
+
+.section-kitchen .week-strip-error {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--k-critical);
+  border-left: var(--stripe-strong) solid var(--k-critical);
+  border-radius: var(--radius);
+  background: var(--k-surface);
+  color: var(--k-critical);
+  font-size: var(--text-sm);
+}
+
+.section-kitchen .week-planner-body {
+  display: flex;
+  flex-direction: column;
+}
+
+/* ── Quick-plan shelf (DnD + tap alternative) ────────────────────────────── */
+.section-kitchen .week-shelf {
+  margin: var(--space-3) 0 0;
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--k-rule);
+  border-radius: var(--radius-lg);
+  background: var(--k-surface);
+  color: var(--k-text);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.section-kitchen .week-shelf-head {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}
+
+.section-kitchen .week-shelf-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+  color: var(--k-text);
+}
+
+.section-kitchen .week-shelf-hint {
+  font-size: var(--text-xs);
+  color: var(--k-muted);
+}
+
+.section-kitchen .week-shelf-list {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: var(--space-2);
+}
+
+@media (--medium) {
+  .section-kitchen .week-shelf-list {
+    grid-template-columns: repeat(auto-fill, minmax(15rem, 1fr));
+  }
+}
+
+.section-kitchen .week-shelf-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  padding: var(--space-2-5);
+  border: 1px solid var(--k-paper-rule);
+  border-radius: var(--radius);
+  background: var(--k-paper);
+  color: var(--k-paper-ink);
+  min-width: 0;
+  position: relative;
+  transition: opacity var(--dur-fast) var(--ease-out);
+}
+
+.section-kitchen .week-shelf-card.is-dragging {
+  z-index: var(--z-raised);
+  border-color: var(--k-accent);
+  opacity: 0.92;
+}
+
+.section-kitchen .week-shelf-card-top {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-2);
+  min-width: 0;
+}
+
+.section-kitchen .week-shelf-grip {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: var(--row-h-sm);
+  min-height: var(--row-h-sm);
+  padding: 0;
+  border: 1px solid var(--k-paper-rule);
+  border-radius: var(--radius-sm);
+  background: var(--k-surface);
+  color: var(--k-muted);
+  font-size: var(--text-md);
+  cursor: grab;
+  touch-action: none;
+}
+
+@media (--fine) {
+  .section-kitchen .week-shelf-grip:hover {
+    border-color: var(--k-accent);
+    color: var(--k-text);
+  }
+}
+
+.section-kitchen .week-shelf-meta {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.section-kitchen .week-shelf-name {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  color: var(--k-paper-ink);
+  overflow-wrap: anywhere;
+}
+
+.section-kitchen .week-shelf-sub {
+  font-size: var(--text-xs);
+  color: var(--k-paper-muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-kitchen .week-shelf-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-width: 0;
+}
+
+.section-kitchen .week-shelf-day-label {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.section-kitchen .week-shelf-select {
+  width: 100%;
+  min-height: var(--row-h-sm);
+  font-size: var(--text-input);
+}
+
+.section-kitchen .week-shelf-plan {
+  flex: none;
+  min-height: var(--row-h-sm);
+  min-width: var(--row-h-sm);
+}
+
+.section-kitchen .weekday.is-drop-over {
+  border-color: var(--k-accent);
+  background: color-mix(in srgb, var(--k-accent) 10%, var(--k-surface));
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-kitchen .week-shelf-card {
+    transition: none;
+  }
+}

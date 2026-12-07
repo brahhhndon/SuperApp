@@ -1,0 +1,39 @@
+/* Pending (Pending.jsx): a quiet line and a thin moving bar, never a spinner.
+   Transform only; under reduced motion the bar stands still. */
+.pending {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+  margin: 0;
+  padding: var(--space-3) 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+.pending-bar {
+  position: relative;
+  display: block;
+  width: calc(var(--space-8) * 2);
+  height: 2px;
+  overflow: hidden;
+  border-radius: var(--radius-xs);
+  background: var(--surface-2);
+}
+.pending-bar::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 40%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: pending-slide calc(var(--dur-sheet) * 4) var(--ease-out) infinite;
+}
+.pending.is-ai .pending-label { font-style: italic; }
+
+@keyframes pending-slide {
+  from { transform: translateX(-100%); }
+  to { transform: translateX(250%); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .pending-bar::after { animation: none; transform: none; }
+}

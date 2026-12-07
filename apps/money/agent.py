@@ -1,0 +1,1023 @@
+"""Money's two Claude agents: Ask Money, and the monthly subscription audit.
+
+The owner's picks from a shortlist on 2026-11-05 ("Let's do 1 and 5").
+
+**What Claude sees, and what it never does.** Claude reads Money only through
+the tools below, which run here and return just what a question needs:
+
+  * never a private purchase: every query carries `t.private = 0`, and the
+    recurring list is the one that already hides private shops (privacy.py);
+  * never the purchases of the other person's own accounts: for him, never the
+    partner's (`a.owner = 'partner'`); for the partner asking (2026-11-14: "Let her
+    use the AI budget wherever it is applicable"), only her own, never his. Joint
+    ones (`'both'`) only with Settings → "Let Claude see joint accounts"
+    (`claude_joint`) on: `db.claude_accounts`, which answers to whoever asks. A
+    payee paid by Zelle from the other's account is never named either;
+  * the asker's own trips (insights.visible): for her, not one planned
+    privately, and none he added in Money;
+  * accounts by role only ("card", "checking"): no mask, no institution, no
+    account number, no balance;
+  * shop names only from tools that list purchases or shops, when a question
+    needs them; totals by category name otherwise;
+  * a split purchase (roadmap X6) as its lines, each in its category, read
+    from `splits.LINES`: a line is as private as its purchase, and no line
+    note or tag is ever sent.
+
+Nothing here writes: the tools are SELECTs, Ask Money's answer is shown and
+not saved, and the audit's findings are suggestions for Needs you. Ask Money
+v2 (roadmap X14) keeps it so:
+
+  * a follow-up carries the earlier questions and answers of its thread, held
+    with the job in this process for JOB_KEEP_SECONDS, never written down;
+  * a question asked from a screen (a category, a month, a shop) says so, the
+    shop only when it is one Claude may see (`clean_context`);
+  * `propose_rule` and `propose_category` only find what a change would move:
+    each proposal is a preview that the person opens and approves through the
+    routes every screen uses (/rules/preview and /rules, /transactions/batch/
+    preview and /transactions/batch), which check what she may change. Never a
+    private purchase, never a shop kept apart (privacy.shops_named_apart), and
+    never a rule whose words name a private shop (privacy.names_private, X8);
+    for the partner, only purchases on her own accounts (`_where`);
+  * "What was sent" lists every tool that ran and the data it returned, as the
+    model read it (`sent`), and a chart is drawn by the screen from a tool's
+    own numbers, never from the model's. Calls go
+to the paid Claude model only (core.llm), within the hourly personal-data
+budget, and each is logged to ai_log.
+"""
+
+from __future__ import annotations
+
+import contextvars
+import json
+import logging
+import sqlite3
+import threading
+import time
+import uuid
+from datetime import date, timedelta
+from typing import Any, Callable, Dict, List, Optional, Tuple
+
+from apps.money import db, privacy, recurring, splits, store
+
+log = logging.getLogger("money.agent")
+
+FEATURE = "money"
+MAX_ROWS = 50
+QUESTION_MAX = 500
+
+
+# ── What every tool may see ─────────────────────────────────────────────────
+
+RENAMED_SHOP = "A renamed shop"
+
+
+def _shop() -> str:
+    """A purchase's shop as Claude reads it: the bank's words (names.py: a name he typed never goes to
+    Claude). For the partner, a purchase he renamed is RENAMED_SHOP: its bank's words are what the new
+    name hides from her (2026-11-15), and an answer would say them back to her."""
+    from core import access
+    if access.is_partner():
+        return "(CASE WHEN {} THEN '{}' ELSE COALESCE(t.merchant_name, t.name) END)".format(store.RENAMED, RENAMED_SHOP)
+    return "COALESCE(t.merchant_name, t.name)"
+
+
+def _shop_group() -> str:
+    """What Top shops groups by: the shop, and for the partner a purchase renamed by itself apart from it."""
+    from core import access
+    return "(CASE WHEN t.own_name != '' THEN 'own:' || t.id ELSE t.merchant_key END)" if access.is_partner() \
+        else "t.merchant_key"
+
+
+def _not_renamed() -> str:
+    """For the partner, SQL leaving out what he renamed: a rule offered for its shop would name it by
+    the bank's words."""
+    from core import access
+    return " AND NOT " + store.RENAMED if access.is_partner() else ""
+
+
+def _where(conn: sqlite3.Connection) -> str:
+    """Purchases Claude may see: not removed, not private, never the partner's own
+    accounts', and a joint account's only when the setting says so."""
+    return "t.removed = 0 AND t.private = 0 AND a.hidden = 0 AND a." + db.claude_accounts(conn)
+
+
+SPEND = ("t.kind IN ('spend', 'refund') AND (t.category IS NULL OR t.category IN "
+         "(SELECT id FROM categories WHERE kind = 'spend')) AND " + db.WORK_OK)
+BILLS = "t.kind IN ('spend', 'refund') AND t.category IN (SELECT id FROM categories WHERE kind = 'bills')"
+PURCHASES = "t.kind IN ('spend', 'refund') AND " + db.WORK_OK
+
+
+def _in_category(where: List[str], params: List[Any], args: Dict[str, Any]) -> bool:
+    """Narrow to a category when asked: a top-level one with its
+    subcategories. Returns whether it did."""
+    if not args.get("category"):
+        return False
+    from apps.money import views
+
+    clause, more = views.in_category(str(args["category"]))
+    where.append(clause)
+    params.extend(more)
+    return True
+
+
+def _day(value: Any, name: str) -> str:
+    try:
+        return date.fromisoformat(str(value)[:10]).isoformat()
+    except (TypeError, ValueError):
+        raise ValueError("{} must be a date like 2026-10-01".format(name)) from None
+
+
+def _span(args: Dict[str, Any], today: date) -> Tuple[str, str]:
+    start = _day(args.get("start") or (today.replace(day=1)).isoformat(), "start")
+    end = _day(args.get("end") or today.isoformat(), "end")
+    if end < start:
+        raise ValueError("end comes before start")
+    return start, end
+
+
+def _money(x: Any) -> float:
+    return round(float(x or 0), 2)
+
+
+# ── The tools ───────────────────────────────────────────────────────────────
+
+def t_categories(conn, args, today):
+    return [{"id": r["id"], "name": r["name"], "kind": r["kind"], "monthly_target": r["target"],
+             "subcategory_of": r["parent"]}
+            for r in conn.execute("SELECT * FROM categories WHERE hidden = 0 ORDER BY sort")]
+
+
+def _by_type(conn, where: str, start: str, end: str) -> List[Dict[str, Any]]:
+    """Top-level categories with their subcategories' split ("types"), each
+    subcategory counted in its parent, as Spending shows them."""
+    from apps.money import views
+
+    rows = conn.execute(
+        "SELECT t.category, c.name, c.parent, p.name AS parent_name, SUM(t.amount) AS spent, "
+        "COUNT(DISTINCT t.id) AS n FROM {} t JOIN accounts a ON a.id = t.account_id "
+        "LEFT JOIN categories c ON c.id = t.category "
+        "LEFT JOIN categories p ON p.id = c.parent WHERE {} AND {} AND t.date BETWEEN ? AND ? "
+        "GROUP BY t.category".format(splits.LINES, _where(conn), where), (start, end)).fetchall()
+    tops: Dict[Any, Dict[str, Any]] = {}
+    for r in rows:
+        key = r["parent"] or r["category"]
+        top = tops.setdefault(key, {"category": r["parent_name"] or r["name"] or "Not sorted yet",
+                                    "spent": 0.0, "purchases": 0, "types": []})
+        top["spent"] += r["spent"] or 0
+        top["purchases"] += r["n"]
+        if r["parent"]:
+            top["types"].append({"type": r["name"], "spent": _money(r["spent"]), "purchases": r["n"]})
+    out = []
+    for top in sorted(tops.values(), key=lambda x: -x["spent"]):
+        top["spent"] = _money(top["spent"])
+        if top["types"]:
+            typed = sum(x["spent"] for x in top["types"])
+            if abs(top["spent"] - typed) >= 0.005:
+                top["types"].append({"type": views.NO_TYPE, "spent": _money(top["spent"] - typed)})
+            top["types"].sort(key=lambda x: -x["spent"])
+        else:
+            del top["types"]
+        out.append(top)
+    return out
+
+
+def t_spending(conn, args, today):
+    start, end = _span(args, today)
+    items = _by_type(conn, SPEND, start, end)
+    bills = _by_type(conn, BILLS, start, end)
+    return {"start": start, "end": end, "total": _money(sum(i["spent"] for i in items)), "categories": items,
+            "bills": bills, "note": "Bills (rent, utilities, phone ...) are counted apart from spending, as Money "
+                                    "shows them. A category's types are part of its total."}
+
+
+def t_cash_flow(conn, args, today):
+    months = max(1, min(24, int(args.get("months") or 6)))
+    first = today.replace(day=1)
+    out = []
+    for back in range(months - 1, -1, -1):
+        y, m = first.year, first.month - back
+        while m < 1:
+            y, m = y - 1, m + 12
+        start = date(y, m, 1)
+        end = (date(y + (m == 12), 1 if m == 12 else m + 1, 1) - timedelta(days=1))
+        r = conn.execute(
+            "SELECT COALESCE(-SUM(CASE WHEN t.kind = 'income' THEN t.amount END), 0) AS came_in, "
+            "COALESCE(SUM(CASE WHEN {} THEN t.amount END), 0) AS spent "
+            "FROM {} t JOIN accounts a ON a.id = t.account_id "
+            "WHERE {} AND t.date BETWEEN ? AND ?".format(SPEND, splits.LINES, _where(conn)),
+            (start.isoformat(), min(end, today).isoformat())).fetchone()
+        out.append({"month": start.strftime("%Y-%m"), "came_in": _money(r["came_in"]), "spent": _money(r["spent"]),
+                    "complete": end < today})
+    return {"months": out, "note": "Spending leaves out card payments, transfers and saving."}
+
+
+def t_purchases(conn, args, today):
+    start, end = _span(args, today)
+    where, params = [_where(conn), "t.date BETWEEN ? AND ?"], [start, end]
+    words = str(args.get("shop") or "").strip().lower()
+    if words:
+        where.append("LOWER(" + _shop() + ") LIKE ? ESCAPE '\\'")
+        params.append("%{}%".format(words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")))
+    # A category asked for by id is read whatever its kind: Bills' too.
+    narrowed = _in_category(where, params, args)
+    if args.get("only_spending", True):
+        where.append(PURCHASES if narrowed else SPEND)
+    for key, op in (("least", ">="), ("most", "<=")):
+        if args.get(key) is not None:
+            where.append("t.amount {} ?".format(op))
+            params.append(float(args[key]))
+    order = "t.amount DESC" if args.get("order") == "largest" else "t.date DESC"
+    limit = max(1, min(MAX_ROWS, int(args.get("limit") or 25)))
+    rows = conn.execute(
+        "SELECT t.date, " + _shop() + " AS shop, t.amount, t.kind, c.name AS category, "
+        "a.role AS account FROM {} t JOIN accounts a ON a.id = t.account_id "
+        "LEFT JOIN categories c ON c.id = t.category WHERE {} ORDER BY {} LIMIT ?".format(
+            splits.LINES, " AND ".join(where), order),
+        params + [limit + 1]).fetchall()
+    items = [{"date": r["date"], "shop": r["shop"], "amount": _money(r["amount"]), "kind": r["kind"],
+              "category": r["category"], "account": r["account"]} for r in rows[:limit]]
+    return {"start": start, "end": end, "purchases": items, "more": len(rows) > limit,
+            "note": "Positive is money out, negative money in (a refund or income)."}
+
+
+def t_top_shops(conn, args, today):
+    start, end = _span(args, today)
+    where, params = [_where(conn), "t.date BETWEEN ? AND ?"], [start, end]
+    where.append(PURCHASES if _in_category(where, params, args) else SPEND)
+    limit = max(1, min(20, int(args.get("limit") or 10)))
+    rows = conn.execute(
+        "SELECT MAX(" + _shop() + ") AS shop, SUM(t.amount) AS spent, "
+        "COUNT(DISTINCT t.id) AS purchases FROM {} t JOIN accounts a ON a.id = t.account_id WHERE {} "
+        "GROUP BY {} ORDER BY spent DESC LIMIT ?".format(splits.LINES, " AND ".join(where), _shop_group()),
+        params + [limit]).fetchall()
+    return {"start": start, "end": end,
+            "shops": [{"shop": r["shop"], "spent": _money(r["spent"]), "purchases": r["purchases"]} for r in rows]}
+
+
+def recurring_for_claude(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
+    """Subscriptions and bills, private shops, the partner's own accounts and (by
+    default) joint ones left out, accounts by role."""
+    hidden = privacy.private_keys(conn)
+    out = []
+    for r in conn.execute(
+            "SELECT r.*, a.role FROM recurring r JOIN accounts a ON a.id = r.account_id "
+            "WHERE r.direction = 'out' AND r.kind IN ('subscription', 'bill') AND a.hidden = 0 AND a." + db.LIVE +
+            " AND a." + db.claude_accounts(conn) + " ORDER BY r.status, r.name"):
+        if r["merchant_key"] in hidden:
+            continue
+        # The bank's words, never a name you gave the shop (names.py); for the partner, nor the bank's
+        # words for one he renamed (_shop).
+        name = RENAMED_SHOP if _not_renamed() and store.shop_shown_name(conn, r["merchant_key"]) \
+            else recurring.bank_name(conn, r)
+        out.append({"id": r["id"], "name": name, "kind": r["kind"], "cadence": r["cadence"],
+                    "usual_amount": _money(r["average"]), "last_amount": _money(r["last_amount"]),
+                    "previous_amount": _money(r["previous_amount"]) if r["previous_amount"] is not None else None,
+                    "price_changed_on": r["price_changed_on"], "first_charge": r["first_date"],
+                    "last_charge": r["last_date"], "next_charge": r["next_date"], "charges": r["count"],
+                    "status": r["status"], "your_answer": r["answer"] or None, "account": r["role"],
+                    # A shop can have several (Amazon Prime and Amazon Music):
+                    # each is its own item, told apart by id and amount.
+                    "marked_by_you": r["source"] == "you",
+                    "amount_range": [r["amount_min"], r["amount_max"]] if r["amount_min"] is not None else None,
+                    "within_days": r["day_window"]})
+    return out
+
+
+def t_recurring(conn, args, today):
+    return {"subscriptions_and_bills": recurring_for_claude(conn)}
+
+
+def t_trips(conn, args, today):
+    out = []
+    from apps.money import insights
+
+    for trip in conn.execute("SELECT * FROM trips WHERE " + insights.visible() + " ORDER BY start DESC LIMIT 20"):
+        r = conn.execute(
+            "SELECT COALESCE(SUM(t.amount), 0) AS spent, COUNT(DISTINCT t.id) AS n FROM {} t "
+            "JOIN accounts a ON a.id = t.account_id WHERE {} AND {} AND t.date BETWEEN ? AND ?".format(
+                splits.LINES, _where(conn), SPEND),
+            (trip["start"], trip["end"])).fetchone()
+        out.append({"name": trip["name"], "start": trip["start"], "end": trip["end"],
+                    "spent_during": _money(r["spent"]), "purchases_during": r["n"]})
+    return {"trips": out, "note": "Spent between the trip's first and last day; travel booked before it isn't here."}
+
+
+# ── Proposals: previews the person approves, never a change ─────────────────
+
+PROPOSAL_MOST = 200
+PROPOSALS_MOST = 4
+
+
+def _target(conn: sqlite3.Connection, category: Any) -> sqlite3.Row:
+    row = conn.execute("SELECT id, name FROM categories WHERE id = ? AND hidden = 0",
+                       (str(category or ""),)).fetchone()
+    if row is None:
+        raise ValueError("category must be a category id from the categories tool")
+    return row
+
+
+def _shop_like(words: str) -> Tuple[str, str]:
+    return ("LOWER(" + _shop() + ") LIKE ? ESCAPE '\\'",
+            "%{}%".format(words.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")))
+
+
+def _movable(conn: sqlite3.Connection, where: List[str], params: List[Any], category: str,
+             apart: set) -> List[sqlite3.Row]:
+    """Purchases Claude may see that a change to `category` would move: spending, not split, not
+    already there, and no shop kept apart, newest first."""
+    rows = conn.execute(
+        "SELECT t.id, t.date, " + _shop() + " AS shop, t.amount, t.merchant_key, t.private, "
+        "t.category_source, c.name AS category_name FROM transactions t JOIN accounts a ON a.id = t.account_id "
+        "LEFT JOIN categories c ON c.id = t.category WHERE {} AND t.kind IN ('spend', 'refund') AND NOT {} "
+        "AND (t.category IS NULL OR t.category != ?) ORDER BY t.date DESC, t.id DESC LIMIT ?".format(
+            " AND ".join(where), splits.IS_SPLIT),
+        params + [category, PROPOSAL_MOST * 4]).fetchall()
+    return [r for r in rows if not r["private"] and (r["merchant_key"] or "") not in apart]
+
+
+def _example(row: sqlite3.Row) -> Dict[str, Any]:
+    shown = privacy.show(row)
+    return {"date": shown["date"], "shop": shown["shop"], "amount": _money(shown["amount"]),
+            "now_in": shown["category_name"] or "Not sorted yet"}
+
+
+def _propose(job: Optional[Dict[str, Any]], proposal: Dict[str, Any]) -> Dict[str, Any]:
+    """Keep a proposal on the job, for the screen; tell Claude only what it already saw."""
+    if job is not None:
+        mine = job.setdefault("proposals", [])
+        same = [p for p in mine if (p["kind"], p.get("shop_key"), p["category"], p.get("ids")) ==
+                (proposal["kind"], proposal.get("shop_key"), proposal["category"], proposal.get("ids"))]
+        if same:
+            return {"proposal": same[0]["id"], "note": "Already proposed."}
+        if len(mine) >= PROPOSALS_MOST:
+            raise ValueError("At most {} proposals an answer".format(PROPOSALS_MOST))
+        proposal["id"] = "p{}".format(len(mine) + 1)
+        mine.append(proposal)
+    return {"proposal": proposal.get("id"), "title": proposal["title"], "count": proposal["count"],
+            "examples": proposal["examples"],
+            "note": "Shown to the user as a preview to approve. Nothing has changed, and nothing will unless "
+                    "they approve it; say so in plain words."}
+
+
+def t_propose_category(conn, args, today, job=None):
+    target = _target(conn, args.get("category"))
+    where, params = [_where(conn)], []
+    words = str(args.get("shop") or "").strip().lower()[:60]
+    narrowed = bool(words)
+    if words:
+        if privacy.names_private(conn, words):
+            from core import access
+            if access.is_partner():
+                # To her, his private name reads as a name nothing has (Neon review, Nov 22, #19).
+                raise ValueError("Nothing there would move to {}".format(target["name"]))
+            raise ValueError("No purchases Money can offer to move match that")
+        clause, like = _shop_like(words)
+        where.append(clause)
+        params.append(like)
+    if args.get("from_category"):
+        _in_category(where, params, {"category": args["from_category"]})
+        narrowed = True
+    if not narrowed:
+        raise ValueError("Say which purchases: shop words, from_category, or both")
+    start = _day(args.get("start") or (today - timedelta(days=90)).isoformat(), "start")
+    end = _day(args.get("end") or today.isoformat(), "end")
+    if end < start:
+        raise ValueError("end comes before start")
+    where.append("t.date BETWEEN ? AND ?")
+    params += [start, end]
+    rows = _movable(conn, where, params, target["id"], privacy.shops_named_apart(conn))[:PROPOSAL_MOST]
+    if not rows:
+        raise ValueError("Nothing there would move to {}".format(target["name"]))
+    n = len(rows)
+    return _propose(job, {
+        "kind": "category", "category": target["id"], "category_name": target["name"],
+        "ids": [r["id"] for r in rows], "count": n, "total": _money(sum(r["amount"] for r in rows)),
+        "title": "Move {} to {}".format("1 purchase" if n == 1 else "{} purchases".format(n), target["name"]),
+        "reason": str(args.get("reason") or "")[:200] or None,
+        "examples": [_example(r) for r in rows[:5]]})
+
+
+def t_propose_rule(conn, args, today, job=None):
+    target = _target(conn, args.get("category"))
+    words = str(args.get("shop") or "").strip().lower()[:60]
+    if len(words) < 3:
+        raise ValueError("shop must be at least 3 letters of the shop's name")
+    # The X8 rule: words that name a private shop never become a rule's, nor its offer.
+    if privacy.names_private(conn, words):
+        raise ValueError("No shop Money can offer a rule for matches that")
+    apart = privacy.shops_named_apart(conn)
+    clause, like = _shop_like(words)
+    found = conn.execute(
+        "SELECT t.id, t.merchant_key, COALESCE(t.merchant_name, t.name) AS shop FROM transactions t "
+        "JOIN accounts a ON a.id = t.account_id WHERE {} AND {} AND t.kind IN ('spend', 'refund') "
+        "AND t.merchant_key != ''{} ORDER BY t.date DESC, t.id DESC LIMIT 500".format(
+            _where(conn), clause, _not_renamed()),
+        [like]).fetchall()
+    shops: Dict[str, Dict[str, Any]] = {}
+    for r in found:
+        key = store.shop_key(conn, r["merchant_key"])
+        if r["merchant_key"] in apart or key in apart or privacy.names_private(conn, r["shop"]):
+            continue
+        shops.setdefault(key, {"first": r, "names": set()})["names"].add(r["shop"])
+    if not shops:
+        raise ValueError("No shop Money can offer a rule for matches that")
+    if len(shops) > 1:
+        names = sorted({sorted(s["names"])[0] for s in shops.values()})[:6]
+        raise ValueError("Several shops match: {}. Use words only one has.".format(", ".join(names)))
+    key, shop = next(iter(shops.items()))
+    existing = conn.execute("SELECT category FROM rules WHERE merchant_key = ?", (key,)).fetchone()
+    if existing and existing["category"] == target["id"]:
+        raise ValueError("That shop already has a rule for {}".format(target["name"]))
+    group = store.shop_group(conn, key)
+    rows = [r for r in _movable(conn, [_where(conn), "t.merchant_key IN ({})".format(",".join("?" * len(group)))],
+                                list(group), target["id"], apart)
+            if r["category_source"] != "you"][:PROPOSAL_MOST]
+    name = sorted(shop["names"])[0]
+    return _propose(job, {
+        "kind": "rule", "category": target["id"], "category_name": target["name"], "shop": name,
+        "shop_key": key, "transaction_id": shop["first"]["id"], "ids": [r["id"] for r in rows],
+        "count": len(rows), "total": _money(sum(r["amount"] for r in rows)),
+        "title": "Always put {} in {}".format(name, target["name"]),
+        "reason": str(args.get("reason") or "")[:200] or None,
+        "examples": [_example(r) for r in rows[:5]]})
+
+
+PROPOSING = ("propose_rule", "propose_category")
+
+
+# ── Charts: drawn by the screen from a tool's own numbers ───────────────────
+
+CHARTS = ("cash_flow", "spending_by_category", "top_shops")
+
+
+def chart_from(name: str, result: Any) -> Optional[Dict[str, Any]]:
+    """A small bar chart from a series a tool returned, or None. The numbers are
+    the tool's, never the model's."""
+    if not isinstance(result, dict):
+        return None
+    if name == "cash_flow":
+        months = result.get("months") or []
+        if len(months) < 2:
+            return None
+        return {"kind": "bars", "title": "Money in and out, by month",
+                "labels": [m["month"] for m in months],
+                "series": [{"name": "Came in", "values": [m["came_in"] for m in months]},
+                           {"name": "Spent", "values": [m["spent"] for m in months]}],
+                "partial_last": not months[-1].get("complete", True)}
+    if name == "spending_by_category":
+        cats = [c for c in result.get("categories") or [] if c.get("spent", 0) > 0][:8]
+        if len(cats) < 2:
+            return None
+        return {"kind": "bars", "title": "Spending by category, {} to {}".format(result["start"], result["end"]),
+                "labels": [c["category"] for c in cats],
+                "series": [{"name": "Spent", "values": [c["spent"] for c in cats]}]}
+    if name == "top_shops":
+        shops = result.get("shops") or []
+        if len(shops) < 2:
+            return None
+        return {"kind": "bars", "title": "Top shops, {} to {}".format(result["start"], result["end"]),
+                "labels": [x["shop"] for x in shops],
+                "series": [{"name": "Spent", "values": [x["spent"] for x in shops]}]}
+    return None
+
+
+# Every tool is strict (`strict: true`): Claude's input is guaranteed to match
+# its schema. Strict schemas want every object closed (`additionalProperties:
+# false`) and allow no numeric or length limits, and one request may carry at
+# most 24 optional and 16 union-typed parameters across all of them
+# (Structured outputs docs, "Schema complexity limits"). So every property is
+# required, and "leave it out" is said with a value the tool already reads as
+# its default: "" for a date, shop or category, 0 for a count. Only a number
+# where 0 means something (least, most, an amount) is nullable. The tools
+# clamp their own ranges.
+_DEFAULT = "; \"\" for the default"
+
+
+def _closed(properties: Dict[str, Any]) -> Dict[str, Any]:
+    """An object schema with every property required, as strict tools want."""
+    return {"type": "object", "properties": properties, "required": list(properties),
+            "additionalProperties": False}
+
+
+def _date(default: str) -> Dict[str, Any]:
+    return {"type": "string", "description": "YYYY-MM-DD" + _DEFAULT + " (" + default + ")"}
+
+
+_NULLABLE_NUMBER = {"anyOf": [{"type": "number"}, {"type": "null"}]}
+
+TOOLS: Dict[str, Dict[str, Any]] = {
+    "categories": {"run": t_categories, "step": "Reading your categories",
+                   "description": "The categories (id, name, kind, monthly target if set). A subcategory names "
+                                  "the category it is a type of (subcategory_of); asking for a category includes "
+                                  "its types. Use ids in other tools.",
+                   "schema": _closed({})},
+    "spending_by_category": {
+        "run": t_spending, "step": "Adding up spending by category",
+        "description": "Spending per category between two dates (inclusive), each with its types where it has "
+                       "them, and bills by type apart. Card payments, transfers, saving and income are not "
+                       "spending. Defaults: start of this month to today.",
+        "schema": _closed({"start": _date("start of this month"), "end": _date("today")})},
+    "cash_flow": {
+        "run": t_cash_flow, "step": "Looking at money in and out",
+        "description": "Per month: income that came in, and spending. The current month is partial.",
+        "schema": _closed({"months": {"type": "integer",
+                                      "description": "How many months back, 1 to 24; 0 for the default (6)"}})},
+    "find_purchases": {
+        "run": t_purchases, "step": "Looking through purchases",
+        "description": "Individual purchases, newest first (or largest), at most 50. Filter by shop name words, "
+                       "category id, dates and amount. only_spending=false also lists income, transfers and "
+                       "card payments.",
+        "schema": _closed({
+            "start": _date("start of this month"), "end": _date("today"),
+            "shop": {"type": "string", "description": "Words from the shop's name" + _DEFAULT + " (any shop)"},
+            "category": {"type": "string", "description": "A category id" + _DEFAULT + " (any category)"},
+            "least": {**_NULLABLE_NUMBER, "description": "Smallest amount, or null"},
+            "most": {**_NULLABLE_NUMBER, "description": "Largest amount, or null"},
+            "order": {"type": "string", "enum": ["newest", "largest"]},
+            "limit": {"type": "integer", "description": "How many, up to 50; 0 for the default (25)"},
+            "only_spending": {"type": "boolean", "description": "true unless income, transfers or card "
+                                                               "payments are wanted too"}})},
+    "top_shops": {
+        "run": t_top_shops, "step": "Finding where the money went",
+        "description": "The shops with the most spending between two dates, optionally in one category.",
+        "schema": _closed({"start": _date("start of this month"), "end": _date("today"),
+                           "category": {"type": "string", "description": "A category id" + _DEFAULT + " (any)"},
+                           "limit": {"type": "integer", "description": "How many, up to 20; 0 for the default (10)"}})},
+    "recurring": {
+        "run": t_recurring, "step": "Reading subscriptions and bills",
+        "description": "Subscriptions and bills Money found: cadence, usual and last amount, a price change, "
+                       "first, last and next charge, and whether the user said it's cancelled or not one. A shop "
+                       "can have several, each its own item with its own id and amount (Amazon Prime beside Amazon "
+                       "Music), and a range of amounts the user set for one that varies.",
+        "schema": _closed({})},
+    "trips": {
+        "run": t_trips, "step": "Adding up trips",
+        "description": "Trips (from the Trip section or added in Money) with what was spent during each.",
+        "schema": _closed({})},
+    "propose_category": {
+        "run": t_propose_category, "step": "Finding purchases to move", "job": True,
+        "description": "Propose moving purchases to another category, when the user asks to re-sort or a "
+                       "question shows purchases in the wrong place. Returns a preview the user approves; it "
+                       "changes nothing. Pick purchases by shop name words and/or from_category, within "
+                       "dates (default: the last 90 days). Hand-sorted ones are included; split ones aren't.",
+        "schema": _closed({
+            "category": {"type": "string", "description": "The category id to move them to"},
+            "shop": {"type": "string", "description": "Words from the shop's name" + _DEFAULT + " (none)"},
+            "from_category": {"type": "string", "description": "A category id" + _DEFAULT + " (none)"},
+            "start": _date("90 days ago"), "end": _date("today"),
+            "reason": {"type": "string", "description": "One short sentence: why"}})},
+    "propose_rule": {
+        "run": t_propose_rule, "step": "Drafting a rule", "job": True,
+        "description": "Propose a rule that files every purchase from one shop, now and later, in a category. "
+                       "Returns a preview the user approves; it changes nothing. shop is words from one "
+                       "shop's name, as find_purchases or top_shops gave it.",
+        "schema": _closed({
+            "shop": {"type": "string"}, "category": {"type": "string", "description": "A category id"},
+            "reason": {"type": "string", "description": "One short sentence: why"}})},
+}
+
+# The tools that read; the rest propose (each needs its category: a sweep over
+# what every tool says runs these).
+READING = tuple(name for name in TOOLS if name not in PROPOSING)
+
+ANSWER = {
+    "name": "answer",
+    "description": "Give the answer. Call this once, last, with every number taken from a tool result.",
+    "input_schema": _closed({
+        "summary": {"type": "string", "description": "One to three plain sentences answering the question."},
+        "figures": {"type": "array", "description": "Headline numbers, at most 6; [] for none.",
+                    "items": _closed({"label": {"type": "string"}, "amount": {"type": "number"}})},
+        "rows": {"type": "array", "description": "A short list that supports the answer, at most 20; [] for none.",
+                 "items": _closed({"label": {"type": "string"},
+                                   "detail": {"type": "string", "description": "\"\" for none"},
+                                   "amount": {**_NULLABLE_NUMBER, "description": "null for none"}})},
+        "caveat": {"type": "string", "description": "What the numbers leave out, if it matters; \"\" for none."},
+        "chart": {"type": "string", "enum": ["none"] + list(CHARTS),
+                  "description": "A small chart drawn from that tool's last result, when a series helps "
+                                 "the answer (months, or a few categories or shops). Only a tool you ran."},
+    }),
+}
+
+
+def system_prompt(today: date) -> str:
+    return (
+        "You answer the user's questions about their own money, inside their personal Money app. Today is {}.\n\n"
+        "Use the tools to look things up; never guess a number, and only state numbers a tool returned (you may "
+        "add or compare them). Amounts are US dollars; positive is money out. If the tools can't answer, say "
+        "what you'd need. Private purchases, their partner's own accounts and (unless they turned it on) joint "
+        "accounts are never in the tools' answers, by design: say so when it could change the answer, and don't speculate about them.\n\n"
+        "You can't change anything. When the user asks to re-sort purchases or make a rule, or a question shows "
+        "purchases plainly in the wrong category, use propose_category or propose_rule: they make a preview the "
+        "user approves on the screen. Say what you proposed; never say it is done.\n\n"
+        "A message may say which screen it was asked from (a category, a month, a shop): read 'this' and "
+        "'here' as that. Earlier questions and answers in the conversation are context for follow-ups; look "
+        "numbers up again rather than reusing old ones when the question changes.\n\n"
+        "Finish by calling the answer tool exactly once. Keep the summary short and direct, like a friend who "
+        "is good with money; no advice they didn't ask for."
+    ).format(today.isoformat())
+
+
+def tool_specs() -> List[Dict[str, Any]]:
+    """The tools as sent, in one fixed order (the cached prefix starts with
+    them, so a reordered or changed tool would miss the cache), each strict."""
+    specs = [{"name": name, "description": t["description"], "input_schema": t["schema"], "strict": True}
+             for name, t in TOOLS.items()]
+    return specs + [{**ANSWER, "strict": True}]
+
+
+def clean_answer(raw: Dict[str, Any]) -> Dict[str, Any]:
+    """Only the answer's own shape reaches the screen; anything else is
+    dropped, and a missing summary becomes plain words."""
+    def text(v, n):
+        return str(v)[:n] if isinstance(v, (str, int, float)) else ""
+
+    def num(v):
+        try:
+            return round(float(v), 2)
+        except (TypeError, ValueError):
+            return None
+
+    figures = [{"label": text(f.get("label"), 80), "amount": num(f.get("amount"))}
+               for f in (raw.get("figures") or []) if isinstance(f, dict)]
+    rows = [{"label": text(r.get("label"), 120), "detail": text(r.get("detail"), 160) or None,
+             "amount": num(r.get("amount"))} for r in (raw.get("rows") or []) if isinstance(r, dict)]
+    return {
+        "summary": text(raw.get("summary"), 1200) or "Claude didn't give an answer.",
+        "figures": [f for f in figures if f["label"] and f["amount"] is not None][:6],
+        "rows": [r for r in rows if r["label"]][:20],
+        "caveat": text(raw.get("caveat"), 400) or None,
+        "chart": raw.get("chart") if raw.get("chart") in CHARTS else None,
+    }
+
+
+# ── Ask Money: a question, run in the background, in a thread ───────────────
+
+_jobs: Dict[str, Dict[str, Any]] = {}
+_jobs_lock = threading.Lock()
+JOB_KEEP_SECONDS = 15 * 60
+# Earlier questions and answers a follow-up carries: enough for "and in
+# September?", few enough that a long thread stays cheap.
+THREAD_MOST = 6
+SENT_MOST = 6000          # characters of one tool's data kept for "What was sent"
+# Questions one person may have being answered at once (review, Nov 15, F9): each is a loop of model
+# requests, and POST /ask starts its own thread.
+RUNNING_MOST = 2
+CONTEXT_KINDS = ("category", "month", "shop")
+
+
+def _prune() -> None:
+    cutoff = time.time() - JOB_KEEP_SECONDS
+    for job_id in [k for k, v in _jobs.items() if v["created"] < cutoff]:
+        _jobs.pop(job_id, None)
+
+
+def clean_context(conn: sqlite3.Connection, raw: Any) -> Optional[Dict[str, Any]]:
+    """The screen a question was asked from, as words Claude may read, or None.
+
+    A category by id (a real one), a month as YYYY-MM, a shop by its key: named
+    only when it is a shop Claude may see (a purchase from it on an account
+    `_where` allows, not kept apart, its name not a private shop's: X8), so a
+    private shop's key sends nothing. Anything else is dropped, never an error."""
+    if not isinstance(raw, dict):
+        return None
+    out: Dict[str, Any] = {}
+    parts: List[str] = []
+    category = raw.get("category")
+    if category:
+        row = conn.execute("SELECT id, name FROM categories WHERE id = ? AND hidden = 0", (str(category),)).fetchone()
+        if row is not None:
+            out["category"] = {"id": row["id"], "name": row["name"]}
+            parts.append("the {} category (id {})".format(row["name"], row["id"]))
+    month = str(raw.get("month") or "")[:7]
+    try:
+        first = date.fromisoformat(month + "-01")
+        out["month"] = month
+        parts.append(first.strftime("%B %Y"))
+    except ValueError:
+        pass
+    key = raw.get("shop_key")
+    if key:
+        key = privacy.key_from_her(conn, str(key)[:200])
+    if key and _not_renamed() and store.shop_shown_name(conn, key):
+        key = None               # a shop he renamed: its bank's words are not hers (_shop)
+    if key:
+        apart = privacy.shops_named_apart(conn)
+        row = conn.execute(
+            "SELECT " + _shop() + " AS shop FROM transactions t JOIN accounts a "
+            "ON a.id = t.account_id WHERE {} AND t.merchant_key = ? ORDER BY t.date DESC LIMIT 1".format(_where(conn)),
+            (key,)).fetchone()
+        if (row is not None and key not in apart and store.shop_key(conn, key) not in apart
+                and not privacy.names_private(conn, row["shop"])):
+            out["shop"] = row["shop"]
+            parts.append("the shop {}".format(row["shop"]))
+    if not parts:
+        return None
+    out["words"] = "Asked from the screen for " + ", ".join(parts) + "."
+    return out
+
+
+def ask(question: str, today: Optional[date] = None,
+        call: Optional[Callable[..., Dict[str, Any]]] = None, background: bool = True,
+        thread: Optional[str] = None, context: Any = None) -> Dict[str, Any]:
+    """Start answering `question`; returns the job, to be read with job().
+
+    `thread`: the id of the answer this follows up, the asker's own and still
+    held: its questions and answers go with this one. One that has expired (or
+    is someone else's) starts afresh, and the job says so (`fresh`).
+    `context`: the screen it was asked from (clean_context)."""
+    question = " ".join((question or "").split())
+    if not question:
+        raise ValueError("Ask something about your money.")
+    if len(question) > QUESTION_MAX:
+        raise ValueError("Keep the question under {} characters.".format(QUESTION_MAX))
+    today = today or date.today()
+    from core import access
+
+    person = access.viewer()
+    with _jobs_lock:
+        _prune()
+        before = _jobs.get(thread) if thread else None
+    turns: List[Dict[str, str]] = []
+    if before is not None and before.get("person") == person and before["status"] == "done":
+        turns = list(before.get("turns") or [])[-THREAD_MOST:]
+    conn = db.connect()
+    try:
+        where = clean_context(conn, context)
+    finally:
+        conn.close()
+    job = {"id": uuid.uuid4().hex, "status": "working", "steps": [], "answer": None, "error": None,
+           "created": time.time(), "person": person, "turns": turns, "proposals": [], "sent": [],
+           "charts": [], "context": where, "earlier": len(turns), "fresh": bool(thread) and not turns, "question": question}
+    with _jobs_lock:
+        if sum(1 for j in _jobs.values() if j.get("person") == person and j["status"] == "working") >= RUNNING_MOST:
+            raise ValueError("Wait for the answers already coming before asking another.")
+        _jobs[job["id"]] = job
+    run = lambda: _answer(job, question, today, call)    # noqa: E731
+    if background:
+        # The thread answers as the asker (core.access's viewer is a ContextVar a plain thread
+        # doesn't carry): her question reads her accounts, never his.
+        context_vars = contextvars.copy_context()
+        threading.Thread(target=lambda: context_vars.run(run), name="money-ask", daemon=True).start()
+    else:
+        run()
+    return public(job)
+
+
+def job(job_id: str) -> Optional[Dict[str, Any]]:
+    """A question's job, to the person who asked it only: one of his is not found for her, nor hers for him."""
+    from core import access
+
+    with _jobs_lock:
+        found = _jobs.get(job_id)
+        return public(found) if found and found.get("person") == access.viewer() else None
+
+
+def public(j: Dict[str, Any]) -> Dict[str, Any]:
+    out = {k: j[k] for k in ("id", "status", "steps", "answer", "error")}
+    out.update({"turn": j.get("earlier", 0) + 1, "fresh": bool(j.get("fresh")),
+                "context": (j.get("context") or {}).get("words"),
+                "proposals": list(j.get("proposals") or []), "charts": list(j.get("charts") or []),
+                "sent": list(j.get("sent") or [])})
+    return out
+
+
+def _turn_text(question: str, where: Optional[Dict[str, Any]]) -> str:
+    return "{}\n\n{}".format(where["words"], question) if where else question
+
+
+def _answer_text(answer: Dict[str, Any]) -> str:
+    """An earlier answer as the next question's context: what the screen showed, in words."""
+    lines = [answer["summary"]]
+    lines += ["{}: ${:,.2f}".format(f["label"], f["amount"]) for f in answer.get("figures") or []]
+    for r in answer.get("rows") or []:
+        line = r["label"] + (" ({})".format(r["detail"]) if r.get("detail") else "")
+        lines.append("- " + line + (": ${:,.2f}".format(r["amount"]) if r.get("amount") is not None else ""))
+    if answer.get("caveat"):
+        lines.append(answer["caveat"])
+    return "\n".join(lines)
+
+
+def _history(turns: List[Dict[str, str]]) -> List[Dict[str, Any]]:
+    out: List[Dict[str, Any]] = []
+    for t in turns:
+        out += [{"role": "user", "content": t["q"]}, {"role": "assistant", "content": t["a"]}]
+    return out
+
+
+def _sent_words(name: str, args: Dict[str, Any]) -> str:
+    """'Spending by category, 2026-10-01 to 2026-10-31': what a tool was asked, in a line."""
+    label = name.replace("_", " ").capitalize()
+    bits = []
+    if args.get("start") or args.get("end"):
+        bits.append("{} to {}".format(args.get("start") or "start of month", args.get("end") or "today"))
+    for key in ("shop", "category", "from_category", "months"):
+        value = args.get(key)
+        if value in (None, ""):
+            continue
+        if key == "shop":
+            # Claude's own words, not data sent to it: never repeated, so words that would name
+            # a private shop (X8) are never put back on a screen from here.
+            bits.append("by shop name")
+            continue
+        bits.append("{} {}".format(key.replace("_", " "), str(value)[:60]))
+    return label + (", " + ", ".join(str(b) for b in bits) if bits else "")
+
+
+def _answer(job: Dict[str, Any], question: str, today: date, call) -> None:
+    from core import budget as corebudget
+    from core import llm
+
+    started = time.monotonic()
+    usage: Dict[str, Any] = {}
+    asked = _turn_text(question, job.get("context"))
+    job["sent"].append({"kind": "question", "label": "Your question" + (
+        ", with {} earlier {}".format(len(job["turns"]), "answer" if len(job["turns"]) == 1 else "answers")
+        if job["turns"] else ""), "data": asked})
+    results: Dict[str, Any] = {}
+    conn = db.connect()
+    try:
+        def run_tool(name: str, args: Dict[str, Any]) -> Any:
+            tool = TOOLS.get(name)
+            if tool is None:
+                raise ValueError("No tool called {}".format(name))
+            if not isinstance(args, dict):
+                raise ValueError("Arguments must be an object")
+            entry = {"kind": "tool", "tool": name, "label": _sent_words(name, args), "data": None}
+            job["sent"].append(entry)
+            try:
+                out = tool["run"](conn, args, today, job) if tool.get("job") else tool["run"](conn, args, today)
+            except ValueError as exc:
+                entry["data"] = json.dumps({"error": str(exc)})
+                raise
+            except (TypeError, sqlite3.Error) as exc:
+                entry["data"] = json.dumps({"error": type(exc).__name__})
+                raise ValueError("That didn't work: {}".format(type(exc).__name__)) from None
+            # What the model reads, as it reads it (core.llm sends this JSON).
+            text = json.dumps(out, default=str)
+            entry["data"] = text[:SENT_MOST] + ("…" if len(text) > SENT_MOST else "")
+            entry["size"] = len(text)
+            results[name] = out
+            return out
+
+        def on_step(name: str, args: Dict[str, Any]) -> None:
+            label = TOOLS.get(name, {}).get("step")
+            if label and (not job["steps"] or job["steps"][-1] != label):
+                job["steps"].append(label)
+
+        if call is None:
+            call = llm.call_claude_tools
+        more: Dict[str, Any] = {}
+        if job["turns"]:
+            more["history"] = _history(job["turns"])
+        if call is llm.call_claude_tools:
+            more["cache"] = True
+            # Each request of the tool loop (up to 8, each an Opus call) counts against the hourly
+            # cap, not the question once (the owner's decision, Nov 15).
+            more["budget"] = lambda: corebudget.within_budget(llm.PERSONAL_BUDGET_KEY, feature=FEATURE)
+        # Every turn of the loop reports its tokens; the row is the sum.
+        with llm.measuring() as usage:
+            raw = call(system_prompt(today), asked, tool_specs(), run_tool, "answer",
+                       llm.LLMConfig.from_env(), on_step=on_step, **more)
+        answer = clean_answer(raw if isinstance(raw, dict) else {})
+        chart = chart_from(answer["chart"], results.get(answer["chart"])) if answer["chart"] else None
+        job["charts"] = [chart] if chart else []
+        job["answer"] = answer
+        job["turns"] = job["turns"] + [{"q": asked, "a": _answer_text(answer)}]
+        job["status"] = "done"
+        _log(_logged_prompt(asked, job), json.dumps(answer), started, "ok", usage)
+    except Exception as exc:                          # noqa: BLE001 — said on the screen, logged
+        job["status"] = "failed"
+        job["error"] = str(exc)[:300] or type(exc).__name__
+        _log(_logged_prompt(asked, job), job["error"], started,
+             "refused" if isinstance(exc, llm.ClaudeRefusal) else "error", usage)
+        log.warning("money: Ask Money failed: %s", job["error"])
+    finally:
+        conn.close()
+
+
+def _logged_prompt(asked: str, job: Dict[str, Any]) -> str:
+    """The question as the log keeps it, saying when it followed up earlier ones and what it proposed."""
+    bits = []
+    if job.get("earlier"):
+        bits.append("follow-up to {} earlier".format(job["earlier"]))
+    if job.get("proposals"):
+        bits.append("{} proposal(s)".format(len(job["proposals"])))
+    return asked + (" [{}]".format(", ".join(bits)) if bits else "")
+
+
+def _log(prompt: str, response: str, started: float, outcome: str,
+         usage: Optional[Dict[str, Any]] = None) -> None:
+    from core import ai_log, llm
+
+    usage = usage or {}
+    ai_log.record("money-ask", llm.AGENT_MODEL, prompt, response, int((time.monotonic() - started) * 1000), outcome,
+                  tokens_in=usage.get("tokens_in", 0), tokens_out=usage.get("tokens_out", 0),
+                  cached_tokens=usage.get("cached_tokens", 0),
+                  cache_write_tokens=usage.get("cache_write_tokens", 0), cost_usd=usage.get("cost_usd"))
+
+
+# ── The monthly subscription audit ──────────────────────────────────────────
+
+AUDIT_KINDS = ("overlap", "price_rise", "trial", "forgotten", "duplicate", "yearly_soon", "other")
+
+AUDIT_SCHEMA = {
+    "type": "object",
+    "additionalProperties": False,
+    "required": ["findings"],
+    "properties": {"findings": {"type": "array", "items": {
+        "type": "object",
+        "additionalProperties": False,
+        "required": ["kind", "title", "why", "ids", "monthly_saving"],
+        "properties": {
+            "kind": {"type": "string", "enum": list(AUDIT_KINDS)},
+            "title": {"type": "string"},
+            "why": {"type": "string"},
+            "ids": {"type": "array", "items": {"type": "integer"}},
+            "monthly_saving": {"anyOf": [{"type": "number"}, {"type": "null"}]},
+        }}}},
+}
+
+AUDIT_SYSTEM = (
+    "You review the user's subscriptions and bills once a month and suggest at most five things worth a look: "
+    "services that overlap (two of the same kind), a price that rose, something that looks like a trial that "
+    "turned paid, a small charge that may be forgotten, the same thing charged twice, a yearly charge coming "
+    "within 30 days. One shop can have several items on purpose (Amazon Prime and Amazon Music): two items from "
+    "one shop at different amounts are not the same thing charged twice. Only use the list you're given, and "
+    "name each item by the ids it is about. Skip anything "
+    "he already marked cancelled or 'not one'. If nothing stands out, return no findings; don't invent any. "
+    "Titles are short (under 60 characters); 'why' is one sentence with the numbers from the list. Never tell "
+    "him to cancel: say what you noticed. monthly_saving is what cancelling would save a month, or null."
+)
+
+
+def audit(conn: sqlite3.Connection, today: date, call: Optional[Callable[..., Any]] = None) -> Dict[str, Any]:
+    """Ask Claude to review the subscriptions, keep what checks out, store it
+    for this month (replacing an earlier run), and return it."""
+    from core import budget as corebudget
+    from core import llm
+
+    items = [i for i in recurring_for_claude(conn) if i["status"] != "ended"]
+    month = today.strftime("%Y-%m")
+    findings: List[Dict[str, Any]] = []
+    if items:
+        prompt = "Today is {}. Subscriptions and bills:\n{}".format(today.isoformat(), json.dumps(items))
+        started = time.monotonic()
+        if call is None:
+            if not corebudget.within_budget(llm.PERSONAL_BUDGET_KEY, feature=FEATURE):
+                raise llm.ProviderError("the hourly limit for personal-data calls is reached; try again later")
+            call = llm.call_claude_json
+        from core import ai_log
+
+        with llm.measuring() as usage:
+            try:
+                raw = call(AUDIT_SYSTEM, prompt, AUDIT_SCHEMA, llm.LLMConfig.from_env())
+            except Exception as exc:
+                ai_log.record("money-audit", llm.AGENT_MODEL, prompt, str(exc),
+                              int((time.monotonic() - started) * 1000),
+                              "refused" if isinstance(exc, llm.ClaudeRefusal) else "error",
+                              tokens_in=usage["tokens_in"], tokens_out=usage["tokens_out"],
+                              cached_tokens=usage["cached_tokens"],
+                              cache_write_tokens=usage["cache_write_tokens"], cost_usd=usage["cost_usd"])
+                raise
+        ai_log.record("money-audit", llm.AGENT_MODEL, prompt, json.dumps(raw)[:4000],
+                      int((time.monotonic() - started) * 1000), "ok",
+                      tokens_in=usage["tokens_in"], tokens_out=usage["tokens_out"],
+                      cached_tokens=usage["cached_tokens"],
+                      cache_write_tokens=usage["cache_write_tokens"], cost_usd=usage["cost_usd"])
+        known = {i["id"]: i for i in items}
+        for f in (raw or {}).get("findings") or []:
+            if not isinstance(f, dict):
+                continue
+            ids = [i for i in f.get("ids") or [] if isinstance(i, int) and i in known]
+            if not ids or f.get("kind") not in AUDIT_KINDS or not str(f.get("title") or "").strip():
+                continue                        # names nothing real: dropped
+            saving = f.get("monthly_saving")
+            findings.append({"kind": f["kind"], "title": str(f["title"])[:80], "why": str(f.get("why") or "")[:300],
+                             "ids": ids, "names": [known[i]["name"] for i in ids],
+                             "monthly_saving": round(float(saving), 2) if isinstance(saving, (int, float)) else None})
+        findings = findings[:5]
+    conn.execute("INSERT INTO money_audits (month, created_at, findings, model) VALUES (?,?,?,?) "
+                 "ON CONFLICT(month) DO UPDATE SET created_at=excluded.created_at, findings=excluded.findings, "
+                 "model=excluded.model", (month, store.now(), json.dumps(findings), llm.AGENT_MODEL))
+    return latest_audit(conn)
+
+
+def latest_audit(conn: sqlite3.Connection) -> Dict[str, Any]:
+    row = conn.execute("SELECT * FROM money_audits ORDER BY month DESC LIMIT 1").fetchone()
+    if row is None:
+        return {"month": None, "created_at": None, "findings": []}
+    findings = json.loads(row["findings"] or "[]")
+    # A subscription made private since is no longer named.
+    live = {i["id"] for i in recurring_for_claude(conn)}
+    findings = [f for f in findings if all(i in live for i in f.get("ids") or [])]
+    return {"month": row["month"], "created_at": row["created_at"], "findings": findings}
+
+
+def run_audit_job() -> str:
+    conn = db.connect()
+    try:
+        out = audit(conn, date.today())
+        conn.commit()
+        return "{} finding(s)".format(len(out["findings"]))
+    finally:
+        conn.close()
