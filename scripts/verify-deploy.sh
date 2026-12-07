@@ -110,8 +110,13 @@ if docker inspect "$CONTAINER" >/dev/null 2>&1; then
     # `server/tests/test_merged.py` derives this list from the Dockerfile and
     # fails if a new COPY is not covered, because a hand-kept list of what ships
     # is how this one went stale.
+    #
+    # The requirements.txt files are not here: they hold ranges for
+    # scripts/lock-requirements.sh, and the image installs only requirements.lock.
+    # Listing them flagged "rebuild" after a Dependabot bump that left the image
+    # byte-for-byte the same (Dec 7, 2026).
     SHIPPED=('*.py' '*.sql' Dockerfile docker-entrypoint.sh
-             'requirements.txt' 'requirements.lock' 'apps/*/requirements.txt'
+             'requirements.lock'
              'web/' 'server/' 'apps/kitchen/lib/' 'apps/kitchen/seed/'
              ':(exclude)scripts/*'
              ':(exclude)tests/*' ':(exclude)*/tests/*' ':(exclude)*/pytests/*'
