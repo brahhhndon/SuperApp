@@ -22,18 +22,17 @@ export default function InfoHint({ label, title, children, align = 'end', classN
   const wrapRef = useRef(null);
   const btnRef = useRef(null);
   const panelRef = useRef(null);
-  const [shift, setShift] = useState(0);
 
   useLayoutEffect(() => {
-    if (!open) { setShift(0); return; }
-    const panel = panelRef.current;
+    const panel = open ? panelRef.current : null;
     if (!panel) return;
     const r = panel.getBoundingClientRect();
     const width = document.documentElement.clientWidth || window.innerWidth;
     let by = 0;
     if (r.right > width - EDGE) by = width - EDGE - r.right;
     if (r.left + by < EDGE) by = EDGE - r.left;
-    setShift(Math.round(by));
+    // Written straight to the panel (it mounts fresh on each open), so measuring costs no second render.
+    if (by) panel.style.setProperty('--info-hint-shift', `${Math.round(by)}px`);
   }, [open]);
 
   useEffect(() => {
@@ -73,7 +72,6 @@ export default function InfoHint({ label, title, children, align = 'end', classN
         <div
           ref={panelRef}
           id={id}
-          style={shift ? { '--info-hint-shift': `${shift}px` } : undefined}
           role="dialog"
           aria-label={title || label}
           className={`info-hint-panel${align === 'start' ? ' is-start' : ''}`}
