@@ -71,7 +71,7 @@ def _rows(conn: sqlite3.Connection, ids: Iterable[str]) -> List[sqlite3.Row]:
         chunk = ids[i:i + 500]
         out.extend(conn.execute(
             "SELECT t.*, a.role AS account_role, a.joint AS account_joint, a.owner AS account_owner, "
-            "a." + db.HER_LOGINS + " AS account_on_her_login FROM transactions t "
+            "a.hidden AS account_hidden, a." + db.HER_LOGINS + " AS account_on_her_login FROM transactions t "
             "JOIN accounts a ON a.id = t.account_id WHERE t.id IN ({}) AND t.removed = 0".format(
                 ",".join("?" for _ in chunk)), chunk).fetchall())
     return out
@@ -671,8 +671,9 @@ def may_ask_claude(conn: sqlite3.Connection, row: Any) -> bool:
     """A purchase Claude may guess the category of. The partner's own account's too (2026-11-14: "Let her
     use the AI budget wherever it is applicable"): a purchase on a connection she made herself, its guess
     hers to confirm. An account of hers on one of his connections stays out, as before: she didn't send it.
-    A private purchase never, and a joint one only with "Let Claude see joint accounts" on."""
-    if row["private"]:
+    A private purchase never, nor one on an account he hid (as Ask Money: leak sweep, 2026-12-07), and a
+    joint one only with "Let Claude see joint accounts" on."""
+    if row["private"] or _get(row, "account_hidden"):
         return False
     hers = row["account_owner"] == "partner" and bool(_get(row, "account_on_her_login"))
     if not hers and not db.claude_may_see(conn, row["account_owner"]):
