@@ -59,6 +59,8 @@
   font-weight: var(--weight-body);
   line-height: 1.5;
   text-align: left;
+  /* Slid back inside the screen when its `?` sits near a side (InfoHint.jsx measures it). */
+  translate: var(--info-hint-shift, 0) 0;
 }
 
 .info-hint-panel.is-start {

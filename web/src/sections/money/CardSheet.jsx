@@ -4,6 +4,7 @@ import { toSearch, EMPTY } from './activityFilters.js';
 import { ownerLabel, shortDate, share, usd } from './lib.js';
 import { Sparkline } from './Pace.jsx';
 import PaidFrom from './PaidFrom.jsx';
+import { Term } from './terms.jsx';
 
 /**
  * One card, opened from Overview's Cards (roadmap N12, Nov 7): what's owed
@@ -53,15 +54,15 @@ export default function CardSheet({ card: c, accounts = [], onClose, onSaved }) 
           <dl className="money-sum">
             {s ? (
               <>
-                <div><dt>Statement</dt><dd>{usd(s.balance)} on {shortDate(s.issued)}</dd></div>
-                <div><dt>Due</dt><dd>{s.due ? shortDate(s.due) : 'Not shared'}{s.minimum != null ? ` · ${usd(s.minimum)} minimum` : ''}</dd></div>
+                <div><dt><Term id="statement">Statement</Term></dt><dd>{usd(s.balance)} on {shortDate(s.issued)}</dd></div>
+                <div><dt><Term id="minimum">Due</Term></dt><dd>{s.due ? shortDate(s.due) : 'Not shared'}{s.minimum != null ? ` · ${usd(s.minimum)} minimum` : ''}</dd></div>
                 <div><dt>Paid since</dt><dd>{usd(c.paid_since_statement)}{c.left_to_pay > 0 ? ` · ${usd(c.left_to_pay)} left to pay` : ' · paid'}</dd></div>
               </>
             ) : (
               <div><dt>Statement</dt><dd>None shared yet</dd></div>
             )}
-            <div><dt>Rate (APR)</dt><dd>{rate(c.apr) || 'Not shared by the bank'}</dd></div>
-            <div><dt>Interest this year</dt><dd>{c.interest_ytd > 0 ? usd(c.interest_ytd) : 'None'}</dd></div>
+            <div><dt><Term id="apr">Rate (APR)</Term></dt><dd>{rate(c.apr) || 'Not shared by the bank'}</dd></div>
+            <div><dt><Term id="interest">Interest this year</Term></dt><dd>{c.interest_ytd > 0 ? usd(c.interest_ytd) : 'None'}</dd></div>
             {c.paid_in_full_streak > 0 && (
               <div><dt>Paid in full</dt><dd>{c.paid_in_full_streak} {c.paid_in_full_streak === 1 ? 'month' : 'months'} running</dd></div>
             )}

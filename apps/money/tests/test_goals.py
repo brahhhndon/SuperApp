@@ -153,12 +153,16 @@ def test_the_routes(client, savings):
     assert client.post("/api/money/goals/{}/restore".format(gid)).json()["name"] == "Japan"
 
 
-def test_claude_is_never_sent_a_goal():
-    """No tool Ask Money gives Claude reads goals (nothing new goes to Claude)."""
+def test_claude_reads_goals_only_through_the_scoped_goals_tool():
+    """Ask Money v3 (2026-12-07) lets Claude read goals, but only through its one goals tool, which
+    keeps to the asker's goals and drops the amounts of a goal funded by an account Claude may not
+    see (test_ask_money_v3.py holds those checks). No other tool touches the goals table."""
     import inspect
 
     from apps.money import agent
-    assert "goal" not in inspect.getsource(agent).lower()
+    readers = [name for name, fn in vars(agent).items()
+               if callable(fn) and name.startswith("t_") and "goals" in inspect.getsource(fn)]
+    assert readers == ["t_goals"]
 
 
 @pytest.mark.parametrize("change,why", [

@@ -1,7 +1,9 @@
 import { useEffect, useId, useRef, useState } from 'react';
+import { Link } from 'react-router';
 import { money } from '../../shared/api.js';
 import Icon from '../../shared/Icon.jsx';
 import { isPartner } from '../../shared/viewer.js';
+import { EMPTY, toSearch } from './activityFilters.js';
 import RulePreview from './RulePreview.jsx';
 import { partnerName, shortDate, usd } from './lib.js';
 
@@ -26,18 +28,35 @@ import { partnerName, shortDate, usd } from './lib.js';
  *
  * Answering takes several calls, so the server returns a job and this asks
  * after it every 1.5 s, naming each step as it runs.
+ *
+ * v3 (2026-12-07): balances, Safe and Left to spend, debts, investments and goals, with terms
+ * explained in passing; and a figure or row that is a sum of purchases links to them ("See the
+ * purchases": Activity with the filters the server checked, agent.activity_link). `onLeave` closes
+ * the sheet it was asked from first, as every other link out of a sheet does.
  */
 
 export const EXAMPLES = [
   'What did I spend eating out last month?',
   'Which subscriptions went up this year?',
-  'How does this month compare with a usual one?',
+  'What’s left before payday?',
+  'What has my card’s interest cost me this year?',
 ];
 const POLL_MS = 1500;
 const GIVE_UP_MS = 120000;
 const purchases = (n) => (n === 1 ? '1 purchase' : `${n.toLocaleString('en-US')} purchases`);
 
-export function AnswerView({ answer }) {
+/** Activity's list of the purchases behind a figure or row, when the server could stand behind one. */
+function PurchasesLink({ activity, label, onLeave }) {
+  if (!activity) return null;
+  return (
+    <Link className="money-answer-link" to={{ search: toSearch({ ...EMPTY, ...activity }), hash: '#activity' }}
+      onClick={onLeave} aria-label={`See the purchases behind ${label}`}>
+      See the purchases
+    </Link>
+  );
+}
+
+export function AnswerView({ answer, onLeave }) {
   return (
     <div className="money-ai-block">
       <p className="money-ai-label">AI · Claude, from your Money data</p>
@@ -45,7 +64,11 @@ export function AnswerView({ answer }) {
       {answer.figures?.length > 0 && (
         <dl className="money-answer-figures">
           {answer.figures.map((f, i) => (
-            <div key={`${f.label}-${i}`}><dt>{f.label}</dt><dd>{usd(f.amount)}</dd></div>
+            <div key={`${f.label}-${i}`}>
+              <dt>{f.label}</dt>
+              <dd>{usd(f.amount)}</dd>
+              <dd><PurchasesLink activity={f.activity} label={f.label} onLeave={onLeave} /></dd>
+            </div>
           ))}
         </dl>
       )}
@@ -56,6 +79,7 @@ export function AnswerView({ answer }) {
               <span className="money-row-main">
                 <span className="money-row-name">{r.label}</span>
                 {r.detail && <span className="money-row-sub">{r.detail}</span>}
+                <PurchasesLink activity={r.activity} label={r.label} onLeave={onLeave} />
               </span>
               {r.amount != null && <span className="money-row-amount">{usd(r.amount)}</span>}
             </li>
@@ -267,7 +291,7 @@ export function Proposal({ proposal }) {
   );
 }
 
-function Turn({ turn }) {
+function Turn({ turn, onLeave }) {
   const job = turn.job;
   return (
     <li className="money-ask-turn">
@@ -276,7 +300,7 @@ function Turn({ turn }) {
       {job?.status === 'done' && job.answer && (
         <>
           {job.fresh && <p className="money-dim money-small">The earlier answers had expired, so this one started over.</p>}
-          <AnswerView answer={job.answer} />
+          <AnswerView answer={job.answer} onLeave={onLeave} />
           {(job.charts || []).map((c, i) => <AnswerChart key={`${c.title}-${i}`} chart={c} />)}
           {job.proposals?.length > 0 && (
             <ul className="money-ask-proposals" aria-label="Claude’s proposals">
@@ -294,7 +318,7 @@ function Turn({ turn }) {
  * `context`: the screen it is asked from ({ category, month, shop_key }), sent with every
  * question; `about` names it in the placeholder ("Coffee in October").
  */
-export default function AskMoney({ context = null, about = '' }) {
+export default function AskMoney({ context = null, about = '', onLeave }) {
   const [question, setQuestion] = useState('');
   const [turns, setTurns] = useState([]);              // [{ question, job }]
   const [error, setError] = useState('');
@@ -369,7 +393,7 @@ export default function AskMoney({ context = null, about = '' }) {
       </div>
       {turns.length > 0 && (
         <ol className="money-ask-thread" aria-label="This conversation">
-          {turns.map((t, i) => <Turn key={`${i}-${t.question}`} turn={t} />)}
+          {turns.map((t, i) => <Turn key={`${i}-${t.question}`} turn={t} onLeave={onLeave} />)}
         </ol>
       )}
       {working && (
@@ -413,10 +437,10 @@ export default function AskMoney({ context = null, about = '' }) {
  * "Ask Money about this" on a screen (a category's sheet, a shop's): Ask Money
  * opens under it with the screen as its context, and closes with it.
  */
-export function AskAbout({ context, about }) {
+export function AskAbout({ context, about, onLeave }) {
   const [open, setOpen] = useState(false);
   if (!context) return null;
-  return open ? <AskMoney context={context} about={about} /> : (
+  return open ? <AskMoney context={context} about={about} onLeave={onLeave} /> : (
     <button type="button" className="btn money-explain" onClick={() => setOpen(true)}>
       <Icon name="spark" className="money-h2-icon" />Ask Money about {about || 'this'}
     </button>

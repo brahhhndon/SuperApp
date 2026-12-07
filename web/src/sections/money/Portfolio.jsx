@@ -1,6 +1,7 @@
 import { useId, useState } from 'react';
 import Fold from '../../shared/Fold.jsx';
 import { dateWithYear, monthShort, moveWords, share, sharePct, shortDate, signedPct, usd } from './lib.js';
+import { Term } from './terms.jsx';
 
 /**
  * Investments, version 2 (roadmap X12): what the holdings add up to, from
@@ -243,7 +244,7 @@ function realizedWords(t) {
 function RealizedRow({ label, t }) {
   return (
     <div>
-      <dt>{label}</dt>
+      <dt><Term id="realized">{label}</Term></dt>
       <dd className="money-sum-stack">
         <span className={t?.gain != null ? tone(t.gain) : ''}>{realizedWords(t)}</span>
         {t?.unknown > 0 && (
@@ -268,7 +269,7 @@ export function Gains({ unrealized, realized }) {
     <Fold id="money:inv-gains" title="Gains" level={3} titleClassName="money-h3" defaultOpen={false} summary={summary}>
       <dl className="money-sum">
         <div>
-          <dt>Unrealized <span className="money-dim">· still held</span></dt>
+          <dt><Term id="unrealized">Unrealized <span className="money-dim">· still held</span></Term></dt>
           <dd className="money-sum-stack">
             {unrealized?.gain != null ? <Move change={unrealized.gain} pct={unrealized.gain_pct} /> : 'Cost unknown'}
             {unrealized?.without_cost > 0 && (

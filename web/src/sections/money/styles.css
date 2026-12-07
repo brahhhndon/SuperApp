@@ -797,6 +797,9 @@
 .section-money .money-answer-figures { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0; }
 .section-money .money-answer-figures dt { font-size: var(--text-xs); }
 .section-money .money-answer-figures dd { margin: 0; font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; }
+/* "See the purchases" under a figure or in a row (Ask Money v3): a plain link, the figure's own size below it. */
+.section-money .money-answer-figures dd:has(> .money-answer-link) { font-weight: var(--weight-body); }
+.section-money .money-answer-link { font-size: var(--text-sm); }
 .section-money .money-small { font-size: var(--text-xs); }
 
 /* Ask Money v2 (X14): the thread, a chart from a tool's numbers, proposals
