@@ -710,7 +710,7 @@ function OneShopSheet({ shop, month, onClose, startRenaming = false, onChanged, 
           <button type="button" className="btn money-explain" onClick={() => go(all())}>
             See all {data.count} in Activity
           </button>
-          <AskAbout key={asked} context={{ shop_key: data.key || shop?.key, month }} about={data.name} />
+          <AskAbout key={asked} context={{ shop_key: data.key || shop?.key, month }} about={data.name} onLeave={close} />
         </div>
       )}
     </Sheet>

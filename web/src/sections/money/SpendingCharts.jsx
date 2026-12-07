@@ -277,7 +277,7 @@ export function CategorySheet({ category, month, include = false, onClose, onCha
           </button>
           {category?.id && (
             <AskAbout key={asked} context={{ category: category.id, month }}
-              about={`${data.name || category.name} in ${monthName(month)}`} />
+              about={`${data.name || category.name} in ${monthName(month)}`} onLeave={onClose} />
           )}
           {data.shops.length > 0 && (
             <>
