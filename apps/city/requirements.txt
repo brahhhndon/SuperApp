@@ -12,8 +12,8 @@
 # Note what left with gunicorn: the version cap that this whole comment block
 # was originally written about. The 26-broke-startup-under-a-bare-uid incident
 # is now history rather than an active constraint.
-fastapi>=0.163.1,<1.0
-uvicorn[standard]>=0.54.0,<1.0
+fastapi>=0.165.1,<1.0
+uvicorn[standard]>=0.55.0,<1.0
 
 # `openai` is gone too: it existed only for two routes that took a
 # caller-supplied OpenRouter key, and the web client never sent one. Provider

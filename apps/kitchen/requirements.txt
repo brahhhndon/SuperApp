@@ -5,6 +5,6 @@
 # hard way — an uncapped rebuild months later pulled Gunicorn 26 and broke
 # startup under a bare uid.
 
-fastapi>=0.163.1,<1.0
-uvicorn[standard]>=0.54.0,<1.0
+fastapi>=0.165.1,<1.0
+uvicorn[standard]>=0.55.0,<1.0
 SQLAlchemy>=2.1.9,<2.2

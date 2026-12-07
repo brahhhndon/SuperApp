@@ -12,7 +12,7 @@ PyJWT[crypto]>=2.15.1,<3.0
 
 # core/llm.py's provider calls. dining already depended on this; it moves here
 # because the provider layer did.
-httpx>=0.28.1,<1.0
+httpx>=0.29.0,<1.0
 
 # core/scheduler.py. dining already depended on this; it moves here because the
 # scheduler did, and city needs it to back up its digests at all.
@@ -24,7 +24,7 @@ APScheduler>=3.11.3,<4.0
 # apps/career/requirements.txt and these do not. Kept here so the local
 # virtualenv has them and the tests read a real file rather than a fixture of
 # what one might contain.
-pypdf>=7.1.1,<8.0
+pypdf>=7.2.0,<8.0
 python-docx>=1.2.0,<2.0
 
 # FastAPI parses multipart form data through this. Without it an upload route

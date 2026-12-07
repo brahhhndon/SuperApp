@@ -1,27 +1,27 @@
 # Runtime dependencies. Majors are capped so a rebuild months from now doesn't
 # quietly pull a breaking release.
 
-fastapi>=0.163.1,<1.0
-uvicorn[standard]>=0.54.0,<1.0
+fastapi>=0.165.1,<1.0
+uvicorn[standard]>=0.55.0,<1.0
 SQLAlchemy>=2.1.9,<2.2
-pydantic>=2.14.3,<3.0
-pydantic-settings>=2.3,<3.0
+pydantic>=2.14.4,<3.0
+pydantic-settings>=2.16.4,<3.0
 APScheduler>=3.11.3,<4.0
 
 # Google Calendar: read for the sync job, write for holds.
-google-api-python-client>=2.202.0,<3.0
-google-auth>=2.30,<3.0
-google-auth-oauthlib>=1.2,<2.0
+google-api-python-client>=2.203.0,<3.0
+google-auth>=2.63.3,<3.0
+google-auth-oauthlib>=1.5.0,<2.0
 
 # zoneinfo falls back to this when the base image ships no system tz database.
-tzdata>=2024.1
+tzdata>=2026.6
 
 # Discoveries: Google News RSS and the free-tier LLM extraction providers.
-httpx>=0.27,<1.0
+httpx>=0.29.0,<1.0
 
 # Discoveries: readability-style article-body extraction for the curated
 # direct-feed source path (news_search.py's fetch_article_body).
-trafilatura>=2.0,<3.0
+trafilatura>=2.4.0,<3.0
 
 # trafilatura pulls justext, which still imports lxml.html.clean — a module
 # lxml moved out into its own package at lxml 5. Without this, a *fresh*
