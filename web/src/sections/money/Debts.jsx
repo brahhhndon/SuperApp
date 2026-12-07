@@ -5,6 +5,7 @@ import Fold from '../../shared/Fold.jsx';
 import Sheet from '../../shared/Sheet.jsx';
 import { dateWithYear, monthName, ownerLabel, partnerOwn, shortDate, usd } from './lib.js';
 import { plan } from './payoff.js';
+import { Term } from './terms.jsx';
 
 /**
  * Debts and the payoff planner (roadmap X11, Nov 7). Monarch's Pay Down
@@ -145,12 +146,12 @@ function DebtDetails({ items, inPlan, onToggle }) {
             <dl className="money-sum">
               <div><dt>Kind</dt><dd>{[d.kind_words, d.kind_name, ownerLabel(d.owner)].filter(Boolean).join(' · ')}</dd></div>
               <div>
-                <dt>Rate (APR)</dt>
+                <dt><Term id="apr">Rate (APR)</Term></dt>
                 <dd>{d.rate != null ? `${rateWords(d.rate)}${d.rate_type ? ` ${d.rate_type}` : ''} · from the ${d.rate_from === 'statement' ? 'statement' : 'lender'}` : 'Not shared'}</dd>
               </div>
-              <div><dt>Payment</dt><dd>{d.minimum != null ? `${usd(d.minimum)} minimum` : 'Not shared'}{d.due ? ` · due ${shortDate(d.due)}` : ''}</dd></div>
+              <div><dt><Term id="minimum">Payment</Term></dt><dd>{d.minimum != null ? `${usd(d.minimum)} minimum` : 'Not shared'}{d.due ? ` · due ${shortDate(d.due)}` : ''}</dd></div>
               {d.overdue && <div><dt>Status</dt><dd><strong className="money-debt-late">Past due</strong></dd></div>}
-              {d.limit != null && <div><dt>Limit used</dt><dd>{Math.round(d.used * 100)}% of {usd(d.limit, { whole: true })}</dd></div>}
+              {d.limit != null && <div><dt><Term id="limitUsed">Limit used</Term></dt><dd>{Math.round(d.used * 100)}% of {usd(d.limit, { whole: true })}</dd></div>}
               {d.original != null && (
                 <div>
                   <dt>Borrowed</dt>

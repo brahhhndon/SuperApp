@@ -8,6 +8,7 @@ import { Sparkline } from './Pace.jsx';
 import PortfolioSummary, { DayChange } from './Portfolio.jsx';
 import Staking from './Staking.jsx';
 import TaxYear, { TaxLots } from './TaxYear.jsx';
+import { Term } from './terms.jsx';
 import { costMissing, dateWithYear, gainWords, holdingLine, shortDate, unitPrice, units, usd } from './lib.js';
 
 /**
@@ -195,9 +196,9 @@ function HoldingDetail({ id }) {
           <div><dt>Value</dt><dd>{usd(detail.value)}</dd></div>
           {!detail.cash && (detail.cost_basis != null ? (
             <>
-              <div><dt>What you paid{detail.complete_cost ? '' : ' (part)'}</dt><dd>{usd(detail.cost_basis)}</dd></div>
+              <div><dt><Term id="costBasis">What you paid{detail.complete_cost ? '' : ' (part)'}</Term></dt><dd>{usd(detail.cost_basis)}</dd></div>
               {detail.avg_cost != null && <div><dt>Average cost a {unit}</dt><dd>{unitPrice(detail.avg_cost)}</dd></div>}
-              <div><dt>Up or down</dt><dd><Gain gain={detail.gain} pct={detail.gain_pct} /></dd></div>
+              <div><dt><Term id="unrealized">Up or down</Term></dt><dd><Gain gain={detail.gain} pct={detail.gain_pct} /></dd></div>
             </>
           ) : (
             <div><dt>What you paid</dt><dd>{costMissing(missing[0])}</dd></div>

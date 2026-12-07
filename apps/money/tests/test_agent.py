@@ -155,8 +155,8 @@ class TestAskMoney:
                                                                           {"label": "", "amount": 3}, "junk"],
                                   "rows": [{"label": "Sweetgreen", "amount": 82.5, "html": "<b>x</b>"}],
                                   "script": "alert(1)"})
-        assert out == {"summary": "You spent $410.", "figures": [{"label": "Eating out", "amount": 410.0}],
-                       "rows": [{"label": "Sweetgreen", "detail": None, "amount": 82.5}], "caveat": None,
+        assert out == {"summary": "You spent $410.", "figures": [{"label": "Eating out", "amount": 410.0, "activity": None}],
+                       "rows": [{"label": "Sweetgreen", "detail": None, "amount": 82.5, "activity": None}], "caveat": None,
                        "chart": None}
 
     def test_steps_are_named_and_the_job_finishes(self, conn, world):
@@ -170,7 +170,7 @@ class TestAskMoney:
         job = agent.ask("What did I spend in October?", today=TODAY, call=call, background=False)
         assert job["status"] == "done"
         assert job["steps"] == ["Adding up spending by category", "Finding where the money went"]
-        assert job["answer"]["figures"] == [{"label": "October", "amount": round(120 + 15.49 + 17.99, 2)}]
+        assert job["answer"]["figures"] == [{"label": "October", "amount": round(120 + 15.49 + 17.99, 2), "activity": None}]
         assert agent.job(job["id"]) == job
 
     def test_a_failure_is_said_not_raised(self, conn, world):
@@ -340,7 +340,7 @@ class TestTheToolsAreStrict:
     def test_an_answer_with_its_none_values_is_cleaned_to_nothing(self):
         out = agent.clean_answer({"summary": "S.", "figures": [], "rows": [{"label": "a", "detail": "", "amount": None}],
                                   "caveat": "", "chart": "none"})
-        assert out == {"summary": "S.", "figures": [], "rows": [{"label": "a", "detail": None, "amount": None}],
+        assert out == {"summary": "S.", "figures": [], "rows": [{"label": "a", "detail": None, "amount": None, "activity": None}],
                        "caveat": None, "chart": None}
 
 

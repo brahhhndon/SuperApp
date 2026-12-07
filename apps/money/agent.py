@@ -15,8 +15,11 @@ the tools below, which run here and return just what a question needs:
     payee paid by Zelle from the other's account is never named either;
   * the asker's own trips (insights.visible): for her, not one planned
     privately, and none he added in Money;
-  * accounts by role only ("card", "checking"): no mask, no institution, no
-    account number, no balance;
+  * accounts by role only ("card", "checking", numbered when there are
+    several): no name, mask, institution or account number. Balances, Safe to
+    spend, Left to spend, debts, holdings and goals (Ask Money v3, 2026-12-07,
+    the owner: "Let's do 1-3") only for the accounts above, and a screen whose
+    sum would carry an account Claude may not see is not sent at all;
   * shop names only from tools that list purchases or shops, when a question
     needs them; totals by category name otherwise;
   * a split purchase (roadmap X6) as its lines, each in its category, read
@@ -267,8 +270,7 @@ def recurring_for_claude(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
             continue
         # The bank's words, never a name you gave the shop (names.py); for the partner, nor the bank's
         # words for one he renamed (_shop).
-        name = RENAMED_SHOP if _not_renamed() and store.shop_shown_name(conn, r["merchant_key"]) \
-            else recurring.bank_name(conn, r)
+        name = _stream_name(conn, r)
         out.append({"id": r["id"], "name": name, "kind": r["kind"], "cadence": r["cadence"],
                     "usual_amount": _money(r["average"]), "last_amount": _money(r["last_amount"]),
                     "previous_amount": _money(r["previous_amount"]) if r["previous_amount"] is not None else None,
@@ -300,6 +302,212 @@ def t_trips(conn, args, today):
         out.append({"name": trip["name"], "start": trip["start"], "end": trip["end"],
                     "spent_during": _money(r["spent"]), "purchases_during": r["n"]})
     return {"trips": out, "note": "Spent between the trip's first and last day; travel booked before it isn't here."}
+
+
+# ── Balances and plans: only the accounts Claude may see ────────────────────
+#
+# Ask Money v3 (2026-12-07, after Claude's own Personal Finance: "Let's do 1-3"):
+# balances, Safe to spend, Left to spend, debts, investments and goals, so it can
+# answer "what's left before payday?", "can I afford a trip?" and "what has my
+# card's rate cost me this year?". The same line as the purchases: only the
+# asker's own accounts, and joint ones with "Let Claude see joint accounts" on
+# (db.claude_accounts); accounts by role and a number ("card 2"), never a name,
+# mask or bank. A screen whose sum counts an account Claude may not see (Safe
+# to spend and Left to spend count joint checking) is not sent at all: the tool
+# says why, rather than a total that would carry the hidden balance in it.
+
+def _seen_accounts(conn: sqlite3.Connection) -> List[sqlite3.Row]:
+    """The asker's accounts Claude may see, not hidden and still connected, in a steady order."""
+    return conn.execute("SELECT a.* FROM accounts a WHERE a.hidden = 0 AND a." + db.LIVE + " AND a." +
+                        db.claude_accounts(conn) + " ORDER BY a.role, a.id").fetchall()
+
+
+def _labels(rows: List[sqlite3.Row]) -> Dict[str, str]:
+    """Each account as Claude reads it: its role, numbered when there are several ("card 2")."""
+    roles: Dict[str, int] = {}
+    for a in rows:
+        roles[a["role"]] = roles.get(a["role"], 0) + 1
+    seen: Dict[str, int] = {}
+    out = {}
+    for a in rows:
+        seen[a["role"]] = seen.get(a["role"], 0) + 1
+        out[a["id"]] = a["role"] if roles[a["role"]] == 1 else "{} {}".format(a["role"], seen[a["role"]])
+    return out
+
+
+def _counts_unseen(conn: sqlite3.Connection, whose: str) -> bool:
+    """Whether a screen's accounts (`whose`, SQL after "a.") include one Claude may not see."""
+    return conn.execute("SELECT 1 FROM accounts a WHERE a.hidden = 0 AND a." + db.LIVE + " AND a." + whose +
+                        " AND NOT (a." + db.claude_accounts(conn) + ") LIMIT 1").fetchone() is not None
+
+
+JOINT_UNSEEN = ("Not available: this counts a joint account, and Claude may not see joint accounts. The user can "
+                "turn on Settings → \"Let Claude see joint accounts\".")
+
+
+def _stream_name(conn: sqlite3.Connection, stream: Any) -> str:
+    """A recurring charge's name as Claude reads it: the bank's words, never a name the person typed
+    (names.py); for the partner, not the bank's words for a shop he renamed (_shop)."""
+    if _not_renamed() and store.shop_shown_name(conn, stream["merchant_key"]):
+        return RENAMED_SHOP
+    return recurring.bank_name(conn, stream)
+
+
+def t_accounts(conn, args, today):
+    rows = _seen_accounts(conn)
+    labels = _labels(rows)
+    items = []
+    cash = owed = invested = 0.0
+    for a in rows:
+        current = float(a["current"] or 0)
+        item: Dict[str, Any] = {"account": labels[a["id"]], "type": a["subtype"] or a["type"] or a["role"],
+                                "balance": _money(current),
+                                "available": _money(a["available"]) if a["available"] is not None else None,
+                                "as_of": (a["balance_at"] or "")[:10] or None}
+        if a["role"] == "card" and a["credit_limit"]:
+            item["limit"] = _money(a["credit_limit"])
+            item["share_of_limit_used"] = round(current / float(a["credit_limit"]), 3)
+        if a["owner"] == "both":
+            item["joint"] = True
+        if a["role"] in ("checking", "savings"):
+            cash += current
+        elif a["role"] in ("card", "loan"):
+            owed += current
+        elif a["role"] == "investment":
+            invested += current
+        items.append(item)
+    return {"accounts": items, "cash": _money(cash), "owed": _money(owed), "invested": _money(invested),
+            "net_worth": _money(cash + invested - owed),
+            "note": "Balances as each bank last reported them (as_of). For cards and loans the balance is owed. "
+                    "Net worth here is only these accounts: cash plus investments, less cards and loans."}
+
+
+SAFE_HOW = {"set": "the date the user set", "found": "the next date of their usual paycheck",
+            "month_end": "the end of the month (no regular paycheck found)"}
+
+
+def t_safe(conn, args, today):
+    from apps.money import safe
+
+    if _counts_unseen(conn, safe.whose()):
+        return {"unavailable": JOINT_UNSEEN}
+    s = safe.compute(conn, today)
+    labels = _labels(_seen_accounts(conn))
+    streams = {r["id"]: r for r in conn.execute("SELECT * FROM recurring WHERE id IN ({})".format(
+        ",".join("?" * len(s["leaving"]))), [x.get("id") for x in s["leaving"]])} if s["leaving"] else {}
+    leaving = []
+    for x in s["leaving"]:
+        if x["source"] == "statement":
+            name = "{} statement".format(labels.get(x.get("account_id"), "card"))
+        elif x.get("private") or x.get("id") not in streams:
+            name = privacy.FALLBACK
+        else:
+            name = _stream_name(conn, streams[x["id"]])
+        leaving.append({"date": x["date"], "name": name, "amount": x["amount"], "late": bool(x.get("late")),
+                        "amount_varies": bool(x.get("variable"))})
+    pay = s["payday"]
+    return {
+        "connected": s["connected"], "checking_total": s["checking_total"], "checking_accounts": len(s["checking"]),
+        "payday": {"date": pay["date"], "from": SAFE_HOW.get(pay["how"], pay["how"]),
+                   "usual_paycheck": _money(pay["amount"]) if pay.get("amount") is not None else None},
+        "leaving_before_payday": leaving[:40], "leaving_total": s["leaving_total"], "cushion": s["cushion"],
+        "set_aside_for_yearly_bills": (s["set_aside"] or {}).get("amount") if s["set_aside"] else None,
+        "safe_to_spend": s["safe"], "per_day": s["per_day"], "lowest_point": s["low"], "short_by": s["short"],
+        "note": "Safe to spend = checking, less every bill and card statement due before payday, less the cushion "
+                "(and the yearly set-aside, when on). lowest_point is the lowest balance on the way to payday.",
+    }
+
+
+def t_left(conn, args, today):
+    from apps.money import left
+    from core import access
+
+    if access.is_partner():
+        return {"unavailable": "Not available: Left to spend is counted from the owner's accounts, which Claude "
+                               "doesn't see for this user. Safe to spend is their own."}
+    if _counts_unseen(conn, db.HIS):
+        return {"unavailable": JOINT_UNSEEN}
+    out = left.compute(conn, today)
+    return {
+        "month": out["month"], "days_left": out["days_left"], "income_known": out["ready"],
+        "coming_in": out["income"]["total"], "received_so_far": out["income"]["received"],
+        "still_expected": out["income"]["expected_total"],
+        "bills_still_to_come": out["bills_total"], "bills_still_to_come_count": len(out["bills"]),
+        "spent_so_far": out["spent"], "kept_for_budgets": out["kept"],
+        "budgets": [{"category": b["name"], "available": b["available"], "spent": b["spent"],
+                     "bills_coming": b["coming"], "kept": b["kept"]} for b in out["budgets"]],
+        "left_to_spend": out["left"], "per_day": out["per_day"],
+        "note": "Left to spend this month = coming in, less bills still to come, less spent so far, less what "
+                "budgets still keep. income_known false means no income was found, so the number isn't ready.",
+    }
+
+
+def t_debts(conn, args, today):
+    from apps.money import debts
+
+    rows = _seen_accounts(conn)
+    labels = _labels(rows)
+    year = str(today.year)
+    year_ago = (today - timedelta(days=365)).isoformat()
+    items = []
+    for d in debts.debts(conn, today)["items"]:
+        if d["id"] not in labels:
+            continue
+        interest = conn.execute(
+            "SELECT COALESCE(SUM(CASE WHEN substr(issued, 1, 4) = ? THEN interest END), 0) AS this_year, "
+            "COALESCE(SUM(CASE WHEN issued > ? THEN interest END), 0) AS last_12, COUNT(interest) AS n "
+            "FROM statements WHERE account_id = ?", (year, year_ago, d["id"])).fetchone()
+        items.append({
+            "account": labels[d["id"]], "kind": d["kind_words"], "balance": d["balance"],
+            "apr_percent": d["rate"], "rate_type": d["rate_type"], "minimum_payment": d["minimum"],
+            "due": d["due"], "overdue": d["overdue"], "limit": d["limit"], "share_of_limit_used": d["used"],
+            "original_amount": d["original"], "payoff_date": d["payoff"],
+            "interest_charged_this_year": _money(interest["this_year"]) if interest["n"] else None,
+            "interest_charged_last_12_months": _money(interest["last_12"]) if interest["n"] else None})
+    return {"debts": items, "total_owed": _money(sum(i["balance"] for i in items)),
+            "minimums_total": _money(sum(i["minimum_payment"] or 0 for i in items)),
+            "note": "Interest charged comes from card statements the bank shared (null where it shared none). "
+                    "APR is the yearly rate in percent."}
+
+
+def t_investments(conn, args, today):
+    rows = [a for a in _seen_accounts(conn) if a["role"] == "investment"]
+    labels = _labels(_seen_accounts(conn))
+    holdings = []
+    for a in rows:
+        for h in conn.execute(
+                "SELECT h.*, s.name, s.ticker, s.type FROM holdings h JOIN securities s ON s.id = h.security_id "
+                "WHERE h.account_id = ? AND h.day = (SELECT MAX(day) FROM holdings WHERE account_id = ?)",
+                (a["id"], a["id"])):
+            value = float(h["value"] or 0)
+            cost = float(h["cost_basis"]) if h["cost_basis"] is not None else None
+            holdings.append({"account": labels[a["id"]], "name": h["name"], "ticker": h["ticker"], "type": h["type"],
+                             "quantity": h["quantity"], "value": _money(value), "as_of": h["day"],
+                             "cost_basis": _money(cost) if cost is not None else None,
+                             "gain": _money(value - cost) if cost is not None else None})
+    holdings.sort(key=lambda h: -h["value"])
+    return {"holdings": holdings[:40], "more": len(holdings) > 40,
+            "total_value": _money(sum(h["value"] for h in holdings)),
+            "note": "Gain is value less cost basis (unrealized), where the account shares a cost basis. "
+                    "Explain; don't recommend buying or selling."}
+
+
+def t_goals(conn, args, today):
+    from apps.money import goals
+
+    seen = {a["id"] for a in _seen_accounts(conn)}
+    out = []
+    for g in goals.every(conn, today)["items"]:
+        item = {"name": g["name"], "target": g["target"], "due": g["due"], "state": g["state"]}
+        account = g.get("account")
+        if account and account["id"] not in seen:
+            item["note"] = "Funded by an account Claude may not see, so how much it has isn't shown."
+        else:
+            item.update({"has": g["has"], "to_go": g["to_go"], "monthly_to_reach_it": g["monthly"],
+                         "months_left": g["months_left"], "behind_by": g["behind_by"], "ahead_by": g["ahead_by"],
+                         "funded_by": "an account" if account else "amounts the user adds by hand"})
+        out.append(item)
+    return {"goals": out, "note": "state: on_track, behind, reached, past (its date has gone), or no_date."}
 
 
 # ── Proposals: previews the person approves, never a change ─────────────────
@@ -554,6 +762,36 @@ TOOLS: Dict[str, Dict[str, Any]] = {
         "run": t_trips, "step": "Adding up trips",
         "description": "Trips (from the Trip section or added in Money) with what was spent during each.",
         "schema": _closed({})},
+    "accounts": {
+        "run": t_accounts, "step": "Reading your balances",
+        "description": "Balances of the user's accounts (by role, numbered: \"card 2\"), with card limits and "
+                       "how much of each is used, plus cash, owed, invested and net worth across them.",
+        "schema": _closed({})},
+    "safe_to_spend": {
+        "run": t_safe, "step": "Working out what's safe to spend",
+        "description": "Safe to spend until the next payday: checking, every bill and card statement due before "
+                       "payday (each with its date), the cushion, and the lowest balance on the way. For \"what's "
+                       "left before payday?\" and \"can I afford ...?\" today.",
+        "schema": _closed({})},
+    "left_to_spend": {
+        "run": t_left, "step": "Working out what's left this month",
+        "description": "Left to spend this month: income coming in, bills still to come, spent so far, what "
+                       "budgets still keep, and a per-day figure for the days left.",
+        "schema": _closed({})},
+    "debts": {
+        "run": t_debts, "step": "Reading cards and loans",
+        "description": "Each card and loan: balance, APR, minimum payment, due date, limit used, and the interest "
+                       "charged this year and in the last 12 months, from the statements.",
+        "schema": _closed({})},
+    "investments": {
+        "run": t_investments, "step": "Reading investments",
+        "description": "Investment holdings: name, ticker, quantity, value, cost basis and gain, largest first.",
+        "schema": _closed({})},
+    "goals": {
+        "run": t_goals, "step": "Reading your goals",
+        "description": "Savings goals: target, date, what each has, what's left, the monthly amount to reach it "
+                       "in time, and whether it's on track.",
+        "schema": _closed({})},
     "propose_category": {
         "run": t_propose_category, "step": "Finding purchases to move", "job": True,
         "description": "Propose moving purchases to another category, when the user asks to re-sort or a "
@@ -580,17 +818,33 @@ TOOLS: Dict[str, Dict[str, Any]] = {
 # what every tool says runs these).
 READING = tuple(name for name in TOOLS if name not in PROPOSING)
 
+# The purchases behind a figure or a row: the filters the tool that found it used, which the screen
+# opens as Activity's list ("See the purchases"). Plain strings, so the strict schema's union limit
+# isn't spent here. The server checks each (activity_link) and drops what it can't stand behind.
+_LOOK = {"type": "object", "description": "The purchases behind this number, as the tool's own filters; "
+                                          "kind \"none\" when it isn't a sum of purchases (a balance, a rate, "
+                                          "a count).",
+         "properties": {
+             "kind": {"type": "string", "enum": ["none", "spending", "income", "all"]},
+             "start": {"type": "string", "description": "YYYY-MM-DD, or \"\""},
+             "end": {"type": "string", "description": "YYYY-MM-DD, or \"\""},
+             "category": {"type": "string", "description": "A category id, or \"\""},
+             "shop": {"type": "string", "description": "Words from one shop's name, or \"\""}},
+         "required": ["kind", "start", "end", "category", "shop"], "additionalProperties": False}
+
 ANSWER = {
     "name": "answer",
     "description": "Give the answer. Call this once, last, with every number taken from a tool result.",
     "input_schema": _closed({
         "summary": {"type": "string", "description": "One to three plain sentences answering the question."},
         "figures": {"type": "array", "description": "Headline numbers, at most 6; [] for none.",
-                    "items": _closed({"label": {"type": "string"}, "amount": {"type": "number"}})},
+                    "items": _closed({"label": {"type": "string"}, "amount": {"type": "number"},
+                                      "purchases": _LOOK})},
         "rows": {"type": "array", "description": "A short list that supports the answer, at most 20; [] for none.",
                  "items": _closed({"label": {"type": "string"},
                                    "detail": {"type": "string", "description": "\"\" for none"},
-                                   "amount": {**_NULLABLE_NUMBER, "description": "null for none"}})},
+                                   "amount": {**_NULLABLE_NUMBER, "description": "null for none"},
+                                   "purchases": _LOOK})},
         "caveat": {"type": "string", "description": "What the numbers leave out, if it matters; \"\" for none."},
         "chart": {"type": "string", "enum": ["none"] + list(CHARTS),
                   "description": "A small chart drawn from that tool's last result, when a series helps "
@@ -606,6 +860,15 @@ def system_prompt(today: date) -> str:
         "add or compare them). Amounts are US dollars; positive is money out. If the tools can't answer, say "
         "what you'd need. Private purchases, their partner's own accounts and (unless they turned it on) joint "
         "accounts are never in the tools' answers, by design: say so when it could change the answer, and don't speculate about them.\n\n"
+        "Balances, Safe to spend, Left to spend, debts, investments and goals cover only the accounts Claude "
+        "may see; a tool that says \"unavailable\" means its number would include one it may not, so say so "
+        "and what would turn it on. For \"can I afford ...?\", answer from safe_to_spend, left_to_spend and "
+        "goals, and say what the answer assumes.\n\n"
+        "When the answer uses a money term the user may not know (APR, statement balance, minimum payment, "
+        "available balance, cost basis, unrealized gain, net worth), explain it in a few plain words the first "
+        "time. Explain; don't recommend investments.\n\n"
+        "For each figure and row that is a sum of purchases, fill `purchases` with the dates, category and shop "
+        "the tool used, so the user can see the purchases behind it; kind \"none\" otherwise.\n\n"
         "You can't change anything. When the user asks to re-sort purchases or make a rule, or a question shows "
         "purchases plainly in the wrong category, use propose_category or propose_rule: they make a preview the "
         "user approves on the screen. Say what you proposed; never say it is done.\n\n"
@@ -625,9 +888,12 @@ def tool_specs() -> List[Dict[str, Any]]:
     return specs + [{**ANSWER, "strict": True}]
 
 
-def clean_answer(raw: Dict[str, Any]) -> Dict[str, Any]:
+def clean_answer(raw: Dict[str, Any], conn: Optional[sqlite3.Connection] = None,
+                 today: Optional[date] = None) -> Dict[str, Any]:
     """Only the answer's own shape reaches the screen; anything else is
-    dropped, and a missing summary becomes plain words."""
+    dropped, and a missing summary becomes plain words. With `conn`, each
+    figure and row says which purchases are behind it (`activity`: Activity's
+    filters, checked here), or None."""
     def text(v, n):
         return str(v)[:n] if isinstance(v, (str, int, float)) else ""
 
@@ -637,10 +903,14 @@ def clean_answer(raw: Dict[str, Any]) -> Dict[str, Any]:
         except (TypeError, ValueError):
             return None
 
-    figures = [{"label": text(f.get("label"), 80), "amount": num(f.get("amount"))}
+    def link(item):
+        return activity_link(conn, item.get("purchases"), today or date.today()) if conn is not None else None
+
+    figures = [{"label": text(f.get("label"), 80), "amount": num(f.get("amount")), "activity": link(f)}
                for f in (raw.get("figures") or []) if isinstance(f, dict)]
     rows = [{"label": text(r.get("label"), 120), "detail": text(r.get("detail"), 160) or None,
-             "amount": num(r.get("amount"))} for r in (raw.get("rows") or []) if isinstance(r, dict)]
+             "amount": num(r.get("amount")), "activity": link(r)}
+            for r in (raw.get("rows") or []) if isinstance(r, dict)]
     return {
         "summary": text(raw.get("summary"), 1200) or "Claude didn't give an answer.",
         "figures": [f for f in figures if f["label"] and f["amount"] is not None][:6],
@@ -648,6 +918,60 @@ def clean_answer(raw: Dict[str, Any]) -> Dict[str, Any]:
         "caveat": text(raw.get("caveat"), 400) or None,
         "chart": raw.get("chart") if raw.get("chart") in CHARTS else None,
     }
+
+
+LINK_SHOWS = {"spending": "spending", "income": "income", "all": ""}
+
+
+def activity_link(conn: sqlite3.Connection, look: Any, today: date) -> Optional[Dict[str, str]]:
+    """Activity's filters for the purchases behind a number (the screen's "See the purchases"), or None.
+
+    From what Claude says the tool used, checked here so a link never shows more than Claude saw:
+    real dates, a category that exists, and a shop only when the words match exactly one shop among
+    the purchases Claude may see (never a private one, nor, for the partner, one he renamed). Joint
+    accounts are left out the way they were for Claude (`whose`). A link that narrows nothing is not
+    the number, so it is None."""
+    if not isinstance(look, dict) or look.get("kind") not in LINK_SHOWS:
+        return None
+    try:
+        start = _day(look["start"], "start") if look.get("start") else ""
+        end = _day(look["end"], "end") if look.get("end") else ""
+    except ValueError:
+        return None
+    if start and end and end < start:
+        return None
+    category = str(look.get("category") or "")
+    if category and conn.execute("SELECT 1 FROM categories WHERE id = ? AND hidden = 0",
+                                 (category,)).fetchone() is None:
+        return None
+    shop = shopname = ""
+    words = " ".join(str(look.get("shop") or "").split()).lower()[:80]
+    if words:
+        clause, pattern = _shop_like(words)
+        where, params = [_where(conn) + _not_renamed(), clause, "t.merchant_key IS NOT NULL"], [pattern]
+        if start:
+            where.append("t.date >= ?")
+            params.append(start)
+        if end:
+            where.append("t.date <= ?")
+            params.append(end)
+        found = conn.execute("SELECT t.merchant_key, MAX(" + _shop() + ") AS shop FROM transactions t "
+                             "JOIN accounts a ON a.id = t.account_id WHERE " + " AND ".join(where) +
+                             " GROUP BY t.merchant_key LIMIT 20", params).fetchall()
+        hidden = privacy.private_keys(conn)
+        keys = {store.shop_key(conn, r["merchant_key"]): r["shop"] for r in found}
+        if len(keys) != 1 or set(keys) & hidden:
+            return None
+        shop, shopname = next(iter(keys.items()))
+    if not (start or end or category or shop):
+        return None
+    from core import access
+
+    joint = db.setting(conn, "claude_joint") == "on"
+    whose = "" if joint else ("partner" if access.is_partner() else "me")
+    out = {"from": start, "to": end, "category": category, "shop": shop, "shopname": shopname or "",
+           "show": LINK_SHOWS[look["kind"]], "whose": whose}
+    return {k: v for k, v in out.items() if v}
 
 
 # ── Ask Money: a question, run in the background, in a thread ───────────────
@@ -878,7 +1202,7 @@ def _answer(job: Dict[str, Any], question: str, today: date, call) -> None:
         with llm.measuring() as usage:
             raw = call(system_prompt(today), asked, tool_specs(), run_tool, "answer",
                        llm.LLMConfig.from_env(), on_step=on_step, **more)
-        answer = clean_answer(raw if isinstance(raw, dict) else {})
+        answer = clean_answer(raw if isinstance(raw, dict) else {}, conn, today)
         chart = chart_from(answer["chart"], results.get(answer["chart"])) if answer["chart"] else None
         job["charts"] = [chart] if chart else []
         job["answer"] = answer
