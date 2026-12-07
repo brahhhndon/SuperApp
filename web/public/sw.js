@@ -49,7 +49,7 @@ const SHELL = `shell-${VERSION}`;
 // Enough to open the app with no connection. Deliberately short: the hashed
 // bundle is not listed because its name changes every build, and it lands in
 // the cache on first visit anyway.
-const PRECACHE = ['/', '/manifest.webmanifest', '/icon-192.png', '/favicon-32.png'];
+const PRECACHE = ['/', '/manifest.webmanifest', '/icon-192.png', '/favicon-32.png', '/favicon.svg'];
 
 self.addEventListener('install', (event) => {
   event.waitUntil(

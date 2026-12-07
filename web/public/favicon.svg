@@ -1,0 +1,128 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">
+  <style>
+    .fav-light { display: none; }
+    @media (prefers-color-scheme: light) {
+      .fav-dark { display: none; }
+      .fav-light { display: inline; }
+    }
+  </style>
+  <defs>
+    <linearGradient id="fav-dark-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#0D0E10" />
+      <stop offset="100%" stop-color="#0D0E10" />
+    </linearGradient>
+    <radialGradient id="fav-dark-amb" cx="50%" cy="52%" r="56%">
+      <stop offset="0%" stop-color="#B579E2" stop-opacity="0.24" />
+      <stop offset="100%" stop-color="#0D0E10" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="fav-dark-prism" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E76499" />
+      <stop offset="50%" stop-color="#B579E2" />
+      <stop offset="100%" stop-color="#659AE1" />
+    </linearGradient>
+    <linearGradient id="fav-dark-outer" x1="15%" y1="8%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.18)" />
+      <stop offset="100%" stop-color="rgba(255,255,255,0.06)" />
+    </linearGradient>
+    <linearGradient id="fav-dark-inner" x1="18%" y1="0%" x2="82%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.28)" />
+      <stop offset="100%" stop-color="rgba(255,255,255,0.09)" />
+    </linearGradient>
+    <linearGradient id="fav-dark-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.80)" />
+      <stop offset="50%" stop-color="rgba(196,178,255,0.34)" />
+      <stop offset="100%" stop-color="rgba(120,185,255,0.58)" />
+    </linearGradient>
+    <linearGradient id="fav-dark-door" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#E76499" stop-opacity="0.95" />
+      <stop offset="52%" stop-color="#B579E2" stop-opacity="0.91" />
+      <stop offset="100%" stop-color="#659AE1" stop-opacity="0.93" />
+    </linearGradient>
+    <filter id="fav-dark-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="fav-dark-drop" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#04060A" flood-opacity="0.56" />
+    </filter>
+    <linearGradient id="fav-light-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="#F5F7F9" />
+      <stop offset="100%" stop-color="#E7EAED" />
+    </linearGradient>
+    <radialGradient id="fav-light-amb" cx="50%" cy="52%" r="56%">
+      <stop offset="0%" stop-color="#874CB0" stop-opacity="0.20" />
+      <stop offset="100%" stop-color="#E7EAED" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="fav-light-prism" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="#E76499" />
+      <stop offset="50%" stop-color="#B579E2" />
+      <stop offset="100%" stop-color="#659AE1" />
+    </linearGradient>
+    <linearGradient id="fav-light-outer" x1="15%" y1="8%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="rgba(57,108,176,0.86)" />
+      <stop offset="100%" stop-color="rgba(43,94,160,0.94)" />
+    </linearGradient>
+    <linearGradient id="fav-light-inner" x1="18%" y1="0%" x2="82%" y2="100%">
+      <stop offset="0%" stop-color="rgba(135,76,176,0.86)" />
+      <stop offset="100%" stop-color="rgba(57,108,176,0.92)" />
+    </linearGradient>
+    <linearGradient id="fav-light-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="rgba(255,255,255,0.92)" />
+      <stop offset="50%" stop-color="rgba(255,255,255,0.34)" />
+      <stop offset="100%" stop-color="rgba(218,228,255,0.70)" />
+    </linearGradient>
+    <linearGradient id="fav-light-door" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.95" />
+      <stop offset="52%" stop-color="#DCE4FF" stop-opacity="0.91" />
+      <stop offset="100%" stop-color="#659AE1" stop-opacity="0.93" />
+    </linearGradient>
+    <filter id="fav-light-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="fav-light-drop" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="#222B45" flood-opacity="0.26" />
+    </filter>
+  </defs>
+  <g class="fav-dark">
+  <rect width="256" height="256" fill="url(#fav-dark-bg)" />
+  <g transform="translate(-15.36 -15.36) scale(1.1200)">
+    <circle cx="128" cy="134" r="100" fill="url(#fav-dark-amb)" />
+    <path d="M56 178 V116 C56 106 60 98 68 92 L114 55 C122 48 134 48 142 55 L188 92 C196 98 200 106 200 116 V178 C200 194 188 206 172 206 H84 C68 206 56 194 56 178 Z"
+      fill="none" stroke="url(#fav-dark-prism)" stroke-width="7" opacity="0.45" filter="url(#fav-dark-glow)" />
+    <g filter="url(#fav-dark-drop)">
+      <path d="M52 182 V114 C52 103 57 95 65 89 L113 51 C122 44 134 44 143 51 L191 89 C199 95 204 103 204 114 V182 C204 197 192 209 177 209 H79 C64 209 52 197 52 182 Z"
+        fill="url(#fav-dark-outer)" stroke="url(#fav-dark-rim)" stroke-width="2.6" />
+    </g>
+    <path d="M56 138 V114 C56 105 60 97 68 91 L114 54 C122 47 134 47 142 54 L188 91 C196 97 200 105 200 114 V138"
+      fill="none" stroke="url(#fav-dark-prism)" stroke-width="2" opacity="0.78" />
+    <g filter="url(#fav-dark-drop)">
+      <path d="M84 189 V135 C84 128 87 122 93 117 L119 96 C124 92 132 92 137 96 L163 117 C169 122 172 128 172 135 V189 C172 200 163 208 152 208 H104 C93 208 84 200 84 189 Z"
+        fill="url(#fav-dark-inner)" stroke="url(#fav-dark-rim)" stroke-width="2.2" />
+    </g>
+    <path d="M111 208 V160 C111 150.6 118.6 143 128 143 C137.4 143 145 150.6 145 160 V208 Z"
+      fill="url(#fav-dark-door)" />
+    <path d="M114 190 V160 C114 152.3 120.3 146 128 146" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="2" stroke-linecap="round" />
+  </g>
+  </g>
+  <g class="fav-light">
+  <rect width="256" height="256" fill="url(#fav-light-bg)" />
+  <g transform="translate(-15.36 -15.36) scale(1.1200)">
+    <circle cx="128" cy="134" r="100" fill="url(#fav-light-amb)" />
+    <path d="M56 178 V116 C56 106 60 98 68 92 L114 55 C122 48 134 48 142 55 L188 92 C196 98 200 106 200 116 V178 C200 194 188 206 172 206 H84 C68 206 56 194 56 178 Z"
+      fill="none" stroke="url(#fav-light-prism)" stroke-width="7" opacity="0.36" filter="url(#fav-light-glow)" />
+    <g filter="url(#fav-light-drop)">
+      <path d="M52 182 V114 C52 103 57 95 65 89 L113 51 C122 44 134 44 143 51 L191 89 C199 95 204 103 204 114 V182 C204 197 192 209 177 209 H79 C64 209 52 197 52 182 Z"
+        fill="url(#fav-light-outer)" stroke="url(#fav-light-rim)" stroke-width="2.6" />
+    </g>
+    <path d="M56 138 V114 C56 105 60 97 68 91 L114 54 C122 47 134 47 142 54 L188 91 C196 97 200 105 200 114 V138"
+      fill="none" stroke="url(#fav-light-prism)" stroke-width="2" opacity="0.72" />
+    <g filter="url(#fav-light-drop)">
+      <path d="M84 189 V135 C84 128 87 122 93 117 L119 96 C124 92 132 92 137 96 L163 117 C169 122 172 128 172 135 V189 C172 200 163 208 152 208 H104 C93 208 84 200 84 189 Z"
+        fill="url(#fav-light-inner)" stroke="url(#fav-light-rim)" stroke-width="2.2" />
+    </g>
+    <path d="M111 208 V160 C111 150.6 118.6 143 128 143 C137.4 143 145 150.6 145 160 V208 Z"
+      fill="url(#fav-light-door)" />
+    <path d="M114 190 V160 C114 152.3 120.3 146 128 146" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="2" stroke-linecap="round" />
+  </g>
+  </g>
+</svg>

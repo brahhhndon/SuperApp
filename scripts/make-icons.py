@@ -1,228 +1,251 @@
 #!/usr/bin/env python3
-"""Generate the app icons, so they are reproducible rather than found objects.
+"""Generate the app's Liquid Glass SVG icons and raster PNGs from palette tokens.
 
-    python3 scripts/make-icons.py
+    python3 scripts/make-icons.py              write SVGs + render all PNGs via Playwright
+    python3 scripts/make-icons.py --svg-only   write the SVG sources only (no browser)
 
-An icon committed as a binary blob is a file nobody can change: the next size
-someone needs means opening a design tool and matching a color by eye. This is
-forty lines of pixel maths and no dependencies — Pillow is not installed in any
-of the five virtualenvs here, and adding it to draw four squares is not a trade
-worth making.
+The mark ("Prismatic Pavilion") is built directly from `web/src/shared/palette.css`:
+`--neutral-1` and `--neutral-*-light` for the dark/light grounds, and
+`--dining-9` -> `--kitchen-9` -> `--career-9` for the prismatic glass dispersion
+(plus `--kitchen-9-light` / `--career-*-light` for high-contrast light-mode glass).
 
-**The mark is the four sections.** Four rounded tiles, each in that section's
-own accent (step 9) from `web/src/shared/palette.css`: magenta for Date Night, purple
-for Recipe Box, ember for NYC Today, slate for Career. It is not decoration —
-the app is four things behind one hostname, and the icon says so. The colors
-are read from that file rather than restated here, so a section that changes
-its accent changes its quarter of the icon.
-
-Anti-aliasing is analytic rather than supersampled: the signed distance to a
-rounded rectangle is cheap and exact, and a 512px icon is a quarter of a
-million pixels, which is enough for pure Python to care.
+`server/tests/test_merged.py` calls `render_svgs()` and checks that the checked-in
+SVGs match what `palette.css` produces, so changing a section accent fails the
+suite until the icons are rebuilt.
 """
 
+from __future__ import annotations
+
+import argparse
 import os
 import re
-import struct
-import zlib
+import subprocess
+import sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 ROOT = os.path.dirname(HERE)
-# The generated scales (web/scripts/palette.mjs). tokens.css names steps of
-# them and holds no color literals of its own any more.
 PALETTE = os.path.join(ROOT, "web", "src", "shared", "palette.css")
 OUT = os.path.join(ROOT, "web", "public")
+RENDERER = os.path.join(ROOT, "web", "scripts", "render-icons.mjs")
 
-SECTIONS = ("dining", "kitchen", "city", "career")
-
-
-def token(name):
-    """One palette step's dark value, read from the stylesheet that defines it."""
-    text = open(PALETTE, encoding="utf-8").read()
-    match = re.search(r"--{}:\s*(#[0-9A-Fa-f]{{6}})\s*;".format(re.escape(name)), text)
-    if not match:
-        raise SystemExit(
-            "no --{} with a literal value in {} — this reads the token "
-            "directly, so a token that becomes an alias has to be read from "
-            "wherever its value moved to".format(name, PALETTE))
-    return match.group(1)
-
-
-def accents():
-    """The four section accents, read from the stylesheet that defines them.
-
-    This used to match `--accent: #RRGGBB;` inside each section's block and take
-    the section name out of the *comment* beside it. Two things then happened at
-    once: the four accents moved onto `:root` as `--accent-<section>` so that
-    `/today` could read all four, and the section blocks became aliases — so
-    there was no hex left to find, and the icons stopped regenerating. Keying on
-    the token name rather than on a comment is the version that cannot break
-    that way.
-    """
-    return [token(s + "-9") for s in SECTIONS]
-
-
-def rgb(value):
-    value = value.lstrip("#")
-    return tuple(int(value[i:i + 2], 16) for i in (0, 2, 4))
-
-
-def rounded_coverage(px, py, cx, cy, half, radius):
-    """How much of this pixel is inside the rounded square. 0..1.
-
-    The signed distance to a rounded box, turned into alpha across one pixel.
-    Exact where supersampling would be approximate, and far cheaper.
-    """
-    dx = abs(px - cx) - (half - radius)
-    dy = abs(py - cy) - (half - radius)
-    dx = max(dx, 0.0)
-    dy = max(dy, 0.0)
-    distance = (dx * dx + dy * dy) ** 0.5 - radius
-    return min(max(0.5 - distance, 0.0), 1.0)
-
-
-def render(size, inset, transparent=False):
-    """A square icon: four tiles on the app's own ground.
-
-    `inset` is how far the mark sits from the edge, as a fraction. A maskable
-    icon may be cropped to a circle by the platform, so its mark has to live
-    well inside the safe zone; an ordinary one can breathe closer to the edge.
-    """
-    # The icon spans every section and has none of its own, so it sits on the
-    # frame's ground: the neutral scale's step 1.
-    ground = rgb(token("neutral-1"))
-    colors = [rgb(c) for c in accents()]
-
-    tile_span = size * (1 - 2 * inset)
-    gap = tile_span * 0.085
-    tile = (tile_span - gap) / 2
-    radius = tile * 0.28
-    origin = size * inset
-
-    rows = []
-    for y in range(size):
-        py = y + 0.5
-        row = []
-        for x in range(size):
-            px = x + 0.5
-            r, g, b = ground
-            a = 0 if transparent else 255
-            for index, color in enumerate(colors):
-                cx = origin + (tile / 2) + (index % 2) * (tile + gap)
-                cy = origin + (tile / 2) + (index // 2) * (tile + gap)
-                cover = rounded_coverage(px, py, cx, cy, tile / 2, radius)
-                if cover > 0:
-                    r = round(r + (color[0] - r) * cover)
-                    g = round(g + (color[1] - g) * cover)
-                    b = round(b + (color[2] - b) * cover)
-                    a = max(a, round(255 * cover))
-            row.append((r, g, b, a))
-        rows.append(row)
-    return rows
-
-
-def write_png(path, rows):
-    height = len(rows)
-    width = len(rows[0])
-    raw = b"".join(
-        b"\x00" + bytes(channel for pixel in row for channel in pixel) for row in rows
-    )
-
-    def chunk(kind, payload):
-        return (struct.pack(">I", len(payload)) + kind + payload
-                + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF))
-
-    png = (b"\x89PNG\r\n\x1a\n"
-           + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-           + chunk(b"IDAT", zlib.compress(raw, 9))
-           + chunk(b"IEND", b""))
-    with open(path, "wb") as handle:
-        handle.write(png)
-    return len(png)
-
-
-# Launch images for the installed iPhone app (DESIGN.md §7). iOS shows one
-# while the app starts and reads them only at install; without them the launch
-# is a white flash. One per screen size, portrait, as (CSS width, CSS height,
-# pixel ratio): iPhone 17 Pro Max, 15/16 Pro Max, 12/13 Pro Max and 14 Plus,
-# 17 Air, 16/17 Pro and 17, 14 Pro to 16, 12 to 14, X to 13 mini, and SE.
+# Launch images for the installed iPhone app (DESIGN.md §7). One per screen size,
+# portrait, as (CSS width, CSS height, pixel ratio): iPhone 17 Pro Max, 15/16 Pro Max,
+# 12/13 Pro Max and 14 Plus, 17 Air, 16/17 Pro and 17, 14 Pro to 16, 12 to 14,
+# X to 13 mini, and SE.
 LAUNCH_SCREENS = [
     (440, 956, 3), (430, 932, 3), (428, 926, 3), (420, 912, 3), (402, 874, 3),
     (393, 852, 3), (390, 844, 3), (375, 812, 3), (375, 667, 2),
 ]
 
 
-def launch_name(w, h, dpr):
+def launch_name(w: int, h: int, dpr: int) -> str:
     return "launch-{}x{}.png".format(w * dpr, h * dpr)
 
 
-def render_launch(width, height):
-    """The frame's ground with the mark centered, as the app opens.
-
-    Dark only: the app is dark-first, and iOS has no documented way to pick a
-    launch image by appearance. The mark is rendered once at its own size and
-    the rest of each row is the ground, so a 1320 x 2868 image takes a moment
-    rather than the minutes per-pixel coverage over the whole screen would.
-    """
-    ground = rgb(token("neutral-1"))
-    mark = max(96, round(width * 0.22))
-    tile_rows = render(mark, 0.0, False)
-    left = (width - mark) // 2
-    top = (height - mark) // 2
-    bg = bytes(ground) + b"\xff"
-    blank = b"\x00" + bg * width
-    rows = []
-    for y in range(height):
-        if top <= y < top + mark:
-            row = tile_rows[y - top]
-            rows.append(b"\x00" + bg * left
-                        + bytes(c for px in row for c in px)
-                        + bg * (width - left - mark))
-        else:
-            rows.append(blank)
-    return rows
+def token(name: str, palette_text: str | None = None) -> str:
+    """One palette step's literal hex value, read from `palette.css`."""
+    text = palette_text if palette_text is not None else open(PALETTE, encoding="utf-8").read()
+    match = re.search(r"--{}:\s*(#[0-9A-Fa-f]{{6}})\s*;".format(re.escape(name)), text)
+    if not match:
+        raise SystemExit(
+            "no --{} with a literal value in {} — this reads the token "
+            "directly, so a moved token has to be read from its new home".format(name, PALETTE))
+    return match.group(1)
 
 
-def write_png_rows(path, raw_rows, width, height):
-    """write_png for rows that are already PNG scanlines (filter byte first)."""
-    def chunk(kind, payload):
-        return (struct.pack(">I", len(payload)) + kind + payload
-                + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF))
+def palette_colors() -> dict[str, str]:
+    """The palette tokens the icon mark uses."""
+    text = open(PALETTE, encoding="utf-8").read()
+    names = (
+        "neutral-1",
+        "neutral-2-light",
+        "neutral-4-light",
+        "dining-9",
+        "kitchen-9",
+        "career-9",
+        "kitchen-9-light",
+        "career-9-light",
+        "career-10-light",
+    )
+    return {name: token(name, text) for name in names}
 
-    png = (b"\x89PNG\r\n\x1a\n"
-           + chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, 6, 0, 0, 0))
-           + chunk(b"IDAT", zlib.compress(b"".join(raw_rows), 9))
-           + chunk(b"IEND", b""))
-    with open(path, "wb") as handle:
-        handle.write(png)
-    return len(png)
+
+def _hex_rgba(hex_color: str, alpha: float) -> str:
+    h = hex_color.lstrip("#")
+    r, g, b = int(h[0:2], 16), int(h[2:4], 16), int(h[4:6], 16)
+    return f"rgba({r},{g},{b},{alpha:.2f})"
 
 
-def main():
-    os.makedirs(OUT, exist_ok=True)
-    # `any` icons keep the ground so the mark never sits on whatever color the
-    # launcher happens to use. The maskable one is cropped by the platform, so
-    # its mark is pulled well inside the safe zone. apple-touch is opaque and
-    # square — iOS rounds it itself, and a transparent one comes out black.
-    wanted = [
-        ("icon-192.png", 192, 0.16, False),
-        ("icon-512.png", 512, 0.16, False),
-        ("icon-maskable-512.png", 512, 0.26, False),
-        ("apple-touch-icon.png", 180, 0.14, False),
-        ("favicon-32.png", 32, 0.10, False),
-    ]
-    for name, size, inset, transparent in wanted:
-        path = os.path.join(OUT, name)
-        written = write_png(path, render(size, inset, transparent))
-        print("  {:<24} {:>4}px  {:>6} bytes".format(name, size, written))
+def _defs_and_body(theme: str, colors: dict[str, str], uid: str, scale: float = 1.0) -> tuple[str, str]:
+    """Return (<defs> inner XML, icon layer <g> XML) for `theme` ('dark' | 'light')."""
+    dark = theme == "dark"
+    bg_top = colors["neutral-1"] if dark else colors["neutral-2-light"]
+    bg_bot = colors["neutral-1"] if dark else colors["neutral-4-light"]
 
-    launch_dir = os.path.join(OUT, "launch")
-    os.makedirs(launch_dir, exist_ok=True)
-    for w, h, dpr in LAUNCH_SCREENS:
-        name = launch_name(w, h, dpr)
-        written = write_png_rows(os.path.join(launch_dir, name),
-                                 render_launch(w * dpr, h * dpr), w * dpr, h * dpr)
-        print("  launch/{:<21} {:>4}x{:<4} {:>6} bytes".format(name, w * dpr, h * dpr, written))
+    rose = colors["dining-9"]
+    violet = colors["kitchen-9"]
+    sky = colors["career-9"]
+
+    outer_a = "rgba(255,255,255,0.18)" if dark else _hex_rgba(colors["career-9-light"], 0.86)
+    outer_b = "rgba(255,255,255,0.06)" if dark else _hex_rgba(colors["career-10-light"], 0.94)
+    inner_a = "rgba(255,255,255,0.28)" if dark else _hex_rgba(colors["kitchen-9-light"], 0.86)
+    inner_b = "rgba(255,255,255,0.09)" if dark else _hex_rgba(colors["career-9-light"], 0.92)
+
+    rim_a = "rgba(255,255,255,0.80)" if dark else "rgba(255,255,255,0.92)"
+    rim_b = "rgba(196,178,255,0.34)" if dark else "rgba(255,255,255,0.34)"
+    rim_c = "rgba(120,185,255,0.58)" if dark else "rgba(218,228,255,0.70)"
+
+    drop_color = "#04060A" if dark else "#222B45"
+    drop_opacity = "0.56" if dark else "0.26"
+    amb_color = violet if dark else colors["kitchen-9-light"]
+    amb_opacity = "0.24" if dark else "0.20"
+
+    door_0 = rose if dark else "#FFFFFF"
+    door_1 = violet if dark else "#DCE4FF"
+    door_2 = sky
+
+    defs = f"""    <linearGradient id="{uid}-bg" x1="0%" y1="0%" x2="0%" y2="100%">
+      <stop offset="0%" stop-color="{bg_top}" />
+      <stop offset="100%" stop-color="{bg_bot}" />
+    </linearGradient>
+    <radialGradient id="{uid}-amb" cx="50%" cy="52%" r="56%">
+      <stop offset="0%" stop-color="{amb_color}" stop-opacity="{amb_opacity}" />
+      <stop offset="100%" stop-color="{bg_bot}" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="{uid}-prism" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="{rose}" />
+      <stop offset="50%" stop-color="{violet}" />
+      <stop offset="100%" stop-color="{sky}" />
+    </linearGradient>
+    <linearGradient id="{uid}-outer" x1="15%" y1="8%" x2="85%" y2="95%">
+      <stop offset="0%" stop-color="{outer_a}" />
+      <stop offset="100%" stop-color="{outer_b}" />
+    </linearGradient>
+    <linearGradient id="{uid}-inner" x1="18%" y1="0%" x2="82%" y2="100%">
+      <stop offset="0%" stop-color="{inner_a}" />
+      <stop offset="100%" stop-color="{inner_b}" />
+    </linearGradient>
+    <linearGradient id="{uid}-rim" x1="0%" y1="0%" x2="100%" y2="100%">
+      <stop offset="0%" stop-color="{rim_a}" />
+      <stop offset="50%" stop-color="{rim_b}" />
+      <stop offset="100%" stop-color="{rim_c}" />
+    </linearGradient>
+    <linearGradient id="{uid}-door" x1="20%" y1="0%" x2="80%" y2="100%">
+      <stop offset="0%" stop-color="{door_0}" stop-opacity="0.95" />
+      <stop offset="52%" stop-color="{door_1}" stop-opacity="0.91" />
+      <stop offset="100%" stop-color="{door_2}" stop-opacity="0.93" />
+    </linearGradient>
+    <filter id="{uid}-glow" x="-30%" y="-30%" width="160%" height="160%">
+      <feGaussianBlur stdDeviation="10" />
+    </filter>
+    <filter id="{uid}-drop" x="-25%" y="-25%" width="150%" height="150%">
+      <feDropShadow dx="0" dy="9" stdDeviation="9" flood-color="{drop_color}" flood-opacity="{drop_opacity}" />
+    </filter>"""
+
+    transform = ""
+    if abs(scale - 1.0) > 1e-6:
+        offset = 128.0 * (1.0 - scale)
+        transform = f' transform="translate({offset:.2f} {offset:.2f}) scale({scale:.4f})"'
+
+    aura_op = "0.45" if dark else "0.36"
+    edge_op = "0.78" if dark else "0.72"
+    body = f"""  <rect width="256" height="256" fill="url(#{uid}-bg)" />
+  <g{transform}>
+    <circle cx="128" cy="134" r="100" fill="url(#{uid}-amb)" />
+    <path d="M56 178 V116 C56 106 60 98 68 92 L114 55 C122 48 134 48 142 55 L188 92 C196 98 200 106 200 116 V178 C200 194 188 206 172 206 H84 C68 206 56 194 56 178 Z"
+      fill="none" stroke="url(#{uid}-prism)" stroke-width="7" opacity="{aura_op}" filter="url(#{uid}-glow)" />
+    <g filter="url(#{uid}-drop)">
+      <path d="M52 182 V114 C52 103 57 95 65 89 L113 51 C122 44 134 44 143 51 L191 89 C199 95 204 103 204 114 V182 C204 197 192 209 177 209 H79 C64 209 52 197 52 182 Z"
+        fill="url(#{uid}-outer)" stroke="url(#{uid}-rim)" stroke-width="2.6" />
+    </g>
+    <path d="M56 138 V114 C56 105 60 97 68 91 L114 54 C122 47 134 47 142 54 L188 91 C196 97 200 105 200 114 V138"
+      fill="none" stroke="url(#{uid}-prism)" stroke-width="2" opacity="{edge_op}" />
+    <g filter="url(#{uid}-drop)">
+      <path d="M84 189 V135 C84 128 87 122 93 117 L119 96 C124 92 132 92 137 96 L163 117 C169 122 172 128 172 135 V189 C172 200 163 208 152 208 H104 C93 208 84 200 84 189 Z"
+        fill="url(#{uid}-inner)" stroke="url(#{uid}-rim)" stroke-width="2.2" />
+    </g>
+    <path d="M111 208 V160 C111 150.6 118.6 143 128 143 C137.4 143 145 150.6 145 160 V208 Z"
+      fill="url(#{uid}-door)" />
+    <path d="M114 190 V160 C114 152.3 120.3 146 128 146" fill="none" stroke="rgba(255,255,255,0.68)" stroke-width="2" stroke-linecap="round" />
+  </g>"""
+    return defs, body
+
+
+def render_svg(theme: str, colors: dict[str, str] | None = None, scale: float = 1.0) -> str:
+    """Single-theme SVG icon (`dark` or `light`) built from `palette.css`."""
+    c = colors or palette_colors()
+    defs, body = _defs_and_body(theme, c, f"b1-{theme}", scale=scale)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">\n'
+        "  <defs>\n"
+        f"{defs}\n"
+        "  </defs>\n"
+        f"{body}\n"
+        "</svg>\n"
+    )
+
+
+def render_adaptive_favicon_svg(colors: dict[str, str] | None = None) -> str:
+    """Adaptive SVG favicon: switches between dark and light via `prefers-color-scheme`."""
+    c = colors or palette_colors()
+    d_defs, d_body = _defs_and_body("dark", c, "fav-dark", scale=1.12)
+    l_defs, l_body = _defs_and_body("light", c, "fav-light", scale=1.12)
+    return (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 256 256">\n'
+        "  <style>\n"
+        "    .fav-light { display: none; }\n"
+        "    @media (prefers-color-scheme: light) {\n"
+        "      .fav-dark { display: none; }\n"
+        "      .fav-light { display: inline; }\n"
+        "    }\n"
+        "  </style>\n"
+        "  <defs>\n"
+        f"{d_defs}\n"
+        f"{l_defs}\n"
+        "  </defs>\n"
+        '  <g class="fav-dark">\n'
+        f"{d_body}\n"
+        "  </g>\n"
+        '  <g class="fav-light">\n'
+        f"{l_body}\n"
+        "  </g>\n"
+        "</svg>\n"
+    )
+
+
+def render_svgs(write: bool = True) -> dict[str, str]:
+    """Build the three SVG source files and optionally write them to `web/public/`."""
+    colors = palette_colors()
+    outputs = {
+        "icon-dark.svg": render_svg("dark", colors),
+        "icon-light.svg": render_svg("light", colors),
+        "favicon.svg": render_adaptive_favicon_svg(colors),
+    }
+    if write:
+        os.makedirs(OUT, exist_ok=True)
+        for name, content in outputs.items():
+            path = os.path.join(OUT, name)
+            with open(path, "w", encoding="utf-8") as handle:
+                handle.write(content)
+            print("  {:<24} {:>6} bytes".format(name, len(content.encode("utf-8"))))
+    return outputs
+
+
+def render_pngs() -> None:
+    """Rasterize the generated SVGs into every PWA icon and iOS launch image."""
+    subprocess.run(["node", RENDERER], cwd=os.path.join(ROOT, "web"), check=True)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="Regenerate SuperApp SVG and PNG icons.")
+    parser.add_argument("--svg-only", action="store_true", help="Write SVG sources without running Playwright.")
+    args = parser.parse_args()
+
+    render_svgs(write=True)
+    if not args.svg_only:
+        render_pngs()
 
 
 if __name__ == "__main__":
