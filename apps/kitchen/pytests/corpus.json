@@ -1,0 +1,822 @@
+{
+ "matcher": [
+  {
+   "line": "2 cups chicken broth",
+   "onHand": [
+    "chicken thighs"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 can crushed tomatoes",
+   "onHand": [
+    "tomatoes"
+   ],
+   "staples": []
+  },
+  {
+   "line": "chipotle peppers in adobo",
+   "onHand": [
+    "peppers"
+   ],
+   "staples": []
+  },
+  {
+   "line": "lemon juice",
+   "onHand": [
+    "lemon"
+   ],
+   "staples": []
+  },
+  {
+   "line": "3 ears sweet corn, husked",
+   "onHand": [
+    "sweet corn"
+   ],
+   "staples": []
+  },
+  {
+   "line": "Tzatziki: yogurt, lemon juice, cucumber, garlic",
+   "onHand": [
+    "cucumber"
+   ],
+   "staples": [
+    "Greek yogurt",
+    "garlic",
+    "lemon"
+   ]
+  },
+  {
+   "line": "1 large eggplant, cut into 1-inch cubes",
+   "onHand": [
+    "eggplant"
+   ],
+   "staples": []
+  },
+  {
+   "line": "2 carrots, cut into coins",
+   "onHand": [
+    "carrot"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 potato, cut into quarters",
+   "onHand": [
+    "potato"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 zucchini, sliced into discs",
+   "onHand": [
+    "zucchini"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 eggplant, cut into sticks",
+   "onHand": [
+    "eggplant"
+   ],
+   "staples": []
+  },
+  {
+   "line": "chicken breasts, cut into cutlets",
+   "onHand": [
+    "chicken breasts"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 pork tenderloin, sliced into medallions",
+   "onHand": [
+    "pork tenderloin"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 lb chicken breast, cut into tenders",
+   "onHand": [
+    "chicken breast"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 lb ground beef, formed into patties",
+   "onHand": [
+    "ground beef"
+   ],
+   "staples": []
+  },
+  {
+   "line": "2 carrots, cut into batons",
+   "onHand": [
+    "carrot"
+   ],
+   "staples": []
+  },
+  {
+   "line": "fresh basil, cut into chiffonade",
+   "onHand": [
+    "basil"
+   ],
+   "staples": []
+  },
+  {
+   "line": "cut into steaks",
+   "onHand": [
+    "salmon"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 salmon fillet, cut into steaks",
+   "onHand": [
+    "salmon"
+   ],
+   "staples": []
+  },
+  {
+   "line": "2 cups water",
+   "onHand": [],
+   "staples": []
+  },
+  {
+   "line": "1 cup ice",
+   "onHand": [],
+   "staples": []
+  },
+  {
+   "line": "1 tablespoon water",
+   "onHand": [],
+   "staples": []
+  },
+  {
+   "line": "2 teaspoons cold water",
+   "onHand": [],
+   "staples": []
+  },
+  {
+   "line": "boneless, skinless chicken breast, pounded to 1/2-inch thickness",
+   "onHand": [
+    "chicken breast"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 lime, cut to 1/4-inch diameter",
+   "onHand": [
+    "lime"
+   ],
+   "staples": []
+  },
+  {
+   "line": "",
+   "onHand": [],
+   "staples": []
+  },
+  {
+   "line": "salt",
+   "onHand": [],
+   "staples": [
+    "salt"
+   ]
+  },
+  {
+   "line": "Sauce:",
+   "onHand": [],
+   "staples": []
+  },
+  {
+   "line": "2 tbsp olive oil",
+   "onHand": [],
+   "staples": [
+    "olive oil"
+   ]
+  },
+  {
+   "line": "1 cup frozen peas",
+   "onHand": [
+    "peas"
+   ],
+   "staples": []
+  },
+  {
+   "line": "1 cup frozen peas",
+   "onHand": [
+    "frozen peas"
+   ],
+   "staples": []
+  },
+  {
+   "line": "tomato paste",
+   "onHand": [
+    "tomatoes"
+   ],
+   "staples": []
+  },
+  {
+   "line": "smoked paprika",
+   "onHand": [
+    "paprika"
+   ],
+   "staples": []
+  },
+  {
+   "line": "3 cloves garlic, minced",
+   "onHand": [
+    "garlic"
+   ],
+   "staples": []
+  },
+  {
+   "line": "zest of 1 orange",
+   "onHand": [
+    "orange"
+   ],
+   "staples": []
+  },
+  {
+   "line": "Tortillas, cabbage, and crema",
+   "onHand": [
+    "cabbage"
+   ],
+   "staples": [
+    "tortillas"
+   ]
+  },
+  {
+   "line": "1/2 cup jarred roasted red peppers",
+   "onHand": [
+    "red peppers"
+   ],
+   "staples": []
+  },
+  {
+   "line": "husked",
+   "onHand": [
+    "corn"
+   ],
+   "staples": []
+  },
+  {
+   "line": "grated and squeezed dry",
+   "onHand": [
+    "zucchini"
+   ],
+   "staples": []
+  },
+  {
+   "line": "2 lb bone-in chicken thighs",
+   "onHand": [
+    "chicken thighs"
+   ],
+   "staples": []
+  },
+  {
+   "line": "sun dried tomatoes",
+   "onHand": [
+    "tomatoes"
+   ],
+   "staples": []
+  },
+  {
+   "line": "garlic powder",
+   "onHand": [
+    "garlic"
+   ],
+   "staples": []
+  },
+  {
+   "line": "pickled onions",
+   "onHand": [
+    "onions"
+   ],
+   "staples": []
+  },
+  {
+   "line": "canned chickpeas",
+   "onHand": [
+    "canned chickpeas"
+   ],
+   "staples": []
+  },
+  {
+   "line": "orange zest",
+   "onHand": [
+    "orange"
+   ],
+   "staples": []
+  },
+  {
+   "line": "parsley leaves",
+   "onHand": [
+    "parsley"
+   ],
+   "staples": []
+  },
+  {
+   "line": "broccoli florets",
+   "onHand": [
+    "broccoli"
+   ],
+   "staples": []
+  },
+  {
+   "line": "chicken stock",
+   "onHand": [
+    "chicken"
+   ],
+   "staples": []
+  },
+  {
+   "line": "beef broth",
+   "onHand": [
+    "beef"
+   ],
+   "staples": []
+  }
+ ],
+ "validate": [
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 lb chicken thighs\nsalt\npepper",
+   "instructions": "1. Season chicken thighs.\n2. Cook in a skillet until done.\n3. Serve."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Beef",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 15,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "1 lb beef, cubed\n1/4 cup soy sauce\n2 cloves garlic",
+   "instructions": "1. Marinate the beef for 2 hours in the fridge.\n2. Skewer and grill."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Salmon",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "4 salmon fillets\n1 lemon\nolive oil",
+   "instructions": "1. Bake salmon in a 250°F oven for 20 minutes until it reaches 130°F internally.\n2. Serve with lemon."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 chicken breasts\n3 tbsp chives, minced\nsalt",
+   "instructions": "1. Season and cook the chicken breasts to 165°F.\n2. Add salt to taste."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "n/a",
+   "equipment": [
+    "Air Fryer"
+   ],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 potatoes\nolive oil",
+   "instructions": "1. Roast the potatoes in the oven with olive oil."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "",
+   "instructions": ""
+  },
+  {
+   "cat": "Baking",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 8,
+   "prepTime": 20,
+   "cookTime": 35,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 cups flour\n2 tsp baking soda\n1 cup sugar\n2 eggs",
+   "instructions": "1. Mix flour, baking soda, sugar and eggs.\n2. Bake at 350°F for 35 minutes."
+  },
+  {
+   "cat": "Baking",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 8,
+   "prepTime": 20,
+   "cookTime": 35,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 cups flour\n2 tsp baking soda\n1 cup buttermilk\n2 eggs",
+   "instructions": "1. Mix flour, baking soda, buttermilk and eggs.\n2. Bake at 350°F for 35 minutes."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Shrimp",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 10,
+   "cookTime": 10,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "1 lb shrimp, peeled and deveined\ngarlic\nbutter",
+   "instructions": "1. Sear the shrimp 6 minutes per side with garlic and butter."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [
+    "Sous Vide"
+   ],
+   "servings": 4,
+   "prepTime": 10,
+   "cookTime": 90,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 lb chicken breasts\nsalt",
+   "instructions": "1. Sous vide the chicken at 175°F for 90 minutes.\n2. Sear and salt."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [],
+   "servings": 8,
+   "prepTime": 15,
+   "cookTime": 30,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "6 lb chicken thighs\nsalt\npepper",
+   "instructions": "1. Roast chicken thighs at 400°F to 165°F. Season with salt and pepper."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [
+    {
+     "t": 60
+    },
+    {
+     "t": 30
+    },
+    {
+     "t": 10
+    }
+   ],
+   "ingredients": "pasta\nsauce",
+   "instructions": "1. Boil the pasta.\n2. Add sauce."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [
+    {
+     "t": 30
+    },
+    {
+     "t": 40
+    }
+   ],
+   "ingredients": "pasta\nsauce",
+   "instructions": "1. Boil the pasta.\n2. Add sauce."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Beef",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 15,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "1 lb beef\nsoy sauce",
+   "instructions": "1. Marinate the beef for up to 24 hours in the fridge.\n2. Grill."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "Sauce:\n2 tbsp soy sauce\n1 tsp sesame oil\nDough:\n2 cups flour",
+   "instructions": "1. Whisk soy sauce and sesame oil.\n2. Knead the flour into a dough."
+  },
+  {
+   "cat": "Dessert",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 12,
+   "prepTime": 25,
+   "cookTime": 40,
+   "passiveTime": 90,
+   "steps": [],
+   "ingredients": "3 cups flour\n1 1/2 tsp baking soda\n1 cup molasses",
+   "instructions": "1. Let the dough rise for 90 minutes.\n2. Bake at 350°F."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Salmon",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "4 salmon fillets\nolive oil",
+   "instructions": "1. Bake salmon in a 350°F oven until 130°F internally."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Salmon",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "4 salmon fillets\nolive oil",
+   "instructions": "1. Bake salmon in a 340°F oven until 130°F internally."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Salmon",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "4 salmon fillets\nolive oil",
+   "instructions": "1. Bake salmon in a 450°F oven until 130°F internally."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Salmon",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "4 salmon fillets\nolive oil",
+   "instructions": "1. Bake salmon in a 460°F oven until 130°F internally."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 lb chicken thighs\nsalt",
+   "instructions": "1. Roast chicken thighs at 375°F to 165°F. Salt them."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 lb chicken thighs\nsalt",
+   "instructions": "1. Roast chicken thighs at 360°F to 165°F. Salt them."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 lb chicken breasts\nsalt",
+   "instructions": "1. Roast chicken breasts at 340°F to 165°F. Salt them."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [
+    "Sous Vide"
+   ],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 90,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 lb chicken breasts\nsalt",
+   "instructions": "1. Sous vide the chicken at 140°F for 90 minutes. Salt it."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [
+    "Sous Vide"
+   ],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 90,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 lb chicken breasts\nsalt",
+   "instructions": "1. Sous vide the chicken at 156°F for 90 minutes. Salt it."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Salmon",
+   "equipment": [
+    "Sous Vide"
+   ],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 45,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "4 salmon fillets\nsalt",
+   "instructions": "1. Sous vide the salmon at 132°F for 45 minutes. Salt it."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "1 lb chicken breasts\nsalt",
+   "instructions": "1. Cook the chicken breasts to 165°F with salt."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2.25 lb chicken breasts\nsalt",
+   "instructions": "1. Cook the chicken breasts to 165°F with salt."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "Chicken",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2.5 lb chicken breasts\nsalt",
+   "instructions": "1. Cook the chicken breasts to 165°F with salt."
+  },
+  {
+   "cat": "Baking",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 8,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "5 cups flour\n3 tsp baking soda\nsugar",
+   "instructions": "1. Mix flour, baking soda and sugar.\n2. Bake at 350°F."
+  },
+  {
+   "cat": "Baking",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 8,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "5 cups flour\n3.5 tsp baking soda\nsugar",
+   "instructions": "1. Mix flour, baking soda and sugar.\n2. Bake at 350°F."
+  },
+  {
+   "cat": "Baking",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 8,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "2 cups flour\n1 1/2 tsp baking soda\nsugar",
+   "instructions": "1. Mix flour, baking soda and sugar.\n2. Bake at 350°F."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 0,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "1 lb beef\nsoy sauce",
+   "instructions": "1. Let the beef rest for 29 minutes.\n2. Slice it."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 0,
+   "passiveTime": 0,
+   "steps": [],
+   "ingredients": "1 lb beef\nsoy sauce",
+   "instructions": "1. Let the beef rest for 30 minutes.\n2. Slice it."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [
+    {
+     "t": 43
+    },
+    {
+     "t": 20
+    },
+    {
+     "t": 5
+    }
+   ],
+   "ingredients": "pasta\nsauce",
+   "instructions": "1. Boil the pasta.\n2. Add sauce."
+  },
+  {
+   "cat": "Dinner",
+   "protein": "n/a",
+   "equipment": [],
+   "servings": 4,
+   "prepTime": 15,
+   "cookTime": 20,
+   "passiveTime": 0,
+   "steps": [
+    {
+     "t": 60
+    },
+    {
+     "t": 20
+    },
+    {
+     "t": 5
+    }
+   ],
+   "ingredients": "pasta\nsauce",
+   "instructions": "1. Boil the pasta.\n2. Add sauce."
+  }
+ ]
+}

@@ -1,0 +1,87 @@
+/**
+ * Gmail in the Display menu (core/mail.py): the status said plainly, Connect
+ * as a page load, the drafts the model read, and nothing for the partner.
+ */
+import { render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
+
+const replies = vi.hoisted(() => ({ status: {}, items: [] }));
+
+function answer(url, init = {}) {
+  const u = String(url);
+  let body = {};
+  if (u.startsWith('/api/mail/status')) body = replies.status;
+  else if (u.startsWith('/api/mail/items?')) body = { items: replies.items };
+  else if (u.includes('/apply')) body = { status: 'applied' };
+  else if (u.startsWith('/api/mail/run')) body = { note: 'label “SuperApp”: nothing new' };
+  return Promise.resolve({
+    ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body), headers: new Headers(),
+    method: init.method,
+  });
+}
+
+beforeEach(() => {
+  vi.stubGlobal('fetch', vi.fn(answer));
+  replies.items = [];
+});
+
+const { default: MailSettings } = await import('./MailSettings.jsx');
+
+const asked = () => fetch.mock.calls.map(([url, init]) => `${init?.method || 'GET'} ${String(url)}`);
+
+describe('Gmail in the Display menu', () => {
+  it('offers Connect Gmail as a link to the consent when not connected', async () => {
+    replies.status = { state: 'not_connected', enabled: true, message: 'Not connected.', counts: {} };
+    render(<MailSettings />);
+    const link = await screen.findByRole('link', { name: 'Connect Gmail' });
+    expect(link.getAttribute('href')).toBe('/auth/gmail/start');
+    expect(screen.getByText('Not connected.')).toBeInTheDocument();
+  });
+
+  it('says an expired connection plainly and offers Reconnect', async () => {
+    replies.status = {
+      state: 'expired', enabled: true, counts: {},
+      message: 'The Gmail connection has ended. While the Google project is in Testing, Google ends it 7 days after you connect.',
+    };
+    render(<MailSettings />);
+    expect(await screen.findByRole('link', { name: 'Reconnect Gmail' })).toBeInTheDocument();
+    expect(screen.getByText(/7 days after you connect/)).toBeInTheDocument();
+  });
+
+  it('connected: Check now runs a pass and says what it found', async () => {
+    replies.status = { state: 'connected', enabled: true, message: 'Connected as me.', counts: {} };
+    const user = userEvent.setup();
+    render(<MailSettings />);
+    await user.click(await screen.findByRole('button', { name: 'Check now' }));
+    expect(await screen.findByRole('status')).toHaveTextContent('nothing new');
+    expect(asked()).toContain('POST /api/mail/run');
+    expect(screen.queryByRole('link', { name: /Connect/ })).toBeNull();
+  });
+
+  it('lists the model’s drafts and applies one only on a press', async () => {
+    replies.status = { state: 'connected', enabled: true, message: 'Connected.', counts: { draft: 1 } };
+    replies.items = [{ id: 'm1', found: [{ kind: 'reservation', fields: { restaurant: 'Via Carota', date: '2026-11-30' } }] }];
+    const user = userEvent.setup();
+    render(<MailSettings />);
+    expect(await screen.findByText('Table · Via Carota · 2026-11-30')).toBeInTheDocument();
+    expect(asked().some((c) => c.startsWith('POST'))).toBe(false);
+    await user.click(screen.getByRole('button', { name: 'Apply' }));
+    await waitFor(() => expect(asked()).toContain('POST /api/mail/items/m1/apply'));
+  });
+
+  it('names the sender of a draft held back because Gmail could not vouch for it', async () => {
+    replies.status = { state: 'connected', enabled: true, message: 'Connected.', counts: { draft: 1 } };
+    replies.items = [{ id: 'm2', sender: 'notify@resy.com', source: 'jsonld',
+      found: [{ kind: 'reservation', fields: { restaurant: 'Lilia', date: '2026-11-21' } }] }];
+    render(<MailSettings />);
+    expect(await screen.findByText('Table · Lilia · 2026-11-21, from notify@resy.com')).toBeInTheDocument();
+    expect(screen.getByText(/couldn’t vouch for/)).toBeInTheDocument();
+  });
+
+  it('draws nothing when the status cannot be read', async () => {
+    fetch.mockImplementation(() => Promise.resolve({ ok: false, status: 403, json: async () => ({}), headers: new Headers() }));
+    const { container } = render(<MailSettings />);
+    await waitFor(() => expect(container.textContent).toBe(''));
+  });
+});

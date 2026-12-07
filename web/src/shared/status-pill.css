@@ -1,0 +1,46 @@
+/* StatusPill (StatusPill.jsx). The word is the signal; the tone's text step
+   (step 11, solved for 4.5:1 on surfaces 1–3 and on a tint of itself) and a
+   faint tint of it are the second. */
+.status-pill {
+  --pill-tone: var(--ink-dim);
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  padding: var(--space-0-5) var(--space-2);
+  border-radius: var(--radius-pill);
+  background: color-mix(in srgb, var(--pill-tone) 13%, transparent);
+  color: var(--pill-tone);
+  font-family: var(--font-body);
+  font-size: var(--text-2xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  /* Wraps rather than run off a phone at the largest Text Size: the icon
+     stacks above the word, and "Booked · 7:30pm" breaks at its space. */
+  flex-wrap: wrap;
+  justify-content: center;
+}
+
+.status-pill.is-good     { --pill-tone: var(--positive); }
+.status-pill.is-info     { --pill-tone: var(--info); }
+.status-pill.is-warning  { --pill-tone: var(--warning); }
+.status-pill.is-critical { --pill-tone: var(--critical); }
+/* The section's accent is a fill step (9), not a text step: as a tint its word
+   is the ink, so it clears 4.5:1 whatever the section's color. */
+.status-pill.is-accent   { --pill-tone: var(--accent); color: var(--ink); }
+
+/* Looks (StatusPill.jsx `look`): a border the width of a hairline, so the
+   three shapes read apart beside each other at --text-2xs. */
+.status-pill.look-outline,
+.status-pill.look-dashed {
+  background: transparent;
+  border: 1px solid var(--pill-tone);
+  color: var(--ink);
+}
+.status-pill.look-dashed { border-style: dashed; color: var(--ink-dim); }
+.status-pill.look-fill {
+  background: var(--pill-tone);
+  color: var(--on-fill);
+}
+
+.status-pill svg { flex: none; }

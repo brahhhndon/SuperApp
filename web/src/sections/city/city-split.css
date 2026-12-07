@@ -1,0 +1,113 @@
+/* Desktop split layout, map bounds controls, and pin-card sync for NYC Today.
+ * Token-only CSS scoped to .section-city; no backdrop-filter, no raw colors/spacing. */
+
+.section-city .city-split.is-split {
+  display: grid;
+  gap: var(--space-4);
+}
+
+@media (--large) {
+  .section-city .city-split.is-split {
+    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
+    align-items: start;
+  }
+
+  .section-city .city-split.is-split > .results {
+    max-height: calc(100dvh - var(--topbar-h) - var(--space-6));
+    overflow-y: auto;
+    padding-right: var(--space-2);
+  }
+
+  .section-city .city-split.is-split .events-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .section-city .city-split.is-split .city-map-wrap {
+    position: sticky;
+    top: calc(var(--sticky-top, var(--topbar-h)) + var(--space-3));
+  }
+}
+
+.section-city .event-card.is-pin-active {
+  border-color: var(--accent);
+  box-shadow: var(--shadow);
+  background: color-mix(in srgb, var(--accent) 8%, var(--card-bg));
+}
+
+.section-city .city-map-controls {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.section-city .city-map-toggle {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  min-height: var(--row-h-xs);
+  padding: var(--space-1) var(--space-3);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-pill);
+  background: var(--surface2);
+  color: var(--muted);
+  font: inherit;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+.section-city .city-map-toggle.is-on {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-fill);
+  font-weight: var(--weight-strong);
+}
+
+@media (--fine) {
+  .section-city .city-map-toggle:hover:not(.is-on) {
+    border-color: var(--muted);
+    color: var(--text);
+  }
+}
+
+.section-city .city-map-search-area {
+  min-height: var(--row-h-xs);
+  padding: var(--space-1) var(--space-3);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.section-city .active-area-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding: var(--space-2) var(--space-3);
+  margin-bottom: var(--space-3);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+.section-city .active-area-note {
+  font-size: var(--text-sm);
+  color: var(--muted);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-city .active-area-clear {
+  min-height: var(--row-h-xs);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-city .city-map-toggle {
+    transition-duration: var(--dur-instant);
+  }
+}

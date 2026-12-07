@@ -1,0 +1,70 @@
+{
+  "name": "super-app-web",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "demo": "SUPERAPP_SEED=demo vite --port 5174 --strictPort",
+    "demo:preview": "SUPERAPP_SEED=demo vite build --outDir dist-demo && SUPERAPP_SEED=demo vite preview --outDir dist-demo --port ${PW_PORT:-4174} --strictPort",
+    "test": "vitest run && vitest run --config vitest.late.config.js",
+    "lint": "eslint src",
+    "lint:css": "stylelint \"src/**/*.css\"",
+    "check:fast": "eslint src && stylelint \"src/**/*.css\" && npm test",
+    "check": "npm run check:fast && vite build && size-limit",
+    "palette": "node scripts/palette.mjs",
+    "shots": "playwright test",
+    "shots:quick": "playwright test --project=webkit-phone-393-light --project=webkit-phone-393-dark --project=chromium-laptop-1440-light",
+    "size": "size-limit",
+    "lhci": "lhci autorun"
+  },
+  "dependencies": {
+    "@base-ui/react": "1.9.0",
+    "@dnd-kit/core": "6.3.1",
+    "@dnd-kit/modifiers": "9.0.0",
+    "@dnd-kit/sortable": "10.0.0",
+    "@dnd-kit/utilities": "3.2.2",
+    "@tanstack/react-query": "5.108.6",
+    "@tanstack/react-query-persist-client": "5.108.6",
+    "idb-keyval": "6.3.0",
+    "leaflet": "^1.9.4",
+    "maplibre-gl": "6.21.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-router": "^8.5.3",
+    "web-vitals": "6.2.3"
+  },
+  "devDependencies": {
+    "@axe-core/playwright": "4.14.1",
+    "@babel/core": "^8.1.5",
+    "@csstools/postcss-global-data": "^4.0.0",
+    "@eslint/js": "^10.0.1",
+    "@lhci/cli": "0.16.1",
+    "@playwright/test": "1.64.1",
+    "@rolldown/plugin-babel": "^0.3.2",
+    "@size-limit/file": "14.3.0",
+    "@testing-library/jest-dom": "^8.0.0",
+    "@testing-library/react": "^16.3.3",
+    "@testing-library/user-event": "^14.6.14",
+    "@vitejs/plugin-react": "^6.3.1",
+    "babel-plugin-react-compiler": "^1.0.0",
+    "eslint": "^10.16.0",
+    "eslint-plugin-jsx-a11y": "^6.10.2",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "globals": "^17.15.0",
+    "jsdom": "^31.0.1",
+    "postcss-custom-media": "^12.0.4",
+    "size-limit": "14.3.0",
+    "stylelint": "^18.2.0",
+    "stylelint-declaration-strict-value": "^1.13.0",
+    "vite": "^8.4.1",
+    "vitest": "^5.1.2"
+  },
+  "overrides": {
+    "eslint-plugin-jsx-a11y": {
+      "eslint": "$eslint"
+    }
+  }
+}

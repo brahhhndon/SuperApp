@@ -1,0 +1,245 @@
+# One workflow for the whole app, on every pull request and every push to main.
+#
+#   checks  every Python suite on the image's Python, both JS suites, strict
+#           lint and the build, the same suites as scripts/check-all.sh
+#   images  the Dockerfile, built and booted (below)
+#
+# One Python: the image's (Dockerfile `FROM python:`). The pre-push hook
+# (scripts/git-hooks/pre-push) runs the same suites before a push leaves a
+# maintainer's machine and posts a "local: pre-push" status; this is the check
+# that runs for everyone, contributors' forks included.
+#
+# Docs-only changes run nothing. A run checks everything: path filters would hide
+# exactly the cross-app breakage one repo exists to surface.
+
+name: CI
+
+on:
+  pull_request:
+    paths-ignore: ["docs/**", "**/*.md"]
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "**/*.md"]
+  workflow_dispatch:
+
+# Read-only unless a job asks for more.
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  checks:
+    name: every suite · lint · build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25  # runs take 11-17 minutes; a slow runner once hit 20
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          # Keep in step with the Dockerfile's `FROM python:`.
+          python-version: "3.15"
+          cache: pip
+          cache-dependency-path: |
+            requirements.lock
+            requirements*.txt
+            apps/*/requirements*.txt
+            server/requirements-dev.txt
+      # Node is not optional for the Python half: kitchen's test_parity.py runs
+      # the *JavaScript* implementation over a shared corpus and asserts the
+      # Python port agrees with it case for case.
+      - uses: actions/setup-node@v7
+        with:
+          node-version: "26"
+          cache: npm
+          cache-dependency-path: |
+            web/package-lock.json
+            apps/kitchen/package-lock.json
+      # The image's exact versions: requirements.lock with its hashes, as the
+      # Dockerfile installs it. The range files resolved newer releases than the
+      # image ships (FastAPI 0.165 against the image's 0.162 on Nov 20), so a
+      # green run here said nothing about the image. The dev tools go on top;
+      # pip leaves an installed package that already satisfies a range alone, so
+      # the locked versions stay.
+      - run: pip install --require-hashes -r requirements.lock
+      - run: >
+          pip install -r requirements-dev.txt
+          -r apps/dining/requirements-dev.txt -r apps/kitchen/requirements-dev.txt
+          -r apps/city/requirements-dev.txt -r server/requirements-dev.txt
+      - run: npm ci
+        working-directory: web
+      - run: npm ci
+        working-directory: apps/kitchen
+
+      # Every step after this one runs even if an earlier one failed, so one
+      # red run shows every failure rather than the first.
+      #
+      # ESLint (react-hooks recommended-latest, jsx-a11y, restricted imports)
+      # and stylelint, strict since phase 1.8 (web/stylelint.config.mjs).
+      - name: web · lint
+        run: npm run lint && npm run lint:css
+        working-directory: web
+      - name: web · vitest
+        if: ${{ !cancelled() }}
+        run: npm test
+        working-directory: web
+      # Before the Python suites: the merged app serves web/dist, and two of its
+      # tests are about the SPA fallback, which skip without a build.
+      - name: web · build
+        if: ${{ !cancelled() }}
+        run: npm run build
+        working-directory: web
+      - name: kitchen · vitest
+        if: ${{ !cancelled() }}
+        run: npm test
+        working-directory: apps/kitchen
+      # The four invocations check-all.sh makes. core's covers the merged app
+      # (server/), career, trip and Money as well as tests/ (Money was left out
+      # here while check-all.sh ran it: review Nov 15, server-deploy F4).
+      - name: core · server · career · trip · money · pytest
+        if: ${{ !cancelled() }}
+        run: python -m pytest tests core server apps/career apps/trip apps/money -q
+      - name: dining · pytest
+        if: ${{ !cancelled() }}
+        run: python -m pytest apps/dining -q
+      - name: city · pytest
+        if: ${{ !cancelled() }}
+        run: python -m pytest apps/city -q
+      - name: kitchen · pytest + JS parity
+        if: ${{ !cancelled() }}
+        run: python -m pytest apps/kitchen -q
+      - name: Fail if the parity tests were skipped
+        if: ${{ !cancelled() }}
+        run: |
+          if python -m pytest apps/kitchen/pytests/test_parity.py -q 2>&1 | grep -q "skipped"; then
+            echo "Parity tests skipped — node missing. The port is unverified."
+            exit 1
+          fi
+
+  # ── Images ───────────────────────────────────────────────────────────────
+  # There's no Docker on the machine this is developed on, so this job is the
+  # only thing standing between a broken Dockerfile and finding out during a
+  # deploy. server/tests/test_merged.py checks the build's *inputs* still exist,
+  # which is as far as static analysis reaches; this is what actually builds.
+  images:
+    name: image · ${{ matrix.app }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # The only image. The three per-app ones were retired once the
+          # merged app had run in production long enough to trust; there is no
+          # longer a per-app compose file to roll back to.
+          - app: super
+            context: .
+            dockerfile: Dockerfile
+            tag: super-app:ci
+            port: 8080
+            # Separate database paths on purpose: the app refuses to start if
+            # they collide, and this is the job that would catch it if the
+            # Dockerfile's defaults ever stopped being separate.
+            flags: -e SEED_ON_STARTUP=true -e BACKUP_ENABLED=false
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          # Needs history to diff a pull request against its base. The values
+          # are quoted on purpose: 0 is falsy in an expression, so the unquoted
+          # `&& 0 || 1` always gave 1, a shallow clone, and "no merge base" the
+          # first time a pull request had more than one commit.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+
+      # This job is by far the most expensive in the workflow — a full image
+      # build, minutes rather than seconds — and most pull requests cannot
+      # affect whether it builds. Dependabot alone opened twelve in one batch,
+      # which is how a 2,000-minute allowance disappears in three days.
+      #
+      # What can genuinely break the build is a change to the Dockerfile, to a
+      # requirements file, or to web's package manifests. Source changes cannot:
+      # they are copied in, not compiled. And a deletion that orphans a COPY is
+      # already caught by TestDockerfileInputsExist in the merged suite, which
+      # runs on every pull request in seconds.
+      #
+      # Pushes to main always build, so main is never unverified.
+      - id: scope
+        name: Does this change anything the build depends on?
+        run: |
+          if [ "${{ github.event_name }}" != "pull_request" ]; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "Not a pull request — building."
+            exit 0
+          fi
+          git fetch --quiet origin "${{ github.base_ref }}"
+          CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          echo "$CHANGED" | sed 's/^/  /'
+          if echo "$CHANGED" | grep -qE '^Dockerfile$|requirements.*\.(txt|lock)$|^web/package(-lock)?\.json$|^docker-entrypoint\.sh$'; then
+            echo "build=true" >> "$GITHUB_OUTPUT"
+            echo "→ build inputs changed; building."
+          else
+            echo "build=false" >> "$GITHUB_OUTPUT"
+            echo "→ nothing the build depends on changed; skipping."
+          fi
+
+      - if: steps.scope.outputs.build == 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069  # v4, pinned by commit (third-party)
+
+      - if: steps.scope.outputs.build == 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7, pinned by commit (third-party)
+        with:
+          # All three build from the repo root now: every image ships core/.
+          context: ${{ matrix.context }}
+          file: ${{ matrix.dockerfile }}
+          push: false
+          load: true
+          tags: ${{ matrix.tag }}
+          cache-from: type=gha,scope=${{ matrix.app }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.app }}
+
+      - if: steps.scope.outputs.build == 'true'
+        name: Boot the image and check /healthz
+        run: |
+          docker run -d --name probe -p ${{ matrix.port }}:${{ matrix.port }} \
+            ${{ matrix.flags }} \
+            -v "$PWD/ci-data:/data" \
+            ${{ matrix.tag }}
+
+          for i in $(seq 1 40); do
+            body="$(curl -fsS "http://127.0.0.1:${{ matrix.port }}/healthz" 2>/dev/null)" || body=""
+            if [ -n "$body" ]; then
+              echo "healthy after ${i}s: $body"
+              # The body is the useful half. kitchen's reports its recipe count,
+              # so a 200 here proves migrations ran and the database is readable
+              # — not merely that a process is listening.
+              docker logs probe 2>&1 | tail -20
+              # career renders a PDF with WeasyPrint, which binds to cairo and
+              # pango from apt — the one dependency no pytest job can exercise,
+              # because the runners and the Macs have neither. The image is the
+              # only place it runs, so the image is where it is proved: import
+              # it and write one page. A missing library shows here, not as
+              # "PDF unavailable" on the career screen after a deploy.
+              # A heredoc at the block's own indent: Python read the extra
+              # spaces of an indented `python -c` string as an indented first
+              # line and refused the whole thing.
+              docker exec -i probe python - <<'PY'
+          import io
+          import pypdf
+          from apps.career import render
+          assert render.available(), "WeasyPrint did not import inside the image"
+          pdf = render._weasyprint.HTML(string="<h1>CI</h1><p>one page</p>").write_pdf()
+          assert pdf[:4] == b"%PDF", pdf[:20]
+          assert pypdf.PdfReader(io.BytesIO(pdf)).pages[0].extract_text().startswith("CI")
+          print("PDF round trip ok:", len(pdf), "bytes, weasyprint", render._weasyprint.__version__, "pypdf", pypdf.__version__)
+          PY
+              docker rm -f probe > /dev/null
+              exit 0
+            fi
+            sleep 1
+          done
+
+          echo "never came up:"
+          docker logs probe
+          docker rm -f probe > /dev/null
+          exit 1

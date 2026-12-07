@@ -1,0 +1,11 @@
+# The merged app needs all three sections importable at once — that is the whole
+# point of its suite, and the reason it gets its own requirements file rather
+# than borrowing one section's.
+#
+# Paths are relative to this file, so they resolve to the monorepo.
+-r ../requirements.txt
+-r ../apps/dining/requirements.txt
+-r ../apps/kitchen/requirements.txt
+-r ../apps/city/requirements.txt
+
+pytest>=9.2,<10.0

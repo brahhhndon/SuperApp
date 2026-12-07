@@ -1,0 +1,13 @@
+-- What was actually said.
+--
+-- A talk row is eight fields of metadata about an hour of speaking, and the
+-- hour is where everything worth putting on a résumé is. Until now a pasted
+-- transcript could be mined for facts and was then thrown away — the facts you
+-- accepted survived, and the source they came from did not. That is the wrong
+-- half to keep: an accepted claim with no source behind it is exactly what the
+-- verifier exists to catch, and re-reading a transcript later with a sharper
+-- question is the whole reason to have one.
+--
+-- A plain ALTER rather than a table rebuild: no CHECK is changing, and the
+-- rebuild in 005 is a cost worth paying only when the constraints move.
+ALTER TABLE talks ADD COLUMN transcript TEXT NOT NULL DEFAULT '';

@@ -1,0 +1,49 @@
+{
+  "city": {
+    "announced": [],
+    "saved": []
+  },
+  "date": "2026-10-23",
+  "dining": {
+    "block": null,
+    "planned": {
+      "date": "2026-10-23",
+      "id": 5,
+      "locked": true,
+      "name": "Busy",
+      "notes": "",
+      "status": "planned",
+      "surprise": false,
+      "time": null
+    }
+  },
+  "kitchen": {
+    "meals": [
+      {
+        "date": "2026-10-23",
+        "id": "00000000-0000-0000-0000-000000000014",
+        "note": "",
+        "recipeId": "00000000-0000-0000-0000-000000000003",
+        "servings": null,
+        "title": "Sheet-pan chicken shawarma"
+      }
+    ]
+  },
+  "trip": {
+    "name": "Mexico City",
+    "stops": [
+      {
+        "area": "Roma Norte",
+        "booking": "booked",
+        "id": "s1",
+        "name": "Coffee at Almanegra",
+        "optional": false,
+        "place": "Almanegra Café",
+        "starts": null,
+        "time": ""
+      }
+    ],
+    "title": "Arrive and walk Roma",
+    "warnings": []
+  }
+}

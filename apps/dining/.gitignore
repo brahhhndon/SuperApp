@@ -1,0 +1,30 @@
+# Real secrets. Only .env.example is committed.
+.env
+
+# SQLite database and anything else the container writes at runtime.
+data/*
+!data/.gitkeep
+
+# Google OAuth material. client_secret*.json comes from Google Cloud, token.json
+# is minted by scripts/authorize.py — neither belongs in git.
+client_secret*.json
+token.json
+
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Node
+node_modules/
+frontend/dist/
+
+# macOS
+.DS_Store
+
+# Built frontend, copied in by the Dockerfile at image build time.
+app/static/
+
+# Per-machine Claude Code permissions, not project config.
+.claude/settings.local.json

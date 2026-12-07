@@ -1,0 +1,77 @@
+{
+  "date": "2026-09-12",
+  "recorded_on": "2026-09-02",
+  "recordings": {
+    "dice": {
+      "events": 7,
+      "note": "was 9. The same recorded bytes now yield 7: two of the nine were in Milano and Barcelona. Dice's sitemap is global and the borough tokens are substrings, so _fetch_dice now also requires the -new-york[-city]-tickets marker. The recording did not change, the parser did \u2014 see _DICE_NYC_MARKER in city.py.",
+      "ok": true,
+      "requests": 13,
+      "seconds": 3.5
+    },
+    "donyc": {
+      "date": "2026-11-14",
+      "events": 134,
+      "ok": true,
+      "requests": 7,
+      "seconds": 1.7
+    },
+    "eventbrite": {
+      "events": 22,
+      "ok": true,
+      "requests": 5,
+      "seconds": 0.5
+    },
+    "luma": {
+      "events": 9,
+      "ok": true,
+      "requests": 10,
+      "seconds": 4.4
+    },
+    "meetup": {
+      "events": 2,
+      "ok": true,
+      "requests": 1,
+      "seconds": 0.1
+    },
+    "nyc_events": {
+      "events": 25,
+      "ok": true,
+      "requests": 1,
+      "seconds": 0.5
+    },
+    "nyc_parks": {
+      "events": 15,
+      "ok": true,
+      "requests": 1,
+      "seconds": 0.3
+    },
+    "reddit": {
+      "events": 6,
+      "ok": true,
+      "requests": 3,
+      "seconds": 0.5
+    },
+    "resident_advisor": {
+      "date": "2026-11-14",
+      "events": 55,
+      "ok": true,
+      "requests": 2,
+      "seconds": 1.1
+    },
+    "skint": {
+      "note": "feed recorded 2026-09-03; roundups cover 8/18-9/3",
+      "ok": true,
+      "posts": 5,
+      "requests": 1,
+      "sponsored_dropped": 5
+    },
+    "songkick": {
+      "events": 64,
+      "ok": true,
+      "requests": 4,
+      "seconds": 0.8
+    }
+  },
+  "weekend": false
+}

@@ -1,0 +1,83 @@
+/* Display › Section colors (SectionColors.jsx): a row of twelve swatches per
+   section, each a 44px target under a finger. */
+
+.section-colors {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-5);
+}
+
+.section-colors-lede {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.section-colors-row {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+}
+
+.section-colors-name {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin: 0;
+  font-weight: var(--weight-strong);
+}
+
+.section-colors-dot {
+  inline-size: var(--space-3);
+  block-size: var(--space-3);
+  border-radius: var(--radius-round);
+}
+
+/* Six to a row, two rows: on a phone and in the side panel alike. */
+.section-colors-swatches {
+  display: grid;
+  grid-template-columns: repeat(6, var(--row-h-sm));
+  gap: var(--space-2);
+}
+
+.section-colors-swatch {
+  display: grid;
+  place-items: center;
+  inline-size: var(--row-h-sm);
+  block-size: var(--row-h-sm);
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius-round);
+  background: var(--swatch);
+  /* The ground's color: every swatch's step 9 was solved to read on it. */
+  color: var(--ground);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+/* Chosen: a ring in the ink as well as the check, so it is never color alone. */
+.section-colors-swatch.is-on {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+.section-colors-swatch:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 4px;
+}
+
+.section-colors-check { line-height: 1; }
+
+.section-colors-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-3);
+}
+
+.section-colors-note {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}

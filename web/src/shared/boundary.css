@@ -1,0 +1,40 @@
+/* A screen that stopped working (Boundary.jsx): a calm card in the page,
+   never a full-screen takeover, so the frame around it stays usable. */
+
+.boundary {
+  display: grid;
+  gap: var(--space-3);
+  /* The page's width on a wide screen, a gutter on the phone (it sits in
+     the shell's main, which has none of its own). */
+  margin-block: var(--space-5);
+  margin-inline: max(var(--space-4), calc((100% - var(--shell-max)) / 2));
+  padding: var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface);
+}
+
+/* Two classes: a page's own heading rule (the states page sets h2 margins)
+   must not reach into the card. */
+.boundary .boundary-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-strong);
+}
+
+.boundary-text {
+  margin: 0;
+}
+
+.boundary-detail {
+  margin: 0;
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  overflow-wrap: anywhere;
+}
+
+.boundary-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+}

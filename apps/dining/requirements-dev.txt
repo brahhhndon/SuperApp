@@ -1,0 +1,9 @@
+-r requirements.txt
+
+# The shared platform layer's dependencies (PyJWT[crypto] for core/access.py).
+# Path is relative to this file, so it resolves to the monorepo root.
+-r ../../requirements.txt
+
+pytest>=9.2,<10.0
+# httpx is in requirements.txt now (Discoveries uses it at runtime); still
+# needed here too, since FastAPI's TestClient depends on it.

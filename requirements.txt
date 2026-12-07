@@ -1,0 +1,46 @@
+# Shared runtime dependencies for core/.
+#
+# Majors are capped throughout, matching what dining and city already do. That
+# convention exists because it was learned the hard way: an uncapped rebuild
+# months later pulled Gunicorn 26, whose control-server changes broke startup
+# under a bare uid.
+
+# Cloudflare Access token verification. The [crypto] extra pulls `cryptography`,
+# which is what actually checks an RS256 signature — without it PyJWT imports
+# fine and then refuses every token at runtime.
+PyJWT[crypto]>=2.15.1,<3.0
+
+# core/llm.py's provider calls. dining already depended on this; it moves here
+# because the provider layer did.
+httpx>=0.28.1,<1.0
+
+# core/scheduler.py. dining already depended on this; it moves here because the
+# scheduler did, and city needs it to back up its digests at all.
+APScheduler>=3.11.3,<4.0
+
+# Reading a file somebody uploads: career takes résumés as PDF or Word and
+# transcripts as whatever the platform exported. Both are pure Python and need
+# no system libraries — unlike WeasyPrint, which is why that one lives in
+# apps/career/requirements.txt and these do not. Kept here so the local
+# virtualenv has them and the tests read a real file rather than a fixture of
+# what one might contain.
+pypdf>=7.1.1,<8.0
+python-docx>=1.2.0,<2.0
+
+# FastAPI parses multipart form data through this. Without it an upload route
+# imports fine and then answers 500 on the first request, which is a failure
+# that looks like the file rather than like a missing package.
+python-multipart>=0.0.34,<0.1
+
+
+# core/push.py: Web Push to the installed app on a phone. py-vapid makes and
+# signs the keys. (The range admitted 1.14 while the Macs ran Python 3.9; they
+# run the image's 3.15 since Nov 20, so 2.x everywhere.)
+pywebpush>=2.5,<3.0
+py-vapid>=1.9.6,<2.0
+
+# apps/money/passkeys.py: Face ID for private purchases, as a passkey. Checks
+# the phone's signature over a challenge and that Face ID (user verification)
+# ran. The owner approved it on 2026-11-01. 3.0 (Sep 2026) changed no call used
+# here: it adds ML-DSA keys, prefers EdDSA and rejects duplicate-key CBOR.
+webauthn>=3.0.1,<4.0

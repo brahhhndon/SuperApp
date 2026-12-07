@@ -1,0 +1,6 @@
+#!/usr/bin/env bash
+# Commit-msg: nothing from the private deny list in the message (scripts/privacy-check.py).
+# The repository is public, and a message is published with the commit.
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+exec python3 -I "$ROOT/scripts/privacy-check.py" --message "$1"

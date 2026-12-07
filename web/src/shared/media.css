@@ -1,0 +1,22 @@
+/* The size classes (docs/DESIGN.md §3). Defined once, here, and nowhere else.
+ *
+ * postcss-custom-media expands these at build time and
+ * @csstools/postcss-global-data hands this file to every stylesheet first, so
+ * `@media (--large)` works in any of them without an import. This file emits
+ * no CSS of its own. `breakpoints.js` mirrors the four numbers for JavaScript,
+ * and `media.test.js` keeps the two in step.
+ *
+ *   compact   < 600    iPhone (393): phone layouts, dock, sheets
+ *   medium    600–839  narrow window: one column, top tabs
+ *   expanded  840–1199 laptop or iPad-sized window: larger type, sheets for detail
+ *   large     1200–1599 half-screen Mac, laptop: sidebar, side panels, boards
+ *   xl        ≥ 1600   usual Mac window to full screen: more board columns
+ *
+ * "Below a class" is written `not (--medium)`: the expansion is
+ * `not (width >= 600px)`, which is exactly width < 600. */
+@custom-media --medium   (width >= 600px);
+@custom-media --expanded (width >= 840px);
+@custom-media --large    (width >= 1200px);
+@custom-media --xl       (width >= 1600px);
+@custom-media --fine     (hover: hover) and (pointer: fine);
+@custom-media --p3       (color-gamut: p3);

@@ -1,0 +1,69 @@
+/* The weekly goals strip (Goals.jsx), on Today and in the review. Content
+   on `--surface`; a goal met is said in words with a check, never color
+   alone. */
+
+.goals {
+  display: grid;
+  /* Never wider than the screen: 9rem is 477pt at the largest Text Size. */
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.goal {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.goal-label {
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.goal-count {
+  font-size: var(--text-md);
+  font-variant-numeric: tabular-nums;
+}
+
+.goal-count strong {
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+}
+
+.goal-period { color: var(--ink-dim); }
+
+.goal-met {
+  display: flex;
+  align-items: center;
+  gap: var(--space-1);
+  color: var(--positive);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+}
+
+.goal-adjust {
+  display: flex;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.goal-adjust button {
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-sm);
+  background: none;
+  color: var(--ink);
+  cursor: pointer;
+}
+
+.goal-adjust button:disabled { opacity: 0.4; cursor: default; }

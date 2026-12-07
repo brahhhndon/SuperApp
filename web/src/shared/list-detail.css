@@ -1,0 +1,59 @@
+/* Shared ListDetail split-pane layout (docs/DESIGN.md §6).
+   Active from --large (1200px) up; below --large the list renders full width
+   and sections show detail in a Sheet or pushed view. */
+
+.ld-root {
+  display: block;
+  min-width: 0;
+}
+
+.ld-list {
+  min-width: 0;
+}
+
+.ld-root.is-split {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+}
+
+.ld-detail {
+  min-width: 0;
+  background: var(--surface-raised);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  box-shadow: var(--edge-sheen);
+  padding: var(--space-4);
+}
+
+@media (--large) {
+  .ld-root.is-split {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(20rem, 25rem);
+    gap: var(--space-5);
+    align-items: start;
+  }
+
+  .ld-detail {
+    position: sticky;
+    top: calc(var(--sticky-top, var(--topbar-h)) + var(--space-3));
+    max-height: calc(100dvh - var(--sticky-top, var(--topbar-h)) - var(--space-5));
+    overflow-y: auto;
+    overscroll-behavior: contain;
+  }
+}
+
+@media (--xl) {
+  .ld-root.is-split {
+    grid-template-columns: minmax(0, 1fr) minmax(23rem, 28rem);
+    gap: var(--space-6);
+  }
+}
+
+.ld-empty {
+  margin: 0;
+  padding: var(--space-6) var(--space-3);
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+  text-align: center;
+}

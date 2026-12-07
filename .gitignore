@@ -1,0 +1,80 @@
+# ── Secrets ──────────────────────────────────────────────────────────────
+# Only .env.example is ever committed.
+.env
+*.env
+# `.env.bak` matches neither of the two above — `*.env` wants the name to *end*
+# in .env. So `sed -i.bak` on the real .env, and nano's own `.env.save` when it
+# cannot write, both produced an untracked copy of every secret that nothing was
+# ignoring. The negation below has to stay last to keep .env.example committable.
+.env.*
+!.env.example
+
+# Google OAuth material. client_secret*.json comes from Google Cloud,
+# token.json is minted by the authorize script — neither belongs in git.
+client_secret*.json
+token.json
+
+# ── Runtime data ─────────────────────────────────────────────────────────
+# Anything a container writes. Bind-mounted on the host, backed up there.
+data/
+digests/
+*.db
+*.db-journal
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+
+# ── Python ───────────────────────────────────────────────────────────────
+.venv/
+# Without the slash too: a worktree links these to the main checkout's, and
+# "dir/" matches only a directory, so a link was committed (#141, Nov 7).
+.venv
+venv/
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+# coverage.py's data file: a SQLite database of every line run, with the
+# absolute paths of the machine that ran it.
+.coverage
+.coverage.*
+
+# ── Node ─────────────────────────────────────────────────────────────────
+node_modules/
+node_modules
+dist/
+dist-demo/
+
+# Built frontend, copied into the image at build time.
+apps/dining/app/static/
+
+# ── Editor / OS ──────────────────────────────────────────────────────────
+.DS_Store
+**/.DS_Store
+.vscode/
+.idea/
+
+# ── Claude Code ──────────────────────────────────────────────────────────
+# launch.json is project config and IS committed; per-machine permissions are not.
+.claude/settings.local.json
+
+# Kitchen runs two suites side by side during the Phase 2 port; the Python one
+# gets its own venv so it can't collide with the Node toolchain.
+.venv-py/
+.venv-py
+# One virtualenv on the image's Python with every requirements file, the way the image has
+# them: `bash scripts/check-all.sh --image-python`.
+.venv-image/
+.venv-image
+web/test-results/
+web/playwright-report/
+web/blob-report/
+web/lhci-report/
+web/.lighthouseci/
+
+# ── Machine-local notes ──────────────────────────────────────────────────
+# Paths, the deploy server and other details of one maintainer's setup. The
+# repository is public, so these never go in it (AGENTS.md).
+CLAUDE.local.md
+.agents/local.md

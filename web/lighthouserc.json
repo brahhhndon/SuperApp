@@ -1,0 +1,73 @@
+{
+  "ci": {
+    "collect": {
+      "startServerCommand": "npm run demo:preview",
+      "startServerReadyPattern": "localhost:4174",
+      "startServerReadyTimeout": 180000,
+      "url": [
+        "http://localhost:4174/today",
+        "http://localhost:4174/dining",
+        "http://localhost:4174/trip",
+        "http://localhost:4174/kitchen",
+        "http://localhost:4174/city"
+      ],
+      "numberOfRuns": 5,
+      "settings": {
+        "skipAudits": [
+          "uses-http2",
+          "is-on-https"
+        ]
+      }
+    },
+    "assert": {
+      "assertions": {
+        "categories:accessibility": [
+          "error",
+          {
+            "minScore": 1
+          }
+        ],
+        "categories:performance": [
+          "error",
+          {
+            "minScore": 0.9
+          }
+        ],
+        "categories:best-practices": [
+          "error",
+          {
+            "minScore": 0.95
+          }
+        ],
+        "largest-contentful-paint": [
+          "error",
+          {
+            "maxNumericValue": 3000
+          }
+        ],
+        "total-blocking-time": [
+          "error",
+          {
+            "maxNumericValue": 200
+          }
+        ],
+        "cumulative-layout-shift": [
+          "error",
+          {
+            "maxNumericValue": 0.02
+          }
+        ],
+        "resource-summary:script:size": [
+          "error",
+          {
+            "maxNumericValue": 260000
+          }
+        ]
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "lhci-report"
+    }
+  }
+}

@@ -1,0 +1,193 @@
+"""The day in one sentence, fact first (docs/specs/today.md, "Phone, top to
+bottom": "one bold sentence, fact first. Example: 'Dinner 8 pm at Lilia ·
+Thai Diner releases 9:00 · nothing else fixed.'"), and the morning push that
+carries it ("One push at the owner's set time, carrying the summary sentence").
+
+This is the deterministic part of the brief, the part phase 3 asks for: no
+model, the same facts every screen reads. The ranked AI cards are phase 4.
+
+  - Tonight's table, else tonight's meal at home; a canceled night is not one.
+    A surprise is never named where it can be overheard: the partner's Today
+    says it is a surprise, and the owner's lock-screen push says only "Date
+    night tonight" and the time (the restaurant is inside the app).
+  - A starred restaurant releasing tables today (from Needs-you's drops).
+  - A saved NYC event today.
+  - How many things need you now.
+  - A show announced by an artist or venue you follow (NYC Today's follows),
+    on screen only: the 07:10 follows job already pushed it, to that person.
+  - "nothing else fixed" closes a day with something in it; a day with
+    nothing says so instead.
+
+The push is quiet by design: none on a day with nothing fixed, none on a trip
+day (the trip's own morning digest and its alerts carry those), and once a
+day at most. It is the "brief" kind, which a phone can switch off.
+
+Pure apart from `run_brief_job`, which main.py's facts feed (main.py is the
+only file that may reach every section).
+"""
+
+from __future__ import annotations
+
+import logging
+import os
+from datetime import date
+from typing import Any, Callable, Dict, List, Optional
+
+from server.home import clock, releases, trip_phase
+from server.widgets import quiet_releases
+
+log = logging.getLogger("super.brief")
+
+HOUR = 7
+MINUTE = 30
+
+
+SURPRISE_FOR_HER = "Date night tonight: it's a surprise"
+
+
+def _night(night: Dict[str, Any], lock_screen: bool) -> str:
+    when = clock(night.get("time"))
+    if night.get("locked"):
+        # The partner's view of his surprise (main._night_view): no name, no time.
+        return SURPRISE_FOR_HER
+    if night.get("surprise") and lock_screen:
+        return "Date night tonight{}".format(", " + when if when else "")
+    return "Dinner {}at {}".format(when + " " if when else "", night.get("name") or "a restaurant")
+
+
+def parts(*, today: date, built: Dict[str, Any], attention: Optional[Dict[str, Any]],
+          nights: List[Dict[str, Any]], meals: List[Dict[str, Any]],
+          saved: List[Dict[str, Any]], announced: Optional[List[Dict[str, Any]]] = None,
+          lock_screen: bool = False) -> List[str]:
+    """The day's facts, most fixed first, each a short phrase. `lock_screen`
+    words them for the push, which anyone near the phone can read."""
+    iso = today.isoformat()
+    out: List[str] = []
+    if trip_phase(built, today) == "active":
+        name = (built.get("trip") or {}).get("name") or "the trip"
+        out.append("In {}".format(name))
+    night = next((n for n in nights if str(n.get("date"))[:10] == iso and n.get("status") != "cancelled"), None)
+    if night:
+        out.append(_night(night, lock_screen))
+    else:
+        meal = next((m for m in meals if str(m.get("date"))[:10] == iso), None)
+        if meal:
+            out.append("Cooking {}".format(meal.get("title") or "at home"))
+    # On the lock screen a surprise night's release names no restaurant, as on
+    # his widget (Neon review 2026-11-22, #11). Only the drops that say they
+    # are a surprise's (server/attention.dining_drops), so this stays pure.
+    drops = releases(quiet_releases(attention, hidden=set()) if lock_screen else attention)
+    if drops:
+        first = drops[0].get("title") or "A table releases today"
+        out.append(first if len(drops) == 1 else "{} (+{} more)".format(first, len(drops) - 1))
+    event = next((s for s in saved if str(s.get("date"))[:10] == iso), None)
+    if event:
+        when = clock(event.get("time"))
+        out.append("{}{}".format(event.get("title") or "An event", " " + when if when else ""))
+    if announced and not lock_screen:
+        first = announced[0].get("said") or "New: {} announced".format(announced[0].get("title") or "a show")
+        out.append(first if len(announced) == 1 else "{} (+{} more)".format(first, len(announced) - 1))
+    now = ((attention or {}).get("counts") or {}).get("now") or 0
+    if now:
+        out.append("1 thing needs you" if now == 1 else "{} things need you".format(now))
+    return out
+
+
+def sentence(facts: List[str]) -> str:
+    """"Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else fixed." """
+    if not facts:
+        return "Nothing fixed today."
+    return " · ".join(facts + ["nothing else fixed"]) + "."
+
+
+def answer(**facts: Any) -> Dict[str, Any]:
+    today = facts["today"]
+    found = parts(**facts)
+    locked = parts(**facts, lock_screen=True)
+    # A morning whose only news is a follow's has nothing for this push to say:
+    # the follows job sent that one ("" is the quiet answer, not a missing one).
+    return {"date": today.isoformat(), "parts": found, "sentence": sentence(found),
+            "push": sentence(locked) if locked or not found else "",
+            "trip_day": trip_phase(facts["built"], today) == "active"}
+
+
+# ── The morning push ─────────────────────────────────────────────────────────
+
+# main.py sets this to a function returning answer() for a date: the facts
+# come from every section, which only main.py may reach.
+GATHER: Optional[Callable[[date], Dict[str, Any]]] = None
+
+
+def run_brief_job(today: Optional[date] = None, send: Optional[Callable[..., Dict[str, Any]]] = None) -> str:
+    """The scheduled half. Raises when the facts could not be read, so the
+    run shows red on Schedules; a day with nothing to say is not a failure."""
+    if GATHER is None:
+        raise RuntimeError("the brief has no facts to read (main.py did not wire GATHER)")
+    today = today or date.today()
+    brief = GATHER(today)
+    if brief.get("trip_day"):
+        return "a trip day: the trip's own digest and alerts carry it"
+    if not brief.get("parts"):
+        return "nothing fixed today, so no push"
+    if send is None:
+        from core import push
+
+        send = push.send
+    # Only the lock-screen wording is ever pushed: with no "push" there is
+    # nothing safe to send, so it fails loudly rather than send the sentence.
+    if brief.get("push") == "":
+        return "only a followed show today, and its own push carried it"
+    if not brief.get("push"):
+        raise RuntimeError("the brief has no lock-screen wording to push")
+    result = send(_title(today), brief["push"], url="/today", tag="brief",
+                  once="brief:{}".format(today.isoformat()), kind="brief")
+    return "sent: {}".format(result)
+
+
+def _title(today: date) -> str:
+    return "{}, {} {}".format(today.strftime("%A"), today.strftime("%B"), today.day)
+
+
+_scheduler = None
+
+
+def start_scheduler():
+    """The brief's own Scheduler, shown on /schedules with the sections' jobs.
+    Off with BRIEF_PUSH_ENABLED=false (the test suites set it)."""
+    global _scheduler
+    if _scheduler is not None:
+        return _scheduler
+    if (os.environ.get("BRIEF_PUSH_ENABLED") or "true").strip().lower() not in ("1", "true", "yes", "on"):
+        log.info("brief: the morning push is off")
+        return None
+    from core import schedules as coreschedules
+    from core.scheduler import Scheduler
+
+    scheduler = Scheduler(timezone=os.environ.get("TZ") or "America/New_York")
+    coreschedules.register(scheduler)
+    scheduler.add("today_brief", "today", run_brief_job, "cron",
+                  description="daily at {}:{:02d}am, only when something is fixed; not on trip days".format(
+                      HOUR, MINUTE),
+                  hour=HOUR, minute=MINUTE)
+    # Needs you, pushed (server/needs_push.py): the brief's neighbor, since
+    # both read every section and only this process can.
+    from server import needs_push
+
+    scheduler.add("needs_push", "today", needs_push.run_job, "interval",
+                  description="every {} minutes: what is new in Needs you, to the phone once; "
+                              "quiet hours hold it for morning".format(needs_push.EVERY_MINUTES),
+                  quiet=True, minutes=needs_push.EVERY_MINUTES)
+    coreschedules.apply_saved(scheduler)
+    scheduler.start()
+    _scheduler = scheduler
+    return scheduler
+
+
+def stop_scheduler() -> None:
+    global _scheduler
+    if _scheduler is not None:
+        try:
+            _scheduler.shutdown()
+        except Exception:                          # noqa: BLE001
+            log.exception("brief: the scheduler did not stop cleanly")
+        _scheduler = None

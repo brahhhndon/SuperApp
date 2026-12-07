@@ -1,0 +1,54 @@
+{
+  "at": "2026-10-22T18:30:00",
+  "date": "2026-10-22",
+  "hero": {
+    "detail": "Books open: Don Angie — for Thu Oct 29",
+    "href": "/today",
+    "kind": "needs",
+    "label": "Needs you",
+    "section": "dining",
+    "time": "",
+    "title": "Don Angie releases tables at 9:00am"
+  },
+  "tiles": {
+    "city": {
+      "href": "/city",
+      "line": "Nothing saved",
+      "more": "See what's on",
+      "quiet": true
+    },
+    "dining": {
+      "href": "/dining",
+      "line": "Tomorrow · Busy",
+      "more": "1 release today",
+      "quiet": false
+    },
+    "kitchen": {
+      "href": "/kitchen#week",
+      "line": "Tonight · Miso-honey salmon with soba",
+      "more": "3 this week",
+      "pantry_matched": 6,
+      "pantry_total": 6,
+      "quiet": false
+    },
+    "money": {
+      "href": "/money",
+      "line": "Connect a bank",
+      "more": "Safe to spend, bills and cards",
+      "quiet": true
+    },
+    "today": {
+      "href": "/today",
+      "line": "1 thing needs you now",
+      "more": "",
+      "quiet": false
+    },
+    "trip": {
+      "href": "/trip#plan",
+      "line": "Mexico City tomorrow",
+      "more": "2 bookings made",
+      "quiet": false
+    }
+  },
+  "trip": null
+}

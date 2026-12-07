@@ -1,0 +1,134 @@
+/* The Home Screen widgets page (Widgets.jsx). */
+
+.widgets-page {
+  max-width: var(--shell-max);
+  margin: 0 auto;
+  padding: var(--space-5) var(--space-4) var(--space-8);
+}
+
+.widgets-page h1 {
+  margin: 0 0 var(--space-2);
+  font-size: var(--text-2xl);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  text-wrap: balance;
+}
+
+.widgets-page h2 {
+  margin: var(--space-6) 0 var(--space-3);
+  font-size: var(--text-lg);
+  font-weight: var(--weight-strong);
+}
+
+.widgets-sub {
+  max-width: var(--measure);
+  margin: 0 0 var(--space-3);
+  color: var(--ink-dim);
+}
+
+.widgets-error {
+  color: var(--critical);
+}
+
+.widgets-previews {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-start;
+  gap: var(--space-4);
+}
+
+.widget-preview {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: 0;
+}
+
+.widget-preview figcaption {
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  text-align: center;
+}
+
+/* An iPhone widget's shapes: square, and the two wide ones at about 2.1:1
+   and 0.95:1 (iPhone 15 Pro Max: 170, 364 x 170 and 364 x 382 points). */
+.widget-face {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+  box-sizing: border-box;
+  padding: var(--space-3);
+  overflow: hidden;
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.is-small .widget-face { width: calc(var(--space-8) * 2.65); aspect-ratio: 1; }
+.is-medium .widget-face { width: min(calc(var(--space-8) * 5.7), calc(100vw - 2 * var(--space-4))); aspect-ratio: 364 / 170; }
+.is-large .widget-face { width: min(calc(var(--space-8) * 5.7), calc(100vw - 2 * var(--space-4))); aspect-ratio: 364 / 382; }
+
+.widget-face p {
+  margin: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.widget-label {
+  color: var(--ink-dim);
+  font-size: var(--text-2xs);
+}
+
+.widget-title {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  color: var(--ink);
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+.widget-sub {
+  color: var(--ink-dim);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.widget-row {
+  color: var(--ink);
+  font-size: var(--text-xs);
+  white-space: nowrap;
+}
+
+.widget-row:first-of-type { margin-top: var(--space-2); }
+.widget-row.is-quiet { color: var(--ink-dim); }
+
+.widget-row-name {
+  color: var(--ink-dim);
+  font-weight: var(--weight-strong);
+}
+
+.widgets-steps {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-3);
+  max-width: var(--measure);
+  margin: 0;
+  padding-left: var(--space-5);
+}
+
+.widgets-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-2);
+}
+
+.widgets-note {
+  display: block;
+  margin-top: var(--space-1);
+  color: var(--ink-dim);
+  font-size: var(--text-sm);
+}
+
+.widgets-note:empty { display: none; }

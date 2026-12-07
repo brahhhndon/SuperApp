@@ -1,0 +1,873 @@
+{
+ "alerts_job": "no phone has alerts on",
+ "attention": [],
+ "brief": {
+  "date": "2026-10-28",
+  "parts": [
+   "In Mexico City"
+  ],
+  "push": "In Mexico City \u00b7 nothing else fixed.",
+  "sentence": "In Mexico City \u00b7 nothing else fixed.",
+  "trip_day": true
+ },
+ "day": {
+  "name": "Mexico City",
+  "stops": [
+   {
+    "area": null,
+    "booking": "none-needed",
+    "id": "s1",
+    "name": "Lunch at Coraz\u00f3n de Maguey",
+    "optional": false,
+    "place": "Coraz\u00f3n de Maguey",
+    "starts": 780,
+    "time": ""
+   },
+   {
+    "area": null,
+    "booking": "booked",
+    "id": "s2",
+    "name": "Casa Azul",
+    "optional": false,
+    "place": "Museo Frida Kahlo (Casa Azul)",
+    "starts": 900,
+    "time": ""
+   },
+   {
+    "area": null,
+    "booking": "unknown",
+    "id": "s3",
+    "name": "Dinner at Los Danzantes",
+    "optional": false,
+    "place": "Los Danzantes",
+    "starts": 1170,
+    "time": ""
+   }
+  ],
+  "title": "Coyoac\u00e1n + Em's counter",
+  "warnings": [
+   "Early start tomorrow: Teotihuac\u00e1n hot-air balloon at 4:30am."
+  ]
+ },
+ "digest_job": "a message was due but NOTIFY_URL is not set and no phone has alerts on for Trip days: Day 1: Coyoac\u00e1n + Em's counter",
+ "home": {
+  "hero": {
+   "detail": "Coraz\u00f3n de Maguey",
+   "href": "/trip#plan",
+   "kind": "trip",
+   "label": "Next",
+   "section": "trip",
+   "soon": "in 1 hr",
+   "starts": 780,
+   "starts_at": "2026-10-28T13:00:00",
+   "then": "Casa Azul \u00b7 3:00pm",
+   "time": "1:00pm",
+   "title": "Lunch at Coraz\u00f3n de Maguey"
+  },
+  "tile": {
+   "href": "/trip#plan",
+   "line": "Day 1 of 3",
+   "more": "3 stops left today \u00b7 2 to book",
+   "quiet": false
+  },
+  "trip": {
+   "n": 1,
+   "name": "Mexico City",
+   "of": 3
+  }
+ },
+ "mcp": {
+  "get_place": {
+   "details": {
+    "Hours": "Tue-Sun 1:00pm-10:00pm \u00b7 Closed: Mon",
+    "Type": "Restaurants"
+   },
+   "name": "Los Danzantes",
+   "section": "trip"
+  },
+  "search": {
+   "hits": [
+    {
+     "kind": "place",
+     "section": "trip",
+     "subtitle": "Restaurants",
+     "title": "Los Danzantes"
+    },
+    {
+     "kind": "stop",
+     "section": "trip",
+     "subtitle": "",
+     "title": "Dinner at Los Danzantes"
+    }
+   ],
+   "query": "danzantes",
+   "unavailable": []
+  },
+  "whats_on_trip": [
+   {
+    "date": "2026-10-26",
+    "trip": null
+   },
+   {
+    "date": "2026-10-27",
+    "trip": null
+   },
+   {
+    "date": "2026-10-28",
+    "trip": {
+     "name": "Mexico City",
+     "stops": [
+      {
+       "booking": "none-needed",
+       "name": "Lunch at Coraz\u00f3n de Maguey",
+       "place": "Coraz\u00f3n de Maguey",
+       "time": "1:00pm"
+      },
+      {
+       "booking": "booked",
+       "name": "Casa Azul",
+       "place": "Museo Frida Kahlo (Casa Azul)",
+       "time": "3:00pm"
+      },
+      {
+       "booking": "unknown",
+       "name": "Dinner at Los Danzantes",
+       "place": "Los Danzantes",
+       "time": "7:30pm"
+      }
+     ],
+     "title": "Coyoac\u00e1n + Em's counter"
+    }
+   },
+   {
+    "date": "2026-10-29",
+    "trip": {
+     "name": "Mexico City",
+     "stops": [
+      {
+       "booking": "booked",
+       "name": "Teotihuac\u00e1n hot-air balloon",
+       "place": null,
+       "time": "4:30am"
+      }
+     ],
+     "title": "Balloon morning"
+    }
+   },
+   {
+    "date": "2026-10-30",
+    "trip": {
+     "name": "Mexico City",
+     "stops": [
+      {
+       "booking": "unknown",
+       "name": "Free morning",
+       "place": null,
+       "time": ""
+      }
+     ],
+     "title": ""
+    }
+   }
+  ]
+ },
+ "meaning": [
+  {
+   "hash": "2aa7d05a36a34b53",
+   "id": "trip:stop:lunch at coraz\u00f3n de maguey",
+   "kind": "stop",
+   "section": "trip",
+   "subtitle": "",
+   "text": "title: Lunch at Coraz\u00f3n de Maguey | text: a stop on the trip \u00b7 Mexico City",
+   "title": "Lunch at Coraz\u00f3n de Maguey"
+  },
+  {
+   "hash": "c2708d82e226a100",
+   "id": "trip:stop:casa azul",
+   "kind": "stop",
+   "section": "trip",
+   "subtitle": "",
+   "text": "title: Casa Azul | text: a stop on the trip \u00b7 Mexico City",
+   "title": "Casa Azul"
+  },
+  {
+   "hash": "1415854428392bbe",
+   "id": "trip:stop:dinner at los danzantes",
+   "kind": "stop",
+   "section": "trip",
+   "subtitle": "",
+   "text": "title: Dinner at Los Danzantes | text: a stop on the trip \u00b7 Mexico City",
+   "title": "Dinner at Los Danzantes"
+  },
+  {
+   "hash": "6ce511ab65988e3c",
+   "id": "trip:stop:teotihuac\u00e1n hot-air balloon",
+   "kind": "stop",
+   "section": "trip",
+   "subtitle": "",
+   "text": "title: Teotihuac\u00e1n hot-air balloon | text: a stop on the trip \u00b7 Mexico City",
+   "title": "Teotihuac\u00e1n hot-air balloon"
+  },
+  {
+   "hash": "8f8ea428dd5358ae",
+   "id": "trip:stop:free morning",
+   "kind": "stop",
+   "section": "trip",
+   "subtitle": "",
+   "text": "title: Free morning | text: a stop on the trip \u00b7 Mexico City",
+   "title": "Free morning"
+  },
+  {
+   "hash": "ab4c14d66ed011ee",
+   "id": "trip:place:caf\u00e9 avellaneda",
+   "kind": "place",
+   "section": "trip",
+   "subtitle": "Caf\u00e9s",
+   "text": "title: Caf\u00e9 Avellaneda | text: Caf\u00e9s \u00b7 Mexico City",
+   "title": "Caf\u00e9 Avellaneda"
+  },
+  {
+   "hash": "b70070dbc5f6093d",
+   "id": "trip:place:museo frida kahlo (casa azul)",
+   "kind": "place",
+   "section": "trip",
+   "subtitle": "Sights & museums",
+   "text": "title: Museo Frida Kahlo (Casa Azul) | text: Sights & museums \u00b7 Mexico City",
+   "title": "Museo Frida Kahlo (Casa Azul)"
+  },
+  {
+   "hash": "e6d1cc1546a05f1e",
+   "id": "trip:place:los danzantes",
+   "kind": "place",
+   "section": "trip",
+   "subtitle": "Restaurants",
+   "text": "title: Los Danzantes | text: Restaurants \u00b7 Mexico City",
+   "title": "Los Danzantes"
+  },
+  {
+   "hash": "588bed1270836ce7",
+   "id": "trip:place:pujol",
+   "kind": "place",
+   "section": "trip",
+   "subtitle": "Restaurants",
+   "text": "title: Pujol | text: Restaurants \u00b7 Mexico City",
+   "title": "Pujol"
+  },
+  {
+   "hash": "eceeae97684d9602",
+   "id": "trip:place:coraz\u00f3n de maguey",
+   "kind": "place",
+   "section": "trip",
+   "subtitle": "Restaurants",
+   "text": "title: Coraz\u00f3n de Maguey | text: Restaurants \u00b7 Mexico City",
+   "title": "Coraz\u00f3n de Maguey"
+  },
+  {
+   "hash": "2a925b435fb62ac0",
+   "id": "trip:place:nowhere yet",
+   "kind": "place",
+   "section": "trip",
+   "subtitle": "Caf\u00e9s",
+   "text": "title: Nowhere yet | text: Caf\u00e9s \u00b7 Mexico City",
+   "title": "Nowhere yet"
+  },
+  {
+   "hash": "d254548d51e0f043",
+   "id": "trip:place:skipped place",
+   "kind": "place",
+   "section": "trip",
+   "subtitle": "Bars & cantinas",
+   "text": "title: Skipped place | text: Bars & cantinas \u00b7 Mexico City",
+   "title": "Skipped place"
+  }
+ ],
+ "money_trip": {
+  "end": "2026-10-30",
+  "name": "Mexico City",
+  "start": "2026-10-28"
+ },
+ "review_facts": {
+  "trip": {
+   "days_until": 0,
+   "end": "2026-10-30",
+   "name": "Mexico City",
+   "start": "2026-10-28",
+   "stay": null,
+   "timezone": "America/Mexico_City"
+  },
+  "trip_days": [
+   {
+    "also_near": [],
+    "date": "2026-10-28",
+    "label": "2026-10-28",
+    "muertos": false,
+    "notes": {},
+    "stops": [
+     {
+      "added_here": false,
+      "address": "",
+      "backup": "",
+      "booking": {
+       "by": null,
+       "detail": "no booking needed",
+       "phrase": "",
+       "place": "Coraz\u00f3n de Maguey",
+       "rank": 9,
+       "status": "none-needed"
+      },
+      "booking_state": "No booking needed",
+      "bring": [],
+      "calendar_clash": "",
+      "categories": [],
+      "confirmation": "",
+      "cost": "",
+      "date": "2026-10-28",
+      "day": null,
+      "duration": null,
+      "ends": 840,
+      "exact": true,
+      "getting_there": "",
+      "hours_check": null,
+      "id": "s1",
+      "kind": "Eat",
+      "link": null,
+      "name": "Lunch at Coraz\u00f3n de Maguey",
+      "notes": "",
+      "open": [
+       {
+        "detail": "open 13:00\u201323:00",
+        "place": "Coraz\u00f3n de Maguey",
+        "status": "open"
+       }
+      ],
+      "optional": false,
+      "order": 1,
+      "places": [
+       {
+        "accolades": "",
+        "address": "Coraz\u00f3n de Maguey, CDMX",
+        "booking_link": null,
+        "categories": [],
+        "closed_days": [],
+        "closed_on_trip_days": "",
+        "dress_code": "",
+        "fifty_best": "",
+        "friends": [],
+        "from": [],
+        "good_for": [],
+        "google_maps": null,
+        "google_place_id": "g-Cor",
+        "holiday_hours": "",
+        "hours": "Mon-Sun 13:00-23:00",
+        "how_to_book": "",
+        "id": "maguey",
+        "instagram": null,
+        "kind": "eat",
+        "km": null,
+        "last_check": "",
+        "lat": 19.35,
+        "lists": [],
+        "live_check": false,
+        "lon": -99.1625,
+        "michelin": [],
+        "name": "Coraz\u00f3n de Maguey",
+        "neighborhood": "",
+        "notes": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+        "open_late": false,
+        "order_this": "",
+        "payment": null,
+        "phone": null,
+        "pick": null,
+        "platform": null,
+        "price": null,
+        "price_pp": "",
+        "priority": "\ud83e\udd48 Worth it",
+        "rating": null,
+        "rec": "research",
+        "reservation_window": "",
+        "reserve": false,
+        "review_summary": "",
+        "reviews": null,
+        "score": null,
+        "shortlists": [],
+        "signals": [],
+        "standout": false,
+        "status": null,
+        "tags": [],
+        "tier": "worth",
+        "type": "Restaurants",
+        "typical_wait": "",
+        "url": "https://notion.so/maguey",
+        "verified": null,
+        "verify_notes": "",
+        "walk_in": null,
+        "walk_min": null,
+        "website": null,
+        "zone": null
+       }
+      ],
+      "reservation": {
+       "cancel_by": null,
+       "contact": "",
+       "deposit": "",
+       "manage": null,
+       "name": "",
+       "number": "",
+       "party": null,
+       "platform": null,
+       "policy": "",
+       "reconfirm_by": null,
+       "status": null
+      },
+      "setting": null,
+      "starts": 780,
+      "tickets": 0,
+      "time": "",
+      "url": "https://notion.so/s1",
+      "verified": null,
+      "who": []
+     },
+     {
+      "added_here": false,
+      "address": "",
+      "backup": "",
+      "booking": {
+       "by": null,
+       "detail": "booked",
+       "phrase": "",
+       "place": "Museo Frida Kahlo (Casa Azul)",
+       "rank": 8,
+       "status": "booked"
+      },
+      "booking_state": "Booked",
+      "bring": [],
+      "calendar_clash": "",
+      "categories": [],
+      "confirmation": "",
+      "cost": "",
+      "date": "2026-10-28",
+      "day": null,
+      "duration": null,
+      "ends": 960,
+      "exact": true,
+      "getting_there": "",
+      "hours_check": null,
+      "id": "s2",
+      "kind": "See",
+      "link": null,
+      "name": "Casa Azul",
+      "notes": "",
+      "open": [
+       {
+        "detail": "no hours recorded",
+        "place": "Museo Frida Kahlo (Casa Azul)",
+        "status": "unknown"
+       }
+      ],
+      "optional": false,
+      "order": 2,
+      "places": [
+       {
+        "accolades": "",
+        "address": "Museo Frida Kahlo (Casa Azul), CDMX",
+        "booking_link": null,
+        "categories": [],
+        "closed_days": [],
+        "closed_on_trip_days": "",
+        "dress_code": "",
+        "fifty_best": "",
+        "friends": [],
+        "from": [],
+        "good_for": [],
+        "google_maps": null,
+        "google_place_id": "g-Mus",
+        "holiday_hours": "",
+        "hours": "",
+        "how_to_book": "Tickets online.",
+        "id": "casa-azul",
+        "instagram": null,
+        "kind": "see",
+        "km": null,
+        "last_check": "",
+        "lat": 19.3551,
+        "lists": [],
+        "live_check": false,
+        "lon": -99.1625,
+        "michelin": [],
+        "name": "Museo Frida Kahlo (Casa Azul)",
+        "neighborhood": "",
+        "notes": "",
+        "open_late": false,
+        "order_this": "",
+        "payment": null,
+        "phone": null,
+        "pick": null,
+        "platform": null,
+        "price": null,
+        "price_pp": "",
+        "priority": null,
+        "rating": null,
+        "rec": "research",
+        "reservation_window": "",
+        "reserve": false,
+        "review_summary": "",
+        "reviews": null,
+        "score": null,
+        "shortlists": [],
+        "signals": [],
+        "standout": false,
+        "status": null,
+        "tags": [],
+        "tier": "none",
+        "type": "Sights & museums",
+        "typical_wait": "",
+        "url": "https://notion.so/casa-azul",
+        "verified": null,
+        "verify_notes": "",
+        "walk_in": null,
+        "walk_min": null,
+        "website": null,
+        "zone": null
+       }
+      ],
+      "reservation": {
+       "cancel_by": null,
+       "contact": "",
+       "deposit": "",
+       "manage": null,
+       "name": "",
+       "number": "ABC123",
+       "party": null,
+       "platform": null,
+       "policy": "",
+       "reconfirm_by": null,
+       "status": null
+      },
+      "setting": null,
+      "starts": 900,
+      "tickets": 0,
+      "time": "",
+      "url": "https://notion.so/s2",
+      "verified": null,
+      "who": []
+     },
+     {
+      "added_here": false,
+      "address": "",
+      "backup": "",
+      "booking": {
+       "by": null,
+       "detail": "no booking window stated",
+       "phrase": "",
+       "place": "Los Danzantes",
+       "rank": 4,
+       "status": "unknown"
+      },
+      "booking_state": "To book",
+      "bring": [],
+      "calendar_clash": "",
+      "categories": [],
+      "confirmation": "",
+      "cost": "",
+      "date": "2026-10-28",
+      "day": null,
+      "duration": null,
+      "ends": 1230,
+      "exact": true,
+      "getting_there": "",
+      "hours_check": null,
+      "id": "s3",
+      "kind": "Eat",
+      "link": null,
+      "name": "Dinner at Los Danzantes",
+      "notes": "",
+      "open": [
+       {
+        "detail": "open 13:00\u201322:00",
+        "place": "Los Danzantes",
+        "status": "open"
+       }
+      ],
+      "optional": false,
+      "order": 3,
+      "places": [
+       {
+        "accolades": "",
+        "address": "Los Danzantes, CDMX",
+        "booking_link": null,
+        "categories": [],
+        "closed_days": [],
+        "closed_on_trip_days": "",
+        "dress_code": "",
+        "fifty_best": "",
+        "friends": [],
+        "from": [],
+        "good_for": [],
+        "google_maps": null,
+        "google_place_id": "g-Los",
+        "holiday_hours": "",
+        "hours": "Tue-Sun 13:00-22:00 \u00b7 Closed: Mon",
+        "how_to_book": "",
+        "id": "danzantes",
+        "instagram": null,
+        "kind": "eat",
+        "km": null,
+        "last_check": "",
+        "lat": 19.3499,
+        "lists": [],
+        "live_check": false,
+        "lon": -99.1628,
+        "michelin": [],
+        "name": "Los Danzantes",
+        "neighborhood": "",
+        "notes": "",
+        "open_late": false,
+        "order_this": "",
+        "payment": null,
+        "phone": null,
+        "pick": null,
+        "platform": null,
+        "price": null,
+        "price_pp": "",
+        "priority": "\ud83e\udd47 Must",
+        "rating": null,
+        "rec": "research",
+        "reservation_window": "",
+        "reserve": true,
+        "review_summary": "",
+        "reviews": null,
+        "score": 8,
+        "shortlists": [],
+        "signals": [],
+        "standout": false,
+        "status": null,
+        "tags": [],
+        "tier": "must",
+        "type": "Restaurants",
+        "typical_wait": "",
+        "url": "https://notion.so/danzantes",
+        "verified": null,
+        "verify_notes": "",
+        "walk_in": null,
+        "walk_min": null,
+        "website": null,
+        "zone": null
+       }
+      ],
+      "reservation": {
+       "cancel_by": null,
+       "contact": "",
+       "deposit": "",
+       "manage": null,
+       "name": "",
+       "number": "",
+       "party": null,
+       "platform": null,
+       "policy": "",
+       "reconfirm_by": null,
+       "status": "Not yet"
+      },
+      "setting": null,
+      "starts": 1170,
+      "tickets": 0,
+      "time": "",
+      "url": "https://notion.so/s3",
+      "verified": null,
+      "who": []
+     }
+    ],
+    "title": "Coyoac\u00e1n + Em's counter",
+    "warnings": [
+     "Early start tomorrow: Teotihuac\u00e1n hot-air balloon at 4:30am."
+    ],
+    "weather": null
+   },
+   {
+    "also_near": [],
+    "date": "2026-10-29",
+    "label": "2026-10-29",
+    "muertos": false,
+    "notes": {},
+    "stops": [
+     {
+      "added_here": false,
+      "address": "",
+      "backup": "",
+      "booking": {
+       "by": null,
+       "detail": "booked",
+       "phrase": "",
+       "place": null,
+       "rank": 8,
+       "status": "booked"
+      },
+      "booking_state": "Booked",
+      "bring": [],
+      "calendar_clash": "",
+      "categories": [],
+      "confirmation": "",
+      "cost": "",
+      "date": "2026-10-29",
+      "day": null,
+      "duration": null,
+      "ends": 330,
+      "exact": true,
+      "getting_there": "",
+      "hours_check": null,
+      "id": "s4",
+      "kind": null,
+      "link": null,
+      "name": "Teotihuac\u00e1n hot-air balloon",
+      "notes": "Pickup at the hotel.",
+      "open": [],
+      "optional": false,
+      "order": 1,
+      "places": [],
+      "reservation": {
+       "cancel_by": null,
+       "contact": "",
+       "deposit": "",
+       "manage": null,
+       "name": "",
+       "number": "",
+       "party": null,
+       "platform": null,
+       "policy": "",
+       "reconfirm_by": null,
+       "status": null
+      },
+      "setting": null,
+      "starts": 270,
+      "tickets": 0,
+      "time": "",
+      "url": "https://notion.so/s4",
+      "verified": null,
+      "who": []
+     }
+    ],
+    "title": "Balloon morning",
+    "warnings": [],
+    "weather": null
+   },
+   {
+    "also_near": [],
+    "date": "2026-10-30",
+    "label": "2026-10-30",
+    "muertos": false,
+    "notes": {},
+    "stops": [
+     {
+      "added_here": false,
+      "address": "",
+      "backup": "",
+      "booking": {
+       "by": null,
+       "detail": "no booking window stated",
+       "phrase": "",
+       "place": null,
+       "rank": 4,
+       "status": "unknown"
+      },
+      "booking_state": null,
+      "bring": [],
+      "calendar_clash": "",
+      "categories": [],
+      "confirmation": "",
+      "cost": "",
+      "date": "2026-10-30",
+      "day": null,
+      "duration": null,
+      "ends": null,
+      "exact": false,
+      "getting_there": "",
+      "hours_check": null,
+      "id": "s5",
+      "kind": null,
+      "link": null,
+      "name": "Free morning",
+      "notes": "",
+      "open": [],
+      "optional": true,
+      "order": 1,
+      "places": [],
+      "reservation": {
+       "cancel_by": null,
+       "contact": "",
+       "deposit": "",
+       "manage": null,
+       "name": "",
+       "number": "",
+       "party": null,
+       "platform": null,
+       "policy": "",
+       "reconfirm_by": null,
+       "status": null
+      },
+      "setting": null,
+      "starts": null,
+      "tickets": 0,
+      "time": "",
+      "url": "https://notion.so/s5",
+      "verified": null,
+      "who": []
+     }
+    ],
+    "title": "",
+    "warnings": [],
+    "weather": null
+   }
+  ]
+ },
+ "search": {
+  "balloon": [
+   {
+    "href": "/trip#plan",
+    "kind": "stop",
+    "section": "trip",
+    "subtitle": "",
+    "title": "Teotihuac\u00e1n hot-air balloon"
+   }
+  ],
+  "casa azul": [
+   {
+    "href": "/trip#explore",
+    "kind": "place",
+    "section": "trip",
+    "subtitle": "Sights & museums",
+    "title": "Museo Frida Kahlo (Casa Azul)"
+   },
+   {
+    "href": "/trip#plan",
+    "kind": "stop",
+    "section": "trip",
+    "subtitle": "",
+    "title": "Casa Azul"
+   }
+  ],
+  "danzantes": [
+   {
+    "href": "/trip#explore",
+    "kind": "place",
+    "section": "trip",
+    "subtitle": "Restaurants",
+    "title": "Los Danzantes"
+   },
+   {
+    "href": "/trip#plan",
+    "kind": "stop",
+    "section": "trip",
+    "subtitle": "",
+    "title": "Dinner at Los Danzantes"
+   }
+  ],
+  "nowhere": [
+   {
+    "href": "/trip#explore",
+    "kind": "place",
+    "section": "trip",
+    "subtitle": "Caf\u00e9s",
+    "title": "Nowhere yet"
+   }
+  ]
+ }
+}

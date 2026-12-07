@@ -1,0 +1,254 @@
+/* ── Buttons ───────────────────────────────────────────────────────────────
+   One button for the whole app (2026-10-28: "a lot of these buttons
+   feel less mobile friendly"). Each section had grown its own: Date Night's
+   were 13px outlines with square corners and about 30px tall, Trip's were
+   pills, Career's were filled rectangles. Now every section uses these
+   classes and sets nothing of its own but layout.
+
+     .btn           the everyday button: a quiet pill on the surface
+     .btn-primary   the one thing the screen is for, filled with the accent
+     .btn-accent    outlined in the accent: leaves the app, or is switched on
+     .btn-ghost     no fill, dimmer: Cancel, Undo, the least of the row
+     .btn-danger    removes or turns down something
+
+   44px tall wherever the pointer is a finger (DESIGN.md §3, phone primary
+   actions); with a mouse it is as tall as its text and padding, about 34px.
+   A link styled as a button (`a.btn`) looks the same. */
+
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-1-5);
+  min-height: var(--row-h-sm);
+  padding: var(--space-2) var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  text-align: center;
+  text-decoration: none;
+  /* On one line while there is room for it: "+ Add" broke in two beside
+     Recipe Box's search field when the row squeezed it, so a button keeps its
+     one-line width (fit-content) unless that is wider than its whole row.
+     Then it wraps, balanced, inside the row: at the iPhone's accessibility
+     Text Sizes "Add the trip to my calendar" ran 45pt off the screen when it
+     could never wrap (simulator, Oct 29). */
+  white-space: normal;
+  text-wrap: balance;
+  min-inline-size: fit-content;
+  max-inline-size: 100%;
+  cursor: pointer;
+  user-select: none;
+  -webkit-touch-callout: none;
+  transition:
+    background-color var(--dur-fast) var(--ease-out),
+    border-color var(--dur-fast) var(--ease-out),
+    color var(--dur-fast) var(--ease-out),
+    transform var(--dur-fast) var(--ease-out);
+}
+
+@media (--fine) {
+  .btn { min-height: 0; }
+}
+
+.btn-primary,
+.btn[aria-pressed="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-fill);
+}
+
+.btn-accent {
+  background: transparent;
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.btn-ghost {
+  background: transparent;
+  color: var(--ink-dim);
+}
+
+.btn-danger {
+  background: transparent;
+  border-color: color-mix(in srgb, var(--critical) 55%, var(--rule));
+  color: var(--critical);
+}
+
+@media (--fine) {
+  .btn:hover:not(:disabled) { background: var(--surface); border-color: var(--ink-dim); }
+  .btn-primary:hover:not(:disabled),
+  .btn[aria-pressed="true"]:hover:not(:disabled) { background: var(--accent-hover); border-color: var(--accent-hover); }
+  .btn-accent:hover:not(:disabled) { background: var(--accent); border-color: var(--accent); color: var(--on-fill); }
+  .btn-ghost:hover:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+  .btn-danger:hover:not(:disabled) { background: var(--critical); border-color: var(--critical); color: var(--on-fill); }
+}
+
+/* One glyph (‹ › ✕): a square the height of every other button. Today's,
+   NYC's and Date Night's day and month steppers were 32, 36 and 34px squares
+   with three different corners. */
+.btn-icon {
+  inline-size: var(--row-h-sm);
+  block-size: var(--row-h-sm);
+  padding: 0;
+  font-size: var(--text-lg);
+  line-height: 1;
+}
+
+@media (--fine) {
+  .btn-icon {
+    inline-size: calc(var(--row-h-sm) - var(--space-2-5));
+    block-size: calc(var(--row-h-sm) - var(--space-2-5));
+  }
+}
+
+/* Fields under a finger: as tall as the buttons beside them. :where keeps
+   this at no specificity, so a section's own field styling still wins on
+   everything but a height it never set. */
+@media not (--fine) {
+  :where(input:not([type="checkbox"], [type="radio"], [type="range"], [type="color"], [type="file"], [type="hidden"]), select) {
+    min-height: var(--row-h-sm);
+  }
+  /* iOS draws selects and date fields itself and ignores min-height on them
+     (iPhone simulator, Oct 29: Recipe Box's filters 38px, Career's 30 to 42,
+     Today's date 40, while Playwright's WebKit read 44).
+     A select honors padding, which tokens.css sets as a floor under every
+     section's own (it needs !important, which only tokens.css may use).
+     A date or time field does not: iOS also forces it to content-box, so a
+     block size came out 58. Its height is its line plus padding, and 6px
+     each side makes 44 at the iPhone's text. */
+  :where(input[type="date"], input[type="time"], input[type="datetime-local"], input[type="month"], input[type="week"]) {
+    padding-block: var(--space-1-5);
+  }
+}
+
+/* Feedback you can see (the owner, Nov 8: "Often I click a button and
+   there's no visual recognition that anything has changed").
+
+   Pressed: press.js stamps `data-pressed` on pointer down and holds it at
+   least 120ms (tokens.css drops the control 1px); a button also takes a
+   step darker (lighter on dark), so even the quickest tap shows. Not
+   `:active` and not a scale (tokens.css says why).
+
+   Selected: a choice that is on (`aria-pressed="true"`, a radio's
+   `aria-checked="true"`) is filled with the accent and carries a check, so
+   it never rests on color alone.
+
+   Busy: a button waiting on the server is disabled and says so in words
+   ("Saving…"), with `aria-busy`; the app draws no spinners (pending.css). */
+.btn[data-pressed]:not(:disabled) {
+  background: color-mix(in srgb, var(--ink) 12%, var(--surface-2));
+}
+.btn-primary[data-pressed]:not(:disabled),
+.btn[aria-pressed="true"][data-pressed]:not(:disabled),
+.btn[role="radio"][aria-checked="true"][data-pressed]:not(:disabled) {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+.btn-ghost[data-pressed]:not(:disabled),
+.btn-accent[data-pressed]:not(:disabled) { background: var(--surface-2); color: var(--ink); }
+.btn-danger[data-pressed]:not(:disabled) { background: color-mix(in srgb, var(--critical) 18%, transparent); }
+
+.btn[role="radio"][aria-checked="true"] {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--on-fill);
+}
+.btn:not(.btn-icon)[aria-pressed="true"]::before,
+.btn:not(.btn-icon)[role="radio"][aria-checked="true"]::before {
+  content: "";
+  flex: none;
+  width: 0.32em;
+  height: 0.62em;
+  margin-block-start: -0.18em;
+  border: solid currentColor;
+  border-width: 0 var(--chevron-stroke) var(--chevron-stroke) 0;
+  transform: rotate(45deg);
+}
+
+.btn[aria-busy="true"] { cursor: progress; }
+
+.btn:disabled,
+.btn[aria-disabled="true"] {
+  opacity: var(--opacity-disabled);
+  cursor: default;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .btn { transition: background-color var(--dur-fast) var(--ease-out), border-color var(--dur-fast) var(--ease-out), color var(--dur-fast) var(--ease-out); }
+}
+
+/* Dropdowns drawn by the app rather than the system, where the browser can
+   (Safari 27 and Chrome: `appearance: base-select`). Until then iOS drew
+   every <select> its own gray way, beside fields that were the app's, and its
+   list was the system's. Now the closed field takes each section's own field
+   styling like an input does, and the open list is a panel on the same
+   tokens: options 44px under a finger, the chosen one checked, not only
+   colored. Elsewhere `@supports` leaves the native one as it was. */
+@supports (appearance: base-select) {
+  :where(select),
+  :where(select)::picker(select) {
+    appearance: base-select;
+  }
+
+  :where(select) {
+    display: inline-flex;
+    align-items: center;
+    max-inline-size: 100%;
+    gap: var(--space-2);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius-sm);
+    background: var(--surface-2);
+    color: var(--ink);
+    font: inherit;
+    font-size: var(--text-input);
+  }
+
+  :where(select)::picker-icon {
+    margin-inline-start: auto;
+    color: var(--ink-dim);
+  }
+
+  /* The open list scrolls itself, and no taller than about half the screen:
+     uncapped, a long one (a purchase's Category, 30-odd rows) ran past the
+     bottom of the phone, and a swipe scrolled the page behind it, so the
+     last options couldn't be reached (the owner's recording, Nov 7). Flips
+     above the field when there's more room there; a scroll that reaches the
+     end stops, rather than moving the page. */
+  :where(select)::picker(select) {
+    max-block-size: min(28rem, 55dvh);
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    position-try-fallbacks: flip-block;
+    padding: var(--space-1);
+    border: 1px solid var(--rule);
+    border-radius: var(--radius);
+    background: var(--surface);
+    box-shadow: var(--shadow-lg);
+    color: var(--ink);
+  }
+
+  :where(select) option {
+    gap: var(--space-2);
+    padding: var(--space-2) var(--space-3);
+    border-radius: var(--radius-sm);
+  }
+
+  :where(select) option:checked { font-weight: var(--weight-strong); }
+  :where(select) option::checkmark { color: var(--accent); }
+  :where(select) option:focus-visible { outline: 2px solid var(--ink); outline-offset: -2px; }
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(select) option:hover { background: var(--surface-2); }
+  }
+
+  @media not (--fine) {
+    :where(select) option { min-block-size: var(--row-h-sm); }
+  }
+}

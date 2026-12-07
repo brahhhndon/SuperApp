@@ -1,0 +1,271 @@
+/* Interactive chart scrubbing & cross-filtering (Wave D2).
+   Scoped to .section-money; reads only design tokens. */
+
+.section-money .money-pace-svg.is-interactive {
+  cursor: crosshair;
+}
+
+.section-money .money-forecast-cross.is-selected {
+  stroke: var(--accent);
+  stroke-width: 1.5;
+}
+
+.section-money .money-forecast-dot.is-selected {
+  background: var(--accent);
+  box-shadow: 0 0 0 2px var(--surface), 0 0 0 4px var(--accent);
+}
+
+.section-money .money-pace-scrub {
+  display: flex;
+  align-items: center;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.section-money .money-pace-range {
+  flex: 1 1 auto;
+  min-width: 0;
+  min-height: var(--row-h-xs);
+  accent-color: var(--accent);
+  cursor: pointer;
+}
+
+.section-money .money-pace-range:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.section-money .money-scrub-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  margin-top: var(--space-1);
+}
+
+.section-money .money-scrub-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1-5);
+  padding: var(--space-1) var(--space-2-5);
+  border-radius: var(--radius-pill);
+  border: 1px solid color-mix(in srgb, var(--accent) 45%, var(--rule));
+  background: color-mix(in srgb, var(--accent) 12%, var(--surface));
+  color: var(--ink);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-money .money-clear-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-1);
+  min-height: var(--row-h-xs);
+  padding: var(--space-1) var(--space-2-5);
+  border-radius: var(--radius-pill);
+  border: 1px solid var(--rule);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+  transition: transform var(--dur-fast) var(--ease-out), opacity var(--dur-fast) var(--ease-out);
+}
+
+@media (--fine) {
+  .section-money .money-clear-chip:hover {
+    border-color: var(--accent);
+  }
+}
+
+.section-money .money-clear-chip:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-money .money-clear-chip {
+    transition-duration: var(--dur-instant);
+  }
+}
+
+/* Day calendar active selection */
+.section-money .money-cal-day.is-selected {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+  box-shadow: inset 0 0 0 1px var(--accent);
+}
+
+/* Where it went: clickable categories on narrow and wide screens */
+.section-money .money-flow-cats {
+  margin-top: var(--space-2);
+}
+
+.section-money .money-flow-cat-btn {
+  border-radius: var(--radius-xs);
+  padding: var(--space-0-5) var(--space-1);
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+.section-money .money-flow-cat-btn.is-selected {
+  background: color-mix(in srgb, var(--accent) 16%, var(--surface));
+  font-weight: var(--weight-strong);
+}
+
+.section-money button.money-sankey-link {
+  appearance: none;
+  border: 0;
+  background: none;
+  padding: var(--space-0-5) var(--space-1-5);
+  border-radius: var(--radius-xs);
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+  transition: opacity var(--dur-fast) var(--ease-out), transform var(--dur-fast) var(--ease-out);
+}
+
+@media (--fine) {
+  .section-money button.money-sankey-link:hover {
+    text-decoration: underline;
+  }
+}
+
+.section-money button.money-sankey-link:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.section-money button.money-sankey-link.is-selected {
+  background: color-mix(in srgb, var(--accent) 18%, var(--surface));
+  color: var(--ink);
+  font-weight: var(--weight-strong);
+}
+
+.section-money .money-sankey-node.is-selected {
+  stroke: var(--accent);
+  stroke-width: 2;
+}
+
+.section-money .money-sankey-node.is-dimmed,
+.section-money .money-sankey-ribbon.is-dimmed {
+  opacity: 0.25;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .section-money .money-flow-cat-btn,
+  .section-money button.money-sankey-link {
+    transition-duration: var(--dur-instant);
+  }
+}
+
+/* Inline filtered transaction drawer */
+.section-money .money-tx-drawer {
+  margin-top: var(--space-3);
+  padding: var(--space-3);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius);
+  background: var(--surface-inset);
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2-5);
+}
+
+.section-money .money-tx-drawer-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+}
+
+.section-money .money-tx-drawer-title {
+  margin: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-strong);
+  color: var(--ink);
+}
+
+.section-money .money-tx-drawer-sub {
+  margin: 0;
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+  font-variant-numeric: tabular-nums;
+}
+
+.section-money .money-tx-drawer-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-2);
+}
+
+.section-money .money-tx-drawer-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-1-5);
+}
+
+.section-money .money-tx-drawer-row {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-1-5);
+  border-top: 1px solid var(--rule);
+}
+
+.section-money .money-tx-drawer-row:first-child {
+  border-top: 0;
+  padding-top: 0;
+}
+
+.section-money .money-tx-drawer-main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-0-5);
+}
+
+.section-money .money-tx-drawer-name {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  color: var(--ink);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.section-money .money-tx-drawer-meta {
+  font-size: var(--text-xs);
+  color: var(--ink-dim);
+}
+
+.section-money .money-tx-drawer-amt {
+  flex-shrink: 0;
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+  font-variant-numeric: tabular-nums;
+  color: var(--ink);
+}
+
+.section-money .money-tx-drawer-amt.is-in {
+  color: var(--positive);
+}
+
+.section-money .money-tx-drawer-foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-2);
+  padding-top: var(--space-1-5);
+  border-top: 1px solid var(--rule);
+  font-size: var(--text-xs);
+}

@@ -1,0 +1,118 @@
+{
+  "name": "Super App",
+  "short_name": "Super App",
+  "description": "Date Night, Recipe Box, NYC Today, Career and the Trip — five sections behind one hostname.",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#0D0E10",
+  "theme_color": "#0D0E10",
+  "icons": [
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Today",
+      "short_name": "Today",
+      "description": "What's on now, across every section.",
+      "url": "/today",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Date Night",
+      "short_name": "Dining",
+      "description": "Which evenings are free, and what you can still get.",
+      "url": "/dining",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Recipe Box",
+      "short_name": "Kitchen",
+      "description": "One box, two cooks, one kitchen.",
+      "url": "/kitchen",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "NYC Today",
+      "short_name": "City",
+      "description": "What's actually happening in the neighborhood.",
+      "url": "/city",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Career",
+      "short_name": "Career",
+      "description": "One record of what you actually did.",
+      "url": "/career",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Trip",
+      "short_name": "Trip",
+      "description": "The plan from Notion, checked against the places in it.",
+      "url": "/trip",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Money",
+      "short_name": "Money",
+      "description": "What is safe to spend, and where it went.",
+      "url": "/money",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ]
+}

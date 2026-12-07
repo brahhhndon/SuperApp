@@ -1,0 +1,6 @@
+# Kitchen's Python port. The Express server is still what runs in production;
+# this is Phase 2 work being proven against it before it takes over.
+-r ../../requirements.txt
+-r requirements.txt
+
+pytest>=9.2,<10.0

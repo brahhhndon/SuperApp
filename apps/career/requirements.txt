@@ -1,0 +1,9 @@
+# career's own dependency, and the only one in this repo that needs system
+# libraries: WeasyPrint binds to cairo, pango and gdk-pixbuf, which the
+# Dockerfile installs above. Everything else career uses — FastAPI, sqlite3,
+# the shared core — is already pinned by the other three files.
+#
+# Kept out of the top-level requirements.txt deliberately. Those are what the
+# local virtualenvs install, and a Mac without cairo cannot build this; the
+# section imports it lazily so the test suite runs there without it.
+weasyprint==70.0

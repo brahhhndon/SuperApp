@@ -1,0 +1,119 @@
+{
+  "category": "eating_out",
+  "count": 11,
+  "items": [
+    {
+      "amount": 5.04,
+      "category": "coffee",
+      "category_name": "Coffee",
+      "date": "2026-10-22",
+      "id": "demo-tx-130",
+      "name": "Bean There",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 44.35,
+      "category": "restaurants",
+      "category_name": "Restaurants",
+      "date": "2026-10-21",
+      "id": "demo-tx-128",
+      "name": "Corner Bistro",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 7.17,
+      "category": "coffee",
+      "category_name": "Coffee",
+      "date": "2026-10-19",
+      "id": "demo-tx-127",
+      "name": "Bean There",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 5.96,
+      "category": "coffee",
+      "category_name": "Coffee",
+      "date": "2026-10-16",
+      "id": "demo-tx-124",
+      "name": "Bean There",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 127.2,
+      "category": "restaurants",
+      "category_name": "Restaurants",
+      "date": "2026-10-14",
+      "id": "demo-tx-122",
+      "name": "Corner Bistro",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 7.9,
+      "category": "coffee",
+      "category_name": "Coffee",
+      "date": "2026-10-13",
+      "id": "demo-tx-121",
+      "name": "Bean There",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 7.09,
+      "category": "coffee",
+      "category_name": "Coffee",
+      "date": "2026-10-10",
+      "id": "demo-tx-117",
+      "name": "Bean There",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 6.58,
+      "category": "coffee",
+      "category_name": "Coffee",
+      "date": "2026-10-07",
+      "id": "demo-tx-116",
+      "name": "Bean There",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 108.43,
+      "category": "restaurants",
+      "category_name": "Restaurants",
+      "date": "2026-10-07",
+      "id": "demo-tx-115",
+      "name": "Corner Bistro",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 5.85,
+      "category": "coffee",
+      "category_name": "Coffee",
+      "date": "2026-10-04",
+      "id": "demo-tx-112",
+      "name": "Bean There",
+      "pending": false,
+      "private": false
+    },
+    {
+      "amount": 6.95,
+      "category": "coffee",
+      "category_name": "Coffee",
+      "date": "2026-10-01",
+      "id": "demo-tx-108",
+      "name": "Bean There",
+      "pending": false,
+      "private": false
+    }
+  ],
+  "month": "2026-10",
+  "only": null,
+  "spent": 332.52
+}

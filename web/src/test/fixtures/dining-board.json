@@ -1,0 +1,3198 @@
+{
+  "defaults": {
+    "party": 2,
+    "window_end": "20:00",
+    "window_start": "18:00"
+  },
+  "drop_mode_lead_seconds": 120,
+  "metrics": {
+    "date_nights_line": "1 date night this month",
+    "date_nights_this_month": 1,
+    "season": "Fall",
+    "tables_booked_this_season": 0,
+    "tables_line": "Tables booked this fall: 0"
+  },
+  "next": {
+    "answered": false,
+    "booked_nights": [],
+    "booked_time": null,
+    "drop_at": "2026-10-22T09:00:00",
+    "drop_at_utc": "2026-10-22T13:00:00.000Z",
+    "drop_label": "Thu Oct 22 at 9:00am",
+    "gone_at": null,
+    "key": "3-20261022T0900",
+    "link": {
+      "date": "2026-10-29",
+      "filled": true,
+      "label": "Thu Oct 29",
+      "url": "https://resy.com/cities/ny/don-angie?date=2026-10-29&seats=2"
+    },
+    "links": [
+      {
+        "date": "2026-10-29",
+        "filled": true,
+        "label": "Thu Oct 29",
+        "url": "https://resy.com/cities/ny/don-angie?date=2026-10-29&seats=2"
+      }
+    ],
+    "next_steps": [],
+    "night": "2026-10-29",
+    "nights": [
+      {
+        "date": "2026-10-29",
+        "label": "Thu Oct 29"
+      }
+    ],
+    "notify_on": false,
+    "open_label": "Open in Resy",
+    "outcome": null,
+    "party": 2,
+    "planned": true,
+    "platform": "resy",
+    "platform_name": "Resy",
+    "restaurant_id": 3,
+    "restaurant_name": "Don Angie",
+    "rule_problem": null,
+    "seconds_until": 300.0,
+    "skipped": false,
+    "speed_label": "Gone in minutes",
+    "speed_tier": 1,
+    "status": "be_ready",
+    "status_label": "Be ready",
+    "window_end": "20:00",
+    "window_label": "6:00–8:00pm",
+    "window_start": "18:00"
+  },
+  "nights": [
+    {
+      "booked": true,
+      "date": "2026-10-24",
+      "free": true,
+      "label": "Sat Oct 24",
+      "targets": [
+        "3-20261017T0900"
+      ],
+      "week_of": "2026-10-18",
+      "winnable": 0
+    },
+    {
+      "booked": false,
+      "date": "2026-10-29",
+      "free": true,
+      "label": "Thu Oct 29",
+      "targets": [
+        "3-20261022T0900"
+      ],
+      "week_of": "2026-10-25",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-11-19",
+      "free": true,
+      "label": "Thu Nov 19",
+      "targets": [
+        "2-20261022T1000"
+      ],
+      "week_of": "2026-11-15",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-11-20",
+      "free": true,
+      "label": "Fri Nov 20",
+      "targets": [
+        "2-20261023T1000"
+      ],
+      "week_of": "2026-11-15",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-11-21",
+      "free": true,
+      "label": "Sat Nov 21",
+      "targets": [
+        "1-20261022T1000",
+        "2-20261024T1000"
+      ],
+      "week_of": "2026-11-15",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-11-22",
+      "free": true,
+      "label": "Sun Nov 22",
+      "targets": [
+        "1-20261023T1000",
+        "2-20261025T1000"
+      ],
+      "week_of": "2026-11-22",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-11-23",
+      "free": true,
+      "label": "Mon Nov 23",
+      "targets": [
+        "1-20261024T1000",
+        "2-20261026T1000"
+      ],
+      "week_of": "2026-11-22",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-11-24",
+      "free": true,
+      "label": "Tue Nov 24",
+      "targets": [
+        "1-20261025T1000",
+        "2-20261027T1000"
+      ],
+      "week_of": "2026-11-22",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-11-25",
+      "free": true,
+      "label": "Wed Nov 25",
+      "targets": [
+        "1-20261026T1000",
+        "2-20261028T1000"
+      ],
+      "week_of": "2026-11-22",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-11-26",
+      "free": true,
+      "label": "Thu Nov 26",
+      "targets": [
+        "1-20261027T1000",
+        "2-20261029T1000"
+      ],
+      "week_of": "2026-11-22",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-11-27",
+      "free": true,
+      "label": "Fri Nov 27",
+      "targets": [
+        "1-20261028T1000",
+        "2-20261030T1000"
+      ],
+      "week_of": "2026-11-22",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-11-28",
+      "free": true,
+      "label": "Sat Nov 28",
+      "targets": [
+        "1-20261029T1000",
+        "2-20261031T1000"
+      ],
+      "week_of": "2026-11-22",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-11-29",
+      "free": true,
+      "label": "Sun Nov 29",
+      "targets": [
+        "1-20261030T1000",
+        "2-20261101T1000"
+      ],
+      "week_of": "2026-11-29",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-11-30",
+      "free": true,
+      "label": "Mon Nov 30",
+      "targets": [
+        "1-20261031T1000",
+        "2-20261102T1000"
+      ],
+      "week_of": "2026-11-29",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-12-01",
+      "free": true,
+      "label": "Tue Dec 1",
+      "targets": [
+        "1-20261101T1000",
+        "4-20261101T1400",
+        "2-20261103T1000"
+      ],
+      "week_of": "2026-11-29",
+      "winnable": 3
+    },
+    {
+      "booked": false,
+      "date": "2026-12-02",
+      "free": true,
+      "label": "Wed Dec 2",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261102T1000",
+        "2-20261104T1000"
+      ],
+      "week_of": "2026-11-29",
+      "winnable": 3
+    },
+    {
+      "booked": false,
+      "date": "2026-12-03",
+      "free": true,
+      "label": "Thu Dec 3",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261103T1000",
+        "2-20261105T1000"
+      ],
+      "week_of": "2026-11-29",
+      "winnable": 3
+    },
+    {
+      "booked": false,
+      "date": "2026-12-04",
+      "free": true,
+      "label": "Fri Dec 4",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261104T1000",
+        "2-20261106T1000"
+      ],
+      "week_of": "2026-11-29",
+      "winnable": 3
+    },
+    {
+      "booked": false,
+      "date": "2026-12-05",
+      "free": true,
+      "label": "Sat Dec 5",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261105T1000",
+        "2-20261107T1000"
+      ],
+      "week_of": "2026-11-29",
+      "winnable": 3
+    },
+    {
+      "booked": false,
+      "date": "2026-12-06",
+      "free": true,
+      "label": "Sun Dec 6",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261106T1000",
+        "2-20261108T1000"
+      ],
+      "week_of": "2026-12-06",
+      "winnable": 3
+    },
+    {
+      "booked": false,
+      "date": "2026-12-07",
+      "free": true,
+      "label": "Mon Dec 7",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261107T1000",
+        "2-20261109T1000"
+      ],
+      "week_of": "2026-12-06",
+      "winnable": 3
+    },
+    {
+      "booked": false,
+      "date": "2026-12-08",
+      "free": true,
+      "label": "Tue Dec 8",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261108T1000",
+        "2-20261110T1000"
+      ],
+      "week_of": "2026-12-06",
+      "winnable": 3
+    },
+    {
+      "booked": false,
+      "date": "2026-12-09",
+      "free": true,
+      "label": "Wed Dec 9",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261109T1000",
+        "2-20261111T1000"
+      ],
+      "week_of": "2026-12-06",
+      "winnable": 3
+    },
+    {
+      "booked": false,
+      "date": "2026-12-10",
+      "free": true,
+      "label": "Thu Dec 10",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261110T1000"
+      ],
+      "week_of": "2026-12-06",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-12-11",
+      "free": true,
+      "label": "Fri Dec 11",
+      "targets": [
+        "4-20261101T1400",
+        "1-20261111T1000"
+      ],
+      "week_of": "2026-12-06",
+      "winnable": 2
+    },
+    {
+      "booked": false,
+      "date": "2026-12-12",
+      "free": true,
+      "label": "Sat Dec 12",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-06",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-13",
+      "free": true,
+      "label": "Sun Dec 13",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-13",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-14",
+      "free": true,
+      "label": "Mon Dec 14",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-13",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-15",
+      "free": true,
+      "label": "Tue Dec 15",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-13",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-16",
+      "free": true,
+      "label": "Wed Dec 16",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-13",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-17",
+      "free": true,
+      "label": "Thu Dec 17",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-13",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-18",
+      "free": true,
+      "label": "Fri Dec 18",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-13",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-19",
+      "free": true,
+      "label": "Sat Dec 19",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-13",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-20",
+      "free": true,
+      "label": "Sun Dec 20",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-20",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-21",
+      "free": true,
+      "label": "Mon Dec 21",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-20",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-22",
+      "free": true,
+      "label": "Tue Dec 22",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-20",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-23",
+      "free": true,
+      "label": "Wed Dec 23",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-20",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-24",
+      "free": true,
+      "label": "Thu Dec 24",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-20",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-25",
+      "free": true,
+      "label": "Fri Dec 25",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-20",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-26",
+      "free": true,
+      "label": "Sat Dec 26",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-20",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-27",
+      "free": true,
+      "label": "Sun Dec 27",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-27",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-28",
+      "free": true,
+      "label": "Mon Dec 28",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-27",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-29",
+      "free": true,
+      "label": "Tue Dec 29",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-27",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-30",
+      "free": true,
+      "label": "Wed Dec 30",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-27",
+      "winnable": 1
+    },
+    {
+      "booked": false,
+      "date": "2026-12-31",
+      "free": true,
+      "label": "Thu Dec 31",
+      "targets": [
+        "4-20261101T1400"
+      ],
+      "week_of": "2026-12-27",
+      "winnable": 1
+    }
+  ],
+  "server_now": "2026-10-22T12:55:00.000Z",
+  "server_time": "2026-10-22T08:55:00",
+  "skipped": [],
+  "targets": [
+    {
+      "answered": true,
+      "booked_nights": [
+        {
+          "date": "2026-10-24",
+          "label": "Sat Oct 24"
+        }
+      ],
+      "booked_time": null,
+      "drop_at": "2026-10-17T09:00:00",
+      "drop_at_utc": "2026-10-17T13:00:00.000Z",
+      "drop_label": "Sat Oct 17 at 9:00am",
+      "gone_at": null,
+      "key": "3-20261017T0900",
+      "link": {
+        "date": "2026-10-24",
+        "filled": true,
+        "label": "Sat Oct 24",
+        "url": "https://resy.com/cities/ny/don-angie?date=2026-10-24&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-10-24",
+          "filled": true,
+          "label": "Sat Oct 24",
+          "url": "https://resy.com/cities/ny/don-angie?date=2026-10-24&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-10-24",
+      "nights": [
+        {
+          "date": "2026-10-24",
+          "label": "Sat Oct 24"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": "booked",
+      "party": 2,
+      "planned": true,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 3,
+      "restaurant_name": "Don Angie",
+      "rule_problem": null,
+      "seconds_until": -431700.0,
+      "skipped": false,
+      "speed_label": "Gone in minutes",
+      "speed_tier": 1,
+      "status": "booked",
+      "status_label": "Booked",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-22T09:00:00",
+      "drop_at_utc": "2026-10-22T13:00:00.000Z",
+      "drop_label": "Thu Oct 22 at 9:00am",
+      "gone_at": null,
+      "key": "3-20261022T0900",
+      "link": {
+        "date": "2026-10-29",
+        "filled": true,
+        "label": "Thu Oct 29",
+        "url": "https://resy.com/cities/ny/don-angie?date=2026-10-29&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-10-29",
+          "filled": true,
+          "label": "Thu Oct 29",
+          "url": "https://resy.com/cities/ny/don-angie?date=2026-10-29&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-10-29",
+      "nights": [
+        {
+          "date": "2026-10-29",
+          "label": "Thu Oct 29"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": true,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 3,
+      "restaurant_name": "Don Angie",
+      "rule_problem": null,
+      "seconds_until": 300.0,
+      "skipped": false,
+      "speed_label": "Gone in minutes",
+      "speed_tier": 1,
+      "status": "be_ready",
+      "status_label": "Be ready",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-22T10:00:00",
+      "drop_at_utc": "2026-10-22T14:00:00.000Z",
+      "drop_label": "Thu Oct 22 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261022T1000",
+      "link": {
+        "date": "2026-11-19",
+        "filled": true,
+        "label": "Thu Nov 19",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-19&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-19",
+          "filled": true,
+          "label": "Thu Nov 19",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-19&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-19",
+      "nights": [
+        {
+          "date": "2026-11-19",
+          "label": "Thu Nov 19"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 3900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-22T10:00:00",
+      "drop_at_utc": "2026-10-22T14:00:00.000Z",
+      "drop_label": "Thu Oct 22 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261022T1000",
+      "link": {
+        "date": "2026-11-21",
+        "filled": true,
+        "label": "Sat Nov 21",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-21&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-21",
+          "filled": true,
+          "label": "Sat Nov 21",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-21&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-21",
+      "nights": [
+        {
+          "date": "2026-11-21",
+          "label": "Sat Nov 21"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 3900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-23T10:00:00",
+      "drop_at_utc": "2026-10-23T14:00:00.000Z",
+      "drop_label": "Fri Oct 23 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261023T1000",
+      "link": {
+        "date": "2026-11-20",
+        "filled": true,
+        "label": "Fri Nov 20",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-20&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-20",
+          "filled": true,
+          "label": "Fri Nov 20",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-20&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-20",
+      "nights": [
+        {
+          "date": "2026-11-20",
+          "label": "Fri Nov 20"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 90300.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-23T10:00:00",
+      "drop_at_utc": "2026-10-23T14:00:00.000Z",
+      "drop_label": "Fri Oct 23 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261023T1000",
+      "link": {
+        "date": "2026-11-22",
+        "filled": true,
+        "label": "Sun Nov 22",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-22&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-22",
+          "filled": true,
+          "label": "Sun Nov 22",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-22&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-22",
+      "nights": [
+        {
+          "date": "2026-11-22",
+          "label": "Sun Nov 22"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 90300.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-24T10:00:00",
+      "drop_at_utc": "2026-10-24T14:00:00.000Z",
+      "drop_label": "Sat Oct 24 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261024T1000",
+      "link": {
+        "date": "2026-11-21",
+        "filled": true,
+        "label": "Sat Nov 21",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-21&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-21",
+          "filled": true,
+          "label": "Sat Nov 21",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-21&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-21",
+      "nights": [
+        {
+          "date": "2026-11-21",
+          "label": "Sat Nov 21"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 176700.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-24T10:00:00",
+      "drop_at_utc": "2026-10-24T14:00:00.000Z",
+      "drop_label": "Sat Oct 24 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261024T1000",
+      "link": {
+        "date": "2026-11-23",
+        "filled": true,
+        "label": "Mon Nov 23",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-23&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-23",
+          "filled": true,
+          "label": "Mon Nov 23",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-23&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-23",
+      "nights": [
+        {
+          "date": "2026-11-23",
+          "label": "Mon Nov 23"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 176700.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-25T10:00:00",
+      "drop_at_utc": "2026-10-25T14:00:00.000Z",
+      "drop_label": "Sun Oct 25 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261025T1000",
+      "link": {
+        "date": "2026-11-22",
+        "filled": true,
+        "label": "Sun Nov 22",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-22&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-22",
+          "filled": true,
+          "label": "Sun Nov 22",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-22&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-22",
+      "nights": [
+        {
+          "date": "2026-11-22",
+          "label": "Sun Nov 22"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 263100.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-25T10:00:00",
+      "drop_at_utc": "2026-10-25T14:00:00.000Z",
+      "drop_label": "Sun Oct 25 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261025T1000",
+      "link": {
+        "date": "2026-11-24",
+        "filled": true,
+        "label": "Tue Nov 24",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-24&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-24",
+          "filled": true,
+          "label": "Tue Nov 24",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-24&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-24",
+      "nights": [
+        {
+          "date": "2026-11-24",
+          "label": "Tue Nov 24"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 263100.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-26T10:00:00",
+      "drop_at_utc": "2026-10-26T14:00:00.000Z",
+      "drop_label": "Mon Oct 26 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261026T1000",
+      "link": {
+        "date": "2026-11-23",
+        "filled": true,
+        "label": "Mon Nov 23",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-23&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-23",
+          "filled": true,
+          "label": "Mon Nov 23",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-23&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-23",
+      "nights": [
+        {
+          "date": "2026-11-23",
+          "label": "Mon Nov 23"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 349500.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-26T10:00:00",
+      "drop_at_utc": "2026-10-26T14:00:00.000Z",
+      "drop_label": "Mon Oct 26 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261026T1000",
+      "link": {
+        "date": "2026-11-25",
+        "filled": true,
+        "label": "Wed Nov 25",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-25&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-25",
+          "filled": true,
+          "label": "Wed Nov 25",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-25&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-25",
+      "nights": [
+        {
+          "date": "2026-11-25",
+          "label": "Wed Nov 25"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 349500.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-27T10:00:00",
+      "drop_at_utc": "2026-10-27T14:00:00.000Z",
+      "drop_label": "Tue Oct 27 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261027T1000",
+      "link": {
+        "date": "2026-11-24",
+        "filled": true,
+        "label": "Tue Nov 24",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-24&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-24",
+          "filled": true,
+          "label": "Tue Nov 24",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-24&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-24",
+      "nights": [
+        {
+          "date": "2026-11-24",
+          "label": "Tue Nov 24"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 435900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-27T10:00:00",
+      "drop_at_utc": "2026-10-27T14:00:00.000Z",
+      "drop_label": "Tue Oct 27 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261027T1000",
+      "link": {
+        "date": "2026-11-26",
+        "filled": true,
+        "label": "Thu Nov 26",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-26&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-26",
+          "filled": true,
+          "label": "Thu Nov 26",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-26&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-26",
+      "nights": [
+        {
+          "date": "2026-11-26",
+          "label": "Thu Nov 26"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 435900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-28T10:00:00",
+      "drop_at_utc": "2026-10-28T14:00:00.000Z",
+      "drop_label": "Wed Oct 28 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261028T1000",
+      "link": {
+        "date": "2026-11-25",
+        "filled": true,
+        "label": "Wed Nov 25",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-25&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-25",
+          "filled": true,
+          "label": "Wed Nov 25",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-25&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-25",
+      "nights": [
+        {
+          "date": "2026-11-25",
+          "label": "Wed Nov 25"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 522300.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-28T10:00:00",
+      "drop_at_utc": "2026-10-28T14:00:00.000Z",
+      "drop_label": "Wed Oct 28 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261028T1000",
+      "link": {
+        "date": "2026-11-27",
+        "filled": true,
+        "label": "Fri Nov 27",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-27&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-27",
+          "filled": true,
+          "label": "Fri Nov 27",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-27&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-27",
+      "nights": [
+        {
+          "date": "2026-11-27",
+          "label": "Fri Nov 27"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 522300.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "upcoming",
+      "status_label": "Upcoming",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-29T10:00:00",
+      "drop_at_utc": "2026-10-29T14:00:00.000Z",
+      "drop_label": "Thu Oct 29 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261029T1000",
+      "link": {
+        "date": "2026-11-26",
+        "filled": true,
+        "label": "Thu Nov 26",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-26&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-26",
+          "filled": true,
+          "label": "Thu Nov 26",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-26&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-26",
+      "nights": [
+        {
+          "date": "2026-11-26",
+          "label": "Thu Nov 26"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 608700.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-29T10:00:00",
+      "drop_at_utc": "2026-10-29T14:00:00.000Z",
+      "drop_label": "Thu Oct 29 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261029T1000",
+      "link": {
+        "date": "2026-11-28",
+        "filled": true,
+        "label": "Sat Nov 28",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-28&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-28",
+          "filled": true,
+          "label": "Sat Nov 28",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-28&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-28",
+      "nights": [
+        {
+          "date": "2026-11-28",
+          "label": "Sat Nov 28"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 608700.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-30T10:00:00",
+      "drop_at_utc": "2026-10-30T14:00:00.000Z",
+      "drop_label": "Fri Oct 30 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261030T1000",
+      "link": {
+        "date": "2026-11-27",
+        "filled": true,
+        "label": "Fri Nov 27",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-27&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-27",
+          "filled": true,
+          "label": "Fri Nov 27",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-27&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-27",
+      "nights": [
+        {
+          "date": "2026-11-27",
+          "label": "Fri Nov 27"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 695100.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-30T10:00:00",
+      "drop_at_utc": "2026-10-30T14:00:00.000Z",
+      "drop_label": "Fri Oct 30 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261030T1000",
+      "link": {
+        "date": "2026-11-29",
+        "filled": true,
+        "label": "Sun Nov 29",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-29&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-29",
+          "filled": true,
+          "label": "Sun Nov 29",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-29&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-29",
+      "nights": [
+        {
+          "date": "2026-11-29",
+          "label": "Sun Nov 29"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 695100.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-31T10:00:00",
+      "drop_at_utc": "2026-10-31T14:00:00.000Z",
+      "drop_label": "Sat Oct 31 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261031T1000",
+      "link": {
+        "date": "2026-11-28",
+        "filled": true,
+        "label": "Sat Nov 28",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-28&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-28",
+          "filled": true,
+          "label": "Sat Nov 28",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-28&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-28",
+      "nights": [
+        {
+          "date": "2026-11-28",
+          "label": "Sat Nov 28"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 781500.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-10-31T10:00:00",
+      "drop_at_utc": "2026-10-31T14:00:00.000Z",
+      "drop_label": "Sat Oct 31 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261031T1000",
+      "link": {
+        "date": "2026-11-30",
+        "filled": true,
+        "label": "Mon Nov 30",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-11-30&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-30",
+          "filled": true,
+          "label": "Mon Nov 30",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-11-30&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-30",
+      "nights": [
+        {
+          "date": "2026-11-30",
+          "label": "Mon Nov 30"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 781500.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-01T10:00:00",
+      "drop_at_utc": "2026-11-01T15:00:00.000Z",
+      "drop_label": "Sun Nov 1 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261101T1000",
+      "link": {
+        "date": "2026-11-29",
+        "filled": true,
+        "label": "Sun Nov 29",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-29&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-29",
+          "filled": true,
+          "label": "Sun Nov 29",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-29&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-29",
+      "nights": [
+        {
+          "date": "2026-11-29",
+          "label": "Sun Nov 29"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 867900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-01T10:00:00",
+      "drop_at_utc": "2026-11-01T15:00:00.000Z",
+      "drop_label": "Sun Nov 1 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261101T1000",
+      "link": {
+        "date": "2026-12-01",
+        "filled": true,
+        "label": "Tue Dec 1",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-01&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-01",
+          "filled": true,
+          "label": "Tue Dec 1",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-01&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-01",
+      "nights": [
+        {
+          "date": "2026-12-01",
+          "label": "Tue Dec 1"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 867900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-01T14:00:00",
+      "drop_at_utc": "2026-11-01T19:00:00.000Z",
+      "drop_label": "Sun Nov 1 at 2:00pm",
+      "gone_at": null,
+      "key": "4-20261101T1400",
+      "link": {
+        "date": "2026-12-01",
+        "filled": false,
+        "label": "Tue Dec 1",
+        "url": "https://www.exploretock.com/atomix"
+      },
+      "links": [
+        {
+          "date": "2026-12-01",
+          "filled": false,
+          "label": "Tue Dec 1",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-02",
+          "filled": false,
+          "label": "Wed Dec 2",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-03",
+          "filled": false,
+          "label": "Thu Dec 3",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-04",
+          "filled": false,
+          "label": "Fri Dec 4",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-05",
+          "filled": false,
+          "label": "Sat Dec 5",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-06",
+          "filled": false,
+          "label": "Sun Dec 6",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-07",
+          "filled": false,
+          "label": "Mon Dec 7",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-08",
+          "filled": false,
+          "label": "Tue Dec 8",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-09",
+          "filled": false,
+          "label": "Wed Dec 9",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-10",
+          "filled": false,
+          "label": "Thu Dec 10",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-11",
+          "filled": false,
+          "label": "Fri Dec 11",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-12",
+          "filled": false,
+          "label": "Sat Dec 12",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-13",
+          "filled": false,
+          "label": "Sun Dec 13",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-14",
+          "filled": false,
+          "label": "Mon Dec 14",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-15",
+          "filled": false,
+          "label": "Tue Dec 15",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-16",
+          "filled": false,
+          "label": "Wed Dec 16",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-17",
+          "filled": false,
+          "label": "Thu Dec 17",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-18",
+          "filled": false,
+          "label": "Fri Dec 18",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-19",
+          "filled": false,
+          "label": "Sat Dec 19",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-20",
+          "filled": false,
+          "label": "Sun Dec 20",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-21",
+          "filled": false,
+          "label": "Mon Dec 21",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-22",
+          "filled": false,
+          "label": "Tue Dec 22",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-23",
+          "filled": false,
+          "label": "Wed Dec 23",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-24",
+          "filled": false,
+          "label": "Thu Dec 24",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-25",
+          "filled": false,
+          "label": "Fri Dec 25",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-26",
+          "filled": false,
+          "label": "Sat Dec 26",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-27",
+          "filled": false,
+          "label": "Sun Dec 27",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-28",
+          "filled": false,
+          "label": "Mon Dec 28",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-29",
+          "filled": false,
+          "label": "Tue Dec 29",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-30",
+          "filled": false,
+          "label": "Wed Dec 30",
+          "url": "https://www.exploretock.com/atomix"
+        },
+        {
+          "date": "2026-12-31",
+          "filled": false,
+          "label": "Thu Dec 31",
+          "url": "https://www.exploretock.com/atomix"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-01",
+      "nights": [
+        {
+          "date": "2026-12-01",
+          "label": "Tue Dec 1"
+        },
+        {
+          "date": "2026-12-02",
+          "label": "Wed Dec 2"
+        },
+        {
+          "date": "2026-12-03",
+          "label": "Thu Dec 3"
+        },
+        {
+          "date": "2026-12-04",
+          "label": "Fri Dec 4"
+        },
+        {
+          "date": "2026-12-05",
+          "label": "Sat Dec 5"
+        },
+        {
+          "date": "2026-12-06",
+          "label": "Sun Dec 6"
+        },
+        {
+          "date": "2026-12-07",
+          "label": "Mon Dec 7"
+        },
+        {
+          "date": "2026-12-08",
+          "label": "Tue Dec 8"
+        },
+        {
+          "date": "2026-12-09",
+          "label": "Wed Dec 9"
+        },
+        {
+          "date": "2026-12-10",
+          "label": "Thu Dec 10"
+        },
+        {
+          "date": "2026-12-11",
+          "label": "Fri Dec 11"
+        },
+        {
+          "date": "2026-12-12",
+          "label": "Sat Dec 12"
+        },
+        {
+          "date": "2026-12-13",
+          "label": "Sun Dec 13"
+        },
+        {
+          "date": "2026-12-14",
+          "label": "Mon Dec 14"
+        },
+        {
+          "date": "2026-12-15",
+          "label": "Tue Dec 15"
+        },
+        {
+          "date": "2026-12-16",
+          "label": "Wed Dec 16"
+        },
+        {
+          "date": "2026-12-17",
+          "label": "Thu Dec 17"
+        },
+        {
+          "date": "2026-12-18",
+          "label": "Fri Dec 18"
+        },
+        {
+          "date": "2026-12-19",
+          "label": "Sat Dec 19"
+        },
+        {
+          "date": "2026-12-20",
+          "label": "Sun Dec 20"
+        },
+        {
+          "date": "2026-12-21",
+          "label": "Mon Dec 21"
+        },
+        {
+          "date": "2026-12-22",
+          "label": "Tue Dec 22"
+        },
+        {
+          "date": "2026-12-23",
+          "label": "Wed Dec 23"
+        },
+        {
+          "date": "2026-12-24",
+          "label": "Thu Dec 24"
+        },
+        {
+          "date": "2026-12-25",
+          "label": "Fri Dec 25"
+        },
+        {
+          "date": "2026-12-26",
+          "label": "Sat Dec 26"
+        },
+        {
+          "date": "2026-12-27",
+          "label": "Sun Dec 27"
+        },
+        {
+          "date": "2026-12-28",
+          "label": "Mon Dec 28"
+        },
+        {
+          "date": "2026-12-29",
+          "label": "Tue Dec 29"
+        },
+        {
+          "date": "2026-12-30",
+          "label": "Wed Dec 30"
+        },
+        {
+          "date": "2026-12-31",
+          "label": "Thu Dec 31"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Tock",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "tock",
+      "platform_name": "Tock",
+      "restaurant_id": 4,
+      "restaurant_name": "Atomix",
+      "rule_problem": null,
+      "seconds_until": 882300.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-02T10:00:00",
+      "drop_at_utc": "2026-11-02T15:00:00.000Z",
+      "drop_label": "Mon Nov 2 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261102T1000",
+      "link": {
+        "date": "2026-11-30",
+        "filled": true,
+        "label": "Mon Nov 30",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-11-30&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-11-30",
+          "filled": true,
+          "label": "Mon Nov 30",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-11-30&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-11-30",
+      "nights": [
+        {
+          "date": "2026-11-30",
+          "label": "Mon Nov 30"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 954300.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-02T10:00:00",
+      "drop_at_utc": "2026-11-02T15:00:00.000Z",
+      "drop_label": "Mon Nov 2 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261102T1000",
+      "link": {
+        "date": "2026-12-02",
+        "filled": true,
+        "label": "Wed Dec 2",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-02&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-02",
+          "filled": true,
+          "label": "Wed Dec 2",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-02&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-02",
+      "nights": [
+        {
+          "date": "2026-12-02",
+          "label": "Wed Dec 2"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 954300.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-03T10:00:00",
+      "drop_at_utc": "2026-11-03T15:00:00.000Z",
+      "drop_label": "Tue Nov 3 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261103T1000",
+      "link": {
+        "date": "2026-12-01",
+        "filled": true,
+        "label": "Tue Dec 1",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-12-01&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-01",
+          "filled": true,
+          "label": "Tue Dec 1",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-12-01&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-01",
+      "nights": [
+        {
+          "date": "2026-12-01",
+          "label": "Tue Dec 1"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 1040700.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-03T10:00:00",
+      "drop_at_utc": "2026-11-03T15:00:00.000Z",
+      "drop_label": "Tue Nov 3 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261103T1000",
+      "link": {
+        "date": "2026-12-03",
+        "filled": true,
+        "label": "Thu Dec 3",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-03&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-03",
+          "filled": true,
+          "label": "Thu Dec 3",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-03&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-03",
+      "nights": [
+        {
+          "date": "2026-12-03",
+          "label": "Thu Dec 3"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 1040700.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-04T10:00:00",
+      "drop_at_utc": "2026-11-04T15:00:00.000Z",
+      "drop_label": "Wed Nov 4 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261104T1000",
+      "link": {
+        "date": "2026-12-02",
+        "filled": true,
+        "label": "Wed Dec 2",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-12-02&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-02",
+          "filled": true,
+          "label": "Wed Dec 2",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-12-02&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-02",
+      "nights": [
+        {
+          "date": "2026-12-02",
+          "label": "Wed Dec 2"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 1127100.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-04T10:00:00",
+      "drop_at_utc": "2026-11-04T15:00:00.000Z",
+      "drop_label": "Wed Nov 4 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261104T1000",
+      "link": {
+        "date": "2026-12-04",
+        "filled": true,
+        "label": "Fri Dec 4",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-04&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-04",
+          "filled": true,
+          "label": "Fri Dec 4",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-04&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-04",
+      "nights": [
+        {
+          "date": "2026-12-04",
+          "label": "Fri Dec 4"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 1127100.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-05T10:00:00",
+      "drop_at_utc": "2026-11-05T15:00:00.000Z",
+      "drop_label": "Thu Nov 5 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261105T1000",
+      "link": {
+        "date": "2026-12-03",
+        "filled": true,
+        "label": "Thu Dec 3",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-12-03&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-03",
+          "filled": true,
+          "label": "Thu Dec 3",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-12-03&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-03",
+      "nights": [
+        {
+          "date": "2026-12-03",
+          "label": "Thu Dec 3"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 1213500.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-05T10:00:00",
+      "drop_at_utc": "2026-11-05T15:00:00.000Z",
+      "drop_label": "Thu Nov 5 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261105T1000",
+      "link": {
+        "date": "2026-12-05",
+        "filled": true,
+        "label": "Sat Dec 5",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-05&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-05",
+          "filled": true,
+          "label": "Sat Dec 5",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-05&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-05",
+      "nights": [
+        {
+          "date": "2026-12-05",
+          "label": "Sat Dec 5"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 1213500.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-06T10:00:00",
+      "drop_at_utc": "2026-11-06T15:00:00.000Z",
+      "drop_label": "Fri Nov 6 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261106T1000",
+      "link": {
+        "date": "2026-12-04",
+        "filled": true,
+        "label": "Fri Dec 4",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-12-04&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-04",
+          "filled": true,
+          "label": "Fri Dec 4",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-12-04&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-04",
+      "nights": [
+        {
+          "date": "2026-12-04",
+          "label": "Fri Dec 4"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 1299900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-06T10:00:00",
+      "drop_at_utc": "2026-11-06T15:00:00.000Z",
+      "drop_label": "Fri Nov 6 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261106T1000",
+      "link": {
+        "date": "2026-12-06",
+        "filled": true,
+        "label": "Sun Dec 6",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-06&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-06",
+          "filled": true,
+          "label": "Sun Dec 6",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-06&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-06",
+      "nights": [
+        {
+          "date": "2026-12-06",
+          "label": "Sun Dec 6"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 1299900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-07T10:00:00",
+      "drop_at_utc": "2026-11-07T15:00:00.000Z",
+      "drop_label": "Sat Nov 7 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261107T1000",
+      "link": {
+        "date": "2026-12-05",
+        "filled": true,
+        "label": "Sat Dec 5",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-12-05&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-05",
+          "filled": true,
+          "label": "Sat Dec 5",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-12-05&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-05",
+      "nights": [
+        {
+          "date": "2026-12-05",
+          "label": "Sat Dec 5"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 1386300.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-07T10:00:00",
+      "drop_at_utc": "2026-11-07T15:00:00.000Z",
+      "drop_label": "Sat Nov 7 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261107T1000",
+      "link": {
+        "date": "2026-12-07",
+        "filled": true,
+        "label": "Mon Dec 7",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-07&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-07",
+          "filled": true,
+          "label": "Mon Dec 7",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-07&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-07",
+      "nights": [
+        {
+          "date": "2026-12-07",
+          "label": "Mon Dec 7"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 1386300.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-08T10:00:00",
+      "drop_at_utc": "2026-11-08T15:00:00.000Z",
+      "drop_label": "Sun Nov 8 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261108T1000",
+      "link": {
+        "date": "2026-12-06",
+        "filled": true,
+        "label": "Sun Dec 6",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-12-06&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-06",
+          "filled": true,
+          "label": "Sun Dec 6",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-12-06&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-06",
+      "nights": [
+        {
+          "date": "2026-12-06",
+          "label": "Sun Dec 6"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 1472700.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-08T10:00:00",
+      "drop_at_utc": "2026-11-08T15:00:00.000Z",
+      "drop_label": "Sun Nov 8 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261108T1000",
+      "link": {
+        "date": "2026-12-08",
+        "filled": true,
+        "label": "Tue Dec 8",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-08&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-08",
+          "filled": true,
+          "label": "Tue Dec 8",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-08&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-08",
+      "nights": [
+        {
+          "date": "2026-12-08",
+          "label": "Tue Dec 8"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 1472700.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-09T10:00:00",
+      "drop_at_utc": "2026-11-09T15:00:00.000Z",
+      "drop_label": "Mon Nov 9 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261109T1000",
+      "link": {
+        "date": "2026-12-07",
+        "filled": true,
+        "label": "Mon Dec 7",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-12-07&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-07",
+          "filled": true,
+          "label": "Mon Dec 7",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-12-07&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-07",
+      "nights": [
+        {
+          "date": "2026-12-07",
+          "label": "Mon Dec 7"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 1559100.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-09T10:00:00",
+      "drop_at_utc": "2026-11-09T15:00:00.000Z",
+      "drop_label": "Mon Nov 9 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261109T1000",
+      "link": {
+        "date": "2026-12-09",
+        "filled": true,
+        "label": "Wed Dec 9",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-09&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-09",
+          "filled": true,
+          "label": "Wed Dec 9",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-09&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-09",
+      "nights": [
+        {
+          "date": "2026-12-09",
+          "label": "Wed Dec 9"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 1559100.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-10T10:00:00",
+      "drop_at_utc": "2026-11-10T15:00:00.000Z",
+      "drop_label": "Tue Nov 10 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261110T1000",
+      "link": {
+        "date": "2026-12-08",
+        "filled": true,
+        "label": "Tue Dec 8",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-12-08&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-08",
+          "filled": true,
+          "label": "Tue Dec 8",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-12-08&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-08",
+      "nights": [
+        {
+          "date": "2026-12-08",
+          "label": "Tue Dec 8"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 1645500.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-10T10:00:00",
+      "drop_at_utc": "2026-11-10T15:00:00.000Z",
+      "drop_label": "Tue Nov 10 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261110T1000",
+      "link": {
+        "date": "2026-12-10",
+        "filled": true,
+        "label": "Thu Dec 10",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-10&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-10",
+          "filled": true,
+          "label": "Thu Dec 10",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-10&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-10",
+      "nights": [
+        {
+          "date": "2026-12-10",
+          "label": "Thu Dec 10"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 1645500.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-11T10:00:00",
+      "drop_at_utc": "2026-11-11T15:00:00.000Z",
+      "drop_label": "Wed Nov 11 at 10:00am",
+      "gone_at": null,
+      "key": "2-20261111T1000",
+      "link": {
+        "date": "2026-12-09",
+        "filled": true,
+        "label": "Wed Dec 9",
+        "url": "https://resy.com/cities/ny/lilia?date=2026-12-09&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-09",
+          "filled": true,
+          "label": "Wed Dec 9",
+          "url": "https://resy.com/cities/ny/lilia?date=2026-12-09&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-09",
+      "nights": [
+        {
+          "date": "2026-12-09",
+          "label": "Wed Dec 9"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 2,
+      "restaurant_name": "Lilia",
+      "rule_problem": null,
+      "seconds_until": 1731900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    },
+    {
+      "answered": false,
+      "booked_nights": [],
+      "booked_time": null,
+      "drop_at": "2026-11-11T10:00:00",
+      "drop_at_utc": "2026-11-11T15:00:00.000Z",
+      "drop_label": "Wed Nov 11 at 10:00am",
+      "gone_at": null,
+      "key": "1-20261111T1000",
+      "link": {
+        "date": "2026-12-11",
+        "filled": true,
+        "label": "Fri Dec 11",
+        "url": "https://resy.com/cities/ny/via-carota?date=2026-12-11&seats=2"
+      },
+      "links": [
+        {
+          "date": "2026-12-11",
+          "filled": true,
+          "label": "Fri Dec 11",
+          "url": "https://resy.com/cities/ny/via-carota?date=2026-12-11&seats=2"
+        }
+      ],
+      "next_steps": [],
+      "night": "2026-12-11",
+      "nights": [
+        {
+          "date": "2026-12-11",
+          "label": "Fri Dec 11"
+        }
+      ],
+      "notify_on": false,
+      "open_label": "Open in Resy",
+      "outcome": null,
+      "party": 2,
+      "planned": false,
+      "platform": "resy",
+      "platform_name": "Resy",
+      "restaurant_id": 1,
+      "restaurant_name": "Via Carota",
+      "rule_problem": null,
+      "seconds_until": 1731900.0,
+      "skipped": false,
+      "speed_label": "Gone in seconds",
+      "speed_tier": 0,
+      "status": "planned",
+      "status_label": "Planned",
+      "window_end": "20:00",
+      "window_label": "6:00–8:00pm",
+      "window_start": "18:00"
+    }
+  ]
+}

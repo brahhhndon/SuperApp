@@ -1,0 +1,164 @@
+/* The shared sheet (Sheet.jsx, Base UI Drawer). From the bottom, at most
+   40rem wide (so on a laptop it is a card rising from the foot of the
+   window), at two heights. Base UI sets `--drawer-snap-point-offset` and
+   `--drawer-swipe-movement-y` while it moves; the sheet follows them with a
+   transform only (CLAUDE.md rule 5), and with no movement for reduced
+   motion. */
+
+.sheet-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-sheet);
+  background: color-mix(in srgb, var(--tint-base) 55%, transparent);
+  opacity: calc(1 - var(--drawer-swipe-progress, 0));
+  transition: opacity var(--dur-sheet) var(--ease-out);
+}
+
+.sheet-backdrop[data-starting-style],
+.sheet-backdrop[data-ending-style] { opacity: 0; }
+.sheet-backdrop[data-swiping] { transition: none; }
+
+.sheet-viewport {
+  position: fixed;
+  inset: 0;
+  /* Above the on-screen keyboard while a field in the sheet has focus
+     (keyboard.js publishes --kb-inset). */
+  bottom: var(--kb-inset, 0px);
+  z-index: var(--z-sheet);
+  display: flex;
+  align-items: flex-end;
+  justify-content: center;
+  pointer-events: none;
+}
+
+.sheet {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  max-width: 40rem;
+  max-height: calc(100dvh - var(--space-6) - env(safe-area-inset-top));
+  border: 1px solid var(--rule);
+  border-bottom: 0;
+  border-radius: var(--radius-lg) var(--radius-lg) 0 0;
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: var(--shadow-lg);
+  outline: 0;
+  pointer-events: auto;
+  touch-action: none;
+  /* Read here, where Base UI sets it: inside, on the body, it reads 0. */
+  --sheet-slid: var(--drawer-snap-point-offset, 0px);
+  /* Slid at all, the sheet is as tall as it can be, in one step. The body's
+     foot padding (below) is the slide, and Base UI's slide is the sheet's
+     height less the lower snap, so a sheet between the two grew by its own
+     slide each frame until max-height stopped it: Display took six frames
+     to reach its height, its slide moving every frame, and a stalled frame
+     there left its end below the screen (Nov 1). */
+  min-height: min(var(--sheet-slid) * 1000, 100dvh - var(--space-6) - env(safe-area-inset-top));
+  transform: translateY(calc(var(--drawer-snap-point-offset, 0px) + var(--drawer-swipe-movement-y, 0px)));
+  transition: transform var(--dur-sheet) var(--ease-spring, var(--ease-out));
+}
+
+.sheet[data-starting-style],
+.sheet[data-ending-style] { transform: translateY(100%); }
+.sheet[data-swiping] { transition: none; }
+
+/* The handle and the header are where a drag starts. */
+.sheet-grab {
+  flex: none;
+  padding: var(--space-2) var(--space-4) var(--space-2);
+  touch-action: none;
+  cursor: grab;
+}
+
+.sheet-handle {
+  display: block;
+  width: var(--space-8);
+  height: var(--space-1);
+  margin: 0 auto var(--space-2);
+  border-radius: var(--radius-pill);
+  background: var(--rule);
+}
+
+.sheet-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.sheet-head-main { min-width: 0; }
+
+.sheet-title {
+  margin: 0;
+  font-size: var(--text-xl);
+  font-weight: var(--weight-display);
+  letter-spacing: var(--tracking-display);
+  line-height: 1.15;
+  text-wrap: balance;
+}
+
+.sheet-close {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: var(--radius-pill);
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-size: var(--text-xl);
+  cursor: pointer;
+}
+
+.sheet-close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* The body scrolls on its own, and a drag inside it scrolls rather than
+   moves the sheet (Base UI hands the gesture to a scrolled container).
+
+   At the lower height the whole sheet is slid down by
+   --drawer-snap-point-offset (copied to --sheet-slid), its scroller with it, so that much of the
+   body's end sat below the screen: the owner could not scroll to a recipe's
+   cook-log Notes or the last Section colors, and iOS bounced him back
+   (Oct 30). The foot padding grows by the same amount, so the end of the
+   content can always be scrolled onto the screen. */
+.sheet-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  touch-action: pan-y pinch-zoom;
+  padding: 0 var(--space-4) calc(var(--space-6) + env(safe-area-inset-bottom) + var(--sheet-slid, 0px));
+}
+
+/* From `--expanded` up: a panel at the right, the window's height. */
+.sheet-viewport.is-side {
+  bottom: 0;
+  align-items: stretch;
+  justify-content: flex-end;
+}
+
+.sheet-viewport.is-side .sheet {
+  max-width: 28rem;
+  height: auto;
+  border-bottom: 1px solid var(--rule);
+  border-radius: 0;
+  transform: translateX(var(--drawer-swipe-movement-x, 0px));
+}
+
+.sheet-viewport.is-side .sheet[data-starting-style],
+.sheet-viewport.is-side .sheet[data-ending-style] { transform: translateX(100%); }
+.sheet-viewport.is-side .sheet-handle { display: none; }
+.sheet-viewport.is-side .sheet-grab { padding-top: var(--space-4); cursor: auto; }
+
+@media (prefers-reduced-motion: reduce) {
+  .sheet { transition: opacity var(--dur-fast) linear; }
+  .sheet[data-starting-style],
+  .sheet[data-ending-style] { transform: translateY(calc(var(--drawer-snap-point-offset, 0px))); opacity: 0; }
+}

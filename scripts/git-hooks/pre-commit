@@ -1,0 +1,96 @@
+#!/usr/bin/env bash
+# Pre-commit (phase 1.9): the fast checks, on what is being committed.
+#
+#   staged CSS            stylelint, strict config
+#   staged JS/JSX         eslint, then the Vitest files related to them, in
+#                         the main run and the late-effects run
+#   staged test config    the whole web suite (vite.config.js, vitest.late.config.js,
+#                         src/test-*.js: they change how every test runs)
+#   staged kitchen JS     the kitchen lib's own Vitest (apps/kitchen/lib, tests)
+#   staged Python         every Python suite (scripts/check-all.sh --quick)
+#   every staged line     the privacy check (scripts/privacy-check.py)
+#
+# Enabled by scripts/install-hooks.sh (git config core.hooksPath). CI runs the
+# same checks and more, so --no-verify only moves the failure to CI.
+set -uo pipefail
+ROOT="$(git rev-parse --show-toplevel)"
+cd "$ROOT" || exit 1
+
+STAGED="$(git diff --cached --name-only --diff-filter=ACMR)"
+[ -z "$STAGED" ] && exit 0
+
+# Nothing from the private deny list, in a line or a file name (Dec 7: the repository is public).
+# Runs first and alone: it reads the index, which the unset below would hide from it.
+python3 -I scripts/privacy-check.py --staged || exit 1
+# Git runs this hook with GIT_INDEX_FILE (and in a worktree GIT_DIR) set. The checks below run tests
+# that call `git` in scratch directories; with those still set, such a call acts on this repository
+# (Nov 15: a test's commit landed on the branch being committed). The staged list is read above.
+unset GIT_DIR GIT_INDEX_FILE GIT_WORK_TREE GIT_PREFIX GIT_OBJECT_DIRECTORY GIT_COMMON_DIR
+
+# A failing step's output is kept and shown from THAT run. It used to be thrown away and the step run
+# a second time to print it: on Nov 19 a commit was blocked twice while the printed rerun said "all 4
+# suites pass", so the failure that blocked it was never seen (pre-push learned this on Nov 11). A
+# failing step's output is also left in a file, and check-all.sh leaves each failing suite's full
+# output in one of its own, so the traceback is there to read after the hook has gone.
+out="$(mktemp "${TMPDIR:-/tmp}/pre-commit.XXXXXX")"
+trap 'rm -f "$out"' EXIT
+shown() {
+  local kept
+  kept="$(mktemp "${TMPDIR:-/tmp}/pre-commit-failed.XXXXXX")" && cp "$out" "$kept"
+  tail -"$2" "$out"
+  echo "pre-commit: $1 failed on this run; its whole output: $kept"
+}
+
+css=(); js=(); py=0; webconf=0; kitjs=0
+while IFS= read -r f; do
+  case "$f" in
+    web/src/*.css) css+=("${f#web/}") ;;
+    # Before the JS case: these are JS too, but `related` finds no test for them (Nov 20).
+    web/vite.config.js|web/vitest.late.config.js|web/src/test-*.js) webconf=1 ;;
+    web/src/*.js|web/src/*.jsx|web/e2e/*.js|web/demo/*.js|web/build/*.js) js+=("${f#web/}") ;;
+    # Shipped code (the frontend imports it) that matched nothing here until Nov 20.
+    apps/kitchen/lib/*.js|apps/kitchen/tests/*.js) kitjs=1 ;;
+    *.py) py=1 ;;
+  esac
+done <<< "$STAGED"
+
+fail=0
+if [ ${#css[@]} -gt 0 ]; then
+  echo "pre-commit: stylelint ${#css[@]} file(s)"
+  (cd web && npx --no-install stylelint "${css[@]}") || fail=1
+fi
+if [ ${#js[@]} -gt 0 ]; then
+  src=(); for f in "${js[@]}"; do case "$f" in src/*) src+=("$f") ;; esac; done
+  if [ ${#src[@]} -gt 0 ]; then
+    echo "pre-commit: eslint ${#src[@]} file(s)"
+    (cd web && npx --no-install eslint "${src[@]}") || fail=1
+  fi
+  if [ "$webconf" = 0 ]; then
+    echo "pre-commit: tests related to the staged files"
+    (cd web && npx --no-install vitest related --run --passWithNoTests "${js[@]}" >"$out" 2>&1) \
+      || { shown "vitest" 30; fail=1; }
+    # The same files under the late-effects run (vitest.late.config.js), which the default config
+    # leaves out: a tap lost to a late effect is caught here rather than at pre-push.
+    echo "pre-commit: the same, with React's effects late"
+    (cd web && npx --no-install vitest related --run --passWithNoTests --config vitest.late.config.js "${js[@]}" \
+      >"$out" 2>&1) || { shown "vitest (late effects)" 30; fail=1; }
+  fi
+fi
+if [ "$webconf" = 1 ]; then
+  echo "pre-commit: the whole web suite (a test config changed)"
+  (cd web && npm test --silent >"$out" 2>&1) || { shown "npm test" 30; fail=1; }
+fi
+if [ "$kitjs" = 1 ]; then
+  echo "pre-commit: kitchen lib tests"
+  (cd apps/kitchen && npx --no-install vitest run >"$out" 2>&1) || { shown "kitchen vitest" 30; fail=1; }
+fi
+if [ "$py" = 1 ]; then
+  echo "pre-commit: Python suites"
+  bash scripts/check-all.sh --quick >"$out" 2>&1 || { shown "check-all.sh --quick" 25; fail=1; }
+fi
+
+if [ "$fail" != 0 ]; then
+  echo "pre-commit: blocked. Fix the above, or see docs/QUALITY.md." >&2
+  exit 1
+fi
+exit 0

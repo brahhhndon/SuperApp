@@ -1,0 +1,77 @@
+/* A row whose actions a swipe reveals (SwipeRow.jsx). The actions slide in
+   over the row's end, as in Mail; the row itself does not move, so nothing
+   under the thumb jumps. */
+
+.swipe-row {
+  position: relative;
+  display: flex;
+  align-items: center;
+  touch-action: pan-y pinch-zoom;
+}
+
+.swipe-row-body {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.swipe-row-more {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--ink-dim);
+  font: inherit;
+  font-size: var(--text-lg);
+  cursor: pointer;
+}
+
+.swipe-row-actions {
+  position: absolute;
+  inset: 0 0 0 auto;
+  z-index: var(--z-raised);
+  display: flex;
+  align-items: stretch;
+  gap: 1px;
+  background: var(--rule);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+  animation: swipe-in var(--dur-fast) var(--ease-out);
+}
+
+.swipe-row-action {
+  min-width: 5.5rem;
+  min-height: 44px;
+  padding: 0 var(--space-3);
+  border: 0;
+  background: var(--surface-2);
+  color: var(--ink);
+  font: inherit;
+  font-weight: var(--weight-strong);
+  cursor: pointer;
+}
+
+.swipe-row-action.is-critical {
+  background: var(--critical);
+  color: var(--surface);
+}
+
+.swipe-row-more:focus-visible,
+.swipe-row-action:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+
+@keyframes swipe-in {
+  from { transform: translateX(var(--space-6)); opacity: 0; }
+  to { transform: none; opacity: 1; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .swipe-row-actions { animation: swipe-fade var(--dur-fast) linear; }
+  @keyframes swipe-fade { from { opacity: 0; } to { opacity: 1; } }
+}

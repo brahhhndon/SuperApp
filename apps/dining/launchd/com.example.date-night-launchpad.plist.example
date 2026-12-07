@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<!--
+  Template for the launchpad daemon's launchd agent. Copy this to
+  ~/Library/LaunchAgents/com.example.date-night-launchpad.plist and fill in
+  the two REPLACE_ markers before loading it — see launchd/README.md for the
+  exact commands.
+
+  This file has no secrets in it (a LAN/Tailscale address is not sensitive),
+  so it's fine as committed here as a template. Your filled-in copy lives
+  outside the repo, in ~/Library/LaunchAgents/, and never needs to be.
+-->
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>com.example.date-night-launchpad</string>
+
+    <key>ProgramArguments</key>
+    <array>
+        <string>/usr/bin/python3</string>
+        <string>REPLACE_WITH_ABSOLUTE_PATH_TO_REPO/scripts/launchpad_daemon.py</string>
+    </array>
+
+    <key>EnvironmentVariables</key>
+    <dict>
+        <key>LAUNCHPAD_BASE_URL</key>
+        <string>http://REPLACE_WITH_SERVER_ADDRESS:5057</string>
+    </dict>
+
+    <!-- Starts as soon as this is loaded, and again at every login. -->
+    <key>RunAtLoad</key>
+    <true/>
+    <!-- Restarts it if the script ever exits (it isn't meant to). -->
+    <key>KeepAlive</key>
+    <true/>
+
+    <key>StandardOutPath</key>
+    <string>REPLACE_WITH_HOME/Library/Logs/date-night-launchpad.log</string>
+    <key>StandardErrorPath</key>
+    <string>REPLACE_WITH_HOME/Library/Logs/date-night-launchpad.log</string>
+</dict>
+</plist>
