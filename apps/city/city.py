@@ -5646,7 +5646,12 @@ async def search_events_free(
     # moment the client stopped sending a neighborhood — and it stopped when
     # filtering moved to the browser, so the request now asks for the whole
     # borough. It also said Brooklyn regardless of which borough was searched.
-    _scope = _borough_cfg(_active_boroughs()[0])["label"]
+    #
+    # With more than one borough on, one harvest covers them all (the browser
+    # narrows it to the picked one), so naming the first was wrong too: every
+    # Manhattan search came back headed "Brooklyn, NY" (Dec 8, 2026).
+    _keys = _active_boroughs()
+    _scope = _borough_cfg(_keys[0])["label"] if len(_keys) == 1 else "New York"
     if neighborhood:
         neighborhood_full = NEIGHBORHOODS.get(
             neighborhood.lower(), f"{neighborhood}, {_scope}, NY")

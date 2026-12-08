@@ -239,6 +239,22 @@ export function inBounds(event, bbox) {
   return lon >= west && lon <= east && lat >= south && lat <= north;
 }
 
+/**
+ * The events in one borough, from a harvest that covers every enabled borough.
+ *
+ * The server asks each source once for all the boroughs switched on (one
+ * request covers them all) and stamps each event with the borough its address
+ * resolves to. Picking Manhattan used to change the neighborhood chips and
+ * nothing else, so Brooklyn events stayed on the page under a Manhattan pick.
+ * An event with no borough (no address the server could place) stays: it
+ * can't be ruled out, and hiding it would hide every citywide listing.
+ */
+export function inBorough(events, label) {
+  if (!label) return events;
+  const want = label.toLowerCase();
+  return events.filter((e) => !e.borough || e.borough.toLowerCase() === want);
+}
+
 export function filterEvents(events, filters = {}) {
   const {
     query = '',
