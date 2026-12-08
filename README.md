@@ -1,6 +1,9 @@
 <div align="center">
 
-<img src="web/public/icon-192.png" alt="" width="88" height="88">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="web/public/icon-192.png">
+  <img src="web/public/icon-192-light.png" alt="SuperApp" width="88" height="88">
+</picture>
 
 # SuperApp
 

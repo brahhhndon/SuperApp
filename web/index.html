@@ -9,7 +9,9 @@
          standalone` is what removes the browser chrome; the shortcuts in the
          manifest put all four sections on a long-press of the icon. -->
     <link rel="manifest" href="/manifest.webmanifest" />
-    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+    <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" media="(prefers-color-scheme: dark)" />
+    <link rel="icon" href="/favicon-32-light.png" sizes="32x32" type="image/png" media="(prefers-color-scheme: light)" />
     <link rel="icon" href="/icon-192.png" sizes="192x192" type="image/png" />
 
     <!-- iOS reads this rather than the manifest's icons, and renders a
