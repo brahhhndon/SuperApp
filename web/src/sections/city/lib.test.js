@@ -15,7 +15,7 @@ import {
   eventStatus, EVENT_STATUS_WORDS,
   startMinutes, cmpWhen, applySort, formatCardDate, todayIso, addDays,
   weekendStart,
-  visibleEvents, sourceCounts,
+  visibleEvents, sourceCounts, inBorough,
 } from './lib.js';
 
 const at = (time, extra = {}) => ({ title: 'x', time, _event_date: '2026-09-12', ...extra });
@@ -233,5 +233,20 @@ describe('followableArtists', () => {
     expect(followKey('The National')).toBe('national');
     expect(followKey('Beyoncé & Friends')).toBe('beyonce and friends');
     expect(followKey('Fred again.. feat. Skrillex')).toBe('fred again');
+  });
+});
+
+describe('inBorough', () => {
+  const evs = [
+    { title: 'a', borough: 'Brooklyn' },
+    { title: 'b', borough: 'Manhattan' },
+    { title: 'c', borough: '' },
+    { title: 'd' },
+  ];
+  it('keeps the picked borough and the events no borough could be found for', () => {
+    expect(inBorough(evs, 'Manhattan').map((e) => e.title)).toEqual(['b', 'c', 'd']);
+  });
+  it('drops nothing when no borough is picked', () => {
+    expect(inBorough(evs, '')).toBe(evs);
   });
 });

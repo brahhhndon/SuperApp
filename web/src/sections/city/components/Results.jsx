@@ -15,7 +15,7 @@ import { placeIdOf } from '../mapData.js';
  * and "oh, I still had Free on".
  */
 export default function Results({
-  data, events, visible, filters, facets, neighborhoodLabels, sort, onSort,
+  data, title, events, visible, filters, facets, neighborhoodLabels, sort, onSort,
   disabledSources, onToggleSource, onClearFilter, onPickNeighborhood,
   onAddToCalendar, onSaveDigest, savingDigest, savedKeys, onToggleSaved, onFollow, onRefresh,
   onHoverPlace, activePlaceId = null, activeEventKeys = null,
@@ -79,7 +79,7 @@ export default function Results({
           muting a scraper that is misbehaving, which is a thing you do
           occasionally and not a thing you read past every time. */}
       <div className="results-header">
-        <h2 id="cityResultsTitle">{data.neighborhood}</h2>
+        <h2 id="cityResultsTitle">{title || data.neighborhood}</h2>
 
         {/* The server answered from a cached harvest and is fetching a fresh
             one behind it, so the page is instant instead of waiting on twelve

@@ -18,7 +18,7 @@ import { fromSearch, replaceSearch, toSearch } from './urlState.js';
 import { placeIdOf, pointOf, withPins } from './mapData.js';
 import { dayDate } from '../../shared/time.js';
 import {
-  EVENT_STATUS_WORDS, activeFilterSummary, eventStatus, filterEvents, visibleEvents, facetCounts, sourceRows, todayIso,
+  EVENT_STATUS_WORDS, activeFilterSummary, eventStatus, filterEvents, visibleEvents, facetCounts, sourceRows, todayIso, inBorough,
 } from './lib.js';
 
 /**
@@ -319,7 +319,16 @@ export default function CityApp() {
 
   const activeBbox = effectiveView === 'list' ? null : bbox;
 
-  const placedEvents = useMemo(() => withPins(events, foundPins), [events, foundPins]);
+  // Scoped to the picked borough before anything counts or draws them, so the
+  // chips, the total, the map and the list all agree on where they are.
+  const boroughLabel = useMemo(() => {
+    if ((registry.boroughs || []).length < 2) return '';
+    return registry.boroughs.find((b) => b.key === state.borough)?.label || '';
+  }, [registry.boroughs, state.borough]);
+  const placedEvents = useMemo(
+    () => withPins(inBorough(events, boroughLabel), foundPins),
+    [events, boroughLabel, foundPins],
+  );
 
   const visible = useMemo(() => {
     const filtered = filterEvents(placedEvents, {
@@ -887,6 +896,7 @@ export default function CityApp() {
           <div className={`city-split${effectiveView === 'map' ? ' is-map' : ''}${effectiveView === 'split' ? ' is-split' : ''}`}>
           <Results
             data={data}
+            title={scopeLabel ? `${scopeLabel}, NY` : data.neighborhood}
             events={placedEvents}
             visible={visible}
             filters={{ ...state, bbox: activeBbox }}
