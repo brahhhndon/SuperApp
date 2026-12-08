@@ -285,6 +285,37 @@ describe('stepping through days quickly', () => {
   });
 });
 
+describe('the picked borough', () => {
+  it('shows only that borough, and says which one', async () => {
+    // Dec 8, 2026: with Manhattan picked, Brooklyn events stayed on the page
+    // under a "Brooklyn, NY" heading. One harvest covers every enabled borough,
+    // so the browser has to narrow it.
+    const two = {
+      ...BOROUGHS,
+      boroughs: [...BOROUGHS.boroughs, {
+        key: 'manhattan', label: 'Manhattan', enabled: true,
+        neighborhoods: [{ key: 'chinatown', label: 'Chinatown', zips: ['10002'] }],
+      }],
+    };
+    stubApi([
+      event('IN BROOKLYN', { borough: 'Brooklyn' }),
+      event('IN MANHATTAN', { borough: 'Manhattan', zip_code: '10002', neighborhood_keys: ['chinatown'] }),
+      event('NO ADDRESS', { borough: '', address: '', zip_code: '', neighborhood_keys: [] }),
+    ]);
+    const base = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options) => (
+      String(url).endsWith('/api/city/boroughs')
+        ? { ok: true, status: 200, json: async () => two }
+        : base(url, options)));
+    window.history.replaceState(null, '', '/?b=manhattan');
+    render(<CityApp />);
+    expect(await screen.findByText('IN MANHATTAN', {}, { timeout: 5000 })).toBeTruthy();
+    expect(screen.getByText('NO ADDRESS')).toBeTruthy();
+    expect(screen.queryByText('IN BROOKLYN')).toBeNull();
+    expect(screen.getByRole('heading', { name: 'Manhattan, NY' })).toBeTruthy();
+  });
+});
+
 describe('copy that names a place', () => {
   it('takes the borough from the registry rather than hardcoding one', async () => {
     // "Searching Brooklyn…" was written when Brooklyn was the only borough.
