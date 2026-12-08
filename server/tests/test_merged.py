@@ -979,11 +979,13 @@ class TestItCanBeInstalledOnAPhone:
 
         An icon committed as a blob is a file nobody can regenerate — the next
         size means opening a design tool and matching a color by eye. This
-        fails if someone edits a PNG by hand, or if a section's accent moves in
-        tokens.css without the icons being rebuilt.
+        fails if someone edits an SVG by hand, or if a palette token moves in
+        palette.css without the icons being rebuilt, or if any PNG is missing
+        or has the wrong dimensions.
         """
         import importlib.util
         import pathlib as _pathlib
+        import struct
 
         root = _pathlib.Path(__file__).resolve().parents[2]
         spec = importlib.util.spec_from_file_location(
@@ -991,28 +993,33 @@ class TestItCanBeInstalledOnAPhone:
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
 
-        # The 32px one only: the same code path, a fraction of the pixels.
-        import io
-        import struct
-        import zlib
+        public = root / "web" / "public"
+        svgs = module.render_svgs(write=False)
+        for name, expected in svgs.items():
+            on_disk = (public / name).read_text(encoding="utf-8")
+            assert on_disk == expected, (
+                "{} is not what scripts/make-icons.py produces — either "
+                "it was edited by hand, or palette.css changed and "
+                "the icons were not rebuilt".format(name))
 
-        rows = module.render(32, 0.10, False)
-        raw = b"".join(b"\x00" + bytes(c for px in row for c in px) for row in rows)
+        expected_sizes = {
+            "icon-192.png": (192, 192),
+            "icon-192-light.png": (192, 192),
+            "icon-512.png": (512, 512),
+            "icon-maskable-512.png": (512, 512),
+            "apple-touch-icon.png": (180, 180),
+            "favicon-32.png": (32, 32),
+            "favicon-32-light.png": (32, 32),
+        }
+        for w, h, dpr in module.LAUNCH_SCREENS:
+            expected_sizes["launch/{}".format(module.launch_name(w, h, dpr))] = (w * dpr, h * dpr)
 
-        def chunk(kind, payload):
-            return (struct.pack(">I", len(payload)) + kind + payload
-                    + struct.pack(">I", zlib.crc32(kind + payload) & 0xFFFFFFFF))
-
-        rebuilt = (b"\x89PNG\r\n\x1a\n"
-                   + chunk(b"IHDR", struct.pack(">IIBBBBB", 32, 32, 8, 6, 0, 0, 0))
-                   + chunk(b"IDAT", zlib.compress(raw, 9))
-                   + chunk(b"IEND", b""))
-        on_disk = (root / "web" / "public" / "favicon-32.png").read_bytes()
-        assert rebuilt == on_disk, (
-            "favicon-32.png is not what scripts/make-icons.py produces — either "
-            "it was edited by hand, or a section accent moved in tokens.css and "
-            "the icons were not rebuilt")
-        assert io
+        for rel, (exp_w, exp_h) in expected_sizes.items():
+            data = (public / rel).read_bytes()
+            assert data[:8] == b"\x89PNG\r\n\x1a\n", "{} is not a valid PNG".format(rel)
+            got_w, got_h = struct.unpack(">II", data[16:24])
+            assert (got_w, got_h) == (exp_w, exp_h), "{} is {}x{}, expected {}x{}".format(
+                rel, got_w, got_h, exp_w, exp_h)
 
 
 # ── The Notion webhook (phase 2.2) ───────────────────────────────────────────

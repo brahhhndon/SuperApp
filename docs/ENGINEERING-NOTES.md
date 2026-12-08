@@ -540,12 +540,13 @@ without being shown.
 **Occasional.**
 
 ```bash
-python3 scripts/make-icons.py        # regenerate the PWA icons from tokens.css
+python3 scripts/make-icons.py        # regenerate the PWA SVG & PNG icons from palette.css
 ```
 
-The icons are generated rather than committed as found objects, so a section
-changing its accent changes its quarter of the app icon. A test rebuilds the
-32px one and compares bytes.
+The SVG sources (`icon-dark.svg`, `icon-light.svg`, `favicon.svg`) are generated from
+`web/src/shared/palette.css` and rasterized to PNG via Playwright (`web/scripts/render-icons.mjs`),
+so changing a section's accent updates the icon's prismatic glass edge too. A test rebuilds
+the SVGs from `palette.css` and checks that every PNG exists at its expected dimensions.
 
 ## What this app takes up on the host
 
