@@ -9,14 +9,19 @@
 # maintainer's machine and posts a "local: pre-push" status; this is the check
 # that runs for everyone, contributors' forks included.
 #
-# Docs-only changes run nothing. A run checks everything: path filters would hide
-# exactly the cross-app breakage one repo exists to surface.
+# Docs-only changes check nothing, but a pull request still reports the check:
+# the ruleset requires "every suite · lint · build", and a workflow skipped by a
+# path filter never reports it, so a docs-only pull request waited forever
+# (#9, a README rewrite). The job's first step decides instead (`scope`, below)
+# and passes in seconds when every changed file is under docs/ or ends in .md.
+# Pushes to main keep the path filter: nothing requires a check there. A run
+# that does check checks everything: path filters would hide exactly the
+# cross-app breakage one repo exists to surface.
 
 name: CI
 
 on:
   pull_request:
-    paths-ignore: ["docs/**", "**/*.md"]
   push:
     branches: [main]
     paths-ignore: ["docs/**", "**/*.md"]
@@ -37,7 +42,42 @@ jobs:
     timeout-minutes: 25  # runs take 11-17 minutes; a slow runner once hit 20
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/setup-python@v7
+        with:
+          # History to diff a pull request against its base; quoted for the
+          # reason given in the images job below.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+
+      # A pull request that touches only docs/ and Markdown skips every step
+      # after this one and passes; anything else, and every push or manual run,
+      # runs it all. When the diff can't be read, it runs it all.
+      - id: scope
+        name: Docs only?
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+        run: |
+          if [ "$EVENT" != "pull_request" ]; then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "Not a pull request; running everything."
+            exit 0
+          fi
+          if ! git fetch --quiet origin "$BASE" ||
+             ! CHANGED=$(git diff --name-only "origin/$BASE...HEAD"); then
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "Couldn't diff against $BASE; running everything."
+            exit 0
+          fi
+          echo "$CHANGED" | sed 's/^/  /'
+          if [ -n "$CHANGED" ] && ! echo "$CHANGED" | grep -qvE '^docs/|\.md$'; then
+            echo "docs_only=true" >> "$GITHUB_OUTPUT"
+            echo "→ docs and Markdown only; skipping the suites."
+          else
+            echo "docs_only=false" >> "$GITHUB_OUTPUT"
+            echo "→ code changed; running everything."
+          fi
+
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-python@v7
         with:
           # Keep in step with the Dockerfile's `FROM python:`.
           python-version: "3.15"
@@ -50,7 +90,8 @@ jobs:
       # Node is not optional for the Python half: kitchen's test_parity.py runs
       # the *JavaScript* implementation over a shared corpus and asserts the
       # Python port agrees with it case for case.
-      - uses: actions/setup-node@v7
+      - if: steps.scope.outputs.docs_only != 'true'
+        uses: actions/setup-node@v7
         with:
           node-version: "26"
           cache: npm
@@ -63,14 +104,18 @@ jobs:
       # green run here said nothing about the image. The dev tools go on top;
       # pip leaves an installed package that already satisfies a range alone, so
       # the locked versions stay.
-      - run: pip install --require-hashes -r requirements.lock
-      - run: >
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: pip install --require-hashes -r requirements.lock
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: >
           pip install -r requirements-dev.txt
           -r apps/dining/requirements-dev.txt -r apps/kitchen/requirements-dev.txt
           -r apps/city/requirements-dev.txt -r server/requirements-dev.txt
-      - run: npm ci
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: npm ci
         working-directory: web
-      - run: npm ci
+      - if: steps.scope.outputs.docs_only != 'true'
+        run: npm ci
         working-directory: apps/kitchen
 
       # Every step after this one runs even if an earlier one failed, so one
@@ -79,39 +124,40 @@ jobs:
       # ESLint (react-hooks recommended-latest, jsx-a11y, restricted imports)
       # and stylelint, strict since phase 1.8 (web/stylelint.config.mjs).
       - name: web · lint
+        if: steps.scope.outputs.docs_only != 'true'
         run: npm run lint && npm run lint:css
         working-directory: web
       - name: web · vitest
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: npm test
         working-directory: web
       # Before the Python suites: the merged app serves web/dist, and two of its
       # tests are about the SPA fallback, which skip without a build.
       - name: web · build
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: npm run build
         working-directory: web
       - name: kitchen · vitest
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: npm test
         working-directory: apps/kitchen
       # The four invocations check-all.sh makes. core's covers the merged app
       # (server/), career, trip and Money as well as tests/ (Money was left out
       # here while check-all.sh ran it: review Nov 15, server-deploy F4).
       - name: core · server · career · trip · money · pytest
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: python -m pytest tests core server apps/career apps/trip apps/money -q
       - name: dining · pytest
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: python -m pytest apps/dining -q
       - name: city · pytest
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: python -m pytest apps/city -q
       - name: kitchen · pytest + JS parity
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: python -m pytest apps/kitchen -q
       - name: Fail if the parity tests were skipped
-        if: ${{ !cancelled() }}
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: |
           if python -m pytest apps/kitchen/pytests/test_parity.py -q 2>&1 | grep -q "skipped"; then
             echo "Parity tests skipped — node missing. The port is unverified."
