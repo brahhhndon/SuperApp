@@ -7,12 +7,13 @@
 
 # SuperApp
 
-**One calm, fast app for a household's plans, places, recipes, events, trips and money.**<br>
-Self-hosted, installable on phone and desktop, and built to tell you what matters before you ask.
+**Tonight's dinner, this weekend's table, what's on nearby, the trip and how much is safe to spend: one app that tells you before you ask.**<br>
+It does the jobs of a restaurant-alert app, a recipe manager, an events newsletter, a trip planner and a budgeting app, and because it's one app, each part knows what the others know.<br>
+Self-hosted. Never books, buys or moves money. Anything AI wrote waits for your tap.
 
-![React 19](https://img.shields.io/badge/React-19-149eca?style=flat-square&logo=react&logoColor=white) ![Python 3.15](https://img.shields.io/badge/Python-3.15-3776ab?style=flat-square&logo=python&logoColor=white) ![FastAPI](https://img.shields.io/badge/FastAPI-server-009688?style=flat-square&logo=fastapi&logoColor=white) ![SQLite](https://img.shields.io/badge/SQLite-per%20section-0f80cc?style=flat-square&logo=sqlite&logoColor=white) ![PWA](https://img.shields.io/badge/PWA-offline%20first-5a0fc8?style=flat-square&logo=pwa&logoColor=white) ![Docker](https://img.shields.io/badge/Docker-one%20container-2496ed?style=flat-square&logo=docker&logoColor=white)
+[![Tests](https://img.shields.io/github/actions/workflow/status/brahhhndon/SuperApp/ci.yml?branch=main&label=tests&logo=githubactions&logoColor=white)](https://github.com/brahhhndon/SuperApp/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Installable on iPhone and Mac](https://img.shields.io/badge/installs%20on-iPhone%20%C2%B7%20Mac%20%C2%B7%20any%20browser-5a0fc8?logo=pwa&logoColor=white) ![One Docker container](https://img.shields.io/badge/runs%20as-one%20Docker%20container-2496ed?logo=docker&logoColor=white)
 
-[Tour](#a-tour) · [Everywhere in the app](#everywhere-in-the-app) · [How it's built](#how-its-built) · [Quick start](#quick-start) · [Guides](#read-more)
+[Why use it](#why-use-it) · [A day with it](#a-day-with-it) · [Tour](#a-tour) · [You stay in charge](#you-stay-in-charge) · [Is it for you?](#is-it-for-you) · [Try it](#try-it) · [Guides](#read-more)
 
 <br>
 
@@ -27,16 +28,36 @@ Self-hosted, installable on phone and desktop, and built to tell you what matter
 
 <br>
 
-## What it is
+## Why use it
 
-SuperApp is a personal "everything app" for one home. It replaces a drawer of single-purpose apps with one place that knows tonight's dinner, which restaurants you can still book this weekend, what's on in the neighborhood, what's left to book for the trip, and how much is safe to spend until payday.
+Planning an ordinary week means checking a calendar, three booking sites, a recipe app, a shopping list, two event newsletters, a trip doc and a bank app, and carrying in your head how they relate. SuperApp holds all of that in one place, so it can do what no single app can:
 
-- **It speaks first.** A morning brief, an alarm before a restaurant releases its tables, a quiet evening wrap-up. Nothing else interrupts.
-- **It opens instantly.** Every screen loads from a copy on the device, works offline, and syncs when the network comes back.
-- **It takes anything.** Throw it a link, a sentence or a dictated note, and it works out what it is and where it goes, with a preview before anything is saved.
-- **AI shows its work.** Anything a model wrote is labeled, kept apart from your own data, and needs your tap before it counts.
+- **It connects the dots for you.** You're free Friday, a place you starred releases its tables Thursday at 10:00, and you've already spent most of this month's eating-out money. Separate apps each know one of those; SuperApp puts all three in front of you together.
+- **It speaks first, then stays quiet.** One sentence in the morning, an alarm before a table drops, a timer when the bread is done. No feeds, no badges for things that can wait.
+- **It's instant, even offline.** Every screen opens from a copy on your device. Edits save at once, with Undo, and sync when you're back online.
+- **It takes whatever you throw at it.** Paste a recipe link, a restaurant, a sentence or a dictated note; it works out what it is and where it goes, and shows you before saving.
+- **It's yours.** It runs on your own server. Your bank data, recipes and plans live there, not on someone else's servers, and nothing is sent to the author.
 
-It's opinionated on purpose: one owner, plus an optional partner with a narrower view, on one server you run yourself. You're welcome to run your own copy, read the code, or borrow ideas.
+| Instead of | SuperApp's version | What you get that the separate app can't give you |
+| --- | --- | --- |
+| Restaurant alerts and a list of hard tables | **Date Night** | Your calendar's free evenings, how many hard-to-get places are still winnable on each, and an alarm before the tables you want are released |
+| A recipe app and a shopping list | **Recipe Box** | "What can I make with what I have", a week of meals that shows up on Today, and cook timers that ring with the phone locked |
+| Event newsletters and listings sites | **NYC Today** | A dozen-plus sources merged into one list for your neighborhood, and the artists and venues you follow kept in view |
+| A budgeting app | **Money** | Safe to spend until payday, purchases you mark private that stay private even from AI and a partner, and a surprise night whose charge doesn't give it away |
+| A trip doc and a maps app | **Trip** | What still needs booking and by when, whether each place is open when you'll be there, and a leave-by time for the next stop |
+| A brag doc and a résumé editor | **Career** | A résumé tailored from achievements you've confirmed, never from claims a model made up |
+
+## A day with it
+
+> **7:30am.** One line on your phone: tonight's dinner at home, and a restaurant you starred releases Friday's tables at 10:00. Days with nothing fixed send nothing.
+>
+> **9:45am.** *Be ready:* the release is in 15 minutes. You open the booking site from the alarm and book Friday yourself. Your partner sees the night on their own Today, unless you mark it a surprise; then it just says *Busy*, and the charge in Money won't give it away.
+>
+> **12:30pm.** You paste a recipe link someone sent you. It lands in the Recipe Box with honest times and how many of its ingredients you already have.
+>
+> **6:00pm.** Today shows the evening in one place: tonight's recipe with *Start cooking*, the free show you saved for after Friday's dinner, and what's safe to spend until payday.
+>
+> **7:40pm.** The oven timer goes off on your locked phone, named for what's in the oven, not "Timer 2".
 
 <br>
 
@@ -129,9 +150,54 @@ The full tour is in [docs/guide/sections.md](docs/guide/sections.md), and Money 
 | **Search and Add** | <kbd>⌘</kbd> <kbd>K</kbd> (or Search on a phone) finds anything and jumps anywhere. Add takes a link, a sentence or a dictated note and shows a preview before saving. |
 | **Needs you** | One bell for everything that wants attention: a table release in 15 minutes, a sync conflict, a card payment due, a purchase to look over. |
 | **Live pill** | A running cook timer or the next countdown, such as a table release, stays in the top bar on every page. |
-| **Works offline** | Every screen opens from the copy on the device. Your edits save at once, with Undo, and sync when you're back online. |
-| **Two people, one owner** | An optional partner signs in with their own account and gets their own layout. They never see Career, and a surprise night out shows to them only as "Busy". |
 | **Extras** | Push notifications, an iPhone Home Screen widget (through Scriptable), a weekly review, a read-only MCP server so Claude can answer "what's on this week?", and a screen of real-use performance numbers. |
+
+<br>
+
+## You stay in charge
+
+An app that knows this much has to earn it. SuperApp is built to fail on the side of asking:
+
+| | |
+| --- | --- |
+| **It never acts for you** | It links out to book and never books. Live availability checks are read-only and anonymous, one per button press. Money only reads: bank access is read-only and a Coinbase key that could trade is refused. |
+| **AI shows its work** | Anything a model wrote is labeled, kept apart from your own data, and needs your tap before it counts. Personal data goes only to a paid model, never a free tier, and every call is logged with what it cost. |
+| **Private stays private** | A purchase you mark private shows only your own label, everywhere, and is left out of notifications, the widget and anything sent to Claude. Tests plant marker words in every private field and fail if one ever reaches the model. |
+| **Two people, one owner** | An optional partner signs in with their own account and gets their own layout. Anything not explicitly opened to them is refused by default, and they never see Career. |
+
+More than 11,000 tests run on every change, plus browser tests on phone and desktop layouts. How each guarantee is enforced is in [docs/guide/overview.md](docs/guide/overview.md) and [the Money privacy model](docs/guide/money.md#the-privacy-model-in-plain-words).
+
+## Is it for you?
+
+> [!NOTE]
+> SuperApp was built for one household in New York, not as a product. It fits if you're comfortable running a Docker container on a home server or NAS, and you want one app for a couple's plans, meals and money. Recipe Box, Money, Trip and Career work anywhere; Date Night's mechanics work anywhere but its sample restaurants are New York's; **NYC Today is New York only.** There are no accounts beyond an owner and an optional partner. If that's not you, the demo is still a working example of an offline-first, AI-careful personal app to learn from or fork.
+
+<br>
+
+## Try it
+
+### See it in two minutes
+
+No server, no keys, fictional data. You need Node 22.22 or newer (CI uses Node 26).
+
+```bash
+git clone https://github.com/brahhhndon/SuperApp.git && cd SuperApp/web && npm ci && npm run demo
+```
+
+Open **http://localhost:5174**. This is the real interface answering from recorded demo data.
+
+### Run your own copy
+
+You need Docker.
+
+```bash
+git clone https://github.com/brahhhndon/SuperApp.git && cd SuperApp && cp .env.example .env && printf '\nACCESS_ALLOW_OPEN=1\n' >> .env && docker compose up -d --build
+```
+
+Open **http://localhost:8090** on that machine. On Linux, first set `PUID` and `PGID` in `.env` to your own user's (`id -u`, `id -g`); the defaults (99 and 100) suit Unraid. With the template's defaults it starts with sample recipes and restaurants, every integration stays quiet until you give it a key, and the port listens on the host's loopback address only.
+
+> [!IMPORTANT]
+> `ACCESS_ALLOW_OPEN=1` is only for trying the app locally on `127.0.0.1:8090`. Remove it and read [docs/guide/setup.md](docs/guide/setup.md) before exposing the app to your network or the internet — it covers the access settings (`TRUSTED_NETWORKS`, Cloudflare Access) and what each key in `.env` is for.
 
 <br>
 
@@ -190,33 +256,6 @@ More in [docs/guide/overview.md](docs/guide/overview.md).
 
 <br>
 
-## Quick start
-
-### See it in two minutes
-
-No server, no keys, fictional data. You need Node 22.22 or newer (CI uses Node 26).
-
-```bash
-git clone https://github.com/brahhhndon/SuperApp.git && cd SuperApp/web && npm ci && npm run demo
-```
-
-Open **http://localhost:5174**. This is the real interface answering from recorded demo data.
-
-### Run your own copy
-
-You need Docker.
-
-```bash
-git clone https://github.com/brahhhndon/SuperApp.git && cd SuperApp && cp .env.example .env && printf '\nACCESS_ALLOW_OPEN=1\n' >> .env && docker compose up -d --build
-```
-
-Open **http://localhost:8090** on that machine. On Linux, first set `PUID` and `PGID` in `.env` to your own user's (`id -u`, `id -g`); the defaults (99 and 100) suit Unraid. With the template's defaults it starts with sample recipes and restaurants, every integration stays quiet until you give it a key, and the port listens on the host's loopback address only.
-
-> [!IMPORTANT]
-> `ACCESS_ALLOW_OPEN=1` is only for trying the app locally on `127.0.0.1:8090`. Remove it and read [docs/guide/setup.md](docs/guide/setup.md) before exposing the app to your network or the internet — it covers the access settings (`TRUSTED_NETWORKS`, Cloudflare Access) and what each key in `.env` is for.
-
-<br>
-
 ## Read more
 
 | Guide | What it covers |
@@ -232,6 +271,10 @@ Open **http://localhost:8090** on that machine. On Linux, first set `PUID` and `
 > Files such as `CLAUDE.md`, `AGENTS.md`, `.claude/rules/` and the specs in `docs/specs/` are written mainly for the AI coding assistants that work on this code. They're accurate but terse. [docs/README.md](docs/README.md) indexes them; the guides above are the human-friendly versions.
 
 <br>
+
+## Questions and problems
+
+Ideas and bug reports are welcome in [Issues](https://github.com/brahhhndon/SuperApp/issues). Please don't paste anything from your `.env`: `bash scripts/show-env.sh` prints it with every secret replaced by its length. Report a security problem privately through [GitHub's private vulnerability reporting](https://github.com/brahhhndon/SuperApp/security/advisories/new).
 
 ## License
 
