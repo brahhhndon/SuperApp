@@ -13,3 +13,5 @@ Five phases, foundation first: every later screen inherits the tokens, type, dat
 This is the original build plan, kept as history. Some working files it names (an audit, a build log, starter configs) were internal and aren't in this repository.
 
 After phase 5: the deferred list in `docs/PRODUCT.md`.
+
+<!-- CI docs-only probe; this pull request is closed unmerged. -->
