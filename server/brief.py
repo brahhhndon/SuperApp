@@ -93,21 +93,31 @@ def parts(*, today: date, built: Dict[str, Any], attention: Optional[Dict[str, A
     return out
 
 
-def sentence(facts: List[str]) -> str:
-    """"Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else fixed." """
+def _listed(names: List[str]) -> str:
+    return names[0] if len(names) == 1 else "{} and {}".format(", ".join(names[:-1]), names[-1])
+
+
+def sentence(facts: List[str], unread: Optional[List[str]] = None) -> str:
+    """"Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else fixed."
+    With a section that could not be read (`unread`) it says that instead: what
+    else is fixed is not known."""
+    if unread:
+        return " · ".join(facts + ["{} couldn't be read".format(_listed(unread))]) + "."
     if not facts:
         return "Nothing fixed today."
     return " · ".join(facts + ["nothing else fixed"]) + "."
 
 
-def answer(**facts: Any) -> Dict[str, Any]:
+def answer(unread: Optional[List[str]] = None, **facts: Any) -> Dict[str, Any]:
+    """`unread`: the sections that could not be read, by name."""
+    unread = unread or []
     today = facts["today"]
     found = parts(**facts)
     locked = parts(**facts, lock_screen=True)
     # A morning whose only news is a follow's has nothing for this push to say:
     # the follows job sent that one ("" is the quiet answer, not a missing one).
-    return {"date": today.isoformat(), "parts": found, "sentence": sentence(found),
-            "push": sentence(locked) if locked or not found else "",
+    return {"date": today.isoformat(), "parts": found, "sentence": sentence(found, unread), **({"unread": unread} if unread else {}),
+            "push": sentence(locked, unread) if locked or not found else "",
             "trip_day": trip_phase(facts["built"], today) == "active"}
 
 
@@ -127,6 +137,8 @@ def run_brief_job(today: Optional[date] = None, send: Optional[Callable[..., Dic
     brief = GATHER(today)
     if brief.get("trip_day"):
         return "a trip day: the trip's own digest and alerts carry it"
+    if not brief.get("parts") and brief.get("unread"):
+        raise RuntimeError("{} could not be read, so what is fixed today isn't known".format(_listed(brief["unread"])))
     if not brief.get("parts"):
         return "nothing fixed today, so no push"
     if send is None:

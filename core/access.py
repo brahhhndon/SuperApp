@@ -68,14 +68,24 @@ UNSAFE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
 #   /api/vitals  navigator.sendBeacon, which can't set headers; it records page
 #                timings and nothing else, so a forged one is noise.
 CSRF_EXEMPT: Tuple[str, ...] = ("/api/mcp", "/api/vitals")
+# Real form posts from the app's own pages. A form can't carry the header, and
+# iOS only offers a calendar file to Calendar when it arrives by navigation
+# (apps/city/city.py event_ics). The route turns the fields sent to it into a
+# file and changes nothing; the browser's own Sec-Fetch-Site still turns away a
+# form on another site. Who is asking is checked after this, as for any route.
+CSRF_FORMS: Tuple[str, ...] = ("/api/city/event.ics",)
 
 
 def csrf_ok(method: str, path: str, headers: Any) -> bool:
-    """True when a request may write: a read, an exempt path, or a write that
-    carries the app's header."""
+    """True when a request may write: a read, an exempt path, a write that
+    carries the app's header, or one of the app's own form posts."""
     if method.upper() not in UNSAFE_METHODS or path in CSRF_EXEMPT:
         return True
-    return (headers.get(CSRF_HEADER) or "").strip() == CSRF_VALUE
+    if (headers.get(CSRF_HEADER) or "").strip() == CSRF_VALUE:
+        return True
+    # A browser too old to send Sec-Fetch-Site sends nothing: allowed, as the route writes nothing.
+    return method.upper() == "POST" and path in CSRF_FORMS and \
+        (headers.get("Sec-Fetch-Site") or "same-origin").strip().lower() == "same-origin"
 
 
 # ── Host allow-list (DNS rebinding) ──────────────────────────────────────────

@@ -1354,13 +1354,6 @@ def cards(conn: sqlite3.Connection, today: Optional[date] = None) -> List[Dict[s
     return out
 
 
-def _payments(stream: Any, charges: List[Any]) -> List[Any]:
-    """A stream's payments, oldest first: each charge, or for one paid in
-    parts (rent as $1,500 and $900) each whole, for the parts' sum, so a
-    part isn't read as a price change or a payment at another amount."""
-    return recurring.bundle(charges) if recurring._get(stream, "together") else list(charges)
-
-
 def stream_detail(conn: sqlite3.Connection, stream_id: int) -> Dict[str, Any]:
     """One recurring payment's sheet (roadmap N14): every charge it took,
     newest first, and each time its price changed. A private shop's stream
@@ -1372,7 +1365,7 @@ def stream_detail(conn: sqlite3.Connection, stream_id: int) -> Dict[str, Any]:
         raise LookupError("no recurring payment {}".format(stream_id))
     charges = recurring.charges_of(conn, stream_id)
     prices, last = [], None
-    for c in _payments(row, charges):
+    for c in recurring.payments(row, charges):
         amount = round(abs(float(c["amount"])), 2)
         if last is None or abs(amount - last) >= 0.01:
             prices.append({"date": c["date"], "amount": amount})
@@ -1467,7 +1460,7 @@ def bills_calendar(conn: sqlite3.Connection, month: str, today: Optional[date] =
             continue
         kind = "income" if r["direction"] == "in" else r["kind"]
         expected = abs(float(r["average"] if r["variable"] else r["last_amount"]))
-        took = [(recurring._day(c), abs(float(c["amount"]))) for c in _payments(r, recurring.charges_of(conn, r["id"]))]
+        took = [(recurring._day(c), abs(float(c["amount"]))) for c in recurring.payments(r, recurring.charges_of(conn, r["id"]))]
         tol = recurring.window(r)
 
         def entry(d: date, amount: float, state: str) -> Dict[str, Any]:

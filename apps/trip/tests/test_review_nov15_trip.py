@@ -51,11 +51,11 @@ def paris(conn):
     return conn
 
 
-def _store(conn, kind, fields):
+def _store(conn, kind, fields, received_at=""):
     from apps.trip import bookings
 
     return bookings.store(conn, message_id="m-" + json.dumps(fields, sort_keys=True), kind=kind, fields=fields,
-                          source="jsonld")
+                          source="jsonld", received_at=received_at)
 
 
 class TestPlaceAndDatesMustAgree:
@@ -396,6 +396,48 @@ class TestARescheduledFlight:
         assert listed == [new["id"], back["id"]]
         (tray,) = bookings.unfiled(conn)
         assert (tray["id"], tray["how"]) == (old["id"], "replaced")
+
+
+class TestAnOlderEmailChangesNothing:
+    """Read newest first after a gap, a booking's confirmation undid its
+    cancellation, and a moved flight was retired for the one it replaced (Dec 23)."""
+
+    TRIP = "dddddddd-0000-0000-0000-00000000000a"
+    FIRST = {"flight_number": "AM401", "from": "JFK", "to": "MEX", "departs": "2026-12-01T07:00", "confirmation": "Q7"}
+
+    def trip(self, conn):
+        add(conn, self.TRIP, "Mexico", "2026-12-01", "2026-12-08", city="Mexico City", timezone="America/Mexico_City")
+
+    def test_a_canceled_flight_stays_canceled(self, conn):
+        from apps.trip import bookings
+
+        self.trip(conn)
+        _store(conn, "flight", dict(self.FIRST, status="cancelled"), "2026-11-20T10:00:00Z")
+        row, outcome = _store(conn, "flight", dict(self.FIRST, status="confirmed"), "2026-11-10T10:00:00Z")
+        assert outcome == "older" and row["cancelled"] is True
+        # A later one still says more.
+        _, outcome = _store(conn, "flight", dict(self.FIRST, status="confirmed"), "2026-11-21T10:00:00Z")
+        assert outcome == "kept" and bookings.for_trip(self.TRIP, conn)[0]["cancelled"] is False
+
+    def test_the_older_of_a_moved_flight_is_the_one_replaced(self, conn):
+        from apps.trip import bookings
+
+        self.trip(conn)
+        moved, _ = _store(conn, "flight", dict(self.FIRST, departs="2026-12-02T07:00"), "2026-11-20T10:00:00Z")
+        old, outcome = _store(conn, "flight", self.FIRST, "2026-11-10T10:00:00Z")
+        assert outcome == "older" and old["how"] == "replaced"
+        assert [b["id"] for b in bookings.for_trip(self.TRIP, conn)] == [moved["id"]]
+
+    def test_two_flights_filed_before_their_trip_leave_only_the_later_one_on_it(self, conn):
+        from apps.trip import bookings
+
+        both = [(self.FIRST, "2026-11-10T10:00:00Z"), (dict(self.FIRST, departs="2026-12-02T07:00"), "2026-11-20T10:00:00Z")]
+        for fields, at in both:
+            assert _store(conn, "flight", fields, at)[1] == "unfiled"
+        self.trip(conn)
+        for fields, at in both:                       # core/mail.py's retry, oldest first
+            _store(conn, "flight", fields, at)
+        assert [b["date"] for b in bookings.for_trip(self.TRIP, conn)] == ["2026-12-02"]
 
 
 # ── low #12: the Routes cap was read, then written ──────────────────────────

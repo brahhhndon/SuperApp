@@ -244,7 +244,9 @@ class TestTargets:
         names = {t["restaurant_name"] for t in whole["targets"]}
         assert "Torrisi" in names
         assert whole["next"]["seconds_until"] > 0
-        assert whole["next"]["drop_at"] == min(t["drop_at"] for t in whole["targets"])
+        # A target whose drop was this morning stays listed; the card leads with the next one to come.
+        ahead = [t["drop_at"] for t in whole["targets"] if t["drop_at"] > NOW.isoformat()]
+        assert whole["next"]["drop_at"] == min(ahead)
 
     def test_the_status_moves_with_the_clock(self, db, clean, at):
         plan(db)

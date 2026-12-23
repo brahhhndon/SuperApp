@@ -309,6 +309,7 @@ def forecast(conn: sqlite3.Connection, today: date, days: int = FORECAST_DAYS,
     until = today + timedelta(days=days)
     accounts = safe.checking(conn)
     ids = {a["id"] for a in accounts}
+    held = safe.holds_pending(accounts)
     start = _money(sum(float((a["available"] if a["available"] is not None else a["current"]) or 0)
                        for a in accounts))
     private = privacy.private_keys(conn)
@@ -333,7 +334,12 @@ def forecast(conn: sqlite3.Connection, today: date, days: int = FORECAST_DAYS,
             day = recurring.stream_day(s)
             while first < today:
                 first = recurring._next(first, s["cadence"], day)
+            # Not again what the balance already has: a pending bill, a paycheck in this morning.
+            still = recurring.still_due(conn, s, amount, direction == "out" and held[s["account_id"]])
             for d in _occurrences(first, s["cadence"], until, day):
+                due = still(d)
+                if due <= 0:
+                    continue
                 if s["kind"] == "card_payment":
                     # Paying a card from checking: the statements already issued
                     # cover the payments until they're due (a payment stream
@@ -344,7 +350,7 @@ def forecast(conn: sqlite3.Connection, today: date, days: int = FORECAST_DAYS,
                     kind = "card"
                 else:
                     kind = "in" if direction == "in" else ("bill" if s["kind"] == "bill" else "subscription")
-                events.append({"date": d.isoformat(), "name": name, "amount": _money(amount if direction == "in" else -amount),
+                events.append({"date": d.isoformat(), "name": name, "amount": _money(due if direction == "in" else -due),
                                "kind": kind, "variable": bool(s["variable"])})
     events.sort(key=lambda e: (e["date"], e["amount"]))
 

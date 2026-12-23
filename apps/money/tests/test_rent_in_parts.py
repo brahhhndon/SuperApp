@@ -122,6 +122,17 @@ def test_what_else_she_is_paid_stays_out(conn, world):
     assert len(others) == 2 and not (others & taken)
 
 
+def test_with_one_part_paid_only_the_rest_is_still_leaving(conn, world):
+    def rent_leaving():
+        return [x["amount"] for x in safe.leaving(conn, date(2026, 12, 1), date(2026, 12, 4)) if x["source"] == "recurring"]
+
+    assert rent_leaving() == [2500.0]
+    first = [t for t in rent_months("ven", "chk") if t["account_id"] == "ven" and t["amount"] == 1400][0]
+    sorting.sort_new(conn, insert(conn, dict(first, transaction_id="dec-1", date="2026-12-01", authorized_date="2026-12-01",
+                                             authorized_datetime=None, pending=True)), claude=False)
+    assert rent_leaving() == [1100.0]
+
+
 def test_venmo_topping_up_is_not_a_second_rent(conn, world):
     leaving = safe.leaving(conn, TODAY, date(2026, 12, 4))
     assert [(x["name"], x["amount"]) for x in leaving if x["source"] == "recurring"] == \

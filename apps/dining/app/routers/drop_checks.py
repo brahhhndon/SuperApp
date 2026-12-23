@@ -109,6 +109,8 @@ def accept(restaurant_id: int, db: Session = Depends(get_db)) -> VerdictOut:
             status_code=409,
             detail="The observations do not settle anything yet.",
         )
+    # Flag note, and the drop time when it moved: all the partner's Accept may change (2026-11-20).
+    sent = ["Flag note"]
     if verdict.proposes_change and verdict.observed:
         try:
             hour, minute = (int(part) for part in verdict.observed.split(":"))
@@ -118,11 +120,12 @@ def accept(restaurant_id: int, db: Session = Depends(get_db)) -> VerdictOut:
             # An observation saved before the time was validated.
             raise HTTPException(status_code=422, detail="The observed time isn't a time of day.")
         restaurant.drop_hour, restaurant.drop_minute = hour, minute
+        sent += ["Drop hour", "Drop minute"]
     restaurant.flag_note = None
     db.commit()
     # Drop hour and Flag note are Notion's columns too: without this the next
     # hourly sync put Notion's old values back over the accepted ones.
     from app.services import notion_sync
 
-    notion_sync.after_change(restaurant)
+    notion_sync.after_change(restaurant, fields=sent)
     return _out(drop_verify.verdict_for(db, restaurant_id))

@@ -377,3 +377,66 @@ class TestTheJob:
         finally:
             backups._scheduler.shutdown()
             backups._scheduler = None
+
+
+class TestEveryWriteReachesNotion:
+    """A correction accepted from a comparison, a new order and a promoted
+    note never told Notion, so the next sync put the old value back: 28%
+    corrected to 35% was 28% an hour later (Dec 23)."""
+
+    @pytest.fixture
+    def told(self, store, monkeypatch):
+        role = repo.add_role({"company": "Northwind", "title": "Global Field Architect", "started_on": "2026-01"})
+        bullets = [repo.add_achievement(role, {"body": b, "sort": i}) for i, b in enumerate(("One.", "Two.", "Three."))]
+        seen = []
+        monkeypatch.setattr(repo, "after_write", lambda table, row_id, deleted=False: seen.append((table, row_id)))
+        return role, bullets, seen
+
+    def _claim(self):
+        conn = career_db.connect()
+        try:
+            conn.execute("PRAGMA foreign_keys = OFF")
+            cur = conn.execute("INSERT INTO import_claims (import_id, text) VALUES (1, 'Two, better.')")
+            conn.commit()
+            return cur.lastrowid
+        finally:
+            conn.close()
+
+    def test_an_accepted_comparison(self, told):
+        role, bullets, seen = told
+        repo.accept_comparison(self._claim(), "Two, better.", replace_id=bullets[1])
+        assert seen == [("achievements", bullets[1])]
+        made = repo.accept_comparison(self._claim(), "Four.", role_id=role)
+        assert seen[1:] == [("achievements", made["achievement_id"])]
+
+    def test_a_promoted_note(self, told):
+        role, _, seen = told
+        note = repo.add_note({"body": "rough"})
+        seen.clear()
+        made = repo.promote_note(note, role, "Four.")
+        assert seen == [("achievements", made)]
+
+    def test_a_new_order_sends_the_ones_that_moved(self, told):
+        role, (one, two, three), seen = told
+        repo.reorder_achievements(role, [two, one, three])
+        assert seen == [("achievements", two), ("achievements", one)]
+
+
+class TestATitleClearedInNotion:
+    """The blank row was skipped before its App id was noted, so the role read
+    as deleted in Notion and went, with every achievement, in both (Dec 23)."""
+
+    def test_the_role_and_its_achievements_stay_and_it_is_said(self, store):
+        fake = FakeClient()
+        role = repo.add_role({"company": "Northwind", "title": "Global Field Architect", "started_on": "2026-01"})
+        for body in ("One.", "Two."):
+            repo.add_achievement(role, {"body": body})
+        notion_sync.sync(notion_hub.Hub(fake))
+        (page,) = fake.pages["ds-Roles"]
+        fake.pages["ds-Roles"][page].update(_stored({"Title": {"title": []}}))
+        for _ in range(2):
+            counts = notion_sync.sync(notion_hub.Hub(fake))
+            assert (counts["deleted"], counts["trashed"], counts["exported"]) == (0, 0, 0) and fake.trashed == []
+            assert len(counts["refused"]) == 1 and "Global Field Architect" in counts["refused"][0]
+        (kept,) = repo.profile()["roles"]
+        assert kept["title"] == "Global Field Architect" and len(kept["achievements"]) == 2

@@ -3500,6 +3500,23 @@ class TestWritesComeFromTheApp:
         # sendBeacon can't set headers; page timings only.
         assert client.post("/api/vitals", headers=self.NONE, json={"items": []}).status_code == 200
 
+    def test_add_to_calendar_is_a_form_and_still_works(self, client):
+        """NYC Today's button submits a real form (iOS needs the navigation),
+        which can't carry the header: it was refused for everyone, while the
+        city app's own tests, which have no merged gate, passed (Dec 23)."""
+        form = {"title": "Jazz on the Roof", "date": "2031-11-07", "time": "8:00 PM"}
+        for site in ({}, {"Sec-Fetch-Site": "same-origin"}):
+            response = client.post("/api/city/event.ics", headers=dict(self.NONE, **site), data=form)
+            assert response.status_code == 200, response.text
+            assert response.headers["content-type"].startswith("text/calendar") and "Jazz on the Roof" in response.text
+        # A form on another site is still turned away, and no other route or method opened with it.
+        for site in ("cross-site", "same-site", "none"):
+            response = client.post("/api/city/event.ics", headers=dict(self.NONE, **{"Sec-Fetch-Site": site}), data=form)
+            assert response.status_code == 403 and response.json()["rule"] == "csrf", site
+        for method, path in (("DELETE", "/api/city/event.ics"), ("POST", "/api/city/venues/locate"), ("POST", "/api/search")):
+            response = client.request(method, path, headers=dict(self.NONE, **{"Sec-Fetch-Site": "same-origin"}))
+            assert response.status_code == 403 and response.json()["rule"] == "csrf", path
+
     def test_the_notion_webhook_is_not_asked_for_it(self, client):
         # Exempt from the gate entirely; it proves itself with a signature.
         assert client.post("/hooks/notion", headers=self.NONE, json={}).json().get("rule") != "csrf"

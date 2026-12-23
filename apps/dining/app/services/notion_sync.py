@@ -67,6 +67,16 @@ HUMAN = ("name", "neighborhood", "borough", "cuisine", "price_tier", "michelin",
          "drop_type", "days_out", "drop_hour", "drop_minute", "open_days", "meals", "speed_tier",
          "speed_note", "booking_url", "link_verified", "tip", "starred", "flag_note", "closed", "open_dates")
 
+# Each in Notion's name, for `columns_of`.
+COLUMN = {
+    "name": "Name", "neighborhood": "Neighborhood", "borough": "Borough", "cuisine": "Cuisine",
+    "price_tier": "Price", "michelin": "Michelin", "difficulty": "Difficulty", "platform": "Platform",
+    "drop_type": "Drop type", "days_out": "Days out", "drop_hour": "Drop hour", "drop_minute": "Drop minute",
+    "open_days": "Open days", "meals": "Meals", "speed_tier": "Speed tier", "speed_note": "Speed note",
+    "booking_url": "Booking link", "link_verified": "Link verified", "tip": "Tip", "starred": "Starred",
+    "flag_note": "Flag note", "closed": "Closed", "open_dates": "Open dates",
+}
+
 # The research jobs' columns (see "Restaurant research rules" in Notion):
 # read from Notion and shown, never written by the app. Not in props_of, so an
 # edit made in the app can never put back an older Sources over a job's new one.
@@ -79,6 +89,12 @@ APP_OWNED = ("Link status", "Link checked", "Prime speed tier", "Last live check
 # Write-backs from a request run on a thread so a star tap does not wait on
 # Notion; tests set this to True to see the result in the same call.
 inline = False
+
+
+def columns_of(names: Iterable[str]) -> List[str]:
+    """The Notion columns an edit of these model fields sends (`after_change`'s
+    `fields`): theirs, and the app's own, which say nothing of a person's."""
+    return [COLUMN[n] for n in names if n in COLUMN] + list(APP_OWNED)
 
 
 def _reverse(names: Dict[str, str]) -> Dict[str, str]:
@@ -412,9 +428,10 @@ def after_change(restaurant: Restaurant, deleted: bool = False,
     """Send one restaurant's edit to Notion. Never raises, never blocks a
     request unless `inline` (tests).
 
-    `fields` (Notion's column names) sends only those columns: a change that
-    touched only the app's own columns (a live check) must not write the
-    app's up-to-an-hour-old copy of everything else over a newer Notion edit."""
+    `fields` (Notion's column names) sends only those columns: a star, a tip or
+    a live check must not write the app's up-to-an-hour-old copy of everything
+    else over a newer Notion edit. Every edit names them (`columns_of`); only a
+    new restaurant goes whole."""
     if not notion_hub.configured() or restaurant.id is None:
         return
     props = None if deleted else props_of(restaurant)

@@ -15,6 +15,8 @@ Deliberately narrow, because it writes without a press:
   after the booking.
 * **Same place, by name.** The same rule Money uses to tie a charge to its
   night (server/nights.py `same_place`), in both directions.
+* **The latest email wins.** One older than another already read about the
+  same night (it waited for the night to be planned) changes nothing.
 * **A cancellation changes nothing.** It is noted for the owner to act on.
 * **The calendar hold is not moved.** Writing to his Google Calendar stays a
   press (planned_nights.py: "Creating a real Google Calendar event is always a
@@ -68,6 +70,10 @@ def handle(item: mail.Item, session_factory: Optional[Callable[[], Any]] = None)
         night = next((n for n in nights if _matches(n, restaurant)), None)
         if night is None:
             return mail.Outcome("no_match", "no night planned at {} on {}".format(restaurant or "that place", day))
+        if mail.superseded(item, lambda other: other.get("date") == day.isoformat()
+                           and _matches(night, (other.get("restaurant") or "").strip())):
+            return mail.Outcome("skipped", "a later email about {}'s night on {} was read already: "
+                                "nothing changed".format(night.display_name, day))
         if (fields.get("status") or "confirmed") == "cancelled":
             return mail.Outcome("skipped", "a cancellation for {}'s night on {}: nothing changed; "
                                 "unplan it in Date Night if it's off".format(night.display_name, day))

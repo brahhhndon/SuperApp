@@ -6,7 +6,7 @@ from datetime import date
 
 import pytest
 
-from apps.money import db, recurring, safe, sorting, store
+from apps.money import db, insights, recurring, safe, sorting, store
 from apps.money.tests.conftest import add_account, add_login, insert, plaid_tx
 
 TODAY = date(2026, 10, 30)
@@ -150,6 +150,62 @@ class TestSafeToSpend:
                                         "last_statement_balance": 612.30, "next_payment_due_date": "2026-11-18",
                                         "aprs": []}])
         assert "Capital One statement" not in [x["name"] for x in safe.compute(conn, TODAY)["leaving"]]
+
+    def _add(self, conn, *txs):
+        """Charges that arrive after the detector last ran."""
+        sorting.sort_new(conn, insert(conn, *txs), claude=False)
+
+    def _rent(self, chk, day, amount=2400, **kw):
+        return plaid_tx(chk, amount, day, merchant="Rent Co", primary="RENT_AND_UTILITIES",
+                        detailed="RENT_AND_UTILITIES_RENT", **kw)
+
+    def _pay(self, chk, day, **kw):
+        return plaid_tx(chk, -3450, day, merchant="Acme Payroll", primary="INCOME", detailed="INCOME_SALARY", **kw)
+
+    def test_a_pending_bill_is_not_taken_twice(self, conn, setup):
+        """The available balance already holds it; the detector reads only
+        posted charges, so its date hadn't moved on (Dec 23)."""
+        day = date(2026, 11, 9)
+        conn.execute("UPDATE accounts SET available = 2600 WHERE id = ?", (setup,))
+        self._add(conn, self._rent(setup, "2026-11-09", pending=True))
+        s = safe.compute(conn, day)
+        assert "Rent Co" not in [x["name"] for x in s["leaving"]]
+        rent = [e for e in insights.forecast(conn, day)["events"] if e["name"] == "Rent Co"]
+        assert [e["date"] for e in rent][:1] == ["2026-12-09"]
+        # A bank that gives only a current balance hasn't taken it yet: it still leaves.
+        conn.execute("UPDATE accounts SET available = NULL, current = 5000 WHERE id = ?", (setup,))
+        assert ("Rent Co", 2400.0) in [(x["name"], x["amount"]) for x in safe.compute(conn, day)["leaving"]]
+
+    def test_a_posted_bill_the_detector_has_not_seen_has_left(self, conn, setup):
+        self._add(conn, self._rent(setup, "2026-11-09"))
+        assert "Rent Co" not in [x["name"] for x in safe.compute(conn, date(2026, 11, 10))["leaving"]]
+
+    def test_last_months_rent_does_not_answer_this_months(self, conn, setup):
+        assert "Rent Co" in [x["name"] for x in safe.compute(conn, date(2026, 11, 4))["leaving"]]
+
+    def test_payday_is_today_until_the_paycheck_posts(self, conn, setup):
+        """It moved on two weeks at midnight, so two weeks of bills came out
+        of a balance with no paycheck in it (Dec 23)."""
+        day = date(2026, 11, 13)
+        assert safe.compute(conn, day)["payday"]["date"] == "2026-11-13"
+        pays = [e["date"] for e in insights.forecast(conn, day)["events"] if e["kind"] == "in"]
+        assert pays[:2] == ["2026-11-13", "2026-11-27"]
+        # Pending is not in the balance yet.
+        self._add(conn, self._pay(setup, "2026-11-13", pending=True))
+        assert safe.compute(conn, day)["payday"]["date"] == "2026-11-13"
+        conn.execute("UPDATE transactions SET removed = 1 WHERE pending = 1")    # as Plaid does when it posts
+        self._add(conn, self._pay(setup, "2026-11-13"))
+        assert safe.compute(conn, day)["payday"]["date"] == "2026-11-27"
+        # And the forecast doesn't add the one that is already in the balance.
+        pays = [e["date"] for e in insights.forecast(conn, day)["events"] if e["kind"] == "in"]
+        assert pays[0] == "2026-11-27"
+
+    def test_a_pinned_payday_is_kept_until_income_posts(self, conn, setup):
+        db.set_setting(conn, "payday", "2026-11-13")
+        day = date(2026, 11, 13)
+        assert safe.payday(conn, day) == {"date": "2026-11-13", "how": "set"}
+        self._add(conn, self._pay(setup, "2026-11-13"))
+        assert safe.payday(conn, day)["date"] == "2026-11-27"
 
     def test_with_nothing_connected_it_says_so(self, conn):
         s = safe.compute(conn, TODAY)

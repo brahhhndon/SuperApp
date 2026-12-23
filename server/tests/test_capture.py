@@ -308,3 +308,20 @@ class TestImages:
         made = capture.create_from_image(PNG)
         assert (made["filed"]["kind"], made["filed"]["ask"], made["text"]) == ("unknown", True, "A photo")
         assert "Claude did not answer" in made["filed"]["note"]
+
+
+class TestTheTray:
+    def test_a_kept_note_outlives_thirty_days_and_an_old_draft_does_not(self, tmp_path, monkeypatch):
+        """A career win or a trip note is stored nowhere else: opening the tray
+        on day 31 deleted the only copy (Dec 23)."""
+        monkeypatch.setenv("CAPTURE_DB_PATH", str(tmp_path / "capture.db"))
+        conn = capture._connect()
+        for cid, status in (("win", "kept"), ("old", "draft"), ("done", "saved"), ("gone", "discarded")):
+            conn.execute("INSERT INTO captures (id, at, source, text, status, filed) VALUES (?, '2026-01-02T09:00:00Z', "
+                         "'typed', 'Closed the renewal', ?, '{}')", (cid, status))
+        conn.commit()
+        conn.close()
+        assert [c["id"] for c in capture.tray()] == ["win"]
+        assert [c["id"] for c in capture.tray()] == ["win"]
+        with pytest.raises(KeyError):
+            capture.get("done")

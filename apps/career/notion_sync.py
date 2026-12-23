@@ -252,7 +252,17 @@ def sync(hub: notion_hub.Hub) -> Dict[str, Any]:
                     app_id = _num(p.get("App id"))
                     values = spec["local"](p)
                     if not values[spec["title"]]:
-                        continue                 # an empty row someone pressed Enter on
+                        # An empty row someone pressed Enter on, unless it is a record here whose title
+                        # was cleared: that one is still in Notion, so it is not one deleted there (a
+                        # role took its achievements with it). Kept as it is here, and said.
+                        if app_id in local_rows:
+                            seen.add(app_id)
+                            if table == "roles":
+                                role_pages[app_id] = flat["id"]
+                                role_of_page[notion_hub.normalize_id(flat["id"])] = app_id
+                            counts["refused"].append("{}: {!r} has no {} in Notion; kept as it is here".format(
+                                TITLES[table], str(local_rows[app_id][spec["title"]])[:60], spec["title"]))
+                        continue
                     role_id = None
                     if table == "achievements":
                         related = p.get("Role") or []

@@ -303,3 +303,50 @@ class TestTheStore:
         assert store.ever_shut_down("owner", "2026-11-15") and not store.ever_shut_down("owner", "2026-11-14")
         assert not store.ever_shut_down("partner", "2026-11-15")
         assert store.set_shutdown("owner", "2026-11-14", False)["shutdown_at"] is None
+
+
+class TestAReleaseOpensDropMode:
+    """Every way in from Today goes where the push goes. The lead card opened
+    the tracker and the hero opened Today itself, in the last 15 minutes
+    before a release (Dec 23)."""
+
+    HREF = "/dining#board?drop=3"
+    LINKED = {**DROP, "actions": [{"label": "Book", "href": HREF}]}
+
+    def test_the_card_the_lead_and_the_agenda(self):
+        (c,) = build(attention={"items": [self.LINKED]}, minute=9 * 60 + 50)
+        lead = tb.lead("release", now=now("09:50"), today_items=[], drop=self.LINKED, day={}, missing_today=None,
+                       tomorrow_items=[])
+        (row,) = tb.items({}, [self.LINKED], now("09:50"))
+        assert c["action"]["href"] == lead["action"]["href"] == row["href"] == self.HREF
+
+    def test_one_without_a_link_opens_the_board(self):
+        lead = tb.lead("release", now=now("09:50"), today_items=[], drop=DROP, day={}, missing_today=None,
+                       tomorrow_items=[])
+        assert lead["action"]["href"] == "/dining#board"
+
+
+class TestAReleaseWhileAway:
+    """A New York drop on a trip's clock: Today counted it down five hours
+    early in Lisbon, and not at the real moment (Dec 23)."""
+
+    LISBON = timezone(timedelta(0))
+
+    def lisbon(self, hhmm):
+        h, m = map(int, hhmm.split(":"))
+        return datetime(2026, 11, 14, h, m, tzinfo=self.LISBON)
+
+    def test_the_mode_the_card_and_the_agenda_use_the_real_moment(self):
+        from server import today_mode
+
+        assert today_mode.next_release(self.lisbon("09:30"), [DROP]) is None
+        assert today_mode.next_release(self.lisbon("14:40"), [DROP])[0] == 20
+        (row,) = tb.items({}, [DROP], self.lisbon("14:40"))
+        assert row["start"] == 15 * 60
+        lead = tb.lead("release", now=self.lisbon("14:40"), today_items=[], drop=DROP, day={}, missing_today=None,
+                       tomorrow_items=[])
+        assert lead["facts"] == "3:00pm here · in 20 min"
+        (c,) = tb.candidates(today=DAY, minute=14 * 60 + 40, day=a_day(), attention={"items": [DROP]}, built={},
+                             missing_today=None, upcoming_nights=[], upcoming_saved=[], shutdown_skipped=False,
+                             zone=self.LISBON)
+        assert c["facts"] == "3:00pm here · in 20 min"

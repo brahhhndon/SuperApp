@@ -12,10 +12,13 @@ hand count across two paydays.
     (it already holds pending debit charges).
   * **Payday**: your setting if you pinned a date, otherwise the next date of
     the largest established paycheck stream, otherwise the end of the month.
+    It is today until the paycheck has posted: the balance doesn't have it yet.
   * **Leaving before payday**: recurring bills and transfers out of checking
     due before payday, and each card statement due before payday less what
     has been paid toward it since it was issued. A card's recurring payment
     stream is skipped, because its statement is already counted.
+    A bill the bank already shows as pending has left: the available balance
+    holds it (recurring.still_due).
   * **The low point**: the balance day by day until payday, with its lowest
     day, so "$310 short on Nov 9" can be said before it happens.
   * **Paid from** (review, Nov 13, #25): a card whose Paid from names one of
@@ -65,6 +68,12 @@ def checking(conn: sqlite3.Connection, partner: Optional[bool] = None) -> List[s
                         " AND " + whose(partner) + " ORDER BY name").fetchall()
 
 
+def holds_pending(accounts: List[sqlite3.Row]) -> Dict[str, bool]:
+    """Whether the balance counted for each account already holds its pending charges: an available
+    balance does, a current one (all some banks give) does not."""
+    return {a["id"]: a["available"] is not None for a in accounts}
+
+
 def cushion(conn: sqlite3.Connection, partner: Optional[bool] = None) -> float:
     """The asker's own cushion: his setting, or hers."""
     key = db.PARTNER_OWN["cushion"] if _partner(partner) else "cushion"
@@ -85,13 +94,20 @@ def _paychecks(conn: sqlite3.Connection, partner: bool) -> List[Dict[str, Any]]:
             and s["cadence"] in ("weekly", "biweekly", "semimonthly", "monthly")]
 
 
+def _paid_today(conn: sqlite3.Connection, today: date, partner: bool) -> bool:
+    """Whether income posted today, in this person's checking (for a pinned payday, which names no stream)."""
+    return conn.execute("SELECT 1 FROM transactions WHERE removed = 0 AND pending = 0 AND kind = 'income' AND date = ? "
+                        "AND account_id IN (SELECT id FROM accounts a WHERE role = 'checking' AND " + whose(partner) + ") LIMIT 1",
+                        (today.isoformat(),)).fetchone() is not None
+
+
 def payday(conn: sqlite3.Connection, today: date, partner: Optional[bool] = None) -> Dict[str, Any]:
     partner = _partner(partner)
     pinned = db.setting(conn, db.PARTNER_OWN["payday"] if partner else "payday")
     if pinned and pinned != "auto":
         try:
             day = date.fromisoformat(pinned)
-            if day > today:
+            if day > today or (day == today and not _paid_today(conn, today, partner)):
                 return {"date": day.isoformat(), "how": "set"}
         except ValueError:
             pass
@@ -99,7 +115,10 @@ def payday(conn: sqlite3.Connection, today: date, partner: Optional[bool] = None
     if streams:
         pay = max(streams, key=lambda s: s["average"])
         day = date.fromisoformat(pay["next_date"])
-        while day <= today:
+        # Today is still payday until the deposit posts. Moving on before it does took the next two weeks'
+        # bills out of a balance without the paycheck, on the morning of every payday (Dec 23).
+        waiting = recurring.still_due(conn, pay, 1.0, held=False)
+        while day < today or (day == today and not waiting(day)):
             # Twice a month is the 15th and the month's end (recurring._semimonthly_next), not every 15 days.
             day = recurring._next(day, pay["cadence"])
         return {"date": day.isoformat(), "how": "found", "amount": pay["average"], "name": pay["name"]}
@@ -138,7 +157,9 @@ def leaving(conn: sqlite3.Connection, today: date, until: date,
             partner: Optional[bool] = None) -> List[Dict[str, Any]]:
     partner = _partner(partner)
     out: List[Dict[str, Any]] = []
-    checking_ids = {a["id"] for a in checking(conn, partner)}
+    accounts = checking(conn, partner)
+    checking_ids = {a["id"] for a in accounts}
+    held = holds_pending(accounts)
     private = privacy.private_keys(conn)
     for s in recurring.active(conn, "out"):
         if s["account_id"] not in checking_ids or s["status"] != "established":
@@ -152,10 +173,12 @@ def leaving(conn: sqlite3.Connection, today: date, until: date,
         # its window, as Left to spend keeps it (review, Nov 15, F12).
         due = date.fromisoformat(s["next_date"])
         late = recurring.window(s)
+        still = recurring.still_due(conn, s, float(amount), held[s["account_id"]])
         while due < until:
-            if due >= today or (today - due).days <= late:
+            left = _money(still(due))
+            if left > 0 and (due >= today or (today - due).days <= late):
                 out.append({"date": max(due, today).isoformat(), "name": privacy.FALLBACK if hidden else s["name"],
-                            "amount": _money(amount), "source": "recurring", "variable": bool(s["variable"]),
+                            "amount": left, "source": "recurring", "variable": bool(s["variable"]),
                             "id": s["id"], "private": hidden, "late": due < today})
             due = recurring._next(due, s["cadence"], recurring.stream_day(s))
     payers = {r[0] for r in conn.execute("SELECT id FROM accounts WHERE hidden = 0 AND " + db.LIVE)}

@@ -172,11 +172,26 @@ def _trip_deadlines(built: Dict[str, Any], now: datetime, trip_id: Optional[str]
     return out
 
 
+DROP_BOARD = "/dining#board"
+
+
+def drop_href(restaurant_id: Any) -> str:
+    """Where a release opens: Drop mode for that restaurant, the address the
+    T-2 push uses (drop_alarms.py) and web/src/sections/dining/board.js reads."""
+    return "{}?drop={}".format(DROP_BOARD, restaurant_id)
+
+
+def link_of(entry: Optional[Dict[str, Any]], default: str) -> str:
+    """The page an item's first link opens, else `default`."""
+    return next((a["href"] for a in (entry or {}).get("actions") or [] if a.get("href")), default)
+
+
 def dining_drops(now: Optional[datetime] = None) -> List[Dict[str, Any]]:
     """Reservation releases for starred restaurants and planned nights: within
     15 minutes is now; later today is today."""
     from app.database import SessionLocal
     from app.services import drop_alarms
+    from app.services.booking_window import app_tz
     db = SessionLocal()
     try:
         now = now or drop_alarms.now_local()
@@ -191,7 +206,10 @@ def dining_drops(now: Optional[datetime] = None) -> List[Dict[str, Any]]:
             one = item(
                 "drop:{}:{}".format(alarm.restaurant.id, at.isoformat()), level, "dining",
                 "{} releases tables at {}".format(alarm.restaurant.name, clock.at(at)),
-                alarm.summary(), [{"label": "Book", "href": "/dining"}], at.isoformat())
+                alarm.summary(), [{"label": "Book", "href": drop_href(alarm.restaurant.id)}],
+                # Said with its zone: Today reads this on the trip's clock while you are away, and a
+                # bare 10:00 was taken for 10:00 there. The id keeps the bare form it has always had.
+                at.replace(tzinfo=app_tz()).isoformat())
             if alarm.surprise_dates:
                 # Said here, from the alarm itself, for what his widget and lock-screen push
                 # leave unnamed (server/widgets.quiet_releases): this answer is kept for 30s, so

@@ -416,10 +416,64 @@ class TestWriteBack:
 
     def test_the_router_calls_it(self, client, monkeypatch):
         seen = []
-        monkeypatch.setattr(notion_sync, "after_change", lambda r, deleted=False: seen.append((r.name, deleted)))
+        monkeypatch.setattr(notion_sync, "after_change", lambda r, deleted=False, fields=None: seen.append((r.name, deleted)))
         made = client.post("/api/restaurants", json={"name": "Hook test", "drop_type": "none"})
         assert made.status_code == 201, made.text
         rid = made.json()["id"]
         client.patch("/api/restaurants/{}".format(rid), json={"tip": "x"})
         client.delete("/api/restaurants/{}".format(rid))
         assert seen == [("Hook test", False), ("Hook test", False), ("Hook test", True)]
+
+
+class TestAnEditSendsOnlyWhatItChanged:
+    """A star tap sent all 29 columns, so a tip or Days out corrected in
+    Notion since the last hourly pull went back to the app's old copy, and
+    both sides then agreed (Dec 23)."""
+
+    @pytest.fixture
+    def notion(self, db, monkeypatch):
+        """One restaurant, with a tip in Notion newer than the app's."""
+        monkeypatch.setattr(notion_sync, "inline", True)
+        monkeypatch.setenv("NOTION_TOKEN", "secret_test")
+        monkeypatch.setenv("NOTION_SUPERAPP_PAGE", "4c0ffee0-1234-4abc-8def-0123456789ab")
+        r = a_restaurant(db, starred=False, flag_note="Said 9, seen at 10")
+        pid, props = notion_row("p1", **{"Name": r.name, "App id": r.id, "Tip": "Newer in Notion", "Days out": 21,
+                                         "Drop hour": 11})
+        fake = FakeClient({pid: props})
+        monkeypatch.setattr(notion_hub, "Client", lambda: fake)
+        fake.restaurant = r
+        return fake
+
+    def person_columns(self, fake):
+        (_, props), = fake.updated
+        return set(props) - set(notion_sync.APP_OWNED)
+
+    def test_every_column_a_person_owns_has_its_name(self, db):
+        assert set(notion_sync.COLUMN) == set(notion_sync.HUMAN)
+        assert set(notion_sync.COLUMN.values()) | set(notion_sync.APP_OWNED) | {"App id"} == \
+            set(notion_sync.props_of(a_restaurant(db)))
+
+    def test_a_star_sends_the_star(self, client, notion):
+        r = client.patch("/api/restaurants/{}".format(notion.restaurant.id), json={"starred": True})
+        assert r.status_code == 200, r.text
+        assert self.person_columns(notion) == {"Starred"}
+        assert notion.pages["p1"]["Days out"]["number"] == 21
+
+    def test_the_form_sends_the_whole_row_and_only_its_change_goes(self, client, notion):
+        r = notion.restaurant
+        assert client.patch("/api/restaurants/{}".format(r.id), json={
+            "name": r.name, "tip": r.tip, "days_out": r.days_out, "drop_type": r.drop_type, "open_days": [0, 5, 6],
+            "speed_note": "Gone in a minute"}).status_code == 200
+        assert self.person_columns(notion) == {"Speed note"}
+
+    def test_an_accepted_check_that_only_clears_the_flag_leaves_the_drop_hour(self, client, notion, monkeypatch):
+        from types import SimpleNamespace
+
+        from app.routers import drop_checks
+
+        settled = SimpleNamespace(proposes_change=False, clears_flag=True, observed="09:00")
+        monkeypatch.setattr(drop_checks.drop_verify, "verdict_for", lambda db, rid: settled)
+        monkeypatch.setattr(drop_checks, "_out", lambda v: {
+            "restaurant_id": 1, "observations": 0, "verdict": "", "message": ""})
+        client.post("/api/drop-checks/{}/accept".format(notion.restaurant.id))
+        assert set(notion.updated[0][1]) == {"Flag note"}

@@ -253,6 +253,16 @@ class TestTheHero:
         nights = [{"date": "2026-10-26", "name": "Lilia", "status": "confirmed", "time": "19:30"}]
         assert build(attention=attention, nights=nights)["hero"]["kind"] == "needs"
 
+    def test_what_needs_you_now_opens_its_own_page_not_the_one_you_are_on(self):
+        """The hero's button went to /today, the page it is on: nothing
+        happened, in the 15 minutes before a release (Dec 23)."""
+        drop = {"level": "now", "title": "Torrisi releases tables at 10:00am", "section": "dining",
+                "actions": [{"label": "Book", "href": "/dining#board?drop=7"}]}
+        assert build(attention={"counts": {"now": 1}, "items": [drop]})["hero"]["href"] == "/dining#board?drop=7"
+        # One with only an in-place action (Undo) opens the bell, where that action is.
+        undo = {**drop, "actions": [{"label": "Undo", "op": "undo"}]}
+        assert build(attention={"counts": {"now": 1}, "items": [undo]})["hero"]["href"] == "/today?needs=1"
+
     def test_tonight_in_order_table_then_meal_then_event(self):
         nights = [{"date": "2026-10-26", "name": "Lilia", "status": "confirmed", "time": "19:30", "notes": ""}]
         meals = [{"date": "2026-10-26", "title": "Short ribs"}]
@@ -307,6 +317,7 @@ class TestTheWidgetNamesNoSurpriseRelease:
     ITEMS = {"items": [
         {"id": "drop:41:2026-11-21T10:00:00", "level": "now", "section": "dining",
          "title": "Carbone releases tables at 10:00am", "detail": "Books open: Carbone — for Sat, Nov 21",
+         "actions": [{"label": "Book", "href": "/dining#board?drop=41"}],
          "at": "2026-11-21T10:00:00"},
         {"id": "drop:7:2026-11-21T11:00:00", "level": "today", "section": "dining",
          "title": "Lilia releases tables at 11:00am", "detail": "Books open: Lilia — 3 nights",
@@ -317,6 +328,7 @@ class TestTheWidgetNamesNoSurpriseRelease:
         from server import widgets
 
         out = widgets.quiet_releases(self.ITEMS, hidden={"drop:41:2026-11-21T10:00:00"})
+        assert out["items"][0]["actions"] == [{"label": "Book", "href": "/dining#board"}]     # nor its link, by id
         assert "Carbone" not in str(out) and "Lilia" in str(out)
         assert out["items"][0]["title"] == "A table releases at 10:00am" and out["items"][0]["detail"] == ""
         assert out["counts"] == self.ITEMS["counts"]

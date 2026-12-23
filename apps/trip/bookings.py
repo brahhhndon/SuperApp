@@ -182,7 +182,8 @@ def _find(conn: sqlite3.Connection, kind: str, natural: str) -> Optional[sqlite3
 def store(conn: sqlite3.Connection, *, message_id: str, kind: str, fields: Dict[str, Any], source: str,
           subject: str = "", received_at: str = "", idx: int = 0) -> Tuple[Dict[str, Any], str]:
     """Keep one booking, and say what became of it: 'attached', 'unfiled', or 'kept' (one already here
-    that the owner has filed, added or dismissed: its fields follow the newer email, its place does not)."""
+    that the owner has filed, added or dismissed: its fields follow the newer email, its place does not),
+    or 'older' (a later email has said more: nothing changed)."""
     if kind not in KINDS:
         raise Refused("a booking is a flight or a stay")
     fields = {k: v for k, v in fields.items() if not k.startswith("_")}
@@ -191,7 +192,11 @@ def store(conn: sqlite3.Connection, *, message_id: str, kind: str, fields: Dict[
     trip, how, guess = match(conn, kind, fields)
     existing = _find(conn, kind, natural)
     body = json.dumps(fields, sort_keys=True, ensure_ascii=False)
+    if existing is not None and _before(received_at, existing["received_at"]):
+        return dict(get(conn, existing["id"]) or {}), "older"
     if existing is not None:
+        conn.execute("UPDATE bookings SET received_at = ? WHERE id = ?",
+                     (received_at or existing["received_at"], existing["id"]))
         if existing["state"] != "unfiled" or existing["how"] in ("owner", "replaced"):
             conn.execute("UPDATE bookings SET fields_json = ?, updated_at = ? WHERE id = ?",
                          (body, _now(), existing["id"]))
@@ -208,8 +213,8 @@ def store(conn: sqlite3.Connection, *, message_id: str, kind: str, fields: Dict[
                      "state = 'attached', how = ?, updated_at = ? WHERE id = ?",
                      (body, source, trip, guess, how, _now(), booking_id))
         outcome = "attached"
-        if kind == "flight" and existing is None:
-            _retire_replaced(conn, booking_id, trip, fields)
+        if kind == "flight" and _retire_replaced(conn, booking_id, trip, fields, received_at):
+            outcome = "older"
     else:
         conn.execute("UPDATE bookings SET fields_json = ?, source = ?, trip_id = NULL, suggested_trip = ?, "
                      "state = 'unfiled', how = NULL, updated_at = ? WHERE id = ?",
@@ -219,22 +224,37 @@ def store(conn: sqlite3.Connection, *, message_id: str, kind: str, fields: Dict[
     return dict(get(conn, booking_id) or {}), outcome
 
 
-def _retire_replaced(conn: sqlite3.Connection, booking_id: int, trip: str, fields: Dict[str, Any]) -> None:
+def _before(a: Optional[str], b: Optional[str]) -> bool:
+    """Whether one email came before another (core/mail.py's UTC stamps); False when either is unknown."""
+    return bool(a and b and a < b)
+
+
+def _retire_replaced(conn: sqlite3.Connection, booking_id: int, trip: str, fields: Dict[str, Any],
+                     received_at: str = "") -> bool:
     """A rescheduled flight (same confirmation and route, a new day or number) is a new booking by its key: the one
     it replaces goes back to the Unfiled tray, marked replaced, so the flight he is no longer on is neither listed
-    nor polled nor pushed (review 2026-11-15, #10). The tray is the owner's; he leaves it out or files it back."""
+    nor polled nor pushed (review 2026-11-15, #10). The tray is the owner's; he leaves it out or files it back.
+    True when this one is the flight replaced: its email came before the other's."""
     conf = (fields.get("confirmation") or "").strip().upper()
     if not conf:
-        return
+        return False
+
+    def retire(replaced: int) -> None:
+        conn.execute("UPDATE bookings SET trip_id = NULL, suggested_trip = ?, state = 'unfiled', how = 'replaced', "
+                     "updated_at = ? WHERE id = ?", (trip, _now(), replaced))
+        conn.execute("DELETE FROM flight_status WHERE key = ?", ("b:{}".format(replaced),))
+
     route = ((fields.get("from") or "").upper(), (fields.get("to") or "").upper())
-    for r in conn.execute("SELECT id, fields_json FROM bookings WHERE kind = 'flight' AND id != ? AND trip_id = ? "
+    for r in conn.execute("SELECT id, fields_json, received_at FROM bookings WHERE kind = 'flight' AND id != ? AND trip_id = ? "
                           "AND state IN ('attached', 'added')", (booking_id, trip)).fetchall():
         other = json.loads(r["fields_json"] or "{}")
         if ((other.get("confirmation") or "").strip().upper() == conf
                 and ((other.get("from") or "").upper(), (other.get("to") or "").upper()) == route):
-            conn.execute("UPDATE bookings SET trip_id = NULL, suggested_trip = ?, state = 'unfiled', how = 'replaced', "
-                         "updated_at = ? WHERE id = ?", (trip, _now(), r["id"]))
-            conn.execute("DELETE FROM flight_status WHERE key = ?", ("b:{}".format(r["id"]),))
+            if _before(received_at, r["received_at"]):
+                retire(booking_id)
+                return True
+            retire(r["id"])
+    return False
 
 
 def handle(item: Any) -> Any:
@@ -253,6 +273,8 @@ def handle(item: Any) -> Any:
     what = title(item.kind, item.fields)
     if outcome == "attached":
         return mail.Outcome("applied", "{} is on {}'s Bookings: add it to the itinerary from there".format(what, name))
+    if outcome == "older":
+        return mail.Outcome("skipped", "{}: a later email about it was read already".format(what))
     if outcome == "kept":
         return mail.Outcome("applied", "{} was already in Trip; its details were updated".format(what))
     if item.source in DETERMINISTIC:

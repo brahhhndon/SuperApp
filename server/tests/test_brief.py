@@ -145,3 +145,20 @@ class TestFollowedShows:
         sent = []
         assert "its own push" in brief.run_brief_job(DAY, send=lambda *a, **kw: sent.append(a))
         assert sent == []
+
+
+class TestASectionThatCouldNotBeRead:
+    """An unread section made a full day read as "Nothing fixed today", and
+    the push was skipped with the job green (Dec 23)."""
+
+    def test_the_sentence_says_so_instead_of_calling_the_day_free(self):
+        out = brief.answer(unread=["Date Night"], **facts())
+        assert out["sentence"] == "Date Night couldn't be read."
+        out = brief.answer(unread=["Date Night", "NYC Today"], **facts(meals=[{"date": "2026-11-12", "title": "Short ribs"}]))
+        assert out["sentence"] == "Cooking Short ribs · Date Night and NYC Today couldn't be read."
+        assert out["push"] == out["sentence"]
+
+    def test_with_nothing_else_known_the_job_fails_rather_than_say_nothing_is_fixed(self, monkeypatch):
+        monkeypatch.setattr(brief, "GATHER", lambda day: brief.answer(unread=["Date Night"], **facts()))
+        with pytest.raises(RuntimeError, match="Date Night"):
+            brief.run_brief_job(DAY, send=lambda *a, **k: pytest.fail("nothing to push"))

@@ -30,7 +30,7 @@ import itertools
 import sqlite3
 from datetime import date, timedelta
 from statistics import median
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from apps.money import store
 
@@ -378,6 +378,43 @@ def charges_of(conn: sqlite3.Connection, stream_id: int) -> List[Any]:
     here = conn.execute("SELECT * FROM recurring WHERE merchant_key = ? AND account_id = ? AND direction = ?",
                         (stream["merchant_key"], stream["account_id"], stream["direction"])).fetchall()
     return claims(here, group_charges(conn, stream["merchant_key"], stream["account_id"], stream["direction"]))[stream_id]
+
+
+def payments(stream: Any, charges: List[Any]) -> List[Any]:
+    """A stream's payments, oldest first: each charge, or for one paid in
+    parts (rent as $1,500 and $900) each whole, for the parts' sum, so a
+    part isn't read as a price change or a payment at another amount."""
+    return bundle(charges) if _get(stream, "together") else list(charges)
+
+
+def paid_on(stream: Any, paid: List[Any], due: date) -> Optional[Any]:
+    """The payment that answers one of a stream's dates, or None while it is
+    still to come: the one nearest it, within the stream's window and never
+    more than half a cycle away (that one is another date's). The one rule for
+    Safe to spend, the forecast and Left to spend: the detector reads only
+    posted charges, so `next_date` stays on a bill the bank already holds as
+    pending. `paid` is `payments(stream, charges_of(conn, stream["id"]))`."""
+    near = min(paid, key=lambda c: abs((_day(c) - due).days), default=None)
+    if near is None:
+        return None
+    return near if abs((_day(near) - due).days) <= min(window(stream), CADENCES[stream["cadence"]][0] / 2) else None
+
+
+def still_due(conn: sqlite3.Connection, stream: Any, amount: float, held: bool = True) -> Callable[[date], float]:
+    """What is still to come of one of a stream's dates, against a bank
+    balance: `amount`, 0 once it is paid, or what is left of one paid in parts.
+    `held`: the balance already holds pending charges (an available balance
+    does; a current one, and any balance waiting for a deposit, does not)."""
+    paid = payments(stream, [c for c in charges_of(conn, stream["id"]) if held or not c["pending"]])
+
+    def left(due: date) -> float:
+        got = paid_on(stream, paid, due)
+        if got is None:
+            return amount
+        if _get(stream, "together") and not in_band(stream, got["amount"]):
+            return max(0.0, amount - abs(float(got["amount"])))
+        return 0.0
+    return left
 
 
 def edit_with_undo(conn: sqlite3.Connection, stream_id: int, cadence: str, kind: str, today: date,

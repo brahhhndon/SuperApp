@@ -555,9 +555,10 @@ def promote_note(note_id: int, role_id: int, body: str, origin: str = "accepted"
             "UPDATE notes SET promoted_to = ? WHERE id = ?",
             (",".join(filter(None, [previous, marker])), note_id))
         conn.commit()
-        return achievement_id
     finally:
         conn.close()
+    after_write("achievements", achievement_id)
+    return achievement_id
 
 
 def list_questions(status: Optional[str] = None) -> List[Dict[str, Any]]:
@@ -698,8 +699,8 @@ def _reorder(table: str, ids: List[int], where: str = "", args: tuple = ()) -> i
     conn = db.connect()
     try:
         live = {
-            row[0] for row in conn.execute(
-                "SELECT id FROM {}{}".format(table, (" WHERE " + where) if where else ""), args)
+            row[0]: row[1] for row in conn.execute(
+                "SELECT id, sort FROM {}{}".format(table, (" WHERE " + where) if where else ""), args)
         }
         unknown = [i for i in ids if int(i) not in live]
         if unknown:
@@ -709,9 +710,13 @@ def _reorder(table: str, ids: List[int], where: str = "", args: tuple = ()) -> i
             conn.execute(
                 "UPDATE {} SET sort = ? WHERE id = ?".format(table), (position, int(row_id)))
         conn.commit()
-        return len(ids)
     finally:
         conn.close()
+    # Notion keeps the order too: unsent, the next sync put its old one back.
+    for position, row_id in enumerate(ids):
+        if live[int(row_id)] != position:
+            after_write(table, int(row_id))
+    return len(ids)
 
 
 def reorder_achievements(role_id: int, ids: List[int]) -> int:
@@ -884,9 +889,10 @@ def accept_comparison(claim_id: int, body: str,
             "UPDATE import_claims SET status = 'accepted', promoted_to = ? WHERE id = ?",
             ("achievements:{}".format(achievement_id), int(claim_id)))
         conn.commit()
-        return {"id": claim_id, "achievement_id": achievement_id, "status": "accepted"}
     finally:
         conn.close()
+    after_write("achievements", achievement_id)
+    return {"id": claim_id, "achievement_id": achievement_id, "status": "accepted"}
 
 
 def drop_import(import_id: int) -> None:

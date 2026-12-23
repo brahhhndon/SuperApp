@@ -189,6 +189,28 @@ class TestDateNight:
         assert mail_nights.handle(booking(date="2031-03-15")).status == "no_match"
         assert _night(night).status == "planned"
 
+    def test_one_that_waited_does_not_undo_a_later_email(self, night, mail_env):
+        """The 7:30 waited for its night; the change to 8:15 had been read
+        since, or the cancellation (Dec 23)."""
+        import dataclasses
+
+        from server import mail_nights
+
+        def read(message_id, at, state, **fields):
+            mail_env._write({"message_id": message_id, "received_at": at, "sender": "", "subject": "", "source": "jsonld",
+                             "kind": "reservation", "status": state, "result": "", "raw": None, "raw_until": "",
+                             "fields_json": json.dumps([{"kind": "reservation", "fields": booking(**fields).fields}])})
+
+        first = dataclasses.replace(booking(), received_at="2031-03-01T10:00:00Z")
+        read("m3", "2031-03-03T10:00:00Z", "draft", time="21:00")                       # not yet his word
+        read("m4", "2031-03-03T10:00:00Z", "applied", date="2031-03-15", time="21:00")  # another night
+        assert mail_nights.handle(first).status == "applied"
+        read("m2", "2031-03-02T10:00:00Z", "nothing", status="cancelled")
+        changed = dataclasses.replace(first, fields=booking(time="18:00").fields)
+        assert mail_nights.handle(changed).status == "skipped" and _night(night).reservation_time == "19:30"
+        # Pressing Confirm on it is his say.
+        assert mail_nights.handle(dataclasses.replace(changed, confirmed=True)).status == "applied"
+
     def test_a_cancellation_changes_nothing(self, night):
         from server import mail_nights
 

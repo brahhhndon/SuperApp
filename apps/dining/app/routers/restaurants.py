@@ -143,7 +143,7 @@ def import_restaurants(payload: ImportRequest, db: Session = Depends(get_db)) ->
     existing = {row.name.strip().lower(): row for row in db.scalars(select(Restaurant)).all()}
     seen = set()
     fresh: List[Restaurant] = []                # added by this import, attributed once they have ids
-    touched: List[Restaurant] = []
+    touched: List[Tuple[Restaurant, List[str]]] = []
     changes: List[ImportChange] = []
     created = updated = unchanged = errors = deleted = 0
 
@@ -202,7 +202,7 @@ def import_restaurants(payload: ImportRequest, db: Session = Depends(get_db)) ->
             for field in differing:
                 value = incoming[field]
                 setattr(row, field, open_days_to_column(value) if field == "open_days" else value)
-            touched.append(row)
+            touched.append((row, differing))
 
     gone: List[int] = []
     if payload.delete_missing:
@@ -219,15 +219,17 @@ def import_restaurants(payload: ImportRequest, db: Session = Depends(get_db)) ->
         db.commit()
         # To Notion too, or the next hourly sync ("Notion wins") puts the old
         # values back and re-imports a deleted row as a new restaurant.
-        for row in fresh + touched:
+        for row in fresh:
             notion_sync.after_change(row)
+        for row, differing in touched:
+            notion_sync.after_change(row, fields=notion_sync.columns_of(differing))
         for gone_id in gone:
             notion_sync.after_change(SimpleNamespace(id=gone_id, meals=None), deleted=True)
         # An import is how these came, by whoever ran it.
         with attribution.as_person(attribution.current_person(), "import"):
             for row in fresh:
                 attribution.note(db, attribution.added, "restaurant", row.id)
-            for row in touched:
+            for row, _ in touched:
                 attribution.note(db, attribution.edited, "restaurant", row.id)
         db.commit()
 
@@ -677,8 +679,11 @@ def update_restaurant(
     # An explicit null for a NOT NULL column is a 422, not an IntegrityError at
     # flush time — see app/updates.py. Four of this endpoint's fields are
     # NOT NULL: name, drop_minute, link_verified, starred.
+    before = {name: getattr(restaurant, name) for name in changes}
     apply_update(restaurant, changes)
     _keep_measure(restaurant)
+    # What this edit changed, not what it sent: the form sends the whole row.
+    changed = [name for name, value in before.items() if getattr(restaurant, name) != value]
 
     # Only a change to the window itself is held to it. 33 of the owner's
     # places came from Notion as rolling with no days out, and refusing every
@@ -693,7 +698,7 @@ def update_restaurant(
     db.commit()
     db.refresh(restaurant)
     attribution.note(db, attribution.edited, "restaurant", restaurant.id, commit=True)
-    notion_sync.after_change(restaurant)
+    notion_sync.after_change(restaurant, fields=notion_sync.columns_of(changed))
     return restaurant
 
 

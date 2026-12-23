@@ -31,11 +31,12 @@ server/tests/test_today_brief.py tests the wording without a database.
 from __future__ import annotations
 
 import re
-from datetime import date, datetime, timedelta
+from datetime import date, datetime, timedelta, tzinfo
 from typing import Any, Dict, List, Optional
 
 from core.clock import minutes as clock_minutes
-from server.home import clock, happening, short_date, trip_phase, until, when_label
+from server.attention import link_of
+from server.home import NEEDS_OPEN, OFF, clock, short_date, trip_phase, until, when_label
 
 TOP = 3
 AHEAD = 2
@@ -94,7 +95,11 @@ def items(day: Dict[str, Any], drops: List[Dict[str, Any]], now: datetime) -> Li
     items: a release at 10:00am is a fixed thing in the morning."""
     out: List[Dict[str, Any]] = []
     trip = day.get("trip") or {}
-    for stop in happening(trip.get("stops") or []):
+    for stop in trip.get("stops") or []:
+        # /api/day gives a stop's booking as its status alone, not the {status, ...} home.happening()
+        # reads: calling that here failed on every day with a stop, and took Today's brief with it.
+        if stop.get("booking") in OFF:
+            continue
         start = stop.get("starts")
         out.append({"kind": "trip", "title": stop.get("name") or "A stop", "start": start,
                     "end": None if start is None else start + ITEM_MINUTES,
@@ -117,21 +122,35 @@ def items(day: Dict[str, Any], drops: List[Dict[str, Any]], now: datetime) -> Li
                     "end": None if start is None else start + ITEM_MINUTES,
                     "place": event.get("venue") or "", "href": "/city"})
     for drop in drops:
-        at = _at(drop.get("at"))
+        at = _at(drop.get("at"), now.tzinfo)
         if at is None or at.date() != now.date():
             continue
         start = at.hour * 60 + at.minute
         out.append({"kind": "release", "title": drop.get("title") or "A table releases", "start": start,
-                    "end": start, "place": "", "href": "/dining"})
+                    "end": start, "place": "", "href": link_of(drop, "/dining#board")})
     timed = sorted((i for i in out if i["start"] is not None), key=lambda i: i["start"])
     return timed + [i for i in out if i["start"] is None]
 
 
-def _at(value: Any) -> Optional[datetime]:
+def _at(value: Any, zone: Optional[tzinfo] = None) -> Optional[datetime]:
+    """A moment, on `zone`'s clock when both it and the moment have one."""
     try:
-        return datetime.fromisoformat(str(value))
+        at = datetime.fromisoformat(str(value))
     except (TypeError, ValueError):
         return None
+    return at.astimezone(zone) if zone is not None and at.tzinfo is not None else at
+
+
+def _drop_facts(value: Any, zone: Optional[tzinfo], minute: int) -> str:
+    """A release's time and countdown on the clock Today is on: "10:00am · in
+    40 min". Away from New York the title still says New York's time, so this
+    one says whose it is: "3:00pm here · in 40 min"."""
+    said, at = _at(value), _at(value, zone)
+    if said is None or at is None:
+        return ""
+    start = at.hour * 60 + at.minute
+    here = " here" if (said.hour, said.minute) != (at.hour, at.minute) else ""
+    return _join(clock_minutes(start) + here, until(start, minute))
 
 
 def last_item_end(found: List[Dict[str, Any]]) -> Optional[int]:
@@ -186,7 +205,7 @@ def _clash(night: Optional[Dict[str, Any]], saved: List[Dict[str, Any]]) -> Opti
 def candidates(*, today: date, minute: int, day: Dict[str, Any], attention: Optional[Dict[str, Any]],
                built: Dict[str, Any], missing_today: Optional[Dict[str, Any]],
                upcoming_nights: List[Dict[str, Any]], upcoming_saved: List[Dict[str, Any]],
-               shutdown_skipped: bool) -> List[Dict[str, Any]]:
+               shutdown_skipped: bool, zone: Optional[tzinfo] = None) -> List[Dict[str, Any]]:
     iso = today.isoformat()
     out: List[Dict[str, Any]] = []
 
@@ -202,13 +221,9 @@ def candidates(*, today: date, minute: int, day: Dict[str, Any], attention: Opti
         if not eid:
             continue
         if entry.get("section") == "dining" and eid.startswith("drop:"):
-            at = _at(entry.get("at"))
-            facts = ""
-            if at is not None:
-                facts = _join(clock(at.strftime("%H:%M")), until(at.hour * 60 + at.minute, minute))
             out.append(card(eid, "release", "dining", entry.get("title") or "A table releases today",
-                            why=entry.get("detail") or "", facts=facts,
-                            action={"label": "Book", "href": "/dining"},
+                            why=entry.get("detail") or "", facts=_drop_facts(entry.get("at"), zone, minute),
+                            action={"label": "Book", "href": link_of(entry, "/dining#board")},
                             sources=[{"label": "Date Night", "href": "/dining"}], score=90))
             continue
         if entry.get("level") not in ("now", "today"):
@@ -218,7 +233,7 @@ def candidates(*, today: date, minute: int, day: Dict[str, Any], attention: Opti
         out.append(card(eid, "needs-" + section, section, entry.get("title") or "Something needs you",
                         why=entry.get("detail") or "",
                         action={"label": link.get("label") or "Open", "href": link["href"]} if link else
-                        {"label": "Open Needs you", "href": "/today#needs"},
+                        {"label": "Open Needs you", "href": NEEDS_OPEN},
                         score=95 if entry.get("level") == "now" else 60))
 
     night = _live_night((day.get("dining") or {}).get("planned"))
@@ -392,11 +407,9 @@ def lead(mode: str, *, now: datetime, today_items: List[Dict[str, Any]], drop: O
     """The mode's lead card (today.md, the Modes table's "Leads with")."""
     minute = now.hour * 60 + now.minute
     if mode == "release" and drop:
-        at = _at(drop.get("at"))
-        start = at.hour * 60 + at.minute if at else None
         return {"kind": "release", "eyebrow": "Release", "title": drop.get("title") or "A table releases",
-                "facts": _join(clock_minutes(start) if start is not None else "", until(start, minute)),
-                "why": drop.get("detail") or "", "action": {"label": "Open Drop mode", "href": "/dining"}}
+                "facts": _drop_facts(drop.get("at"), now.tzinfo, minute), "why": drop.get("detail") or "",
+                "action": {"label": "Open Drop mode", "href": link_of(drop, "/dining#board")}}
     if mode == "travel":
         trip = day.get("trip") or {}
         nxt = next_item([i for i in today_items if i["kind"] == "trip"], minute)

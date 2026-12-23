@@ -117,6 +117,40 @@ class TestToday:
         assert trip["name"] == "Mexico City" and trip["stops"]
 
 
+class TestTodaysBriefOnATripDay:
+    """A day with a trip stop, and the day before one, lost Today's mode, lead
+    card, brief and wrap-up: the stop's booking is a word in /api/day, and the
+    brief read it as a record (Dec 23)."""
+
+    def day(self, client, date, at):
+        body = client.get("/api/day/" + date, params={"brief": "true", "at": at}).json()
+        assert not (body.get("errors") or {}).get("today"), body["errors"]
+        return body
+
+    def test_a_day_with_a_stop_has_its_mode_and_the_stop_in_it(self, world):
+        _, client = world
+        body = self.day(client, "2026-11-11", "2026-11-11T09:00:00+00:00")
+        assert body["mode"]["id"] == "travel"
+        assert "Tasca do Chico for lunch" in [i["title"] for i in body["today"]["agenda"]]
+        assert body["today"]["lead"]["title"] == "Tasca do Chico for lunch"
+
+    def test_the_evening_before_a_stop_still_wraps_up(self, world):
+        _, client = world
+        body = self.day(client, "2026-11-10", "2026-11-10T21:00:00+00:00")
+        assert body["today"]["end"]["lines"]
+
+    def test_a_brief_that_fails_is_named_not_hidden(self, world, monkeypatch):
+        from server import today_brief
+
+        def broken(*a, **k):
+            raise RuntimeError("no")
+
+        monkeypatch.setattr(today_brief, "items", broken)
+        _, client = world
+        body = client.get("/api/day/2026-11-11", params={"brief": "true", "at": "2026-11-11T09:00:00+00:00"}).json()
+        assert body["errors"]["today"] and "mode" not in body and body["trip"]["stops"]
+
+
 class TestHome:
     def test_the_tile_is_the_current_trips(self, world):
         _, client = world

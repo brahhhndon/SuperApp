@@ -27,6 +27,7 @@ from urllib.parse import quote
 
 from apps.trip.booking import OFF
 from core.clock import minutes, twelve_hour
+from server.attention import link_of
 
 WEEK = 7
 
@@ -245,6 +246,9 @@ def today_tile(attention: Optional[Dict[str, Any]], review_due: bool = False) ->
 # moves on to the next one, and counts the hero's in its total.
 
 
+NEEDS_OPEN = "/today?needs=1"        # Today with the bell's list open (web/src/shared/Bell.jsx)
+
+
 def releases(attention: Optional[Dict[str, Any]]) -> List[Dict[str, Any]]:
     """Today's table releases for starred restaurants, from Needs-you."""
     return [i for i in (attention or {}).get("items") or []
@@ -262,7 +266,7 @@ def dining_tile(nights: Iterable[Dict[str, Any]], today: date, total: Optional[i
     if not nights:
         if drops:
             more = "{} more today".format(len(drops) - 1) if len(drops) > 1 else "Book from Date Night"
-            return tile(drops[0].get("title") or "A table releases today", "/dining", more)
+            return tile(drops[0].get("title") or "A table releases today", link_of(drops[0], "/dining#board"), more)
         if total:
             return tile("Nothing else planned", "/dining", "Find a free evening", quiet=True)
         return tile("No nights planned", "/dining", "Find a free evening", quiet=True)
@@ -414,7 +418,9 @@ def hero(*, built: Dict[str, Any], today: date, minute: int, attention: Optional
     first_now = next((i for i in (attention or {}).get("items") or [] if i.get("level") == "now"), None)
     if first_now:
         return {"kind": "needs", "label": "Needs you", "title": first_now.get("title") or "",
-                "time": "", "detail": first_now.get("detail") or "", "href": "/today",
+                "time": "", "detail": first_now.get("detail") or "",
+                # Its own page, or the open bell: "/today" is the page this card is already on.
+                "href": link_of(first_now, NEEDS_OPEN),
                 "section": first_now.get("section") or ""}
 
     iso = today.isoformat()

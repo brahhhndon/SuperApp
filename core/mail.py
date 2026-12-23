@@ -766,6 +766,24 @@ def prune() -> int:
         conn.close()
 
 
+def superseded(item: Item, same: Callable[[Dict[str, Any]], bool]) -> bool:
+    """Whether a later email about the same booking (`same`, given its fields)
+    has been handled: an older one waiting for its night must not undo it. One
+    still waiting for a yes, left alone or unread doesn't count, and a press
+    of Confirm on this one is the owner's word."""
+    if item.confirmed or not item.received_at:
+        return False
+    conn = _conn()
+    try:
+        rows = conn.execute("SELECT fields_json FROM mail_messages WHERE received_at > ? AND message_id != ? "
+                            "AND status IN ('applied', 'nothing', 'no_match')",
+                            (item.received_at, item.message_id)).fetchall()
+    finally:
+        conn.close()
+    return any(entry.get("kind") == item.kind and same(dict(entry.get("fields") or {}))
+               for row in rows for entry in json.loads(row[0] or "[]"))
+
+
 def retry(skip: Iterable[str] = ()) -> int:
     """Hand over again what waited: a kind that has a handler now, and a
     no_match from the last RETRY_DAYS (the night may have been planned since).
@@ -780,7 +798,8 @@ def retry(skip: Iterable[str] = ()) -> int:
                      (stamp(), since))
         conn.commit()
         rows = [dict(r) for r in conn.execute(
-            "SELECT * FROM mail_messages WHERE status = 'stored' OR (status = 'no_match' AND created_at >= ?)",
+            "SELECT * FROM mail_messages WHERE status = 'stored' OR (status = 'no_match' AND created_at >= ?) "
+            "ORDER BY received_at",
             (since,))]
     finally:
         conn.close()
@@ -888,7 +907,8 @@ def run_once() -> str:
         unread = 0
         with _client() as client:
             lid = label_id(client, label)
-            for message_id in labeled_ids(client, lid, _known):
+            # Oldest first: a booking and its change read in one pass must end on the change.
+            for message_id in reversed(labeled_ids(client, lid, _known)):
                 try:
                     message = read_message(client, message_id, lid)
                     if message is None:

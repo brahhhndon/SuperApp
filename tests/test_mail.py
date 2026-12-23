@@ -253,6 +253,18 @@ class TestStatus:
         assert "MAIL_ENABLED=true" in mail.status()["message"]
 
 
+class TestOldestFirst:
+    def test_a_pass_hands_over_the_oldest_first(self, google, monkeypatch):
+        """Gmail lists the newest first, so a booking's change was applied and
+        then its first confirmation over it (Dec 23)."""
+        connect(google)
+        monkeypatch.setattr(mail, "labeled_ids", lambda client, label, known: ["change", "first"])
+        read = []
+        monkeypatch.setattr(mail, "read_message", lambda client, message_id, label: read.append(message_id))
+        mail.run_once()
+        assert read == ["first", "change"]
+
+
 class TestOneLabelOnly:
     def test_only_the_label_is_listed_and_no_query_is_ever_sent(self, google):
         connect(google)

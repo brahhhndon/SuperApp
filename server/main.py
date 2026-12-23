@@ -1121,8 +1121,9 @@ def one_day(date: str, brief: bool = False,
     if brief:
         try:
             out["brief"] = _brief_from(day, out)
-        except Exception:                             # noqa: BLE001 — the day is drawn without its sentence
+        except Exception as exc:                      # noqa: BLE001 — the day is drawn without its sentence, and says so
             log.exception("day: the brief could not be worded")
+            out.setdefault("errors", {})["today"] = _section_error(exc)
         try:
             now = _today_now(at)
             if now is not None and now.date() == day:
@@ -1130,8 +1131,9 @@ def one_day(date: str, brief: bool = False,
                 out["mode"], out["today"] = found["mode"], found["today"]
         except ValueError:
             return JSONResponse(status_code=400, content={"error": "at must be an ISO time"})
-        except Exception:                             # noqa: BLE001 — the day is drawn without its brief cards
+        except Exception as exc:                      # noqa: BLE001 — the day is drawn without its brief cards, and says so
             log.exception("day: Today's brief could not be built")
+            out.setdefault("errors", {})["today"] = _section_error(exc)
     return JSONResponse(out)
 
 
@@ -1545,7 +1547,10 @@ def _brief_from(day, raw: Dict[str, Any]) -> Dict[str, Any]:
     except Exception:                                 # noqa: BLE001
         log.exception("brief: Needs-you could not be read")
     planned = ((raw.get("dining") or {}).get("planned"))
+    failed = raw.get("errors") or {}
     return brief.answer(
+        unread=[name for key, name in (("trip", "Trip"), ("dining", "Date Night"), ("kitchen", "Recipe Box"),
+                                       ("city", "NYC Today")) if key in failed],
         today=day, built=built, attention=attention,
         nights=[planned] if planned else [],
         meals=(raw.get("kitchen") or {}).get("meals") or [],
@@ -1683,7 +1688,8 @@ def _today_from(day, raw: Dict[str, Any], now) -> Dict[str, Any]:
     drops = homepage.releases(attention)
     cards = today_brief.candidates(
         today=day, minute=minute, day=raw, attention=attention, built=built, missing_today=missing_today,
-        upcoming_nights=coming["nights"], upcoming_saved=coming["saved"], shutdown_skipped=skipped)
+        upcoming_nights=coming["nights"], upcoming_saved=coming["saved"], shutdown_skipped=skipped,
+        zone=now.tzinfo)
     brief = today_brief.triaged(cards, rows, day)
     today_items = today_brief.items(raw, drops, now)
     tomorrow_items = today_brief.items(tomorrow, [], now)

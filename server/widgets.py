@@ -73,7 +73,8 @@ def quiet_releases(attention: Optional[Dict[str, Any]], hidden: Optional[Set[str
                 title = RELEASE.format(clock.at(datetime.fromisoformat(one.get("at") or "")))
             except (TypeError, ValueError):
                 title = "A table releases today"
-            one = {**one, "title": title, "detail": ""}
+            # Its link names the restaurant too, by id.
+            one = {**one, "title": title, "detail": "", "actions": [{"label": "Book", "href": "/dining#board"}]}
         items.append(one)
     return {**attention, "items": items}
 

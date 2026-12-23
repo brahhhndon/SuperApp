@@ -67,7 +67,7 @@ def _still_to_come(conn: sqlite3.Connection, stream: Any, first: date, last: dat
     on, each date with no charge near it (within its window) that is today,
     later, or only just past and still within its window. A date long past
     with nothing is late, not coming (the calendar says so instead)."""
-    took = [recurring._day(c) for c in views._payments(stream, recurring.charges_of(conn, stream["id"]))]
+    paid = recurring.payments(stream, recurring.charges_of(conn, stream["id"]))
     tol = recurring.window(stream)
     if stream["next_date"]:
         d = date.fromisoformat(stream["next_date"])
@@ -76,7 +76,7 @@ def _still_to_come(conn: sqlite3.Connection, stream: Any, first: date, last: dat
                             recurring.stream_day(stream))
     out = []
     while d <= last:
-        if d >= first and not any(abs((t - d).days) <= tol for t in took):
+        if d >= first and recurring.paid_on(stream, paid, d) is None:
             if d >= today or (today - d).days <= tol:
                 out.append(d)
         d = recurring._next(d, stream["cadence"], recurring.stream_day(stream))

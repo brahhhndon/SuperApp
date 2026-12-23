@@ -163,12 +163,13 @@ def _update(capture_id: str, **values: Any) -> None:
 
 
 def tray() -> List[Dict[str, Any]]:
-    """What is waiting: unsaved drafts and kept notes, newest first. Older
-    than thirty days and discarded ones are let go."""
+    """What is waiting: unsaved drafts and kept notes, newest first. Discarded
+    ones, and drafts and saved ones older than thirty days, are let go. A kept
+    note is not: a career win or a trip note is stored nowhere else."""
     cutoff = (datetime.now(timezone.utc) - timedelta(days=KEEP_DAYS)).strftime("%Y-%m-%dT%H:%M:%SZ")
     conn = _connect()
     try:
-        conn.execute("DELETE FROM captures WHERE at < ? OR status = 'discarded'", (cutoff,))
+        conn.execute("DELETE FROM captures WHERE (at < ? AND status != 'kept') OR status = 'discarded'", (cutoff,))
         conn.commit()
         rows = conn.execute("SELECT * FROM captures WHERE status IN ('draft', 'kept') ORDER BY at DESC").fetchall()
     finally:
@@ -803,7 +804,7 @@ def _save_restaurant(fields: Dict[str, str], found: Optional[Dict[str, Any]], te
             note = fields.get("note") or text
             r.tip = ((before or "").rstrip() + "\n" + _day_note(note)).strip()
             db.commit()
-            notion_sync.after_change(r)
+            notion_sync.after_change(r, fields=("Tip",))
             return {"action": "appended", "section": "dining", "id": r.id, "field": "tip", "before": before,
                     "label": "Added to {} in Date Night".format(r.name), "href": "/dining"}
         from app.models import web_url
@@ -914,7 +915,7 @@ def undo(capture_id: str) -> Dict[str, Any]:
                 else:
                     r.tip = done.get("before")
                     db.commit()
-                    notion_sync.after_change(r)
+                    notion_sync.after_change(r, fields=("Tip",))
         finally:
             db.close()
     elif section == "kitchen" and action in ("created", "appended"):
