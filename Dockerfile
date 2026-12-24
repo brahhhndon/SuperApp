@@ -10,7 +10,7 @@
 # Both base images are pinned by digest (Nov 20 review): a floating tag let a rebuild
 # keep whatever patch the server last pulled, or take a new one untested. Dependabot's
 # docker entry moves the tag and the digest together.
-FROM node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS web-build
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS web-build
 WORKDIR /build
 
 # kitchen's section imports validate.js and matcher.js from apps/kitchen/lib via
