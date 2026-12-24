@@ -125,6 +125,19 @@ class Verdict:
         }
 
 
+def has_release_rule(restaurant: Any) -> bool:
+    """Whether the app knows when this place releases a night: a rolling count
+    of days or a monthly day, and the hour. `window_for` reads a missing number
+    as 0, which is right for drawing a card and wrong for waking someone: a
+    starred place with nothing filled in was 21 alarms at midnight (review
+    2026-12-23, 2.3). Everything that alerts asks this first."""
+    if getattr(restaurant, "drop_hour", None) is None:
+        return False
+    if restaurant.drop_type == "rolling":
+        return restaurant.days_out is not None
+    return restaurant.drop_type in ("monthly_1", "monthly_15")
+
+
 def window_for(restaurant: Any, target: date_type, now: datetime) -> Window:
     """Port of windowFor(r, target, now).
 

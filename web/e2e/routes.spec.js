@@ -9,7 +9,7 @@
  *   - axe: wcag2a, wcag2aa, wcag21aa, wcag22aa, with target-size switched on
  */
 import AxeBuilder from '@axe-core/playwright';
-import { ROUTES, expect, open, test } from './fixtures.js';
+import { ROUTES, expect, open, settled, test } from './fixtures.js';
 
 // Buttons, fields and tabs under 44px tall, for the touch project. Exempt by
 // design (DESIGN.md §3): chips in a scrolling filter row are 36px
@@ -156,6 +156,9 @@ for (const route of ROUTES) {
     }
 
     await test.step('axe finds nothing', async () => {
+      // Date Night's calendar fades in cell by cell. Text measured part-way through reads as too faint,
+      // which failed a push on Dec 23 with nothing wrong on the page.
+      await settled(page.locator('body'));
       const results = await new AxeBuilder({ page })
         .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
         .options({ rules: { 'target-size': { enabled: true } } })

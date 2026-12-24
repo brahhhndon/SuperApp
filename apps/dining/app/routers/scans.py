@@ -145,9 +145,11 @@ def live_check(payload: LiveCheckRequest, db: Session = Depends(get_db)) -> Live
     # Only the app's own columns go to Notion after a check (and Open dates
     # when Tock just filled them), never the rest of an hour-old copy.
     sent = notion_sync.APP_OWNED
+    drops_moved = False
     if found.open_dates and found.platform == "tock" and (availability.tock_page(restaurant.booking_url) or {}).get("experience"):
         restaurant.open_dates = ", ".join(found.open_dates)
         sent = notion_sync.APP_OWNED + ("Open dates",)
+        drops_moved = True
     release = " · next Tock release {}".format(found.next_release) if found.next_release else ""
     if not found.listed:
         # The platform won't book this listing (or this date) at all. That is
@@ -182,6 +184,10 @@ def live_check(payload: LiveCheckRequest, db: Session = Depends(get_db)) -> Live
     db.add(scan)
     db.commit()
     db.refresh(scan)
+    if drops_moved:
+        from app.services import drop_alarms
+
+        drop_alarms.drops_changed()
     # To Notion: the latest answer, the venue id and the link's health. The
     # write runs on its own thread; a Notion outage never fails the check.
     notion_sync.after_change(restaurant, fields=sent)

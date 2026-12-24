@@ -365,7 +365,12 @@ def trigger_sync(
     whoever asks (the partner's pull reads his calendar as the schedule would)."""
     from core import access
     with access.as_the_app():
-        return google_calendar.sync_calendar(db, lookahead_days=lookahead_days)
+        result = google_calendar.sync_calendar(db, lookahead_days=lookahead_days)
+    # A night that turned busy or came free moves the alarms, as the scheduled sync's do.
+    from app.services import drop_alarms
+
+    drop_alarms.drops_changed()
+    return result
 
 
 @router.get("/available", response_model=List[CalendarOption])

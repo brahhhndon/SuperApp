@@ -33,15 +33,15 @@ from datetime import date as date_type
 from datetime import datetime, timedelta
 from typing import Dict, List, Optional, Tuple
 
-from sqlalchemy import and_, or_, select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from core import clock
 
 from app.config import settings
-from app.models import CalendarBlock, DropAlarm, PartnerDropAlarm, PlannedNight, Restaurant
+from app.models import BoardTarget, CalendarBlock, DropAlarm, PartnerDropAlarm, PlannedNight, Restaurant
 from app.services import google_calendar
-from app.services.booking_window import fmt_short, now_local, window_for
+from app.services.booking_window import fmt_short, has_release_rule, now_local, window_for
 from app.services.google_calendar import ALARM_TAG_VALUE, APP_TAG_KEY, GoogleCalendarError
 
 log = logging.getLogger(__name__)
@@ -150,7 +150,8 @@ def booked(night: PlannedNight) -> bool:
 OWNER, PARTNER = "owner", "partner"
 
 
-def plan_alarms(db: Session, now: Optional[datetime] = None, person: str = OWNER) -> List[DesiredAlarm]:
+def plan_alarms(db: Session, now: Optional[datetime] = None, person: str = OWNER,
+                skipped: bool = False) -> List[DesiredAlarm]:
     """What alarms *should* exist right now. Pure computation, no writes.
 
     `person` is whose drops (2026-11-14: his star and hers are apart). The
@@ -178,6 +179,11 @@ def plan_alarms(db: Session, now: Optional[datetime] = None, person: str = OWNER
     A night that is a surprise is in `surprise_dates`, so nothing that reaches
     the partner (the release pushes, the Launch pad, Needs-you) names it:
     `for_viewer` and `push_due_alarms` leave it out for her.
+
+    A place whose release rule is not known (`has_release_rule`) has no moment
+    to alert at, so it is left out; the board lists it as a rule to check. A
+    drop this person skipped on the board is left out too, unless `skipped`
+    asks for it: the board itself does, to offer the way back.
     """
     now = now or now_local()
     horizon = now + timedelta(days=settings.alarm_horizon_days)
@@ -207,6 +213,7 @@ def plan_alarms(db: Session, now: Optional[datetime] = None, person: str = OWNER
             )
         ).all()
     )
+    restaurants = [r for r in restaurants if has_release_rule(r)]
     if not restaurants:
         return []
 
@@ -248,6 +255,11 @@ def plan_alarms(db: Session, now: Optional[datetime] = None, person: str = OWNER
             if night not in blocked and night not in spoken_for and night not in chasing:
                 add(restaurant, night)
             night += timedelta(days=1)
+
+    if not skipped:
+        for row in db.scalars(select(BoardTarget).where(
+                BoardTarget.person == person, BoardTarget.skipped.is_(True), BoardTarget.drop_at > now)):
+            grouped.pop((row.restaurant_id, row.drop_at), None)
 
     for alarm in grouped.values():
         alarm.target_dates.sort()
@@ -493,12 +505,22 @@ def _reconcile_locked(db: Session, desired, ledger, insert, patch, delete, known
     )
 
 
-def her_desired(db: Session, now: Optional[datetime] = None) -> Dict[Tuple[int, datetime], DesiredAlarm]:
+def drops_changed() -> None:
+    """Something that decides a drop changed (a star, a release rule, Closed, a
+    skip): both calendars follow in seconds, each its own person's. Every place
+    that changes one calls this. Never raises."""
+    from app.services import partner_calendar
+
+    after_change()
+    partner_calendar.after_change()
+
+
+def her_desired(db: Session, now: Optional[datetime] = None, skipped: bool = False) -> Dict[Tuple[int, datetime], DesiredAlarm]:
     """HER drops, keyed as the ledger is: her stars and the planned nights she
     can see, never a surprise's night (plan_alarms person="partner"), and
     for_viewer's filter on top of that, so a surprise date could not reach her
     calendar even if plan_alarms erred."""
-    mine = for_viewer(plan_alarms(db, now, person=PARTNER), partner=True)
+    mine = for_viewer(plan_alarms(db, now, person=PARTNER, skipped=skipped), partner=True)
     return {alarm.key: alarm for alarm in mine}
 
 
@@ -603,126 +625,65 @@ def push_due_alarms(db: Session, now: Optional[datetime] = None) -> str:
     was missed (the server was down at T−15) would arrive saying "be ready"
     beside the one saying "now".
     """
+    from app.models import OwnerReleasePush
     from core import notify
 
     now = now or now_local()
     early_by = now + timedelta(minutes=PUSH_LEAD_MINUTES) + SLACK
     last_by = now + timedelta(minutes=LAST_CALL_MINUTES) + SLACK
 
-    due = list(
-        db.scalars(
-            select(DropAlarm)
-            .where(
-                DropAlarm.drop_at > now,
-                DropAlarm.drop_at <= early_by,
-                or_(
-                    and_(DropAlarm.pushed_at.is_(None), DropAlarm.drop_at > last_by),
-                    and_(DropAlarm.pushed_t2_at.is_(None), DropAlarm.drop_at <= last_by),
-                ),
-            )
-            .order_by(DropAlarm.drop_at)
-        ).all()
-    )
-    off_ledger = _off_the_ledger(db, now, early_by)
-    if not due and not off_ledger:
+    # What is due is worked out now, from the stars and nights as they are. The
+    # calendar's ledger was the list until 2026-12-23, and with an expired token
+    # or within six hours of a change it pushed a place no longer starred, or
+    # the old drop hour. It now only says what was already sent.
+    due = [a for a in plan_alarms(db, now) if now < a.drop_at <= early_by]
+    for row in db.scalars(select(OwnerReleasePush).where(
+            OwnerReleasePush.drop_at < now - timedelta(days=PUSH_MARKS_KEPT_DAYS))).all():
+        db.delete(row)
+    if not due:
+        db.commit()
         return "nothing dropping in the next {} minutes".format(PUSH_LEAD_MINUTES)
 
-    sent = 0
+    sent = waiting = 0
     for alarm in due:
         last_call = alarm.drop_at <= last_by
-        restaurant = db.get(Restaurant, alarm.restaurant_id)
-        if restaurant is None:
-            # The alarm outlived its restaurant. Marked so it is not
-            # reconsidered every minute for the rest of the day.
-            alarm.pushed_at = alarm.pushed_at or now
-            alarm.pushed_t2_at = alarm.pushed_t2_at or now
+        name = "pushed_t2_at" if last_call else "pushed_at"
+        # A drop can have both: a push sent before the calendar's row was made.
+        marks = [row for row in (db.scalar(select(ledger).where(
+            ledger.restaurant_id == alarm.restaurant.id, ledger.drop_at == alarm.drop_at))
+            for ledger in (OwnerReleasePush, DropAlarm)) if row is not None]
+        if any(getattr(row, name) is not None for row in marks):
             continue
-
-        try:
-            dates = json.loads(alarm.target_dates or "[]")
-        except ValueError:
-            dates = []
-        title, body, kind, url = _release_words(restaurant, alarm.drop_at, now, last_call, dates)
-
-        # One per alarm and push: two drops in the same minute are two
+        waiting += 1
+        title, body, kind, url = _release_words(
+            alarm.restaurant, alarm.drop_at, now, last_call, [d.isoformat() for d in alarm.target_dates])
+        # One per drop and push: two drops in the same minute are two
         # notifications, and the last call is a new one that alerts rather
         # than a quiet replacement of "be ready".
-        tag = "{}-{}".format(kind, alarm.id)
+        tag = "{}-o{}-{}".format(kind, alarm.restaurant.id, int(alarm.drop_at.timestamp()))
         # His alarms are his alone (2026-11-14): they come from his stars, and a
         # star can be the start of a surprise not planned yet. Hers come from
         # her own stars, below (push_partner_drops).
-        delivered = notify.send(title, body, priority="high", tags="alarm_clock",
-                                url=url, kind=kind, tag=tag, person="owner")
-        if delivered:
+        if notify.send(title, body, priority="high", tags="alarm_clock", url=url, kind=kind, tag=tag,
+                       person="owner"):
             # Only on delivery. An undelivered push that marked itself sent
             # would be the alarm silently not happening, which is the whole
             # failure this exists to cover for.
-            if last_call:
-                alarm.pushed_t2_at = now
-            else:
-                alarm.pushed_at = now
+            if not marks:
+                marks = [OwnerReleasePush(restaurant_id=alarm.restaurant.id, drop_at=alarm.drop_at)]
+                db.add(marks[0])
+            for row in marks:
+                setattr(row, name, now)
             # Kept as each one goes, not once at the end: a restart between
             # two deliveries would otherwise send the first one again.
             db.commit()
             sent += 1
-
-    sent += _push_off_the_ledger(db, off_ledger, now, last_by)
     db.commit()
-    total = len(due) + len(off_ledger)
+    if not waiting:
+        return "nothing new dropping in the next {} minutes".format(PUSH_LEAD_MINUTES)
     if sent == 0:
-        return "{} due, none delivered — is NOTIFY_URL set?".format(total)
-    return "pushed {} of {} due".format(sent, total)
-
-
-def _off_the_ledger(db: Session, now: datetime, early_by: datetime) -> List[DesiredAlarm]:
-    """His drops about to happen that the calendar ledger has no row for (the
-    reconcile has not run since, or cannot: no token, an expired one, a
-    failing run). Never raises: the ledger's pushes go out regardless."""
-    from app.models import OwnerReleasePush
-
-    try:
-        known = {(row.restaurant_id, row.drop_at) for row in db.scalars(
-            select(DropAlarm).where(DropAlarm.drop_at > now, DropAlarm.drop_at <= early_by))}
-        stale = list(db.scalars(select(OwnerReleasePush).where(
-            OwnerReleasePush.drop_at < now - timedelta(days=PUSH_MARKS_KEPT_DAYS))))
-        for row in stale:
-            db.delete(row)
-        if stale:
-            db.commit()
-        return [a for a in plan_alarms(db, now) if now < a.drop_at <= early_by and a.key not in known]
-    except Exception:                                 # noqa: BLE001
-        log.exception("drop pushes: could not work out the drops off the calendar ledger")
-        db.rollback()
-        return []
-
-
-def _push_off_the_ledger(db: Session, alarms: List[DesiredAlarm], now: datetime, last_by: datetime) -> int:
-    from app.models import OwnerReleasePush
-    from core import notify
-
-    sent = 0
-    for alarm in alarms:
-        last_call = alarm.drop_at <= last_by
-        mark = db.scalar(select(OwnerReleasePush).where(
-            OwnerReleasePush.restaurant_id == alarm.restaurant.id,
-            OwnerReleasePush.drop_at == alarm.drop_at))
-        if mark is not None and (mark.pushed_t2_at if last_call else mark.pushed_at) is not None:
-            continue
-        title, body, kind, url = _release_words(
-            alarm.restaurant, alarm.drop_at, now, last_call, [d.isoformat() for d in alarm.target_dates])
-        tag = "{}-o{}-{}".format(kind, alarm.restaurant.id, int(alarm.drop_at.timestamp()))
-        if notify.send(title, body, priority="high", tags="alarm_clock", url=url, kind=kind, tag=tag,
-                       person="owner"):
-            if mark is None:
-                mark = OwnerReleasePush(restaurant_id=alarm.restaurant.id, drop_at=alarm.drop_at)
-                db.add(mark)
-            if last_call:
-                mark.pushed_t2_at = now
-            else:
-                mark.pushed_at = now
-            db.commit()
-            sent += 1
-    return sent
+        return "{} due, none delivered — is NOTIFY_URL set?".format(waiting)
+    return "pushed {} of {} due".format(sent, waiting)
 
 
 def _release_words(restaurant: Restaurant, drop_at: datetime, now: datetime, last_call: bool,

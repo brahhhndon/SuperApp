@@ -23,7 +23,7 @@ from datetime import date as date_type
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from core import clock
@@ -37,7 +37,7 @@ from app.models import (
     Scan,
 )
 from app.services import booking_links, drop_alarms, settings_store
-from app.services.booking_window import SPEED_NAMES, app_tz, fmt_short, now_local, window_for
+from app.services.booking_window import SPEED_NAMES, app_tz, fmt_short, has_release_rule, now_local, window_for
 
 # ── The status machine ───────────────────────────────────────────────────────
 
@@ -227,9 +227,9 @@ def derive(db: Session, now: Optional[datetime] = None, partner: bool = False) -
     person = person_of(partner)
     since = now - LOOKBACK
     if partner:
-        desired = list(drop_alarms.her_desired(db, since).values())
+        desired = list(drop_alarms.her_desired(db, since, skipped=True).values())
     else:
-        desired = drop_alarms.plan_alarms(db, since)
+        desired = drop_alarms.plan_alarms(db, since, skipped=True)
 
     planned_dates = {}
     hidden = set()                              # the partner's: a surprise's evening
@@ -407,7 +407,7 @@ def later_drops(db: Session, target: Target, night: Optional[date_type], now: da
     seen = {d["restaurant_id"] for d in out} | {target.restaurant.id}
     star = Restaurant.partner_starred if partner else Restaurant.starred
     for r in db.scalars(select(Restaurant).where(star.is_(True), Restaurant.closed.is_(False))).all():
-        if r.id in seen:
+        if r.id in seen or not has_release_rule(r):
             continue
         window = window_for(r, night, now)
         if window.state == "upcoming" and window.opens is not None:
@@ -538,6 +538,23 @@ def history(db: Session, now: Optional[datetime] = None, partner: bool = False) 
     }
 
 
+def unknown_rules(db: Session, now: datetime, partner: bool = False) -> List[Dict[str, Any]]:
+    """The places this person is waiting on whose release the app doesn't know:
+    starred, or planned and not booked. One line each, since there is no drop
+    to list and no alarm will come. A guest list has no release to know, and
+    the partner's never comes from a surprise."""
+    star = Restaurant.partner_starred if partner else Restaurant.starred
+    planned = {n.restaurant_id for n in db.scalars(select(PlannedNight).where(
+        PlannedNight.status != "cancelled", PlannedNight.date > now.date())).all()
+        if n.restaurant_id is not None and not drop_alarms.booked(n) and not (partner and n.surprise)}
+    rows = db.scalars(select(Restaurant).where(
+        Restaurant.closed.is_(False), or_(star.is_(True), Restaurant.id.in_(sorted(planned) or [-1])))
+        .order_by(Restaurant.name)).all()
+    return [{"restaurant_id": r.id, "restaurant_name": r.name,
+             "problem": rule_problem(r, now) or "No release rule on file."}
+            for r in rows if r.drop_type != "none" and not has_release_rule(r)]
+
+
 # ── The board ────────────────────────────────────────────────────────────────
 
 
@@ -592,6 +609,7 @@ def board(db: Session, now: Optional[datetime] = None, partner: bool = False) ->
         "next": nxt,
         "targets": shown,
         "skipped": skipped,
+        "unknown_rules": unknown_rules(db, now, partner),
         "nights": nights,
         "metrics": history(db, now, partner)["metrics"],
         "defaults": {"party": defaults[0], "window_start": defaults[1], "window_end": defaults[2]},

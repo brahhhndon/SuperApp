@@ -342,6 +342,23 @@ def test_star_toggle_round_trip(client):
 # ── The push, beside the calendar event ──────────────────────────────────────
 
 
+@pytest.fixture
+def planned_as_written(monkeypatch):
+    """The pushes go out for what plan_alarms says is due. The classes below are about when and how often one
+    is sent, so here the plan is the ledger rows each test writes, at the times it chose."""
+    import json as _json
+    from datetime import date
+
+    def plan(db, now=None, person=drop_alarms.OWNER, skipped=False):
+        if person != drop_alarms.OWNER:
+            return []
+        return [drop_alarms.DesiredAlarm(restaurant=row.restaurant, drop_at=row.drop_at, target_dates=[
+            date.fromisoformat(d) for d in _json.loads(row.target_dates)]) for row in db.scalars(select(DropAlarm))]
+
+    monkeypatch.setattr(drop_alarms, "plan_alarms", plan)
+
+
+@pytest.mark.usefixtures("planned_as_written")
 class TestTheSecondChannel:
     """Drop alarms have only ever reached you as Google Calendar events. That
     is the right primary channel, and it is a single point of failure this app
@@ -421,43 +438,6 @@ class TestTheSecondChannel:
         drop_alarms.push_due_alarms(db)
         assert len(attempts) == 2, "it gave up after one failed send"
 
-    def test_an_alarm_whose_restaurant_is_gone_is_not_reconsidered_for_ever(
-            self, db, clean_alarms, monkeypatch):
-        """A defensive branch, reached by making the lookup fail rather than by
-        making a real orphan.
-
-        Two earlier versions of this test were worse than the branch. Deleting
-        the restaurant does not orphan the alarm — SQLAlchemy's own cascade
-        takes it — and it removed a *seeded* row from a database the rest of
-        the file shares. Writing the orphan with raw SQL around a
-        `PRAGMA foreign_keys` pair was worse: the pragma is silently
-        ignored *inside* a transaction, so whether either line lands depends on
-        where the session happens to be. The pair can turn enforcement off and
-        fail to turn it back on — and the damage lands in a different file, as
-        two `test_drop_verify` tests that had been passing for months.
-        """
-        from core import notify
-
-        from app.models import DropAlarm, Restaurant
-
-        sent = []
-        monkeypatch.setattr(notify, "send", lambda *a, **k: (sent.append(a), True)[1])
-        alarm = self._alarm(db, minutes_out=5)
-
-        real_get = type(db).get
-        monkeypatch.setattr(
-            type(db), "get",
-            lambda self, model, pk, *a, **k: (
-                None if model is Restaurant else real_get(self, model, pk, *a, **k)))
-
-        drop_alarms.push_due_alarms(db)
-
-        assert sent == []
-        # Marked, or it is looked at again every five minutes for the rest of
-        # the day.
-        assert db.scalars(
-            select(DropAlarm).where(DropAlarm.id == alarm.id)).one().pushed_at is not None
-
     def test_a_drop_already_past_is_not_pushed(self, db, clean_alarms, monkeypatch):
         """A nudge for something that has already happened is worse than
         nothing: it is the alarm you get to a keyboard for too late."""
@@ -471,6 +451,7 @@ class TestTheSecondChannel:
         assert sent == []
 
 
+@pytest.mark.usefixtures("planned_as_written")
 class TestTheTwoReleasePushes:
     """PRODUCT.md: an urgent push at T−15 ("be ready") and at T−2 (the last
     call). Until 2026-11-06 the early one went out at T−10 under the kind
@@ -570,7 +551,8 @@ class TestTheTwoReleasePushes:
         drop_alarms.push_due_alarms(db, now=self.at(15))
         drop_alarms.push_due_alarms(db, now=self.at(2))
         assert [s["tag"] for s in sent] == [
-            "release-t15-{}".format(alarm.id), "release-t2-{}".format(alarm.id)]
+            "{}-o{}-{}".format(kind, alarm.restaurant_id, int(self.DROP.timestamp()))
+            for kind in ("release-t15", "release-t2")]
         assert [s["url"] for s in sent] == ["/dining#board", "/dining#board?drop={}".format(alarm.restaurant_id)]
         assert all(s["title"] and s["body"] for s in sent), \
             "every push shows a notification (DESIGN §7)"
@@ -596,7 +578,7 @@ class TestTheTwoReleasePushes:
         assert delivered == [] and alarm.pushed_at is None
         drop_alarms.push_due_alarms(db, now=self.at(2))
         assert [d["title"] for d in delivered] == ["Torrisi opens in 2 min"]
-        assert delivered[0]["tag"] == "release-t2-{}".format(alarm.id)
+        assert delivered[0]["tag"].startswith("release-t2-o{}-".format(alarm.restaurant_id))
 
 
 class TestOneRunAtATime:
@@ -789,6 +771,7 @@ class TestTheDropPathSaysWhenItIsIdle:
             db.commit()
 
 
+@pytest.mark.usefixtures("planned_as_written")
 class TestSurprisePushes:
     DROP = datetime(2026, 12, 1, 10, 0)
 
@@ -840,3 +823,158 @@ class TestSurprisePushes:
         alarm = self._alarm(db, '["2026-12-26"]')
         drop_alarms.push_due_alarms(db, now=self.DROP - timedelta(minutes=2))
         assert sent["notify"][0]["url"] == "/dining#board?drop={}".format(alarm.restaurant_id)
+
+
+# ── Review 2026-12-23, 2.3 ───────────────────────────────────────────────────
+
+
+class TestOnlyRealDropsAlert:
+    """No release rule, a skip, and a stale ledger each used to wake someone for nothing."""
+
+    @pytest.fixture
+    def sent(self, monkeypatch):
+        from core import notify
+
+        sent = []
+        monkeypatch.setattr(notify, "send", lambda title, body, **kw: (sent.append((kw["kind"], title)), True)[1])
+        return sent
+
+    @pytest.fixture
+    def captured(self, db):
+        """A place as Quick capture or Notion leaves it: starred, rolling, nothing else known."""
+        row = Restaurant(name="ZZ Captured", drop_type="rolling", starred=True)
+        db.add(row)
+        db.commit()
+        yield row
+        db.delete(row)
+        db.commit()
+
+    @pytest.fixture
+    def fausto(self, db, clean_alarms):
+        from app.models import BoardTarget, OwnerReleasePush
+
+        row = star(db, "Fausto")                    # rolling, 14 days out, 9:00 AM
+        kept = row.drop_hour
+        yield row
+        row.drop_hour = kept
+        for model in (BoardTarget, OwnerReleasePush):
+            for made in db.scalars(select(model)).all():
+                db.delete(made)
+        db.commit()
+
+    @pytest.mark.parametrize("fields", (
+        {}, {"days_out": 14}, {"drop_hour": 9}, {"drop_type": None, "drop_hour": 9}, {"drop_type": "monthly_1"}))
+    def test_a_place_with_no_release_rule_has_no_alarm(self, db, clean_alarms, captured, fields):
+        for name, value in fields.items():
+            setattr(captured, name, value)
+        db.commit()
+        assert [a for a in drop_alarms.plan_alarms(db, NOW) if a.restaurant.id == captured.id] == []
+
+    def test_a_midnight_release_is_a_rule(self, db, clean_alarms, captured):
+        captured.days_out, captured.drop_hour = 14, 0
+        db.commit()
+        assert any(a.restaurant.id == captured.id for a in drop_alarms.plan_alarms(db, NOW))
+
+    def test_the_board_says_so_once(self, db, clean_alarms, captured):
+        from app.services import board
+
+        whole = board.board(db, NOW)
+        assert not any(t["restaurant_id"] == captured.id for t in whole["targets"])
+        mine = [r for r in whole["unknown_rules"] if r["restaurant_id"] == captured.id]
+        assert mine == [{"restaurant_id": captured.id, "restaurant_name": "ZZ Captured",
+                         "problem": "No release time on file."}]
+        assert not any(r["restaurant_id"] == captured.id for r in board.board(db, NOW, partner=True)["unknown_rules"])
+
+    def test_a_skipped_drop_loses_its_event_and_its_pushes(self, db, calendar, fausto, sent):
+        from app.models import BoardTarget
+        from app.services import board
+
+        first = drop_alarms.plan_alarms(db, NOW)[0]
+        drop_alarms.sync_alarms(db, NOW)
+        db.add(BoardTarget(person="owner", restaurant_id=fausto.id, drop_at=first.drop_at, skipped=True))
+        db.commit()
+
+        assert first.key not in {a.key for a in drop_alarms.plan_alarms(db, NOW)}
+        assert drop_alarms.sync_alarms(db, NOW).removed == 1 and len(calendar.deleted) == 1
+        for minutes in (15, 2):
+            drop_alarms.push_due_alarms(db, first.drop_at - timedelta(minutes=minutes))
+        assert sent == []
+        assert any(t["drop_at"] == first.drop_at.isoformat() for t in board.board(db, NOW)["skipped"])   # the way back
+
+    def test_her_skip_is_not_his(self, db, fausto):
+        from app.models import BoardTarget
+
+        first = drop_alarms.plan_alarms(db, NOW)[0]
+        db.add(BoardTarget(person="partner", restaurant_id=fausto.id, drop_at=first.drop_at, skipped=True))
+        db.commit()
+        assert first.key in {a.key for a in drop_alarms.plan_alarms(db, NOW)}
+
+    def test_an_old_ledger_row_pushes_nothing(self, db, calendar, fausto, sent):
+        """Unstarred, or the hour changed, and the calendar not reconciled since (an expired token)."""
+        first = drop_alarms.plan_alarms(db, NOW)[0]
+        drop_alarms.sync_alarms(db, NOW)
+        fausto.drop_hour = 11
+        db.commit()
+        drop_alarms.push_due_alarms(db, first.drop_at - timedelta(minutes=15))
+        assert sent == []
+        drop_alarms.push_due_alarms(db, first.drop_at.replace(hour=11) - timedelta(minutes=15))
+        assert sent == [("release-t15", "Be ready: Fausto opens at 11:00am")]
+        fausto.starred = False
+        db.commit()
+        drop_alarms.push_due_alarms(db, first.drop_at.replace(hour=11) - timedelta(minutes=2))
+        assert len(sent) == 1
+
+    def test_a_ledger_row_made_after_be_ready_does_not_send_it_again(self, db, calendar, fausto, sent):
+        first = drop_alarms.plan_alarms(db, NOW)[0]
+        drop_alarms.push_due_alarms(db, first.drop_at - timedelta(minutes=15))
+        drop_alarms.sync_alarms(db, first.drop_at - timedelta(minutes=12))
+        drop_alarms.push_due_alarms(db, first.drop_at - timedelta(minutes=10))
+        assert [kind for kind, _ in sent] == ["release-t15"]
+
+
+class TestAChangeReachesTheAlarmsInSeconds:
+    @pytest.fixture
+    def told(self, monkeypatch):
+        told = []
+        monkeypatch.setattr(drop_alarms, "drops_changed", lambda: told.append(1))
+        return told
+
+    @pytest.fixture
+    def place(self, db):
+        row = Restaurant(name="ZZ Changes", drop_type="rolling", days_out=14, drop_hour=9)
+        db.add(row)
+        db.commit()
+        rid = row.id
+        yield rid
+        db.expire_all()
+        row = db.get(Restaurant, rid)
+        if row is not None:
+            db.delete(row)
+            db.commit()
+
+    @pytest.mark.parametrize("change", ({"starred": True}, {"drop_hour": 10}, {"days_out": 21}, {"closed": True}))
+    def test_an_edit_that_decides_a_drop(self, client, place, told, change):
+        assert client.patch("/api/restaurants/{}".format(place), json=change).status_code == 200
+        assert told == [1]
+
+    def test_an_edit_that_does_not(self, client, place, told):
+        assert client.patch("/api/restaurants/{}".format(place), json={"tip": "Sit at the bar."}).status_code == 200
+        assert told == []
+
+    def test_sync_now(self, client, told, monkeypatch):
+        monkeypatch.setattr(google_calendar, "sync_calendar",
+                            lambda db, lookahead_days=None: google_calendar.SyncResult(ok=True, message="Synced."))
+        assert client.post("/api/calendar/sync").status_code == 200
+        assert told == [1]
+
+    def test_a_skip_and_its_undo(self, client, db, place, told, clean_alarms):
+        row = db.get(Restaurant, place)
+        row.starred = True
+        db.commit()
+        target = next(t for t in client.get("/api/board").json()["targets"] if t["restaurant_id"] == place)
+        ref = {"restaurant_id": place, "drop_at": target["drop_at"]}
+        for skipped in (True, False):
+            assert client.patch("/api/board/target", json={**ref, "skipped": skipped}).status_code == 200
+        assert told == [1, 1]
+        assert client.patch("/api/board/target", json={**ref, "party": 3}).status_code == 200
+        assert told == [1, 1]

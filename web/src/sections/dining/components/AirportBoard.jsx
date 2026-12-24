@@ -311,6 +311,19 @@ export default function AirportBoard({ route, go, say }) {
               ))}
             </section>
           ))}
+          {data.unknown_rules?.length > 0 && (
+            <section aria-labelledby="dn-g-rules" className="dn-drops-group">
+              <h2 id="dn-g-rules" className="dn-drops-head">No alarm until the rule is known</h2>
+              <ul className="dn-nightlist">
+                {data.unknown_rules.map((r) => (
+                  <li key={r.restaurant_id} className="dn-nightrow">
+                    <span>{r.restaurant_name} · {r.problem}</span>
+                    <Pill status="check_rule" />
+                  </li>
+                ))}
+              </ul>
+            </section>
+          )}
           {data.skipped?.length > 0 && (
             <details className="dn-skipped">
               <summary>Skipped ({data.skipped.length})</summary>

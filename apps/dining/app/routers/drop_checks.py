@@ -125,7 +125,8 @@ def accept(restaurant_id: int, db: Session = Depends(get_db)) -> VerdictOut:
     db.commit()
     # Drop hour and Flag note are Notion's columns too: without this the next
     # hourly sync put Notion's old values back over the accepted ones.
-    from app.services import notion_sync
+    from app.services import drop_alarms, notion_sync
 
     notion_sync.after_change(restaurant, fields=sent)
+    drop_alarms.drops_changed()
     return _out(drop_verify.verdict_for(db, restaurant_id))

@@ -36,7 +36,7 @@ from app.schemas import (
     WindowPreviewResponse,
     open_days_to_column,
 )
-from app.services import notion_sync
+from app.services import drop_alarms, notion_sync
 from app.services.booking_window import fmt_short, now_local, verdict_for, window_for
 from app.updates import apply_update
 
@@ -79,6 +79,9 @@ def list_restaurants(
 _measured: Dict[str, Tuple[int, datetime]] = {}
 MEASURE_KEEPS = timedelta(hours=12)
 
+# A change to one of these moves, adds or ends a drop alarm.
+DECIDES_DROPS = {"starred", "closed", "drop_type", "days_out", "drop_hour", "drop_minute", "open_days", "open_dates"}
+
 
 def _link_key(url: Optional[str]) -> str:
     return (url or "").split("?")[0].split("#")[0].rstrip("/").replace("://www.", "://").casefold()
@@ -109,6 +112,7 @@ def create_restaurant(payload: RestaurantCreate, db: Session = Depends(get_db)) 
     attribution.note(db, attribution.added, "restaurant", restaurant.id, commit=True)
     # To Notion first, as the trip does — the record of the list lives there.
     notion_sync.after_change(restaurant)
+    drop_alarms.drops_changed()
     return restaurant
 
 
@@ -225,6 +229,7 @@ def import_restaurants(payload: ImportRequest, db: Session = Depends(get_db)) ->
             notion_sync.after_change(row, fields=notion_sync.columns_of(differing))
         for gone_id in gone:
             notion_sync.after_change(SimpleNamespace(id=gone_id, meals=None), deleted=True)
+        drop_alarms.drops_changed()
         # An import is how these came, by whoever ran it.
         with attribution.as_person(attribution.current_person(), "import"):
             for row in fresh:
@@ -699,6 +704,8 @@ def update_restaurant(
     db.refresh(restaurant)
     attribution.note(db, attribution.edited, "restaurant", restaurant.id, commit=True)
     notion_sync.after_change(restaurant, fields=notion_sync.columns_of(changed))
+    if DECIDES_DROPS & set(changed):
+        drop_alarms.drops_changed()
     return restaurant
 
 
@@ -735,3 +742,4 @@ def delete_restaurant(restaurant_id: int, db: Session = Depends(get_db)) -> None
     notion_sync.after_change(restaurant, deleted=True)
     db.delete(restaurant)
     db.commit()
+    drop_alarms.drops_changed()

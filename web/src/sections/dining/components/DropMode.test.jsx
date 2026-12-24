@@ -145,6 +145,15 @@ describe('the board', () => {
     ...over,
   });
 
+  it('says which places have no alarm because the release rule is unknown', async () => {
+    api.board.mockResolvedValue(body([target()], {
+      unknown_rules: [{ restaurant_id: 9, restaurant_name: 'Fabrikam', problem: 'No days out on file.' }] }));
+    await act(async () => { render(<AirportBoard route="#board" go={vi.fn()} say={vi.fn()} />); });
+    const rules = screen.getByRole('region', { name: 'No alarm until the rule is known' });
+    expect(within(rules).getByText('Fabrikam · No days out on file.')).toBeTruthy();
+    expect(within(rules).getByText('Check rule')).toBeTruthy();
+  });
+
   it('draws a line per target with its status in words, and the numbers', async () => {
     globalThis.__now = DROP - 3 * 3600 * 1000;
     api.board.mockResolvedValue(body([target({ status: 'upcoming', status_label: 'Upcoming' })]));

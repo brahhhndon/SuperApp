@@ -95,6 +95,10 @@ def edit_target(payload: TargetEdit, db: Session = Depends(get_db)) -> dict:
     for key, value in changes.items():
         setattr(row, key, bool(value) if key == "skipped" else value)
     db.commit()
+    if "skipped" in changes:
+        from app.services import drop_alarms
+
+        drop_alarms.drops_changed()            # the calendar event goes, or comes back; the pushes read the row
     return _one(db, target, now)
 
 
