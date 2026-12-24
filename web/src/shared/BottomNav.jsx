@@ -124,7 +124,7 @@ export default function BottomNav({ themeLabel = 'Auto', onCycleTheme }) {
       />
       {loaded && (
         <Suspense fallback={null}>
-          <Sheet open={open} onClose={close} title="More" label="More sections and tools">
+          <Sheet open={open} onClose={close} title="More">
             <div className="shell-more-sheet">
               <div className="shell-more-group">
                 <p className="shell-display-label">Sections</p>

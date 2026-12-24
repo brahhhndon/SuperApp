@@ -1,6 +1,7 @@
 import { Popover } from '@base-ui/react/popover';
 import { useId, useMemo, useRef, useState } from 'react';
 import { money } from '../../shared/api.js';
+import { useHandBack } from '../../shared/opener.js';
 import { grouped } from './categories.js';
 
 /**
@@ -14,6 +15,7 @@ export default function InlineCategory({ tx, categories = [], anchor = null, onC
   const [saving, setSaving] = useState('');
   const [error, setError] = useState('');
   const searchRef = useRef(null);
+  const handBack = useHandBack(true);
   const listboxId = useId();
   const optionDomId = (id) => `${listboxId}-opt-${id}`;
 
@@ -108,7 +110,7 @@ export default function InlineCategory({ tx, categories = [], anchor = null, onC
         <div className="section-money">
           <Popover.Positioner className="money-cat-positioner" anchor={anchor} side="bottom" align="end"
             sideOffset={4} collisionPadding={8}>
-            <Popover.Popup className="money-cat-popover"
+            <Popover.Popup className="money-cat-popover" ref={handBack} finalFocus={false}
               initialFocus={(openType) => (openType === 'touch' ? true : searchRef.current)}>
               <div className="money-cat-pop-head">
                 <Popover.Title className="money-cat-pop-title">Category</Popover.Title>

@@ -515,7 +515,13 @@ describe('TodayPeekSheet', () => {
     expect(within(dialog).getByText('Pujol')).toBeInTheDocument();
     expect(within(dialog).getByText('Tennyson 133')).toBeInTheDocument();
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Close' }));
+    // Tab stays on the card, not on the sheet under it.
+    const close = within(dialog).getByRole('button', { name: 'Close' });
+    expect(close).toHaveFocus();
+    expect(fireEvent.keyDown(close, { key: 'Tab' })).toBe(false);
+    expect(close).toHaveFocus();
+
+    fireEvent.click(close);
     expect(screen.queryByRole('dialog', { name: 'Show driver: Pujol' })).toBeNull();
   });
 

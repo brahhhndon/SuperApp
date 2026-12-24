@@ -1,5 +1,5 @@
 import { ViewTransition, useEffect, useRef, useState } from 'react';
-import { NavLink, Outlet, useLocation, useNavigate } from 'react-router';
+import { NavLink, Outlet, useLocation, useNavigate, useNavigationType } from 'react-router';
 import Boundary from './Boundary.jsx';
 import { SECTIONS, sectionForPath } from './sections.js';
 import Icon from './Icon.jsx';
@@ -20,6 +20,8 @@ import { watchDisclosures } from './reveal.js';
 import { watchScrollHints } from './scrollHint.js';
 import { installEdgeBack } from './edgeBack.js';
 import { useTabsAway } from './tabsAway.js';
+import { useRouteArrival } from './routeArrival.js';
+import { useSkipClosedSheets } from './useBackCloses.js';
 import { applyTheme, nextTheme, readTheme, resolveTheme, writeTheme } from './theme.js';
 import Sidebar, { SidebarToggle } from './Sidebar.jsx';
 import { applySidebar, readSidebar } from './sidebar.js';
@@ -48,6 +50,10 @@ export default function Shell() {
   const location = useLocation();
   // A section's tab row tucks away while the page scrolls down (tabsAway.js).
   useTabsAway(location.pathname);
+  // Another page opens at its top, with focus on its heading (routeArrival.js).
+  const navigationType = useNavigationType();
+  useRouteArrival(location.pathname, navigationType);
+  useSkipClosedSheets(location, navigationType);
   const pointerNav = usePointerNavigation();
   // A link pressed as a page transition starts stays in the app (pointerNav.js).
   useLinkHold();
@@ -84,10 +90,13 @@ export default function Shell() {
   // And every row that scrolls sideways says so (scrollHint.js).
   useEffect(() => watchScrollHints(), []);
   // A swipe in from the left edge goes back, in the installed app, which has
-  // no browser to do it (edgeBack.js): to the page before, or Today.
+  // no browser to do it (edgeBack.js): an open sheet closes, else to the page
+  // before, or Today. A sheet's own history entry has the page's `idx`, so on
+  // the first page of a visit the swipe left the page with the sheet open.
   const navigate = useNavigate();
   useEffect(() => installEdgeBack(() => {
-    if ((globalThis.history?.state?.idx ?? 0) > 0) navigate(-1);
+    if (globalThis.history?.state?.sheet) globalThis.history.back();
+    else if ((globalThis.history?.state?.idx ?? 0) > 0) navigate(-1);
     else if (globalThis.location?.pathname !== '/today') navigate('/today');
   }), [navigate]);
 
@@ -104,9 +113,9 @@ export default function Shell() {
       document.title = `${section.name} · Super App`;
     } else {
       root.removeAttribute('data-section');
-      document.title = 'Super App';
+      document.title = TITLES[location.pathname] ? `${TITLES[location.pathname]} · Super App` : 'Super App';
     }
-  }, [section]);
+  }, [section, location.pathname]);
 
   // Keep the current tab on screen. With six tabs the nav scrolls on anything
   // narrower than a laptop, and it did not follow the route: opening Trip from

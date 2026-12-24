@@ -54,6 +54,8 @@ export default function App() {
   if (sheet && !sheetUsed) setSheetUsed(true);
   const [toastMsg, setToastMsg] = useState('');
   const [toastAction, setToastAction] = useState(null); // { label, run } — an Undo
+  const [cooking, setCooking] = useState(false);   // Cook mode is open over the recipe
+  const [formUnsaved, setFormUnsaved] = useState(false);
   const toastTimer = useRef(null);
 
   const load = () => Promise.all([api.listRecipes(), api.getPantry()])
@@ -76,7 +78,19 @@ export default function App() {
   // rule 1), which closes on Back, the iOS edge swipe, Escape, a drag down
   // and its Close, and hands focus back. Recipe Box had its own overlay until
   // Oct 29, and only it ran up under the status bar.
-  const closeSheet = () => setSheet(null);
+  const closeSheet = () => { setSheet(null); setCooking(false); };
+
+  // Closed by Escape, a tap outside, its × or Back with something typed in the form: asked first.
+  // The form's own Cancel and Save say what they do.
+  const requestClose = (details, back) => {
+    if (sheet?.kind === 'form' && formUnsaved
+      && !window.confirm('Close without saving? What you typed will be lost.')) {
+      details?.cancel?.();
+      back?.cancel?.();
+      return;
+    }
+    closeSheet();
+  };
 
   const openDetail = (id) => { chooseTab('box'); setSheet({ kind: 'detail', id }); };
 
@@ -406,12 +420,12 @@ export default function App() {
               : sheet?.kind === 'trash' ? 'Recently deleted' : '';
         return sheetUsed && (
           <Suspense fallback={null}>
-            <Sheet open={Boolean(sheet)} onClose={closeSheet} title={title} titleId="kitchen-sheet-title"
+            <Sheet open={Boolean(sheet)} onClose={requestClose} dismissible={!cooking} title={title} titleId="kitchen-sheet-title"
               scope="section-kitchen" className="k-sheet" closeLabel={sheet?.kind === 'detail' ? 'Close recipe' : 'Close'}>
             {sheet?.kind === 'detail' && (() => {
               const r = recipes.find((x) => x.id === sheet.id);
               return r ? (
-                <DetailSheet recipe={r} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} pantry={pantry} />
+                <DetailSheet recipe={r} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} />
               ) : null;
             })()}
             {sheet?.kind === 'form' && (
@@ -420,6 +434,8 @@ export default function App() {
                 recipe={sheet.id ? (sheet.draft || recipes.find((x) => x.id === sheet.id)) : null}
                 onCancel={() => (sheet.id ? setSheet({ kind: 'detail', id: sheet.id }) : closeSheet())}
                 onSave={saveRecipe}
+                onUnsaved={setFormUnsaved}
+                laidOver={Boolean(sheet.draft)}
               />
             )}
             {sheet?.kind === 'trash' && (

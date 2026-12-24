@@ -55,4 +55,9 @@ describe('the sheet', () => {
     await screen.findByRole('dialog', { name: 'Contramar' });
     expect(screen.getByRole('button', { name: 'Undo' })).toBeInTheDocument();
   });
+
+  it('is named by its title when nothing gives it an id', async () => {
+    render(<Sheet open onClose={() => {}} title="More"><p>Trip</p></Sheet>);
+    expect(await screen.findByRole('dialog', { name: 'More' })).toBeInTheDocument();
+  });
 });

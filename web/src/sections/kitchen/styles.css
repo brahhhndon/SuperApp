@@ -802,6 +802,8 @@
   padding:calc(var(--space-4) + env(safe-area-inset-top)) var(--space-5) calc(var(--space-5) + env(safe-area-inset-bottom));
   background:var(--k-surface);color:var(--k-text);overflow-y:auto;overscroll-behavior:contain;
 }
+/* The view itself takes focus as it opens; a ring around the whole screen says nothing. */
+.section-kitchen .cook:focus-visible{outline:none;border-radius:0;}
 .section-kitchen .cook-head{display:flex;align-items:center;justify-content:space-between;gap:var(--space-3);}
 .section-kitchen .cook-title{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--k-muted);font-size:var(--text-sm);}
 .section-kitchen .cook-awake{color:var(--k-muted);font-size:var(--text-xs);}
@@ -890,7 +892,7 @@
 }
 @media (pointer: coarse) {
   .section-kitchen .weekserves select,
-  .section-kitchen .weekservings select { min-height: var(--row-h-sm); font-size: var(--text-xs); }
+  .section-kitchen .weekservings select { min-height: var(--row-h-sm); font-size: var(--text-input); }
 }
 .section-kitchen .shopsummary { margin: var(--space-2) 0; }
 .section-kitchen .shopopen { margin-top: var(--space-2); }

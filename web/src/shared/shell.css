@@ -162,6 +162,8 @@
   }
 }
 
+/* Focus lands on a page's heading as it opens (routeArrival.js): not a control, so no ring. */
+.shell-main h1[tabindex="-1"]:focus-visible { outline: none; }
 .shell-main {
   flex: 1;
   outline: none;

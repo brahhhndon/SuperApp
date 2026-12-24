@@ -7,6 +7,7 @@ import { useNow } from '../../../shared/store/clock.js';
 import { startTimer, useTimers } from '../../../shared/store/timers.js';
 import { TimerChip } from '../../../shared/TimerChip.jsx';
 import { useBackCloses } from '../../../shared/useBackCloses.js';
+import { useFullScreenDialog } from '../../../shared/useFullScreenDialog.js';
 import { register } from '../../../shared/shortcuts.js';
 import { useSwipe } from '../../../shared/useSwipe.js';
 import { viewerStorage } from '../../../shared/viewer.js';
@@ -154,6 +155,8 @@ export default function CookMode({ recipe, onClose }) {
   const desktop = useMediaQuery(atLeast('large'));
   // Cook mode fills the phone's screen; Back leaves it, not the Recipe Box.
   useBackCloses(steps.length > 0, onClose);
+  // Focus on the view itself, not a button: Space goes to the next step.
+  const box = useFullScreenDialog({ open: steps.length > 0, onClose });
   const step = steps[i] || '';
   const timers = timersFor(step, recipe?.title);
   const used = ingredientsIn(step, lines);
@@ -173,14 +176,6 @@ export default function CookMode({ recipe, onClose }) {
   }, [recipe, stage, i, factor]);
 
   const serve = () => { keepPlace(recipe, null); onClose(); };
-
-  useEffect(() => {
-    const onKey = (e) => {
-      if (e.key === 'Escape') onClose();
-    };
-    globalThis.addEventListener('keydown', onKey);
-    return () => globalThis.removeEventListener('keydown', onKey);
-  }, [onClose]);
 
   useEffect(() => {
     if (stage !== 'cook') return undefined;
@@ -252,7 +247,7 @@ export default function CookMode({ recipe, onClose }) {
   // Wrapped in the section's class, which its styles are scoped to.
   return createPortal(
     <div className="section-kitchen">
-      <div className={`cook${isWorkbench ? ' is-workbench' : ''}`} role="dialog" aria-modal="true" aria-label={`Cooking ${recipe.title}`}>
+      <div className={`cook${isWorkbench ? ' is-workbench' : ''}`} ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Cooking ${recipe.title}`}>
         <header className="cook-head">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Done cooking</button>
           <span className="cook-title">{recipe.title}</span>

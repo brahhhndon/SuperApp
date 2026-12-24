@@ -1,7 +1,8 @@
-import { useContext, useEffect, useRef, useState } from 'react';
+import { useContext, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { trip as api } from '../../shared/api.js';
 import { useBackCloses } from '../../shared/useBackCloses.js';
+import { useFullScreenDialog } from '../../shared/useFullScreenDialog.js';
 import { getActiveTrip } from '../../shared/api.js';
 import { ago, recallPlaces, recallPlan, rememberPlaces, tripKey, zonedNow } from './lib.js';
 import { Chip, Fold } from './parts.jsx';
@@ -151,28 +152,15 @@ export function ShowDriver({ place, onClose }) {
   const open = Boolean(place);
   const done = useRef(null);
   useBackCloses(open, onClose);
-  // Focus on Done, so the keyboard and VoiceOver land in the card; back to
-  // where it was opened from when it closes.
-  useEffect(() => {
-    if (!open) return undefined;
-    const before = globalThis.document?.activeElement;
-    done.current?.focus();
-    return () => before?.focus?.();
-  }, [open]);
-  useEffect(() => {
-    if (!open) return undefined;
-    // Before the place sheet's own Escape (capture), so Escape closes this card, not both.
-    const onKey = (e) => { if (e.key === 'Escape') { e.stopImmediatePropagation(); onClose(); } };
-    globalThis.addEventListener('keydown', onKey, true);
-    return () => globalThis.removeEventListener('keydown', onKey, true);
-  }, [open, onClose]);
+  // Focus on Done, so the keyboard and VoiceOver land in the card.
+  const box = useFullScreenDialog({ open, onClose, initialFocus: done });
   if (!open) return null;
   const { name, address, colonia, landmark } = driverLines(place);
   // Over the whole screen, not inside the place sheet that opened it: a
   // moving sheet would hold a fixed layer to its own box.
   return createPortal(
     <div className="section-trip">
-    <div className="trip-driver" role="dialog" aria-modal="true" aria-label={`For the driver: ${name}`} lang="es">
+    <div className="trip-driver" ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`For the driver: ${name}`} lang="es">
       <p className="trip-driver-ask">Por favor, lléveme a:</p>
       <p className="trip-driver-name">{name}</p>
       {address && <p className="trip-driver-address">{address}</p>}

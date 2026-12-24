@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { searchEverything } from './api.js';
 import { findItems, paletteGroups, remember } from './paletteItems.js';
+import { useHandBack } from './opener.js';
 import { keyLabels } from './shortcuts.js';
 
 /**
@@ -26,6 +27,7 @@ function Keys({ keys }) {
 
 export default function Palette({ open, onOpenChange, actions }) {
   const navigate = useNavigate();
+  const handBack = useHandBack(open);
   const [query, setQuery] = useState('');
   const [found, setFound] = useState([]);
 
@@ -59,7 +61,7 @@ export default function Palette({ open, onOpenChange, actions }) {
     <Dialog.Root open={open} onOpenChange={change}>
       <Dialog.Portal>
         <Dialog.Backdrop className="palette-backdrop" />
-        <Dialog.Popup className="palette" aria-label="Go to, find or do">
+        <Dialog.Popup className="palette" aria-label="Go to, find or do" ref={handBack} finalFocus={false}>
           <Combobox.Root inline open={open} onOpenChange={change} items={groups} filter={null} autoHighlight
             inputValue={query} onInputValueChange={setQuery} itemToStringLabel={(item) => item?.label || ''}
             onValueChange={choose}>

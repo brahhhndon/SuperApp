@@ -139,6 +139,11 @@ describe('section theming', () => {
     renderAt('/city');
     expect(document.title).toBe('NYC Today · Super App');
   });
+
+  it('names a page that is not a section too', () => {
+    renderAt('/schedules');
+    expect(document.title).toBe('Schedules · Super App');
+  });
 });
 
 describe('navigation', () => {
@@ -330,5 +335,29 @@ describe('In-place Add and Search triggers', () => {
     expect(paletted).toHaveBeenCalledTimes(1);
     globalThis.removeEventListener('superapp:capture', captured);
     globalThis.removeEventListener('superapp:palette', paletted);
+  });
+});
+
+describe('a swipe from the left edge, in the installed app', () => {
+  it('closes an open sheet before it leaves the page, on the first page of a visit too', async () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: /standalone|coarse/.test(q), addEventListener() {}, removeEventListener() {} }));
+    const before = history.state;
+    history.replaceState({ idx: 0, sheet: 'sheet-test' }, '');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    renderAt('/schedules');
+    const swipe = (type, x) => {
+      const point = { clientX: x, clientY: 300 };
+      fireEvent(document.body, Object.assign(new Event(type, { bubbles: true }),
+        { touches: type === 'touchend' ? [] : [point], changedTouches: [point] }));
+    };
+    swipe('touchstart', 4);
+    swipe('touchmove', 40);
+    swipe('touchmove', 120);
+    swipe('touchend', 120);
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(document.title).toBe('Schedules · Super App');       // still here
+    back.mockRestore();
+    history.replaceState(before, '');
+    vi.unstubAllGlobals();
   });
 });

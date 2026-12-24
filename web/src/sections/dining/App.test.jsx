@@ -20,7 +20,8 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
+import { installOpener } from '../../shared/opener.js';
 
 import DiningApp from './App.jsx';
 import { plannedHere } from './components/NightDetail.jsx';
@@ -182,6 +183,7 @@ describe('the states a fresh install is actually in', () => {
 
   it('hands focus back to "How to connect" when the steps close', async () => {
     // DESIGN.md §6: focus goes back where it came from when a sheet closes.
+    onTestFinished(installOpener());          // as main.jsx does at app start
     const user = userEvent.setup();
     render(<MemoryRouter><DiningApp /></MemoryRouter>);
     await ready();

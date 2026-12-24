@@ -1,6 +1,7 @@
 import { Dialog } from '@base-ui/react/dialog';
 import Capture from './Capture.jsx';
 import Sheet from './Sheet.jsx';
+import { useHandBack } from './opener.js';
 import { atLeast, useMediaQuery } from './breakpoints.js';
 
 /**
@@ -10,11 +11,13 @@ import { atLeast, useMediaQuery } from './breakpoints.js';
 export default function CaptureModal({ open, onOpenChange }) {
   const phone = !useMediaQuery(atLeast('medium'));
 
+  const handBack = useHandBack(open);
+
   const close = () => onOpenChange(false);
 
   if (phone) {
     return (
-      <Sheet open={open} onClose={close} title="Add" label="Add something">
+      <Sheet open={open} onClose={close} title="Add">
         <div className="cap-overlay-body">
           <Capture focusField hideHeading onNavigate={close} />
         </div>
@@ -26,7 +29,7 @@ export default function CaptureModal({ open, onOpenChange }) {
     <Dialog.Root open={open} onOpenChange={onOpenChange}>
       <Dialog.Portal>
         <Dialog.Backdrop className="palette-backdrop" />
-        <Dialog.Popup className="cap-dialog" aria-label="Add something">
+        <Dialog.Popup className="cap-dialog" aria-label="Add something" ref={handBack} finalFocus={false}>
           <div className="cap-dialog-head">
             <h2 className="cap-dialog-title">Add</h2>
             <Dialog.Close className="palette-close" aria-label="Close">×</Dialog.Close>
