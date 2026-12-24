@@ -21,7 +21,14 @@ written one way, so the app is what both last agreed on.
 
 The base lives beside the schedules database (`notion-base.db`), keyed by
 section, kind and the row's App id, as JSON. Losing it costs one pass of
-"the app wins", never data.
+"the app wins"; `replaced` lists what that overwrote, for a note.
+
+A row the base knows and one side lacks reads as "deleted there". A restored
+or empty app database, and a Notion database rebuilt under the same title,
+look exactly the same (review 2026-12-23, 2.6), so two things stand between
+that reading and a delete: the base remembers which data source it was agreed
+with and forgets everything when that changes (`agreed_with`), and most of a
+table going missing in one pass is a fault, not a person (`wholesale`).
 
 Nothing here talks to Notion; callers do, and write the base only after both
 sides hold the merged values.
@@ -71,6 +78,24 @@ def same(a: Any, b: Any) -> bool:
     return norm(a) == norm(b)
 
 
+WHOLESALE_MIN = 3
+
+
+def wholesale(missing: int, agreed: int) -> bool:
+    """Whether `missing` of the `agreed` rows are too many to have been deleted
+    by hand since the last pass (minutes ago): three or more, and over half.
+    The caller then puts them back from the side that has them, with a note."""
+    return missing >= WHOLESALE_MIN and missing * 2 > agreed
+
+
+def replaced(base: Optional[Dict[str, Any]], push: Dict[str, Any], notion: Dict[str, Any]) -> List[str]:
+    """The fields of `push` that overwrite something Notion holds with no
+    agreement to say the app's is newer: worth a note, since nobody chose it."""
+    if base is not None:
+        return []
+    return [f for f in push if norm(notion.get(f)) not in (None, False)]
+
+
 class Base:
     """The last agreed fields of every row of one kind."""
 
@@ -83,8 +108,32 @@ class Base:
                                     (section, kind)).fetchall()
             finally:
                 conn.close()
+        self._source: Optional[str] = None      # to be remembered by `save`
         self.rows: Dict[str, Dict[str, Any]] = {k: json.loads(f) for k, f in rows}
         self._dirty: Dict[str, Optional[Dict[str, Any]]] = {}
+
+    def agreed_with(self, source: str) -> bool:
+        """Say which Notion data source this pass reads. A different one from
+        last time is a rebuilt database: what was agreed with the old one says
+        nothing about it, so every row is forgotten and the pass is a first
+        pass. True when that happened. Remembered by `save`."""
+        kind = self.kind + "@source"
+        with _lock:
+            conn = _connect()
+            try:
+                row = conn.execute("SELECT fields FROM base WHERE section = ? AND kind = ? AND key = 'id'",
+                                   (self.section, kind)).fetchone()
+            finally:
+                conn.close()
+        known = json.loads(row[0]) if row else None
+        if known == source:
+            return False
+        self._source = source
+        if known is None:
+            return False
+        for key in self.keys():
+            self.drop(key)
+        return True
 
     def get(self, key: str) -> Optional[Dict[str, Any]]:
         return self.rows.get(str(key))
@@ -105,7 +154,7 @@ class Base:
         return list(self.rows)
 
     def save(self) -> None:
-        if not self._dirty:
+        if not self._dirty and self._source is None:
             return
         with _lock:
             conn = _connect()
@@ -117,10 +166,24 @@ class Base:
                     else:
                         conn.execute("INSERT OR REPLACE INTO base (section, kind, key, fields) VALUES (?,?,?,?)",
                                      (self.section, self.kind, key, json.dumps(fields, sort_keys=True)))
+                if self._source is not None:
+                    conn.execute("INSERT OR REPLACE INTO base (section, kind, key, fields) VALUES (?,?,'id',?)",
+                                 (self.section, self.kind + "@source", json.dumps(self._source)))
                 conn.commit()
             finally:
                 conn.close()
-        self._dirty = {}
+        self._dirty, self._source = {}, None
+
+
+def known(section: str, kind: str) -> int:
+    """How many rows of a kind were ever agreed: 0 on a true first run."""
+    with _lock:
+        conn = _connect()
+        try:
+            return conn.execute("SELECT COUNT(*) FROM base WHERE section = ? AND kind = ?",
+                                (section, kind)).fetchone()[0]
+        finally:
+            conn.close()
 
 
 def merge(base: Optional[Dict[str, Any]], app: Dict[str, Any], notion: Dict[str, Any],

@@ -926,7 +926,8 @@ def undo(capture_id: str) -> Dict[str, Any]:
 
         with Session(deps.ensure_configured()) as session:
             if action == "created":
-                repo.delete_recipe(session, done["id"])
+                # Through the trash, which is what tells the Notion sync it was deleted and not lost.
+                repo.trash_recipe(session, done["id"], "me")
             else:
                 r = session.get(Recipe, done["id"])
                 if r is not None:

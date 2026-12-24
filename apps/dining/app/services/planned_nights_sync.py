@@ -121,8 +121,10 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
 
     def restaurant_pages(client, source):
         out = {}
-        for page in client.query(source):
-            flat = flatten(page)
+        flats = [flatten(page) for page in client.query(source)]
+        # Without it every night would lose its restaurant.
+        notion_hub.require_key(flats, RESTAURANTS)
+        for flat in flats:
             rid = _int(flat["props"].get(KEY))
             if rid is not None:
                 out[rid] = flat["id"]
@@ -133,6 +135,7 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
 
     def run(client, source):
         base = two_way.Base(SECTION, "nights")
+        base.agreed_with(source)
         nights = {n.id: n for n in db.scalars(select(PlannedNight).where(PlannedNight.date >= today - timedelta(
             days=BACK_DAYS)))}
         taken = {n.date.isoformat(): n.id for n in db.scalars(select(PlannedNight))}
@@ -156,8 +159,23 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                             "{} can't move to {}: that night is already planned".format(night_label, day),
                             "One night out per date. Change one of them in Notion or in the app.", "/dining")
 
-        for page in client.query(source):
-            flat = flatten(page)
+        found = list(client.query(source))
+        flats = [flatten(page) for page in found]
+        notion_hub.require_key(flats, TITLE)
+        there = {_int(f["props"].get(KEY)) for f in flats}
+        agreed = [int(k) for k in base.keys() if ((base.get(k) or {}).get("date") or "") >= cutoff]
+        put_back = set()
+        for lost, where in (([k for k in agreed if k not in nights and k in there], "the app"),
+                            ([k for k in agreed if k in nights and k not in there], "Notion")):
+            # Too many to have been deleted by hand: a restored or emptied database (two_way.wholesale).
+            if two_way.wholesale(len(lost), len(agreed)):
+                put_back.update(lost)
+                sync_notes.note("dining:putback:{}".format("app" if where == "the app" else "notion"), "dining",
+                                "{} planned nights went missing from {} at once and were put back".format(
+                                    len(lost), where),
+                                "That looks like a restored or emptied database, not a deletion. If you did mean to "
+                                "delete them, delete them again a few at a time.", "/dining", level="today")
+        for page, flat in zip(found, flats):
             props = flat["props"]
             notion = theirs(props)
             key = _int(props.get(KEY))
@@ -167,7 +185,7 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                 continue
             n = nights.get(key) if key is not None else None
             if n is None:
-                if key is not None and base.get(str(key)) is not None:
+                if key is not None and base.get(str(key)) is not None and key not in put_back:
                     client.update_page(flat["id"], in_trash=True)      # deleted in the app
                     base.drop(str(key))
                     counts["removed"] += 1
@@ -178,7 +196,7 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                 if notion["date"] in taken:
                     clash(notion["name"] or "A night", notion["date"], "new:" + flat["id"])
                     continue
-                n = PlannedNight(date=date_type.fromisoformat(notion["date"]))
+                n = PlannedNight(id=key if key in put_back else None, date=date_type.fromisoformat(notion["date"]))
                 _apply(n, {**notion, "status": notion["status"] or "Planned"}, names)
                 db.add(n)
                 db.flush()
@@ -198,7 +216,8 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
             mine = ours(n, names)
             if notion["_bad_time"]:
                 notion["time"] = mine["time"]
-            pull, push, conflicts = two_way.merge(base.get(str(n.id)), mine, notion, FIELDS)
+            before = base.get(str(n.id))
+            pull, push, conflicts = two_way.merge(before, mine, notion, FIELDS)
             for f in ("date", "status"):
                 if f in pull and not pull[f]:
                     del pull[f]
@@ -228,6 +247,13 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                                     "Kept Notion's ({}). The app had: {}.".format(b or "empty", a or "empty"),
                                     "/dining", level="today")
                 counts["pulled"] += 1
+            replaced = two_way.replaced(before, push, notion)
+            if replaced:
+                sync_notes.note("dining:night:{}:replaced".format(n.id), "dining",
+                                "{}: the app's version replaced Notion's".format(mine["name"] or "A night"),
+                                "There was no record of the last sync, so the app's was kept. Notion had: {}.".format(
+                                    "; ".join("{}: {}".format(f, notion.get(f)) for f in replaced)),
+                                "/dining", level="today")
             want = props_of(n, names, pages)
             hold = bool(n.calendar_event_id)
             if push or bool(props.get("Calendar hold")) != hold:
@@ -247,7 +273,7 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                 base.set(str(nid), ours(n, names))
                 counts["pushed"] += 1
                 continue
-            if base.get(str(nid)) is not None:
+            if base.get(str(nid)) is not None and nid not in put_back:
                 # Deleted in Notion.
                 if n.calendar_event_id:
                     sync_notes.note("dining:hold:{}".format(nid), "dining",

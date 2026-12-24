@@ -25,6 +25,10 @@ an edit on one side goes to the other and an edit on both keeps Notion's and
 says so in Needs-you (`core/sync_notes.py`). Rows added in Notion (no App id)
 are created here and the id written back.
 
+A row the app lost is not a row it deleted. A recipe leaves Notion only when
+the app's own trash holds it; most of the week or the pantry going missing on
+one side at once is put back from the other, and said (`two_way.wholesale`).
+
 Two things Notion cannot do to the box:
 
   * **Delete a recipe.** A recipe gone from Notion stays in the app, and
@@ -403,15 +407,36 @@ def _brief(value: Any) -> str:
     return value if len(value) <= 160 else value[:157] + "…"
 
 
+def _replaced(kind: str, label: str, key: str, fields: List[str], notion: Dict[str, Any], href: str) -> None:
+    """The app's values went over Notion's with nothing agreed between them (a lost or rebuilt base)."""
+    if fields:
+        sync_notes.note(
+            "kitchen:{}:{}:replaced".format(kind, key), "kitchen",
+            "{}: the app's version replaced Notion's".format(label),
+            "There was no record of the last sync, so the app's was kept. Notion had: {}.".format(
+                "; ".join("{}: {}".format(f, _brief(notion.get(f))) for f in fields)), href, level="today")
+
+
+def _put_back(kind: str, what: str, count: int, where: str, href: str) -> None:
+    """Rows too many to have been deleted by hand, put back from the other side (two_way.wholesale)."""
+    sync_notes.note(
+        "kitchen:putback:{}:{}".format(kind, "app" if where == "the app" else "notion"), "kitchen",
+        "{} {} went missing from {} at once and were put back".format(count, what, where),
+        "That looks like a restored or emptied database, not a deletion. If you did mean to delete them, "
+        "delete them again a few at a time.", href, level="today")
+
+
 def sync_recipes(session: Session, client, source: str) -> Dict[str, Any]:
     counts = {"pulled": 0, "pushed": 0, "imported": 0, "exported": 0, "removed": 0, "unchanged": 0}
     session.expire_on_commit = False            # the pass commits per row (_settle); its reads stand
     base = two_way.Base(SECTION, "recipes")
+    base.agreed_with(source)
     recipes = {r["id"]: r for r in repo.list_recipes(session)}
     stamps = dict(session.execute(select(Recipe.id, Recipe.updated_at)).all())
     cooked = _cook_log(session)
     pages = list(client.query(source))
     flats = [flatten(p) for p in pages]
+    notion_hub.require_key(flats, RECIPES)
     if flats:
         present = set(flats[0]["props"])
     elif hasattr(client, "data_source"):
@@ -425,6 +450,7 @@ def sync_recipes(session: Session, client, source: str) -> Dict[str, Any]:
         present = None
     raised = {n["key"] for n in sync_notes.open_notes()}
     seen: Dict[str, str] = {}
+    back: List[str] = []                        # titles the app had lost and Notion still had
     # Who made each page and who last edited it, as Notion says (read only).
     bot = attribution.bot_id(client)
 
@@ -433,14 +459,17 @@ def sync_recipes(session: Session, client, source: str) -> Dict[str, Any]:
         app_id = (props.get(KEY) or "").strip() if isinstance(props.get(KEY), str) else ""
         recipe = recipes.get(app_id) if app_id else None
         notion = from_notion(props)
-        if recipe is None and app_id and base.get(app_id) is not None:
+        agreed_before = recipe is None and bool(app_id) and base.get(app_id) is not None
+        trashed = repo.trashed_page(session, app_id) if agreed_before else None
+        if trashed is not None:
             # Deleted in the app since the last pass: out of Notion too, to its
             # trash (kept 30 days, as long as the app's own trash keeps the
             # recipe). The page is remembered, so a restore takes it back out.
+            # Only what the app's trash holds: a recipe missing without being
+            # there was lost, not deleted (a restored or empty database), and
+            # Notion's page is the only copy left. That one is taken back below.
             client.update_page(flat["id"], in_trash=True)
-            trashed = repo.trashed_page(session, app_id)
-            if trashed is not None:
-                trashed.notion_page = flat["id"]
+            trashed.notion_page = flat["id"]
             base.drop(app_id)
             for prefix in ("gone", "check"):
                 sync_notes.clear("kitchen:{}:{}".format(prefix, app_id))
@@ -453,7 +482,9 @@ def sync_recipes(session: Session, client, source: str) -> Dict[str, Any]:
                 continue
             fresh = {f: None for f in RECIPE_FIELDS}
             fresh.update(NEW_RECIPE)
-            fresh.update({"id": repo.new_id(), "equipment": [], "tools": [], "steps": [], "audits": []})
+            # One the app lost comes back under its own id, so its meals and marks still point at it.
+            lost = agreed_before and app_id not in seen
+            fresh.update({"id": app_id if lost else repo.new_id(), "equipment": [], "tools": [], "steps": [], "audits": []})
             recipe = to_app(fresh, {f: v for f, v in notion.items() if v is not None or f not in REQUIRED})
             for f in REQUIRED:
                 recipe[f] = recipe.get(f) or NEW_RECIPE.get(f)
@@ -477,6 +508,8 @@ def sync_recipes(session: Session, client, source: str) -> Dict[str, Any]:
             attribution.note(session, attribution.observe, "recipe", recipe["id"], page, bot, client=client)
             _settle(session)
             counts["imported"] += 1
+            if lost:
+                back.append(recipe.get("title") or "A recipe")
             continue
 
         seen[app_id] = flat["id"]
@@ -527,6 +560,8 @@ def sync_recipes(session: Session, client, source: str) -> Dict[str, Any]:
             counts["pulled"] += 1
         _validated(recipe, bool(pull), raised)
         _settle(session)
+        _replaced("recipe", recipe.get("title") or "A recipe", app_id, two_way.replaced(before, push, notion),
+                  notion, "/kitchen?open={}".format(app_id))
         writes = person_props(push, present)
         writes.update(owned_changes(owned_props(recipe, stamps.get(app_id), cooked.get(app_id, (None, 0))), props))
         if writes:
@@ -547,6 +582,13 @@ def sync_recipes(session: Session, client, source: str) -> Dict[str, Any]:
         if "imageUrl" not in fields:
             agreed["imageUrl"] = before.get("imageUrl") if before else None
         base.set(app_id, {**agreed, "_body": digest})
+
+    if back:
+        sync_notes.note("kitchen:putback:recipes:app", "kitchen",
+                        "{} recipe{} missing from the app came back from Notion".format(
+                            len(back), "" if len(back) == 1 else "s"),
+                        "The app had no record of deleting: {}. Cook logs, equipment and audits are not in Notion; "
+                        "those are in the nightly backup.".format(_brief(", ".join(back))), "/kitchen", level="today")
 
     for rid, recipe in recipes.items():
         if rid in seen:
@@ -639,6 +681,7 @@ def sync_week(session: Session, client, source: str, pages: Dict[str, str],
     cutoff = ((today or date_type.today()) - timedelta(days=WEEK_BACK_DAYS)).isoformat()
     session.expire_on_commit = False            # commits per row (_settle); its reads stand
     base = two_way.Base(SECTION, "week")
+    base.agreed_with(source)
     recipe_of_page = {p.replace("-", ""): rid for rid, p in pages.items() if p}
     titles = dict(session.execute(select(Recipe.id, Recipe.title)).all())
     rows = {r.id: r for r in session.scalars(select(PlannedMeal).where(PlannedMeal.date >= cutoff))}
@@ -668,8 +711,19 @@ def sync_week(session: Session, client, source: str, pages: Dict[str, str],
         row.servings = meal.get("servings")
 
     bot = attribution.bot_id(client)
-    for page in client.query(source):
-        flat = flatten(page)
+    found = list(client.query(source))
+    flats = [flatten(p) for p in found]
+    notion_hub.require_key(flats, WEEK)
+    there = {(f["props"].get(KEY) or "").strip() for f in flats}
+    agreed = [k for k in base.keys() if ((base.get(k) or {}).get("date") or "") >= cutoff]
+    lost_here = [k for k in agreed if k not in rows and k in there]
+    lost_there = [k for k in agreed if k in rows and k not in there]
+    put_back = set()
+    for lost, where in ((lost_here, "the app"), (lost_there, "Notion")):
+        if two_way.wholesale(len(lost), len(agreed)):
+            put_back.update(lost)
+            _put_back("week", "planned meals", len(lost), where, "/kitchen#week")
+    for page, flat in zip(found, flats):
         props = flat["props"]
         notion = notion_of(props)
         key = (props.get(KEY) or "").strip() if isinstance(props.get(KEY), str) else ""
@@ -683,7 +737,7 @@ def sync_week(session: Session, client, source: str, pages: Dict[str, str],
             key = ""
         row = rows.get(key) if key else None
         if row is None:
-            if key and base.get(key) is not None:
+            if key and base.get(key) is not None and key not in put_back:
                 # Deleted in the app since the last pass.
                 client.update_page(flat["id"], in_trash=True)
                 base.drop(key)
@@ -692,7 +746,7 @@ def sync_week(session: Session, client, source: str, pages: Dict[str, str],
             if not notion["date"] or not (notion["title"] or notion["recipeId"]):
                 log.warning("kitchen: a This Week row needs a date and a name or recipe; left alone (%s)", flat["url"])
                 continue
-            row = PlannedMeal(id=repo.new_id(), date=notion["date"])
+            row = PlannedMeal(id=key if key in put_back else repo.new_id(), date=notion["date"])
             apply(row, notion)
             client.update_page(flat["id"], {KEY: p_text(row.id)})     # Notion first (_settle)
             session.add(row)
@@ -707,7 +761,8 @@ def sync_week(session: Session, client, source: str, pages: Dict[str, str],
         seen.add(key)
         attribution.note(session, attribution.observe, "meal", key, page, bot, client=client)
         ours = _meal(row, titles)
-        pull, push, conflicts = two_way.merge(base.get(key), ours, notion, WEEK_FIELDS)
+        before = base.get(key)
+        pull, push, conflicts = two_way.merge(before, ours, notion, WEEK_FIELDS)
         if pull.get("date") is None:
             pull.pop("date", None)
         if pull:
@@ -715,6 +770,8 @@ def sync_week(session: Session, client, source: str, pages: Dict[str, str],
             _conflicts("meal", "The meal on {}".format(row.date), key, conflicts, "/kitchen#week")
             counts["pulled"] += 1
         _settle(session)
+        _replaced("meal", "The meal on {}".format(row.date), key, two_way.replaced(before, push, notion), notion,
+                  "/kitchen#week")
         if push:
             client.update_page(flat["id"], props_of(_meal(row, titles), key))
             counts["pushed"] += 1
@@ -731,7 +788,7 @@ def sync_week(session: Session, client, source: str, pages: Dict[str, str],
             base.set(key, _meal(row, titles))
             counts["pushed"] += 1
             continue
-        if base.get(key) is not None:
+        if base.get(key) is not None and key not in put_back:
             session.delete(row)                 # deleted in Notion
             _settle(session)
             base.drop(key)
@@ -790,6 +847,7 @@ def sync_pantry(session: Session, client, source: str) -> Dict[str, Any]:
     """A set, not rows: an item is kept when both sides have it or one side
     added it since the last pass, and dropped when either side removed it."""
     base = two_way.Base(SECTION, "pantry")
+    base.agreed_with(source)
     agreed = set((base.get("all") or {}).get("items") or [])
     app: Dict[str, Tuple[str, str]] = {}
     for kind, items in repo.read_pantry(session).items():
@@ -800,8 +858,10 @@ def sync_pantry(session: Session, client, source: str) -> Dict[str, Any]:
     raw: Dict[str, Any] = {}
     extra: List[str] = []
     bot = attribution.bot_id(client)
-    for page in client.query(source):
-        flat = flatten(page)
+    found = list(client.query(source))
+    flats = [flatten(p) for p in found]
+    notion_hub.require_key(flats, PANTRY)
+    for page, flat in zip(found, flats):
         props = flat["props"]
         kind = _KIND_OF.get((props.get("Kind") or "").strip().casefold())
         item = " ".join((props.get("Item") or "").split())
@@ -815,6 +875,11 @@ def sync_pantry(session: Session, client, source: str) -> Dict[str, Any]:
         notion[k], pages[k], raw[k] = (kind, item), flat["id"], page
         if props.get(KEY) != k:
             client.update_page(flat["id"], {KEY: p_text(k)})
+    for lost, where in (([k for k in agreed if k not in app and k in notion], "the app"),
+                        ([k for k in agreed if k in app and k not in notion], "Notion")):
+        if two_way.wholesale(len(lost), len(agreed)):
+            agreed -= set(lost)                 # no longer agreed, so the side that has them keeps them
+            _put_back("pantry", "pantry items", len(lost), where, "/kitchen#pantry")
     keep = [k for k in list(app) + [k for k in notion if k not in app]
             if (k in app and k in notion) or k not in agreed]
     counts = {"added_here": 0, "removed_here": 0, "added_there": 0, "removed_there": len(extra)}

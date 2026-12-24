@@ -8,13 +8,15 @@ that an unchanged box costs no writes.
 
 from __future__ import annotations
 
+import os
 from datetime import date
 
 import pytest
 from sqlalchemy import insert, select, text
 from sqlalchemy.orm import Session
 
-from core import notion_hub, sync_notes
+from core import notion_hub, sync_notes, two_way
+from core.notion import NotionError
 
 from kitchen import deps, notion_sync, repo
 from kitchen.db import Base, CookLogEntry, PlannedMeal, Recipe, recipe_steps, recipe_tools
@@ -342,7 +344,7 @@ class TestRecipesAddedAndDeleted:
         fake = FakeNotion()
         run(session, fake, ("recipes",))
         pid = fake.page_of("Recipes", "r1")
-        repo.delete_recipe(session, "r1")
+        repo.trash_recipe(session, "r1", "me")
         session.commit()
         result = run(session, fake, ("recipes",))
         assert result["recipes"]["removed"] == 1 and fake.trashed == [pid]
@@ -487,6 +489,131 @@ class TestPantry:
         run(session, fake, ("pantry",))
         assert repo.read_pantry(session)["pantry"] == ["garlic"]
         assert len(fake.pages["ds-Pantry"]) == 1
+
+
+class TestALostDatabaseIsNotADeletion:
+    """Review 2026-12-23, 2.6 and 2.24: a restored or empty recipes.db, or a Notion database rebuilt under the
+    same title, read as "deleted there" and the pass deleted the other side to match."""
+
+    def test_a_recipe_the_app_lost_comes_back_from_notion(self, session):
+        a_recipe(session)
+        fake = FakeNotion()
+        run(session, fake, ("recipes",))
+        pid = fake.page_of("Recipes", "r1")
+        repo.delete_recipe(session, "r1")               # last night's recipes.db: no row, and none in the trash
+        session.commit()
+        result = run(session, fake, ("recipes",))["recipes"]
+        assert fake.trashed == [] and (result["removed"], result["imported"]) == (0, 1)
+        assert recipe(session)["title"] == "Chicken adobo"       # under its own id
+        assert fake.props(pid)["App id"] == "r1"
+        assert "Chicken adobo" in notes()["kitchen:putback:recipes:app"]["detail"]
+        again = run(session, fake, ("recipes",))["recipes"]
+        assert (again["unchanged"], again["imported"], again["exported"]) == (1, 0, 0)
+
+    def test_a_recipes_database_rebuilt_in_notion_is_filled_again(self, session, monkeypatch):
+        a_recipe(session)
+        fake = FakeNotion()
+        run(session, fake, ("recipes",))
+        fake.schemas["ds-new"], fake.pages["ds-new"] = RECIPE_SCHEMA, {}
+        monkeypatch.setattr(notion_hub.Hub, "source", lambda self, section, title: "ds-new")
+        assert run(session, fake, ("recipes",))["recipes"]["exported"] == 1
+        assert len(fake.pages["ds-new"]) == 1 and "kitchen:gone:r1" not in notes()
+
+    @staticmethod
+    def _meals(session, n=4):
+        for i in range(n):
+            repo.add_planned(session, {"date": "2026-10-{}".format(26 + i), "title": "Dinner {}".format(i)})
+        session.commit()
+
+    def test_a_week_rebuilt_in_notion_is_filled_again(self, session, monkeypatch):
+        self._meals(session, 2)                         # any number: the new data source says so
+        fake = FakeNotion()
+        run(session, fake, ("week",))
+        fake.schemas["ds-new"], fake.pages["ds-new"] = WEEK_SCHEMA, {}
+        monkeypatch.setattr(notion_hub.Hub, "source",
+                            lambda self, section, title: "ds-new" if title == "This Week" else "ds-" + title)
+        assert run(session, fake, ("week",))["week"]["removed"] == 0
+        assert len(session.scalars(select(PlannedMeal)).all()) == 2 and len(fake.pages["ds-new"]) == 2
+
+    def test_a_week_emptied_in_notion_is_put_back_and_said(self, session):
+        self._meals(session)
+        fake = FakeNotion()
+        run(session, fake, ("week",))
+        fake.pages["ds-This Week"].clear()
+        assert run(session, fake, ("week",))["week"]["removed"] == 0
+        assert len(session.scalars(select(PlannedMeal)).all()) == 4 and len(fake.pages["ds-This Week"]) == 4
+        assert "4 planned meals" in notes()["kitchen:putback:week:notion"]["title"]
+
+    def test_a_week_the_app_lost_comes_back_under_the_same_ids(self, session):
+        self._meals(session)
+        ids = sorted(session.scalars(select(PlannedMeal.id)))
+        fake = FakeNotion()
+        run(session, fake, ("week",))
+        session.execute(text("DELETE FROM planned_meals"))
+        session.commit()
+        run(session, fake, ("week",))
+        assert fake.trashed == [] and sorted(session.scalars(select(PlannedMeal.id))) == ids
+        assert "kitchen:putback:week:app" in notes()
+
+    def test_two_of_four_meals_deleted_in_notion_is_a_deletion(self, session):
+        self._meals(session)
+        fake = FakeNotion()
+        run(session, fake, ("week",))
+        for pid in list(fake.pages["ds-This Week"])[:2]:
+            fake.pages["ds-This Week"].pop(pid)
+        assert run(session, fake, ("week",))["week"]["removed"] == 2
+        assert len(session.scalars(select(PlannedMeal)).all()) == 2
+
+    @pytest.mark.parametrize("side", ("app", "notion"))
+    def test_a_pantry_emptied_on_one_side_is_put_back(self, session, side):
+        repo.change_pantry(session, {"veg": ["Leeks", "Kale", "Fennel"]}, {})
+        session.commit()
+        fake = FakeNotion()
+        run(session, fake, ("pantry",))
+        if side == "app":
+            session.execute(text("DELETE FROM pantry"))
+            session.commit()
+        else:
+            fake.pages["ds-Pantry"].clear()
+        run(session, fake, ("pantry",))
+        assert sorted(repo.read_pantry(session)["veg"]) == ["Fennel", "Kale", "Leeks"]
+        assert len(fake.pages["ds-Pantry"]) == 3 and fake.trashed == []
+        assert "kitchen:putback:pantry:" + side in notes()
+
+    @pytest.mark.parametrize("title,kind", (("Recipes", "recipes"), ("This Week", "week"), ("Pantry", "pantry")))
+    def test_a_missing_app_id_column_stops_the_pass(self, session, title, kind):
+        a_recipe(session)
+        repo.add_planned(session, {"date": "2026-10-27", "title": "Tacos"})
+        repo.change_pantry(session, {"veg": ["Leeks"]}, {})
+        session.commit()
+        fake = FakeNotion()
+        run(session, fake)
+        fake.schemas["ds-" + title] = {k: v for k, v in fake.schemas["ds-" + title].items() if k != "App id"}
+        with pytest.raises(NotionError, match="no 'App id' column"):
+            run(session, fake, (kind,))
+        assert len(repo.list_recipes(session)) == 1
+
+    def test_what_the_app_overwrites_with_no_base_is_said(self, session):
+        a_recipe(session)
+        fake = FakeNotion()
+        run(session, fake, ("recipes",))
+        fake.edit(fake.page_of("Recipes", "r1"), Notes="Newer, from Notion")
+        os.remove(two_way.path())
+        run(session, fake, ("recipes",))
+        assert "Newer, from Notion" in notes()["kitchen:recipe:r1:replaced"]["detail"]
+
+    def test_an_empty_box_that_synced_before_is_not_seeded(self, tmp_path, monkeypatch):
+        from fastapi.testclient import TestClient
+        from kitchen.main import app
+        monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
+        monkeypatch.setenv("SEED_ON_STARTUP", "true")
+        base = two_way.Base("kitchen", "recipes")
+        base.set("r1", {"title": "Adobo"})
+        base.save()
+        engine = deps.configure(str(tmp_path / "fresh.db"))
+        with TestClient(app):
+            with Session(engine) as s:
+                assert repo.list_recipes(s) == []
 
 
 class TestTheJob:

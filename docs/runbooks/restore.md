@@ -130,6 +130,15 @@ Example: career.db is corrupt, or a bad edit has to be undone.
    ```
 3. Check `/healthz` and the section.
 
+**`recipes.db` and `tracker.db` also sync both ways with Notion**, within five
+minutes of the start. What the restored file lacks comes back from Notion (a
+recipe it has no record of deleting, or most of the week, the pantry or the
+planned nights going missing at once), and Needs you says so. One or two meals,
+pantry items or nights added since the backup read as deleted in the app, and
+their pages go to Notion's trash, where they stay for 30 days. A field changed
+since the backup can be sent to Notion with its older value, so look over
+recent edits afterwards.
+
 ## Restoring everything (the server is gone)
 
 You need the key from Apple Passwords. Nothing else of the old server is

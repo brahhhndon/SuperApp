@@ -13,6 +13,7 @@ from datetime import date
 import pytest
 
 from core import notion_hub, sync_notes
+from core.notion import NotionError
 
 from app.database import SessionLocal, create_all
 from app.models import PlannedNight, Restaurant
@@ -226,6 +227,39 @@ class TestBothWays:
         result = run(db, fake)
         assert result["removed"] == 2
         assert db.query(PlannedNight).count() == 0 and page_b in fake.trashed
+
+    @pytest.mark.parametrize("side", ("app", "notion"))
+    def test_nights_gone_all_at_once_are_put_back(self, db, fake, side):
+        """A restored tracker.db or an emptied Notion database is not four deletions (review 2026-12-23, 2.6)."""
+        ids = [plan(db, date=date(2026, 10, 26 + i), custom_name="Night {}".format(i)).id for i in range(4)]
+        run(db, fake)
+        if side == "app":
+            db.query(PlannedNight).delete()
+            db.commit()
+        else:
+            fake.pages["ds-Planned nights"].clear()
+        assert run(db, fake)["removed"] == 0
+        assert sorted(n.id for n in db.query(PlannedNight)) == ids
+        assert len(fake.pages["ds-Planned nights"]) == 4 and fake.trashed == []
+        assert "dining:putback:" + side in notes()
+
+    def test_a_database_rebuilt_in_notion_is_filled_again(self, db, fake, monkeypatch):
+        plan(db)
+        run(db, fake)
+        monkeypatch.setitem(SCHEMAS, "ds-new", SCHEMAS["ds-Planned nights"])
+        fake.pages["ds-new"] = {}
+        monkeypatch.setattr(notion_hub.Hub, "source",
+                            lambda self, section, title: "ds-new" if title == "Planned nights" else "ds-" + title)
+        assert run(db, fake)["exported"] == 1 and db.query(PlannedNight).count() == 1
+
+    @pytest.mark.parametrize("title", ("Planned nights", "Restaurants"))
+    def test_a_missing_app_id_column_stops_the_pass(self, db, fake, monkeypatch, title):
+        plan(db)
+        run(db, fake)
+        monkeypatch.setitem(SCHEMAS, "ds-" + title, {k: v for k, v in SCHEMAS["ds-" + title].items() if k != "App id"})
+        with pytest.raises(NotionError, match="no 'App id' column"):
+            run(db, fake)
+        assert db.query(PlannedNight).count() == 1
 
     def test_old_nights_are_left_alone(self, db, fake):
         plan(db, date=date(2026, 10, 1))

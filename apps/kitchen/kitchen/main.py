@@ -33,6 +33,7 @@ from core.access import EXEMPT_PATHS, AccessConfig, decide, warn_if_open
 
 from core.backup import BackupStore, BackupTarget, SQLITE, default_directory
 from core import schedules as coreschedules
+from core import two_way
 from core.scheduler import Scheduler
 
 from kitchen import db as _db
@@ -124,7 +125,11 @@ async def lifespan(_app: FastAPI):
         # Seeding is separable from migrating: a fresh database needs the
         # schema either way, but only a first boot wants 61 recipes in it.
         # Tests turn this off so an empty box stays empty.
-        if _env_flag("SEED_ON_STARTUP", True):
+        # An empty box that has synced with Notion before is a lost database, not
+        # a first boot: the next pass brings the owner's recipes back, and 61
+        # demo recipes would go to Notion among them (review 2026-12-23, 2.6).
+        lost = two_way.known("kitchen", "recipes") > 0
+        if _env_flag("SEED_ON_STARTUP", True) and not lost:
             seeded = migrate.seed_recipes_if_empty(session)
             pantry = migrate.seed_pantry_if_empty(session)
             if seeded:

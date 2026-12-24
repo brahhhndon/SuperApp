@@ -202,6 +202,16 @@ class Hub:
         return self.with_source(section, title, lambda c, s: [flatten(p) for p in c.query(s)])
 
 
+def require_key(flats: List[Dict[str, Any]], title: str, key: str = KEY) -> None:
+    """Refuse a database whose key column is gone. Notion sends every column it
+    has on every row, empty or not, so one row answers for all. Without it no
+    row can be matched, and a sync would import every one of them again on
+    every pass (review 2026-12-23, 2.24)."""
+    if flats and key not in flats[0]["props"]:
+        raise NotionError("The {} database in Notion has no {!r} column, so its rows can't be matched and nothing "
+                          "was synced. Rename the column back to {!r}, or restore it.".format(title, key, key), 400)
+
+
 # ── Dates both ways ──────────────────────────────────────────────────────────
 
 def as_datetime(value: Any) -> Optional[datetime]:
