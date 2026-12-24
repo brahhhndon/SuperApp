@@ -32,7 +32,7 @@ from app.schemas import (
     RestaurantRead,
     SyncResult,
 )
-from app.services import google_calendar, settings_store
+from app.services import drop_alarms, google_calendar, settings_store
 from app.services.google_calendar import GoogleCalendarError
 from app.services.booking_window import (
     MONTH_NAMES,
@@ -86,6 +86,7 @@ def upsert_block(payload: CalendarBlockCreate, db: Session = Depends(get_db)) ->
         existing.source = payload.source
         db.commit()
         db.refresh(existing)
+        drop_alarms.drops_changed()          # a taken evening is not chased, a freed one is
         return viewer.block(existing)        # her answer leaves out his title, as her reads do
 
     block = CalendarBlock(
@@ -97,6 +98,7 @@ def upsert_block(payload: CalendarBlockCreate, db: Session = Depends(get_db)) ->
     db.add(block)
     db.commit()
     db.refresh(block)
+    drop_alarms.drops_changed()
     return viewer.block(block)
 
 
@@ -118,6 +120,7 @@ def update_block(
 
     db.commit()
     db.refresh(block)
+    drop_alarms.drops_changed()
     return block
 
 
@@ -133,6 +136,7 @@ def delete_block(block_id: int, db: Session = Depends(get_db)) -> None:
         raise HTTPException(status_code=404, detail="No calendar block with id {}".format(block_id))
     db.delete(block)
     db.commit()
+    drop_alarms.drops_changed()
 
 
 # ── Month grid ───────────────────────────────────────────────────────────────
@@ -367,8 +371,6 @@ def trigger_sync(
     with access.as_the_app():
         result = google_calendar.sync_calendar(db, lookahead_days=lookahead_days)
     # A night that turned busy or came free moves the alarms, as the scheduled sync's do.
-    from app.services import drop_alarms
-
     drop_alarms.drops_changed()
     return result
 

@@ -1088,8 +1088,9 @@ class DiscoveryProgress(BaseModel):
 class LiveCheckOut(BaseModel):
     """What one Check now found: the scan it recorded, and the times.
 
-    No scan when the platform won't book the listing at all (`listed` is
-    False): that is not an empty night, so it must not become a "gone" one.
+    No scan when the platform won't book the listing or that date (`listed` is
+    False), or when nothing is there because the night is not released yet or
+    the place is closed: not an empty night, so it must not become a "gone" one.
     """
 
     scan: Optional[ScanRead] = None

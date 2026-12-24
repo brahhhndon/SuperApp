@@ -1667,8 +1667,19 @@ Rules learned writing it:
   costs one query and no writes, and a body — one request per old block — is
   rewritten only when its recipe changed.
 - **A Notion row without an App id, or with one the app does not know, is a
-  new row** and is created locally with the id written back. This is also
-  what happens if a delete's write-back failed; it is said on the SuperApp page.
+  new row** and is created locally with the id written back; it is said on the
+  SuperApp page.
+- **A restaurant deleted in the app stays deleted** (2026-12-24;
+  `apps/dining/app/services/removals.py`). The delete writes down, in its own
+  transaction, its App id (`deleted_restaurants`) and the events its alarms
+  have on his and her calendars (`pending_event_deletes`). The Notion pass
+  trashes that page once, if it still carries the name. The events come off at
+  each person's next alarm sync and are tried again until they go. Only a
+  delete in the app writes a record, so a lost or empty database is never read
+  as deletions; a page restored in Notion after that comes back as a new row;
+  a recorded id is never given to another restaurant. A planned night's hold
+  that Google would not remove waits in the same table, and the calendar sync
+  never reads it back as a booked evening.
 - **A pull must not echo.** career's sync sets a thread-local that turns
   `after_change` off while it writes what it just read; without it every
   pulled row would go straight back to Notion.
@@ -1780,7 +1791,12 @@ scheduler's docstring still forbids a scheduled job that contacts a platform.
   Last live check), Date Night records **no scan** for them (a "gone"
   night would say tables were taken that were never offered), and Link
   status becomes "unbookable (live check)", which the nightly check leaves
-  alone like any live verdict.
+  alone like any live verdict. Since 2026-12-24 that is only for a refusal
+  about the **listing**: one about the date (`Result.date_only`: not released
+  yet, closed that night, by request) leaves the link "ok (live check)",
+  because "unbookable" turns the place's coming drops to Check rule on the
+  board. An empty answer before the saved release, or on a night it is closed,
+  records no scan either.
 
 - **SevenRooms** (2026-10-21, after Rezdôra moved there) is read from the
   public widget every SevenRooms booking page uses:
@@ -1818,7 +1834,8 @@ scheduler's docstring still forbids a scheduled job that contacts a platform.
   anything else is skipped, not guessed. `booking_window.window_for`: in a
   month with any date listed, only listed dates are open whatever the
   weekday; a month with none falls back to Open days, so a month not yet
-  published never reads as closed. Blue Hill's own site lists no dates (it
+  published never reads as closed. Dates copied from Tock end at its last
+  released night, so a night after that falls back too (2026-12-24). Blue Hill's own site lists no dates (it
   points to Tock, which the app can't read), so the dates are typed in.
 
 - **Tock** (2026-10-21) is two steps, both anonymous. (1) The server's Byparr

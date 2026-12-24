@@ -40,7 +40,7 @@ from core import clock
 
 from app.config import settings
 from app.models import BoardTarget, CalendarBlock, DropAlarm, PartnerDropAlarm, PlannedNight, Restaurant
-from app.services import google_calendar
+from app.services import google_calendar, removals
 from app.services.booking_window import fmt_short, has_release_rule, now_local, window_for
 from app.services.google_calendar import ALARM_TAG_VALUE, APP_TAG_KEY, GoogleCalendarError
 
@@ -241,7 +241,8 @@ def plan_alarms(db: Session, now: Optional[datetime] = None, person: str = OWNER
         grouped[key].target_dates.append(night)
 
     by_id = {r.id: r for r in restaurants}
-    first_night = now.date() + timedelta(days=1)
+    # Tonight counts: with Days out 0 its tables are released today.
+    first_night = now.date()
     for night, restaurant_id in chasing.items():
         if night >= first_night and restaurant_id in by_id:
             add(by_id[restaurant_id], night)
@@ -337,6 +338,7 @@ def sync_alarms(db: Session, now: Optional[datetime] = None) -> AlarmSyncResult:
             skipped_unauthorized=True,
         )
 
+    removals.drain(db, removals.OWNER)
     now = now or now_local()
     desired = {alarm.key: alarm for alarm in plan_alarms(db, now)}
     return _reconcile(db, desired, DropAlarm, google_calendar.insert_event,
@@ -349,8 +351,14 @@ def sync_alarms(db: Session, now: Optional[datetime] = None) -> AlarmSyncResult:
 # sync, so the alarm still woke him for a table he had (2026-11-15). A change
 # to a night now reconciles his calendar a few seconds later, as hers does.
 AFTER_EDIT_SECONDS = 5
-_owner_pending: Dict[str, Optional[threading.Timer]] = {"timer": None}
+_owner_pending: Dict[str, object] = {"timer": None}
 _owner_pending_lock = threading.Lock()
+
+
+def reread_calendar() -> None:
+    """The next `after_change` run reads his calendar first: a hold has just
+    come off it, and something else may be on that evening."""
+    _owner_pending["reread"] = True
 
 
 def after_change() -> None:
@@ -367,6 +375,8 @@ def after_change() -> None:
 
         session = SessionLocal()
         try:
+            if _owner_pending.pop("reread", None):
+                google_calendar.sync_calendar(session)
             result = sync_alarms(session)
             log.info("drop alarms after an edit: %s", result.message)
         except Exception:                             # noqa: BLE001 — a thread must not die silently
@@ -434,6 +444,12 @@ def _reconcile_locked(db: Session, desired, ledger, insert, patch, delete, known
                 delete(db, event_id)
             except Exception as exc:                  # noqa: BLE001 — best effort, said in the log
                 log.warning("alarm sync: could not remove an event it had just made: %s", type(exc).__name__)
+                try:
+                    removals.remember_event(db, removals.OWNER if keeps_calendar else removals.PARTNER, event_id,
+                                            calendar=current)
+                    db.commit()
+                except Exception:                     # noqa: BLE001
+                    db.rollback()
 
     # His ledger keeps which calendar each event went to (hers is always her
     # primary): an event made on a calendar he has since stopped writing to is
@@ -557,6 +573,7 @@ def sync_partner_alarms(db: Session, now: Optional[datetime] = None) -> AlarmSyn
     if not partner_calendar.connected(db):
         return AlarmSyncResult(ok=False, message="Your own calendar is not connected.",
                                skipped_unauthorized=True)
+    removals.drain(db, removals.PARTNER)
     now = now or now_local()
     return _reconcile(db, her_desired(db, now), PartnerDropAlarm, partner_calendar.insert_event,
                       partner_calendar.patch_event, partner_calendar.delete_event,

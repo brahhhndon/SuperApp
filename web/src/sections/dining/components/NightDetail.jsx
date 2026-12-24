@@ -1,5 +1,6 @@
 import React, { useEffect, useState } from "react";
 import RestaurantCard from "./RestaurantCard.jsx";
+import { twelveHour } from "../../../shared/time.js";
 import { isPartner } from "../../../shared/viewer.js";
 
 function Bucket({ label, color, items, sub, isOpen, onToggle, warn, children }) {
@@ -124,6 +125,19 @@ export function plannedHere(night, restaurant) {
   return planned != null && planned === restaurant?.id;
 }
 
+function daysOutWords(days) {
+  if (days === 0) return "Tonight";
+  return `${days} day${days === 1 ? "" : "s"} out`;
+}
+
+/** The plan in the night's own line: booked, with its time, or only planned. */
+function planWords(plan) {
+  if (!plan) return "";
+  if (plan.reservation_time) return ` Booked: ${plan.display_name} at ${twelveHour(plan.reservation_time)}.`;
+  if (plan.status === "confirmed") return ` Booked: ${plan.display_name}.`;
+  return ` You've planned ${plan.display_name}. Not booked yet.`;
+}
+
 export default function NightDetail({
   night,
   openBuckets,
@@ -137,24 +151,24 @@ export default function NightDetail({
   onSaveBlock,
   onDeleteBlock,
   onClose,
+  docked = false,
 }) {
-  // Escape clears the night.
+  // Escape closes the sheet.
   //
   // Below Large (1200px) this is a sheet over the calendar and leaving it any other way
   // means finding a small ✕ — which is exactly the trap the recipe sheet already
-  // had a paragraph about. It is wired at every width rather than only the
-  // narrow one: on a wide screen Escape simply deselects, which is what Escape
-  // means everywhere else, and a shortcut that works at one window size and not
-  // another is worse than one that does not exist.
+  // had a paragraph about. On a wide screen the night is a docked panel with
+  // nothing to close: Escape there emptied it, and the night the app had chosen
+  // itself did not come back.
   //
   // The hook sits above the early return because hooks must not be conditional;
   // `onClose` being absent is what makes it a no-op, not the lack of a night.
   useEffect(() => {
-    if (!onClose) return undefined;
+    if (!onClose || docked) return undefined;
     const onKey = (event) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, docked]);
 
   if (!night) {
     // Not `is-open`, so it stays an inline hint under the calendar rather than
@@ -162,7 +176,7 @@ export default function NightDetail({
     return (
       <div className="dn-detail">
         <div className="dn-empty">
-          Pick any night that isn't dimmed. Restaurants group into three categories — tap a
+          Pick any night. Restaurants group into three categories — tap a
           category to open it, tap any restaurant to see the full detail.
         </div>
       </div>
@@ -188,10 +202,11 @@ export default function NightDetail({
     );
   }
 
-  const plannedName = night.plan ? night.plan.display_name : null;
   const alarm = night.alarm || [];
   const openNow = night.open_now || [];
-  const out = night.out || [];
+  // No release rule on file: neither closed nor something to set an alarm for.
+  const unknown = (night.out || []).filter((row) => row.window?.state === "unknown");
+  const out = (night.out || []).filter((row) => row.window?.state !== "unknown");
   const clashes = night.clashes || [];
   const renderList = (rows) =>
     rows.map((row) => (
@@ -215,7 +230,7 @@ export default function NightDetail({
     <div className="dn-detail is-open">
       <div className="dn-dhead">
         <h3 className="dn-dtitle">{night.date_label}</h3>
-        <span className="dn-cmeta">{night.days_out} days out</span>
+        <span className="dn-cmeta">{daysOutWords(night.days_out)}</span>
         {/* The close is only reachable below Large (1200px), where this is a sheet over
             the calendar. On a wide screen it is a docked column that nothing
             covers, so dismissing it would just leave a hole — picking another
@@ -235,7 +250,7 @@ export default function NightDetail({
                 : ""
             }.`
           : "Nothing on the calendar this evening."}
-        {plannedName ? ` You've planned ${plannedName}.` : ""}
+        {planWords(night.plan)}
       </p>
 
       {/* His partner marks an evening too (2026-11-13), but not a day from his Google Calendar. */}
@@ -276,6 +291,17 @@ export default function NightDetail({
         onToggle={() => toggleBucket("open")}
       >
         {renderList(openNow)}
+      </Bucket>
+
+      <Bucket
+        label="Release time not known"
+        color="var(--bone-dim)"
+        items={unknown}
+        sub="Nothing saved says when these release their tables, so no alarm can be set. Fill in the drop on the Restaurants screen."
+        isOpen={!!openBuckets.unknown}
+        onToggle={() => toggleBucket("unknown")}
+      >
+        {renderList(unknown)}
       </Bucket>
 
       <Bucket

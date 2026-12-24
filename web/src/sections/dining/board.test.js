@@ -3,7 +3,7 @@
  * tiers (in New York and on a phone elsewhere), the screen-reader thresholds,
  * the Drops groups, the Nights weeks, and when Drop mode opens by itself.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import {
   announcement, countdown, dropOf, dueForDropMode, goneAt, groupDrops, nightsByWeek, sameMinute,
   STATUS_LOOK, STATUS_ORDER, targetLine,
@@ -138,4 +138,14 @@ describe('Drop mode', () => {
   it('notes when a table was seen gone, in New York', () => {
     expect(goneAt(DROP + 41000)).toBe('10:00:41');
   });
+});
+
+it('a tick of the clock makes no new formatter (2026-12-24)', () => {
+  countdown(DROP, DROP - 30 * 60000, 'America/New_York');
+  goneAt(DROP);
+  const made = vi.spyOn(Intl, 'DateTimeFormat');
+  countdown(DROP, DROP - 29 * 60000, 'America/New_York');
+  goneAt(DROP + 1000);
+  expect(made).not.toHaveBeenCalled();
+  made.mockRestore();
 });

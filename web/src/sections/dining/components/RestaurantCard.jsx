@@ -4,6 +4,7 @@ import { twelveHour } from '../../../shared/time.js';
 import api from "../api.js";
 import Votes, { voteKey } from "./Votes.jsx";
 import { isPartner } from "../../../shared/viewer.js";
+import { hasReleaseRule } from "../board.js";
 import { budgetLine, useNightCosts } from "../costs.js";
 
 /** "2026-11-06" as "Nov 6", read as a calendar day (not UTC midnight). */
@@ -129,6 +130,8 @@ export default function RestaurantCard({
   // What it usually costs here, against what's safe to spend (costs.js).
   const costs = useNightCosts();
   const budget = budgetLine(r, costs, nightDate);
+
+  const alarmable = hasReleaseRule(r);
 
   const checkNow = async () => {
     setChecking(true);
@@ -303,7 +306,9 @@ export default function RestaurantCard({
               className={`btn${r.starred ? " btn-accent" : ""}`}
               onClick={() => onToggleStar(r)}
               title={
-                isPartner()
+                !alarmable
+                  ? "When it releases its tables is not on file, so there is no alarm to set"
+                  : isPartner()
                   ? r.starred
                     ? "Your star: a push on your phone when this one's books open"
                     : "Star it for a push on your phone when its books open"
@@ -312,7 +317,9 @@ export default function RestaurantCard({
                   : "Get a calendar alarm when this one's books open"
               }
             >
-              {r.starred ? "★ Alarm on" : "☆ Alarm me"}
+              {alarmable
+                ? r.starred ? "★ Alarm on" : "☆ Alarm me"
+                : r.starred ? "★ Starred, no alarm" : "☆ Star"}
             </button>
           </div>
 

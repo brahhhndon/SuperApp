@@ -23,7 +23,8 @@ Who owns which column:
   * **`App id`** is the app's key. A Notion row without one is a restaurant
     added in Notion: it is created here and the id written back. A row whose
     id matches nothing here is treated the same way (the SuperApp page says
-    so), which is also what happens if a delete's write-back failed.
+    so), unless that id was deleted in the app (`services/removals.py`): then
+    its page is trashed, once, also when the delete's own write had failed.
 
 The first sync against an empty Notion database is the export: every local
 restaurant becomes a row. Idempotent throughout — a run interrupted halfway
@@ -50,6 +51,8 @@ from core.notion import (NotionError, flatten, p_checkbox, p_date, p_multi, p_nu
 
 from app.models import (DIFFICULTY_NAMES, DROP_TYPES, MEAL_NAMES, PLATFORM_NAMES, PLATFORMS, Restaurant,
                         meals_to_column, now_stamp, web_url)
+
+from app.services import removals
 
 log = logging.getLogger("dining.notion")
 
@@ -311,6 +314,7 @@ def sync(db: Session, hub: notion_hub.Hub) -> Dict[str, Any]:
         pages = list(client.query(source))
         flats = [flatten(page) for page in pages]
         locals_ = {r.id: r for r in db.scalars(select(Restaurant)).all()}
+        deleted = removals.deleted_ids(db)
         seen = set()
         # Who made each page and who last edited it, as Notion says (read only).
         bot = attribution.bot_id(client)
@@ -318,6 +322,19 @@ def sync(db: Session, hub: notion_hub.Hub) -> Dict[str, Any]:
             app_id = _int(flat["props"].get("App id"))
             r = locals_.get(app_id) if app_id is not None else None
             values = local_of(flat)
+            record = deleted.get(app_id) if r is None else None
+            if record is not None and not removals.gone_before(record, started):
+                # Deleted in the app: its page goes too, and is not imported.
+                # Trashed already since this pass read it, by the delete's own
+                # write: nothing to do. (A page restored later is a new row.)
+                if record.page_gone_at is None and removals.is_that_page(record, values["name"]):
+                    client.update_page(flat["id"], in_trash=True)
+                    removals.page_gone(db, app_id)
+                    _settle(db)
+                    counts["trashed"] = counts.get("trashed", 0) + 1
+                    continue
+                if record.page_gone_at is not None:
+                    continue
             if r is None:
                 if not values["name"]:
                     log.warning("dining: a Notion restaurant row has no name; left alone (%s)", flat["url"])
@@ -361,11 +378,18 @@ def sync(db: Session, hub: notion_hub.Hub) -> Dict[str, Any]:
         for r in locals_.values():
             if r.id in seen:
                 continue
+            if db.scalar(select(Restaurant.id).where(Restaurant.id == r.id)) is None:
+                continue                        # deleted in the app while this pass ran
             made = client.create_page(source, props_of(r))
             if isinstance(made, dict):
                 attribution.note(db, attribution.observe, "restaurant", r.id, made, bot, client=client)
                 _settle(db)
             counts["exported"] += 1
+        if pages:                               # an empty answer says nothing about any page
+            there = {_int(flat["props"].get("App id")) for flat in flats}
+            for app_id, record in deleted.items():
+                if record.page_gone_at is None and app_id not in there:
+                    removals.page_gone(db, app_id)
         db.commit()
         return counts
 
@@ -373,8 +397,9 @@ def sync(db: Session, hub: notion_hub.Hub) -> Dict[str, Any]:
 
 
 def describe(counts: Dict[str, Any]) -> str:
-    return "Restaurants ↔ Notion: {} pulled, {} new from Notion, {} exported, {} link checks written".format(
+    said = "Restaurants ↔ Notion: {} pulled, {} new from Notion, {} exported, {} link checks written".format(
         counts["pulled"], counts["imported"], counts["exported"], counts["written"])
+    return said + (", {} deleted here and trashed there".format(counts["trashed"]) if counts.get("trashed") else "")
 
 
 def run_sync_job() -> str:
@@ -407,6 +432,17 @@ def _find_page(client, source: str, app_id: int) -> Optional[str]:
     return rows[0]["id"] if rows else None
 
 
+def _page_gone(app_id: int) -> None:
+    from app.database import SessionLocal
+
+    db = SessionLocal()
+    try:
+        removals.page_gone(db, app_id)
+        db.commit()
+    finally:
+        db.close()
+
+
 def _write(app_id: int, props: Optional[Dict[str, Any]], partial: bool = False) -> None:
     """`props` None means the restaurant was deleted. `partial` props update a
     page that exists and never create one (the hourly sync exports a new row
@@ -423,7 +459,13 @@ def _write(app_id: int, props: Optional[Dict[str, Any]], partial: bool = False) 
                 elif not partial:
                     client.create_page(source, props)
             hub.with_source(SECTION, TITLE, run)
+        if props is None:
+            _page_gone(app_id)
     except NotionError as exc:
+        if props is None:
+            log.warning("dining: restaurant %s was deleted here, but its Notion page is still there; the hourly "
+                        "sync will trash it: %s", app_id, exc)
+            return
         # A request must not fail because Notion was down, but the edit is now
         # only here, and the next sync will bring Notion's value back over it.
         log.warning("dining: could not write restaurant %s to Notion — the hourly sync will take "

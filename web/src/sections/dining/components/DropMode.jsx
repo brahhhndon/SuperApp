@@ -1,8 +1,8 @@
 import React, { useEffect, useRef, useState } from "react";
 import StatusPill from "../../../shared/StatusPill.jsx";
-import { useNow } from "../../../shared/store/clock.js";
+import { now as clockNow, useNow } from "../../../shared/store/clock.js";
 import { announcement, countdown, goneAt, STATUS_LOOK, targetLine } from "../board.js";
-import { armAudio, beep, openPage, useWakeLock } from "./Launchpad.jsx";
+import { armAudio, beep, LATE_LIMIT_S, openPage, useWakeLock } from "./Launchpad.jsx";
 
 /**
  * Drop mode (docs/specs/date-night.md, "Phone"): full screen, a display-size
@@ -18,6 +18,8 @@ import { armAudio, beep, openPage, useWakeLock } from "./Launchpad.jsx";
  */
 
 const FIRED = "dn-drop-fired:";
+// The longest a browser timer waits (about 24.8 days).
+const LONGEST_WAIT_MS = 2 ** 31 - 1;
 
 function firedBefore(key) {
   try {
@@ -88,6 +90,9 @@ export default function DropMode({ target, backups = [], onClose, onOutcome, onN
   const [answered, setAnswered] = useState({ key: null, steps: null });
   const steps = (answered.key === target.key && answered.steps) || target.next_steps || [];
   const prevLeft = useRef(null);
+  // The drop this screen has counted down to, and the one it came back too late for.
+  const counting = useRef(null);
+  const [late, setLate] = useState(null);
   const heading = useRef(null);
   const closeRef = useRef(null);
   const awake = useWakeLock(!target.answered && left > -600);
@@ -104,15 +109,41 @@ export default function DropMode({ target, backups = [], onClose, onOutcome, onN
     if (words) setSaid(words);
   }, [left, target.restaurant_name]);
 
-  // The release second: open the filled-in page, once. Only at the second
-  // itself (or a moment after, a tick late), never on coming back later.
+  // The release second: open the filled-in page, once. As on the Launch pad,
+  // not left to the clock's tick, which stops in a hidden tab: a timer of its
+  // own, and a look on coming back to the tab. A tab that was counting down
+  // still goes up to LATE_LIMIT_S late, and past that says so; Drop mode opened
+  // after the drop never leaves by itself.
   useEffect(() => {
-    if (!link?.url || target.answered || left > 0 || left < -5) return;
-    if (firedBefore(target.key)) return;
-    markFired(target.key);
-    openPage(link.url);
-    beep();
-  }, [left, link?.url, target.answered, target.key]);
+    if (!link?.url || target.answered) return undefined;
+    let timer = null;
+    const check = () => {
+      timer = null;
+      if (firedBefore(target.key)) return;
+      const leftMs = drop - clockNow();
+      if (leftMs > 0) {
+        counting.current = target.key;
+        if (leftMs <= LONGEST_WAIT_MS) timer = setTimeout(check, leftMs);
+        return;
+      }
+      const watched = counting.current === target.key;
+      if (leftMs >= -(watched ? LATE_LIMIT_S : 5) * 1000) {
+        markFired(target.key);
+        openPage(link.url);
+        beep();
+      } else if (watched) {
+        markFired(target.key);
+        setLate(target.key);
+      }
+    };
+    const onVisible = () => { if (document.visibilityState !== "hidden") check(); };
+    check();
+    document.addEventListener("visibilitychange", onVisible);
+    return () => {
+      if (timer) clearTimeout(timer);
+      document.removeEventListener("visibilitychange", onVisible);
+    };
+  }, [now, drop, link?.url, target.answered, target.key]);
 
   useEffect(() => {
     const onKey = (e) => { if (e.key === "Escape") onClose(); };
@@ -168,6 +199,13 @@ export default function DropMode({ target, backups = [], onClose, onOutcome, onN
       <p className="visually-hidden" role="status">{said}</p>
 
       {target.rule_problem && !target.answered && <p className="dn-flag">⚠ {target.rule_problem}</p>}
+
+      {late === target.key && !target.answered && (
+        <p className="dn-flag" role="status">
+          Tables opened while this tab was asleep. It doesn&apos;t jump to the page this late: open it below
+          if you still want to look.
+        </p>
+      )}
 
       {!target.answered && link?.url && (
         <a className="btn dn-dropmode-open" href={link.url} rel="noopener noreferrer">

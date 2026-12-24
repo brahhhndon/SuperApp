@@ -89,7 +89,8 @@ def _previous_month_day(target: date_type, day: int) -> date_type:
 class Window:
     """The state of a restaurant's booking window for one target night."""
 
-    state: str  # 'upcoming' | 'open' | 'closed' | 'guestlist'
+    # 'unknown': the place releases tables and the app has no rule to say when.
+    state: str  # 'upcoming' | 'open' | 'closed' | 'guestlist' | 'unknown'
     opens: Optional[datetime] = None
     lead_days: Optional[int] = None   # days from now until the window opens
     since_days: Optional[int] = None  # days since the window opened
@@ -127,10 +128,9 @@ class Verdict:
 
 def has_release_rule(restaurant: Any) -> bool:
     """Whether the app knows when this place releases a night: a rolling count
-    of days or a monthly day, and the hour. `window_for` reads a missing number
-    as 0, which is right for drawing a card and wrong for waking someone: a
-    starred place with nothing filled in was 21 alarms at midnight (review
-    2026-12-23, 2.3). Everything that alerts asks this first."""
+    of days or a monthly day, and the hour. Without one a starred place was 21
+    alarms at midnight (review 2026-12-23, 2.3), and its card said "Opens Fri
+    at 12:00am", so `window_for` answers 'unknown' for it. Everything that alerts asks this first."""
     if getattr(restaurant, "drop_hour", None) is None:
         return False
     if restaurant.drop_type == "rolling":
@@ -148,19 +148,25 @@ def window_for(restaurant: Any, target: date_type, now: datetime) -> Window:
     Open dates (2026-10-21) are for a place no weekday rule describes: in a
     month where any date is listed, only the listed dates are open, whatever
     the weekday; a month with none listed falls back to Open days, so a
-    month not yet published is not shown as closed.
+    month not yet published is not shown as closed. Tock's own list ends at
+    its last released night (`open_dates_from_tock`): a night after it is not
+    released, not closed, and is read by Open days and the release rule too.
     """
     if restaurant.drop_type == "none":
         return Window(state="guestlist")
 
     listed = getattr(restaurant, "open_dates_set", None)
-    if listed and any((d.year, d.month) == (target.year, target.month) for d in listed):
+    past_tocks_list = bool(listed) and target > max(listed) and getattr(restaurant, "open_dates_from_tock", False)
+    if listed and not past_tocks_list and any((d.year, d.month) == (target.year, target.month) for d in listed):
         if target not in listed:
             return Window(state="closed")
     else:
         open_days = restaurant.open_days_list
         if open_days is not None and js_weekday(target) not in open_days:
             return Window(state="closed")
+
+    if restaurant.drop_type not in ("monthly_1", "monthly_15") and restaurant.days_out is None:
+        return Window(state="unknown")
 
     if restaurant.drop_type == "monthly_1":
         opens = _at_time(
@@ -171,10 +177,13 @@ def window_for(restaurant: Any, target: date_type, now: datetime) -> Window:
             _previous_month_day(target, 15), restaurant.drop_hour, restaurant.drop_minute
         )
     else:  # rolling
-        days_out = restaurant.days_out or 0
         opens = _at_time(
-            target - timedelta(days=days_out), restaurant.drop_hour, restaurant.drop_minute
+            target - timedelta(days=restaurant.days_out), restaurant.drop_hour, restaurant.drop_minute
         )
+
+    # The day is known and the hour is not: open if that day has passed.
+    if restaurant.drop_hour is None and opens.date() >= now.date():
+        return Window(state="unknown")
 
     return Window(
         state="upcoming" if opens > now else "open",
@@ -305,6 +314,16 @@ def verdict_for(
             override,
         )
 
+    if window.state == "unknown":
+        return Verdict(
+            "",
+            "Release time not known",
+            "Nothing saved says when {} releases this night, so no alarm can be set for it. "
+            "Fill in its drop on the Restaurants screen.".format(platform),
+            speed,
+            override,
+        )
+
     return Verdict("cold", "Closed this night", "", speed, override)
 
 
@@ -383,7 +402,7 @@ def build_night(
             [row for row in rows if row.window.state == "open"],
             key=lambda row: _effective(row.restaurant),
         ),
-        out=[row for row in rows if row.window.state in ("closed", "guestlist")],
+        out=[row for row in rows if row.window.state in ("closed", "guestlist", "unknown")],
         clashes=clashes,
     )
 

@@ -116,6 +116,10 @@ class Result:
     # date) at all; `note` says why, in a sentence. Only a listed result with
     # no slots means "nothing open".
     listed: bool = True
+    # True when an unlisted answer is about this date (not released yet, closed
+    # that night, by request) and the platform does know the listing: the link
+    # is good, so it must not be recorded as one the platform won't book.
+    date_only: bool = False
     note: str = ""
     # Tock only: the dates the checked experience(s) are open, from Tock's
     # own calendar — what Date Night's Open dates are for.
@@ -512,6 +516,7 @@ def check_opentable(url: str, day: date, party: int, http: Optional[httpx.Client
         raise LinkUnknown("OpenTable doesn't know that restaurant page ({}) — the booking link may be wrong.".format(
             message or "could not resolve it"))
     if status == "not_yet_bookable":
+        unlisted.date_only = True
         unlisted.note = "OpenTable isn't taking bookings for that date yet{}.".format(
             " (it books {} days ahead)".format(item["bookingWindowDays"]) if item.get("bookingWindowDays") else "")
         return unlisted
@@ -611,7 +616,7 @@ def check_sevenrooms(url: str, day: date, party: int, http: Optional[httpx.Clien
             result.slots.append(Slot(time=stamp[11:16], kind=kind))
     result.slots.sort(key=lambda s: s.time)
     if not result.slots and requests:
-        result.listed = False
+        result.listed, result.date_only = False, True
         result.note = "SevenRooms only takes requests for that night — its tables aren't released yet, or it's request-only."
     return result
 
@@ -791,7 +796,7 @@ def check_tock(url: str, day: date, party: int, http: Optional[httpx.Client] = N
                 result.slots.append(Slot(time=hhmm, kind=kind))
     result.slots.sort(key=lambda s: (s.time, s.kind))
     if not offered:
-        result.listed = False
+        result.listed, result.date_only = False, True
         if result.open_dates and day.isoformat() <= result.open_dates[-1]:
             # Inside the dates Tock has published: a night it isn't open.
             result.note = "Tock lists nothing that night — it's closed then."

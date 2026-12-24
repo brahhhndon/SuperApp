@@ -2,6 +2,61 @@ import React, { useState } from "react";
 import Fold from "../../../shared/Fold.jsx";
 import { twelveHour } from "../../../shared/time.js";
 
+/** Whether a verdict has something to say: an offer, a varying drop, or one sighting so far. */
+function hasWords(v) {
+  if (!v || !v.observations) return false;
+  return Boolean(v.proposes_change || v.clears_flag || (!v.settled && v.observed));
+}
+
+function VerdictLine({ verdict, onAccept, busy }) {
+  return (
+    <div className="dn-check-verdict">
+        {verdict.proposes_change && (
+          <>
+            <span>
+              {verdict.observations} observations say{" "}
+              <strong>{verdict.observed}</strong>, not {verdict.configured}.
+            </span>
+            <button
+              type="button"
+              className="btn btn-accent"
+              disabled={busy}
+              onClick={() => onAccept(verdict.restaurant_id)}
+            >
+              Use {verdict.observed}
+            </button>
+          </>
+        )}
+        {verdict.clears_flag && (
+          <>
+            <span>
+              {verdict.observations} observations agree with {verdict.configured}.
+            </span>
+            <button
+              type="button"
+              className="btn btn-accent"
+              disabled={busy}
+              onClick={() => onAccept(verdict.restaurant_id)}
+            >
+              Clear the flag
+            </button>
+          </>
+        )}
+        {!verdict.settled && verdict.conflicting.length > 0 && (
+          <span className="dn-muted">
+            Seen at {verdict.observed} and {verdict.conflicting.join(", ")} —
+            this one genuinely varies. Keep watching.
+          </span>
+        )}
+        {!verdict.settled && verdict.conflicting.length === 0 && (
+          <span className="dn-muted">
+            One sighting. One more agreeing and it can be applied.
+          </span>
+        )}
+    </div>
+  );
+}
+
 /**
  * "Did it drop when we said it would?"
  *
@@ -23,20 +78,34 @@ import { twelveHour } from "../../../shared/time.js";
 export default function DropCheckPanel({ pending, verdicts, onRecord, onAccept, busy }) {
   const [drafts, setDrafts] = useState({});
 
-  if (!pending || pending.length === 0) return null;
+  const asked = pending || [];
+  // A verdict whose question is answered: recording takes the question away, and
+  // the button it had just offered used to go with it.
+  const waiting = new Set(asked.map((row) => row.restaurant_id));
+  const settled = Object.values(verdicts || {}).filter((v) => !waiting.has(v.restaurant_id) && hasWords(v));
+  if (asked.length === 0 && settled.length === 0) return null;
 
   const setDraft = (key, patch) =>
     setDrafts((d) => ({ ...d, [key]: { ...(d[key] || {}), ...patch } }));
 
   return (
     <Fold id="dining:drop-checks" headingId="dropChecksTitle" className="dn-panel" titleClassName="dn-panel-title"
-      title="Did it drop?" count={pending.length}>
-      <p className="dn-panel-note">
+      title="Did it drop?" count={asked.length + settled.length}>
+      {settled.map((verdict) => (
+        <div className="dn-check" key={`settled:${verdict.restaurant_id}`}>
+          <div className="dn-check-head">
+            <strong>{verdict.name}</strong>
+          </div>
+          <VerdictLine verdict={verdict} onAccept={onAccept} busy={busy} />
+        </div>
+      ))}
+
+      {asked.length > 0 && <p className="dn-panel-note">
         These alarms have already fired. What you saw is the only thing that can
         settle a release time the sources disagree about.
-      </p>
+      </p>}
 
-      {pending.map((row) => {
+      {asked.map((row) => {
         const key = `${row.restaurant_id}:${row.expected_at}`;
         const draft = drafts[key] || {};
         const verdict = verdicts?.[row.restaurant_id];
@@ -109,52 +178,7 @@ export default function DropCheckPanel({ pending, verdicts, onRecord, onAccept, 
               </button>
             </div>
 
-            {verdict && verdict.observations > 0 && (
-              <div className="dn-check-verdict">
-                {verdict.proposes_change && (
-                  <>
-                    <span>
-                      {verdict.observations} observations say{" "}
-                      <strong>{verdict.observed}</strong>, not {verdict.configured}.
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-accent"
-                      disabled={busy}
-                      onClick={() => onAccept(row.restaurant_id)}
-                    >
-                      Use {verdict.observed}
-                    </button>
-                  </>
-                )}
-                {verdict.clears_flag && (
-                  <>
-                    <span>
-                      {verdict.observations} observations agree with {verdict.configured}.
-                    </span>
-                    <button
-                      type="button"
-                      className="btn btn-accent"
-                      disabled={busy}
-                      onClick={() => onAccept(row.restaurant_id)}
-                    >
-                      Clear the flag
-                    </button>
-                  </>
-                )}
-                {!verdict.settled && verdict.conflicting.length > 0 && (
-                  <span className="dn-muted">
-                    Seen at {verdict.observed} and {verdict.conflicting.join(", ")} —
-                    this one genuinely varies. Keep watching.
-                  </span>
-                )}
-                {!verdict.settled && verdict.conflicting.length === 0 && (
-                  <span className="dn-muted">
-                    One sighting. One more agreeing and it can be applied.
-                  </span>
-                )}
-              </div>
-            )}
+            {hasWords(verdict) && <VerdictLine verdict={verdict} onAccept={onAccept} busy={busy} />}
           </div>
         );
       })}

@@ -4,7 +4,9 @@ The honest framing: this is a running tally over a handful of human checks, not
 statistics. Two scans of a restaurant tell you almost nothing, so the rules are
 deliberately conservative:
 
-  * a restaurant needs MIN_SAMPLES scans before its tier can move at all
+  * one evening is one sample, however often it was checked: the latest answer
+    counts (three taps on one full night used to propose the worst tier)
+  * a restaurant needs MIN_SAMPLES of them before its tier can move at all
   * 'unknown' results are evidence of nothing and are dropped
   * every proposal reports its own sample size and confidence, and `apply` is
     an explicit choice — previewing never writes
@@ -70,6 +72,19 @@ def _scan_moment(scan: Scan) -> date:
     return scan.date
 
 
+def _one_per_night(scans: Iterable[Scan]) -> List[Scan]:
+    """The latest usable scan of each restaurant and night."""
+    latest: Dict[Any, Scan] = {}
+    for scan in scans:
+        if scan.restaurant_id is None or scan.result not in RESULT_SCORES:
+            continue  # 'unknown' and anything unrecognized: no evidence
+        key = (scan.restaurant_id, scan.date)
+        held = latest.get(key)
+        if held is None or (scan.checked_at or datetime.min, scan.id) > (held.checked_at or datetime.min, held.id):
+            latest[key] = scan
+    return list(latest.values())
+
+
 def build_proposals(
     db: Session, window_days: int = DEFAULT_WINDOW_DAYS, skip_dates: Iterable[Any] = ()
 ) -> List[PrimeSpeedProposal]:
@@ -82,11 +97,7 @@ def build_proposals(
     scans = [s for s in db.scalars(select(Scan)).all() if s.date not in skip]
 
     grouped: Dict[int, List[Scan]] = {}
-    for scan in scans:
-        if scan.restaurant_id is None:
-            continue
-        if scan.result not in RESULT_SCORES:
-            continue  # 'unknown' and anything unrecognized: no evidence
+    for scan in _one_per_night(scans):
         if _scan_moment(scan) < cutoff:
             continue
         grouped.setdefault(scan.restaurant_id, []).append(scan)
@@ -109,17 +120,17 @@ def build_proposals(
 
         if not enough:
             reason = (
-                "{} scan{} on record — needs {} before the tier moves. "
+                "{} night{} checked — needs {} before the tier moves. "
                 "Availability so far: {:.0%}.".format(
                     sample_size, "" if sample_size == 1 else "s", MIN_SAMPLES, score
                 )
             )
         elif proposed == restaurant.prime_speed_tier:
-            reason = "{} scans, {:.0%} available at 6-8 PM — confirms the current tier.".format(
+            reason = "{} nights checked, {:.0%} available at 6-8 PM — confirms the current tier.".format(
                 sample_size, score
             )
         else:
-            reason = "{} scans, {:.0%} available at 6-8 PM ({}).".format(
+            reason = "{} nights checked, {:.0%} available at 6-8 PM ({}).".format(
                 sample_size,
                 score,
                 ", ".join("{} {}".format(v, k) for k, v in sorted(breakdown.items())),
@@ -160,8 +171,8 @@ def scan_gaps(db: Session, limit: int = 12, skip_dates: Iterable[Any] = ()) -> L
     """
     counts: Dict[int, int] = {}
     skip = set(skip_dates)
-    for scan in db.scalars(select(Scan)).all():
-        if scan.restaurant_id is None or scan.result not in RESULT_SCORES or scan.date in skip:
+    for scan in _one_per_night(db.scalars(select(Scan)).all()):
+        if scan.date in skip:
             continue
         counts[scan.restaurant_id] = counts.get(scan.restaurant_id, 0) + 1
 
@@ -174,7 +185,7 @@ def scan_gaps(db: Session, limit: int = 12, skip_dates: Iterable[Any] = ()) -> L
         if have == 0:
             reason = "Never checked — one look starts the record."
         else:
-            reason = "{} scan{} so far; {} more before the tier can move.".format(
+            reason = "{} night{} checked so far; {} more before the tier can move.".format(
                 have, "" if have == 1 else "s", needed
             )
         gaps.append(ScanGap(
@@ -223,7 +234,7 @@ def recompute(
 
     movable = sum(1 for p in proposals if p.would_change)
     note = (
-        "{} restaurant{} with at least {} scans would move; "
+        "{} restaurant{} with at least {} nights checked would move; "
         "{} proposal{} in total over the last {} days. "
         "Tiers only change when you apply.".format(
             movable,

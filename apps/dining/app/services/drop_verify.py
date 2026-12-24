@@ -33,7 +33,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app import viewer
-from app.models import DropAlarm, DropObservation, PartnerDropAlarm, Restaurant
+from app.models import (DropAlarm, DropObservation, OwnerReleasePush, PartnerDropAlarm, PartnerReleasePush,
+                        Restaurant)
 
 # How many observations agreeing before a correction is worth proposing. Two is
 # the smallest number that can distinguish a pattern from an incident.
@@ -114,10 +115,29 @@ def verdict_for(db: Session, restaurant_id: int) -> Verdict:
     return verdict
 
 
+def _told(partner: bool) -> tuple:
+    """The rows that say which drops a person was told of: theirs alone."""
+    return (PartnerDropAlarm, PartnerReleasePush) if partner else (DropAlarm, OwnerReleasePush)
+
+
+def proposals(db: Session) -> List[Verdict]:
+    """The verdicts waiting on a person: a time to use, or a flag to clear.
+
+    Read from the observations each time, so the button is there after a reload
+    as well as after the answer that settled it. The partner sees those of
+    drops she was told of only, as in `pending_confirmations`."""
+    ids = set(db.scalars(select(DropObservation.restaurant_id).distinct()))
+    if viewer.partner():
+        hers = {rid for ledger in _told(True) for rid in db.scalars(select(ledger.restaurant_id))}
+        ids &= hers
+    found = [verdict_for(db, rid) for rid in sorted(ids)]
+    return [v for v in found if v.proposes_change or v.clears_flag]
+
+
 def pending_confirmations(
     db: Session, now: Optional[datetime] = None, limit: int = 20
 ) -> List[dict]:
-    """Alarms whose moment has passed with nothing recorded against it.
+    """Drops whose moment has passed with nothing recorded against it.
 
     This is the prompt. Without it the question has to occur to a person at the
     moment it is answerable, which is exactly when they are busy trying to book
@@ -127,20 +147,25 @@ def pending_confirmations(
     of his can be the start of a surprise and a drop's moment gives its night
     away, so the partner is asked only about the drops on HER ledger
     (PartnerDropAlarm, her stars, written without a surprise's night).
+
+    The calendar ledger alone lost the question: a reconcile deletes a row once
+    its drop has passed or its night is booked, and without a calendar there are
+    no rows. The release push's own mark is read too: that person was told of
+    that drop, and it is kept two days after it.
     """
     now = now or datetime.now()
-    ledger = PartnerDropAlarm if viewer.partner() else DropAlarm
     seen = {
         (row.restaurant_id, row.expected_at)
         for row in db.scalars(select(DropObservation))
     }
     out = []
-    for alarm in db.scalars(
-        select(ledger).where(ledger.drop_at <= now).order_by(ledger.drop_at.desc())
-    ):
+    fired = [row for ledger in _told(viewer.partner())
+             for row in db.scalars(select(ledger).where(ledger.drop_at <= now)).all()]
+    for alarm in sorted(fired, key=lambda row: row.drop_at, reverse=True):
         if (alarm.restaurant_id, alarm.drop_at) in seen:
             continue
-        restaurant = alarm.restaurant or db.get(Restaurant, alarm.restaurant_id)
+        seen.add((alarm.restaurant_id, alarm.drop_at))
+        restaurant = db.get(Restaurant, alarm.restaurant_id)
         if restaurant is None:
             continue
         out.append({

@@ -70,6 +70,12 @@ def pending(db: Session = Depends(get_db)) -> List[PendingCheck]:
     return [PendingCheck(**row) for row in drop_verify.pending_confirmations(db)]
 
 
+def proposals(db: Session) -> List[VerdictOut]:
+    """What the observations have settled and nobody has applied yet: part of
+    the first screen, so a reload does not lose the button."""
+    return [_out(verdict) for verdict in drop_verify.proposals(db)]
+
+
 @router.post("", response_model=VerdictOut)
 def record(payload: ObservationIn, db: Session = Depends(get_db)) -> VerdictOut:
     """Record one observation and answer with what the set now says."""

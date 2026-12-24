@@ -488,6 +488,13 @@ def sync_calendar(db: Session, lookahead_days: Optional[int] = None) -> SyncResu
 
     calendars = read_calendars(db)
 
+    # Events the app has been told to remove (a hold whose night is gone, left
+    # when Google was down): tried again now, and never read back as "booked".
+    from app.services import removals
+
+    removals.drain(db, removals.OWNER)
+    leaving = set(removals.pending(db, removals.OWNER))
+
     # date → (block_type, label, [origin labels])
     wanted: Dict[date_type, Tuple[str, str, List[str]]] = {}
 
@@ -508,6 +515,8 @@ def sync_calendar(db: Session, lookahead_days: Optional[int] = None) -> SyncResu
             )
 
         for event in events:
+            if event.get("id") in leaving:
+                continue
             classified = classify_event(event)
             if classified is None:
                 continue

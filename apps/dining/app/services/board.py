@@ -20,7 +20,7 @@ person says what happened.
 import json
 from dataclasses import dataclass, field
 from datetime import date as date_type
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, time, timedelta, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import or_, select
@@ -256,12 +256,16 @@ def derive(db: Session, now: Optional[datetime] = None, partner: bool = False) -
         if restaurant is None:
             continue
         window = window_for(restaurant, night.date, now)
-        if window.opens is None:
+        opens = window.opens
+        if window.state == "unknown":
+            # No saved release rule: the table is booked all the same, so it stays here, on its own night.
+            opens = datetime.combine(night.date, time())
+        if opens is None:
             continue
-        key = key_of(restaurant.id, window.opens)
+        key = key_of(restaurant.id, opens)
         held = out.get(key)
         if held is None or not held.nights or held.nights == [night.date]:
-            out[key] = Target(restaurant=restaurant, drop_at=window.opens, nights=[night.date], planned=True,
+            out[key] = Target(restaurant=restaurant, drop_at=opens, nights=[night.date], planned=True,
                               booked=True, row=held.row if held else None)
         else:
             # The drop is still open for its other nights: only this one is booked.

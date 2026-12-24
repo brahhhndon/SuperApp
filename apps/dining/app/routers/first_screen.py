@@ -33,6 +33,7 @@ class FirstScreen(BaseModel):
     status: Dict[str, Any]
     alarms: AlarmStatus
     drop_checks: List[drop_checks.PendingCheck]
+    drop_proposals: List[drop_checks.VerdictOut] = []
 
 
 @router.get("", response_model=FirstScreen)
@@ -44,4 +45,5 @@ def first_screen(db: Session = Depends(get_db)) -> FirstScreen:
         status=calendar.sync_status(db),
         alarms=alarms.list_alarms(db),
         drop_checks=drop_checks.pending(db),
+        drop_proposals=drop_checks.proposals(db),
     )

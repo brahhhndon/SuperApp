@@ -232,30 +232,34 @@ export default function App() {
   const recordDropCheck = useCallback(async (payload) => {
     setDropBusy(true);
     try {
-      const verdict = await api.recordDropCheck(payload);
-      setDropVerdicts((v) => ({ ...v, [payload.restaurant_id]: verdict }));
-      await loadDropChecks();
+      await guard(async () => {
+        const verdict = await api.recordDropCheck(payload);
+        setDropVerdicts((v) => ({ ...v, [payload.restaurant_id]: verdict }));
+        await loadDropChecks();
+      });
     } finally {
       setDropBusy(false);
     }
-  }, [loadDropChecks]);
+  }, [loadDropChecks, guard]);
 
   const acceptDropCheck = useCallback(async (restaurantId) => {
     setDropBusy(true);
     try {
-      await api.acceptDropCheck(restaurantId);
-      setDropVerdicts((v) => {
-        const next = { ...v };
-        delete next[restaurantId];
-        return next;
+      await guard(async () => {
+        await api.acceptDropCheck(restaurantId);
+        setDropVerdicts((v) => {
+          const next = { ...v };
+          delete next[restaurantId];
+          return next;
+        });
+        // The drop hour may have moved, so the alarms and the restaurant list
+        // both describe something that is no longer true.
+        await Promise.all([loadDropChecks(), loadAlarms(), loadMonths()]);
       });
-      // The drop hour may have moved, so the alarms and the restaurant list
-      // both describe something that is no longer true.
-      await Promise.all([loadDropChecks(), loadAlarms(), loadMonths()]);
     } finally {
       setDropBusy(false);
     }
-  }, [loadDropChecks, loadAlarms, loadMonths]);
+  }, [loadDropChecks, loadAlarms, loadMonths, guard]);
 
   // Which night was asked for last: a slower answer for a night tapped before it
   // is dropped, not drawn under the newer one's highlight, where "Plan this
@@ -294,6 +298,9 @@ export default function App() {
         setStatus(first.status);
         setAlarms(first.alarms);
         setDropChecks(first.drop_checks);
+        // What the answers settled and nobody has applied yet: kept on this page
+        // alone, "Use 09:00" was lost on a reload.
+        setDropVerdicts(Object.fromEntries((first.drop_proposals || []).map((v) => [v.restaurant_id, v])));
         setFatal(null);
         setLoaded(true);
       } catch (error) {
@@ -318,6 +325,13 @@ export default function App() {
   if (defaultDate && auto?.month !== monthKey) setAuto({ month: monthKey, date: defaultDate });
   const autoDate = wide && !scanMode && auto?.month === monthKey ? auto.date : null;
   const selected = picked ?? autoDate;
+
+  // The night on screen now, for what reloads it after an action. A slow one
+  // (Check now asks the platform) finished with the date it was tapped on, and
+  // drew that night under the highlight of the one tapped since.
+  const showing = useRef(selected);
+  useEffect(() => { showing.current = selected; }, [selected]);
+  const reloadNight = useCallback(() => loadNight(showing.current), [loadNight]);
 
   // Every new date starts fully collapsed — categories and cards alike.
   useEffect(() => {
@@ -362,13 +376,13 @@ export default function App() {
   };
 
   const refreshAfterChange = async () => {
-    await Promise.all([loadMonths(), loadPlans(), loadNight(selected)]);
+    await Promise.all([loadMonths(), loadPlans(), reloadNight()]);
   };
   // Pull down from the top to refresh (phase 2.6): the calendar, the plans,
   // the open night and the alarms, the same set a return from Restaurants reads.
   const pullRefresh = useCallback(
-    () => Promise.all([loadMonths(), loadPlans(), loadNight(selected), loadAlarms()]),
-    [loadMonths, loadPlans, loadNight, selected, loadAlarms],
+    () => Promise.all([loadMonths(), loadPlans(), reloadNight(), loadAlarms()]),
+    [loadMonths, loadPlans, reloadNight, loadAlarms],
   );
 
   // Leaving Restaurants by any way — a tab, Back, the phone's Back — refreshes
@@ -400,7 +414,7 @@ export default function App() {
       await api.updateRestaurant(restaurant.id, { starred: !restaurant.starred });
       // The night view carries the star state, and the alarm list is derived
       // from it — both have to catch up.
-      await Promise.all([loadNight(selected), loadAlarms()]);
+      await Promise.all([reloadNight(), loadAlarms()]);
     });
 
   const syncAlarms = async () => {
@@ -439,7 +453,7 @@ export default function App() {
   const logScan = async (payload) =>
     guard(async () => {
       await api.logScan(payload);
-      await loadNight(selected);
+      await reloadNight();
       setPrimeReport(null);
     }, "Check logged.");
 
@@ -450,7 +464,7 @@ export default function App() {
   const liveCheck = async (payload) =>
     guard(async () => {
       const result = await api.liveCheck(payload);
-      await loadNight(selected);
+      await reloadNight();
       setPrimeReport(null);
       say(result.message);
       return result;
@@ -479,7 +493,7 @@ export default function App() {
     try {
       await guard(async () => {
         await api.createHold(plan.id);
-        await Promise.all([loadPlans(), loadNight(selected)]);
+        await Promise.all([loadPlans(), reloadNight()]);
       }, "Hold added to Google Calendar.");
     } finally {
       setBusyPlanId(null);
@@ -515,7 +529,7 @@ export default function App() {
   const confirmPlan = async (plan, time) =>
     guard(async () => {
       await api.confirmPlan(plan.id, { reservation_time: time });
-      await Promise.all([loadPlans(), loadNight(selected)]);
+      await Promise.all([loadPlans(), reloadNight()]);
     }, `Booked ${time}.`);
 
   const syncNow = async () => {
@@ -529,7 +543,7 @@ export default function App() {
             : result.message,
           !result.ok
         );
-        await Promise.all([loadMonths(), loadStatus(), loadNight(selected)]);
+        await Promise.all([loadMonths(), loadStatus(), reloadNight()]);
       }
     } finally {
       setSyncing(false);
@@ -551,7 +565,7 @@ export default function App() {
       await guard(async () => {
         const result = await api.primeSpeedApply();
         setPrimeReport(result);
-        await loadNight(selected);
+        await reloadNight();
         await loadMonths();
         say(`Applied ${result.changed} change${result.changed === 1 ? "" : "s"}.`);
       });
@@ -630,7 +644,6 @@ export default function App() {
       <Calendar
         month={month}
         selected={selected}
-        scanMode={scanMode}
         scanDates={scanDates}
         onSelect={selectDay}
         onPrev={() => {
@@ -674,6 +687,7 @@ export default function App() {
   const nightNode = (
       <NightDetail
         night={night}
+        docked={wide}
         openBuckets={openBuckets}
         toggleBucket={(id) => setOpenBuckets((prev) => ({ ...prev, [id]: !prev[id] }))}
         openCards={openCards}
