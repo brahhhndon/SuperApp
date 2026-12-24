@@ -16,7 +16,7 @@ httpx>=0.29.0,<1.0
 
 # core/scheduler.py. dining already depended on this; it moves here because the
 # scheduler did, and city needs it to back up its digests at all.
-APScheduler>=3.11.3,<4.0
+APScheduler>=3.11.4,<4.0
 
 # Reading a file somebody uploads: career takes résumés as PDF or Word and
 # transcripts as whatever the platform exported. Both are pure Python and need
@@ -24,13 +24,13 @@ APScheduler>=3.11.3,<4.0
 # apps/career/requirements.txt and these do not. Kept here so the local
 # virtualenv has them and the tests read a real file rather than a fixture of
 # what one might contain.
-pypdf>=7.2.0,<8.0
+pypdf>=7.4.2,<8.0
 python-docx>=1.2.0,<2.0
 
 # FastAPI parses multipart form data through this. Without it an upload route
 # imports fine and then answers 500 on the first request, which is a failure
 # that looks like the file rather than like a missing package.
-python-multipart>=0.0.34,<0.1
+python-multipart>=0.0.37,<0.1
 
 
 # core/push.py: Web Push to the installed app on a phone. py-vapid makes and
@@ -43,4 +43,4 @@ py-vapid>=1.9.6,<2.0
 # the phone's signature over a challenge and that Face ID (user verification)
 # ran. The owner approved it on 2026-11-01. 3.0 (Sep 2026) changed no call used
 # here: it adds ML-DSA keys, prefers EdDSA and rejects duplicate-key CBOR.
-webauthn>=3.0.1,<4.0
+webauthn>=3.1.0,<4.0
