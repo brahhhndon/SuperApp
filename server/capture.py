@@ -70,13 +70,16 @@ KIND_NAMES = {"restaurant": "Restaurant", "recipe": "Recipe", "event": "Event", 
 # What each kind may carry. Anything else the filer returns is dropped.
 FIELDS = {
     "restaurant": ("name", "neighborhood", "cuisine", "url", "note"),
-    "recipe": ("title", "url", "imageUrl", "cuisine", "protein", "notes", "ingredients", "instructions"),
+    "recipe": ("title", "url", "imageUrl", "cuisine", "protein", "notes", "ingredients", "instructions",
+               "category", "servings", "prepTime", "cookTime"),
     "event": ("title", "date", "time", "venue", "url"),
     "trip_note": ("text",),
     "career_win": ("text",),
     "unknown": ("text",),
 }
 LONG_FIELDS = ("note", "notes", "ingredients", "instructions", "text")
+# The whole recipe, not its first page (review, Dec 24): a long one ran to 9,000.
+RECIPE_LIMIT = 20_000
 ASK_BELOW = 0.7
 MAX_TEXT = 4000
 FILER_TOKENS = 600
@@ -237,7 +240,7 @@ def fetch_page(url: str, client: Optional[httpx.Client] = None) -> Tuple[str, st
             client.close()
 
 
-_LD = re.compile(r"<script[^>]+type=[\"']application/ld\+json[\"'][^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
+_LD = re.compile(r"<script[^>]+type=[\"']?application/ld\+json[\"']?[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
 _META = re.compile(r"<meta\s+[^>]*(?:property|name)=[\"']([^\"']+)[\"'][^>]*content=[\"']([^\"']*)[\"']", re.IGNORECASE)
 _META_REV = re.compile(r"<meta\s+[^>]*content=[\"']([^\"']*)[\"'][^>]*(?:property|name)=[\"']([^\"']+)[\"']", re.IGNORECASE)
 _TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
@@ -260,9 +263,26 @@ def _things(data: Any) -> List[Dict[str, Any]]:
     return out
 
 
+def _ld_things(html: str) -> List[List[Dict[str, Any]]]:
+    """Each schema.org block's things. Read as written first: undoing HTML
+    escapes before parsing turned a `&quot;` inside a step into a stray quote
+    and lost the page. Raw line breaks inside a string are let through."""
+    out = []
+    for block in _LD.findall(html or ""):
+        block = block.strip()
+        for text in (block, unescape(block)):
+            try:
+                out.append(_things(json.loads(text, strict=False)))
+                break
+            except (ValueError, RecursionError):
+                continue
+    return out
+
+
 def _types(thing: Dict[str, Any]) -> set:
+    """Its types, by name: "http://schema.org/Recipe" is Recipe."""
     t = thing.get("@type")
-    return set(t) if isinstance(t, list) else {t}
+    return {x.rsplit("/", 1)[-1] for x in (t if isinstance(t, list) else [t]) if isinstance(x, str)}
 
 
 def _text(value: Any) -> str:
@@ -270,23 +290,113 @@ def _text(value: Any) -> str:
         return ", ".join(_text(v) for v in value if _text(v))
     if isinstance(value, dict):
         return _text(value.get("name") or value.get("text") or "")
-    return " ".join(unescape(str(value or "")).split())
+    return " ".join(_TAG.sub("", _BREAK.sub(" ", unescape(str(value or "")))).split())
+
+
+_TAG = re.compile(r"</?[a-z][^<>]*>", re.IGNORECASE)
+_BREAK = re.compile(r"<br\s*/?>|</(?:p|li|div|h\d)>", re.IGNORECASE)
+
+
+def _lines(value: str) -> List[str]:
+    """Text a page wrote as lines or as HTML paragraphs and list items."""
+    return [line for line in (_text(x) for x in _BREAK.sub("\n", unescape(value)).split("\n")) if line]
+
+
+def _ingredients(value: Any) -> List[str]:
+    if isinstance(value, str):
+        return _lines(value)
+    return [t for t in (_text(i) for i in (value if isinstance(value, list) else [value])) if t]
+
+
+# The page's own words for a dish, onto the Recipe Box's lists (constants.js
+# CATS, CUISINES, PROTEINS). First match wins; no match is left for the owner.
+CATEGORY_WORDS = (
+    ("Breakfast", r"breakfast|brunch"), ("Drinks", r"drinks?|beverages?|cocktails?|smoothies?"),
+    ("Dessert", r"desserts?|cakes?|cookies?|pies?|puddings?|ice cream"),
+    ("Baking", r"baking|baked goods|breads?|muffins?|scones?|pastr(?:y|ies)"),
+    ("Dinner", r"dinner|main(?: course| dish)?s?|entr[eé]es?|supper|lunch|soups?|stews?"),
+    ("Side", r"sides?(?: dish(?:es)?)?|salads?|vegetables?"),
+    ("Entertaining", r"appeti[sz]ers?|starters?|snacks?|hors d.oeuvres?|party food"),
+    ("Component", r"sauces?|condiments?|dressings?|marinades?|dips?|spice mix|seasonings?"),
+)
+CATEGORIES = tuple(name for name, _ in CATEGORY_WORDS)
+CUISINE_WORDS = (
+    ("Asian", r"asian|chinese|japanese|korean|thai|vietnamese|filipino|malaysian|indonesian|singaporean|taiwanese"
+              r"|cantonese|sichuan|szechuan"),
+    ("Mexican / Southwestern", r"mexican|southwest(?:ern)?|tex.?mex"), ("Italian", r"italian|sicilian|tuscan"),
+    ("Indian", r"indian|punjabi|bengali|goan"),
+    ("Middle Eastern", r"middle eastern|lebanese|israeli|persian|iranian|syrian|palestinian|iraqi|turkish"),
+    ("Mediterranean", r"mediterranean|greek|spanish|moroccan|tunisian"), ("French", r"french"),
+    ("American", r"american|southern|cajun|creole|soul food"),
+)
+PROTEIN_WORDS = (
+    ("Chicken", r"chicken"), ("Turkey", r"turkey"), ("Salmon", r"salmon"), ("Shrimp", r"shrimp|prawns?"),
+    ("Other seafood", r"fish|cod|tuna|halibut|tilapia|trout|scallops?|crab|lobster|mussels?|clams?|squid"),
+    ("Beef", r"beef|steaks?|brisket|short ribs"), ("Pork", r"pork"),
+    ("Tofu", r"tofu"),
+)
+CURED_PORK = (("Pork", r"bacon|ham|prosciutto|pancetta|chorizo"),)       # often only for flavor, so asked last
+_NOT_THE_PROTEIN = re.compile(r"\b(?:broth|stock|bouillon|sauce|seasoning|powder)\b", re.IGNORECASE)
+
+
+def _one_of(table: Tuple[Tuple[str, str], ...], text: str) -> str:
+    return next((name for name, words in table if re.search(r"\b(?:{})\b".format(words), text or "", re.IGNORECASE)), "")
+
+
+def _cuisine(said: str) -> str:
+    """The app's own name for it: Japanese is kept under Asian."""
+    return (_one_of(CUISINE_WORDS, said) or "Other") if said else ""
+
+
+def _protein(title: str, ingredients: List[str]) -> str:
+    """What the title names, else the first ingredient that is one."""
+    lines = [i for i in ingredients if not _NOT_THE_PROTEIN.search(i)]
+    return next((p for table in (PROTEIN_WORDS, CURED_PORK) for p in (_one_of(table, x) for x in [title, *lines]) if p), "")
+
+
+def _servings(value: Any) -> str:
+    """"4", "Serves 4-6" and ["4", "4 servings"] are 4. "24 cookies" is not a number of servings."""
+    for said in value if isinstance(value, list) else [value]:
+        m = re.fullmatch(r"\D*?(\d{1,2})(?:\.0)?(?:\s*(?:-|–|to)\s*\d+)?\s*(\w*).*", _text(said))
+        if m and int(m.group(1)) and m.group(2).lower() in ("", "serving", "servings", "people", "persons", "portions"):
+            return m.group(1)
+    return ""
+
+
+def _minutes(value: Any) -> str:
+    """An ISO 8601 duration ("PT1H30M") in minutes."""
+    m = re.fullmatch(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:[\d.]+S)?)?", _text(value).upper())
+    days, hours, minutes = (int(x or 0) for x in m.groups()) if m else (0, 0, 0)
+    total = days * 1440 + hours * 60 + minutes
+    return str(total) if total else ""
+
+
+def _recipe_why(fields: Dict[str, str]) -> str:
+    """What Save will set that the card has no box for."""
+    kept = _cuisine(fields["cuisine"])
+    said = [fields["category"], kept != fields["cuisine"] and "cuisine saved as " + kept, fields["servings"] and "serves " + fields["servings"],
+            fields["prepTime"] and fields["prepTime"] + " min prep", fields["cookTime"] and fields["cookTime"] + " min cook"]
+    said = [x for x in said if x]
+    return "The page describes itself as a recipe{}.".format(": " + ", ".join(said) if said else "")
 
 
 def _steps(value: Any) -> List[str]:
     if isinstance(value, str):
-        return [line.strip() for line in re.split(r"\n+", unescape(value)) if line.strip()]
+        return _lines(value)
+    if isinstance(value, dict):                        # one section or step, not in a list
+        value = [value]
     out: List[str] = []
     for step in value or []:
         if isinstance(step, str):
-            out.append(_text(step))
+            out.extend(_lines(step))
         elif isinstance(step, dict) and step.get("itemListElement"):
             name = _text(step.get("name"))
             if name:
                 out.append(name.rstrip(":") + ":")
             out.extend(_steps(step["itemListElement"]))
         elif isinstance(step, dict):
-            out.append(_text(step.get("text") or step.get("name")))
+            said = step.get("text") or step.get("name")
+            out.extend(_lines(said) if isinstance(said, str) else [_text(said)])
     return [s for s in out if s]
 
 
@@ -421,12 +531,7 @@ def _meta_image_url(html: str, base_url: str) -> str:
 def extract_image_url(html: str, base_url: str) -> str:
     """Extract a recipe or page image URL from schema.org Recipe or og/twitter meta tags."""
     og = _meta_image_url(html, base_url)
-    for block in _LD.findall(html or ""):
-        try:
-            data = json.loads(unescape(block.strip()))
-        except ValueError:
-            continue
-        things = _things(data)
+    for things in _ld_things(html):
         by_id = {t["@id"]: t for t in things if isinstance(t.get("@id"), str)}
         for thing in things:
             if "Recipe" in _types(thing):
@@ -445,13 +550,17 @@ def fetch_page_image_url(url: str, client: Optional[httpx.Client] = None) -> str
 
 
 def schema_org(html: str, url: str) -> Optional[Dict[str, Any]]:
-    """A filed result from the page's own schema.org data, or None."""
-    for block in _LD.findall(html or ""):
-        try:
-            data = json.loads(unescape(block.strip()))
-        except ValueError:
-            continue
-        things = _things(data)
+    """A filed result from the page's own schema.org data, or None. Data in a
+    shape nothing here expects is a page without any, not an error."""
+    try:
+        return _schema_org(html, url)
+    except (AttributeError, KeyError, RecursionError, TypeError, ValueError):
+        log.exception("capture: a page's schema.org data could not be read")
+        return None
+
+
+def _schema_org(html: str, url: str) -> Optional[Dict[str, Any]]:
+    for things in _ld_things(html):
         by_id = {t["@id"]: t for t in things if isinstance(t.get("@id"), str)}
         for thing in things:
             types = _types(thing)
@@ -459,13 +568,20 @@ def schema_org(html: str, url: str) -> Optional[Dict[str, Any]]:
                 img, is_square = _pick_schema_image(thing.get("image"), url, by_id)
                 og = _meta_image_url(html, url)
                 chosen = og if (is_square and og) else (img or og)
-                return _filed("recipe", 1.0, _text(thing.get("name")), {
-                    "title": _text(thing.get("name")), "url": url, "imageUrl": chosen,
+                title = _text(thing.get("name"))
+                ingredients = _ingredients(thing.get("recipeIngredient") or thing.get("ingredients") or [])
+                fields = {
+                    "title": title, "url": url, "imageUrl": chosen,
                     "cuisine": _text(thing.get("recipeCuisine")),
+                    "protein": _protein(title, ingredients),
+                    "category": _one_of(CATEGORY_WORDS, _text(thing.get("recipeCategory"))),
+                    "servings": _servings(thing.get("recipeYield")),
+                    "prepTime": _minutes(thing.get("prepTime")), "cookTime": _minutes(thing.get("cookTime")),
                     "notes": _text(thing.get("description"))[:600],
-                    "ingredients": "\n".join(_text(i) for i in thing.get("recipeIngredient") or [] if _text(i)),
+                    "ingredients": "\n".join(ingredients),
                     "instructions": "\n".join(_steps(thing.get("recipeInstructions"))),
-                }, "The page describes itself as a recipe.", how="schema.org")
+                }
+                return _filed("recipe", 1.0, title, fields, _recipe_why(fields), how="schema.org")
             if types & EVENT_TYPES:
                 day, at = _when(_text(thing.get("startDate")))
                 return _filed("event", 1.0, _text(thing.get("name")), {
@@ -524,7 +640,7 @@ def _clean(kind: str, fields: Dict[str, Any]) -> Dict[str, str]:
         value = fields.get(name)
         value = "" if value is None else str(value)
         value = value.strip() if name in LONG_FIELDS else " ".join(value.split())
-        limit = 2000 if (name in LONG_FIELDS or name == "imageUrl") else 300
+        limit = RECIPE_LIMIT if name in ("ingredients", "instructions") else 2000 if (name in LONG_FIELDS or name == "imageUrl") else 300
         out[name] = value[:limit]
     if kind == "event" and out.get("date"):
         try:
@@ -541,11 +657,15 @@ def _clean(kind: str, fields: Dict[str, Any]) -> Dict[str, str]:
 def _filed(kind: str, confidence: float, title: str, fields: Dict[str, Any], why: str,
            how: str = "model", model: str = "") -> Dict[str, Any]:
     kind = kind if kind in KINDS else "unknown"
+    cut = [n for n in ("ingredients", "instructions") if kind == "recipe"
+           and len(str((fields or {}).get(n) or "").strip()) > RECIPE_LIMIT]
+    note = {"note": "This recipe is very long: the end of the {} was cut. Check it against the page.".format(
+        " and the ".join(cut))} if cut else {}
     confidence = max(0.0, min(1.0, float(confidence or 0)))
     return {"kind": kind, "kind_name": KIND_NAMES[kind], "confidence": round(confidence, 2),
             "ask": confidence < ASK_BELOW, "title": " ".join(str(title or "").split())[:200],
             "fields": _clean(kind, fields or {}), "why": " ".join(str(why or "").split())[:300],
-            "how": how, "model": model}
+            "how": how, "model": model, **note}
 
 
 def checked(reply: list) -> Dict[str, Any]:
@@ -770,6 +890,10 @@ def save(capture_id: str, kind: str, fields: Dict[str, Any], request: Any = None
         raise CaptureError("Already saved.")
     if kind not in KINDS:
         raise CaptureError("Pick where it goes.")
+    if kind == cap["filed"].get("kind") == "recipe":
+        # The card shows some of a recipe's fields; the rest are saved as filed
+        # (its photo was lost here).
+        fields = {**cap["filed"].get("fields", {}), **(fields or {})}
     fields = _clean(kind, fields or {})
     found = match(kind, fields)
     if kind == "restaurant":
@@ -842,8 +966,13 @@ def _save_recipe(fields: Dict[str, str], found: Optional[Dict[str, Any]], text: 
             return {"action": "appended", "section": "kitchen", "id": r.id, "field": "notes", "before": before,
                     "label": "Added to {} in the Recipe Box".format(r.title), "href": "/kitchen?open={}".format(r.id)}
         rid = repo.new_id()
-        session.add(Recipe(id=rid, title=fields["title"], category="Dinner", status="Idea",
-                           cuisine=fields.get("cuisine") or "", protein=fields.get("protein") or "n/a",
+        number = {n: int(fields[n]) if re.fullmatch(r"\d{1,5}", fields.get(n) or "") else None
+                  for n in ("servings", "prepTime", "cookTime")}
+        session.add(Recipe(id=rid, title=fields["title"], status="Idea",
+                           category=fields.get("category") if fields.get("category") in CATEGORIES else "Dinner",
+                           cuisine=_cuisine(fields.get("cuisine") or ""),
+                           servings=number["servings"], prep_time=number["prepTime"], cook_time=number["cookTime"],
+                           protein=fields.get("protein") or "n/a",
                            url=fields.get("url") or "", image_url=fields.get("imageUrl") or "",
                            notes=fields.get("notes") or "",
                            ingredients=fields.get("ingredients") or "", instructions=fields.get("instructions") or "",

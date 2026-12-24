@@ -1,6 +1,6 @@
 """The pantry ingredient matcher, in Python.
 
-A faithful port of `lib/matcher.js`, which was itself ported verbatim from the
+The same as `lib/matcher.js`, which was itself ported verbatim from the
 original recipe-box artifact. It has a documented false-positive history
 (MIGRATION-PLAN.md §3), which is why `tests/matcher.test.js` exists and why its
 cases were ported to `pytests/test_matcher.py` *before* this file was written.
@@ -15,7 +15,7 @@ claim is checked rather than asserted.
 from __future__ import annotations
 
 import re
-from typing import Dict, List, Optional, Sequence
+from typing import Dict, List, Optional, Pattern, Sequence, Tuple
 
 # Units, quantities and preparation words that say nothing about what the
 # ingredient *is*. Ported character-for-character; the trailing alternatives
@@ -66,8 +66,32 @@ _QUANTITY = re.compile(r"[\d/¼½¾.\-]+")
 _NON_ALPHA = re.compile(r"[^a-z\s]")
 _PARENTHETICAL = re.compile(r"\([^)]*\)")
 _SPLIT_PARTS = re.compile(r",|\band\b|\bplus\b", re.IGNORECASE)
+_OR = re.compile(r"\bor\b", re.IGNORECASE)
 _PREP_SUFFIX = re.compile(r"(ed|ing)$")
-_STEM = re.compile(r"(ies|es|s)$")
+
+# Two names for one thing, before the words are compared. Black pepper is not a
+# pepper: "pepper" alone is the spice, "peppers" and "a red pepper" the
+# vegetable. The cooking oils stand in for each other ("neutral" is noise, so
+# all of them read as plain oil).
+_SAME: List[Tuple[Pattern[str], str]] = [(re.compile(a), b) for a, b in (
+    (r"\b(?:black|white) pepper(?:corns?)?\b", "peppercorn"),
+    (r"\b(?:(?:red|green|yellow|orange) )?(?:bell |sweet )peppers?\b", "peppers"),
+    (r"\b(?:red|green|yellow|orange) peppers?\b(?! flakes?)", "peppers"),
+    (r"\bpepper\b(?! flakes?)", "peppercorn"),
+    (r"\b(?:vegetable|canola|grapeseed|sunflower|safflower|avocado) oil\b", "oil"),
+    (r"\b(?:freshly|coarsely|coarse|cracked|granulated|kosher|virgin|unbleached|organic|ripe)\b", " "),
+)]
+# Heads that say little alone: fish sauce is not soy sauce, so the word before
+# must match too.
+GENERIC = frozenset(("bean", "broth", "butter", "cheese", "cream", "flour", "milk", "noodle", "oil", "paste", "pepper",
+                     "peppercorn", "powder", "sauce", "seed", "stock", "sugar", "syrup", "vinegar", "wine"))
+# ...except that a recipe asking for just "oil" takes whichever is there.
+ANY_KIND = frozenset(("bean", "broth", "noodle", "oil", "peppercorn", "stock", "vinegar", "wine"))
+# An item ending in one of these is that, not what it is made from: rice vinegar
+# is not rice, olive oil is not olives.
+PRODUCT = GENERIC | frozenset(("bread", "chip", "cracker", "extract", "flake", "jam", "ketchup", "salt", "starch",
+                               "tortilla", "water"))
+DISTINCT = frozenset((("green", "onion"), ("spring", "onion"), ("sweet", "potato"), ("cauliflower", "rice")))
 
 
 def is_prep_fragment(tokens: Sequence[str]) -> bool:
@@ -91,9 +115,34 @@ def ing_tokens(line: str) -> List[str]:
 
 
 def stem(word: str) -> str:
-    """JavaScript's `String.replace` with a non-global regex replaces the first
-    match only. The pattern is anchored to the end, so there is at most one."""
-    return _STEM.sub("", word, count=1)
+    """One form for one and many: "berries" and "berry", "radishes" and
+    "radish", "cookies" and "cookie"."""
+    if len(word) <= 3 or re.search(r"(ss|us|is)$", word):
+        return word
+    word = re.sub(r"(ies|ie)$", "y", word)
+    return re.sub(r"(o|ch|sh|x|ss)es$|s$", r"\1", word)
+
+
+def match_words(text: str) -> List[str]:
+    """What is left to compare, singular, with `_SAME` applied."""
+    low = _PARENTHETICAL.sub(" ", text.lower())
+    for pattern, same in _SAME:
+        low = pattern.sub(same, low)
+    return [stem(w) for w in ing_tokens(DERIVED.sub(" ", low))]
+
+
+def same_thing(line: Sequence[str], item: Sequence[str]) -> bool:
+    """Whole words only, never a part of one: buttermilk is not butter and
+    eggplant is not eggs (review, Dec 24)."""
+    head = line[-1]
+    if head not in item or (item[-1] != head and item[-1] in PRODUCT):
+        return False
+    before = line[-2] if len(line) > 1 else ""
+    at = item.index(head)
+    item_before = item[at - 1] if at else ""
+    if head in GENERIC:
+        return before in item if before else (not item_before or head in ANY_KIND)
+    return ((before, head) in DISTINCT) == ((item_before, head) in DISTINCT)
 
 
 def split_parts(line: str) -> List[str]:
@@ -109,6 +158,14 @@ def head_noun(tokens: Sequence[str]) -> Optional[str]:
     return tokens[-1] if tokens else None
 
 
+def choices(part: str) -> List[List[str]]:
+    """The things a part offers, each as `match_words`: "butter or oil" is
+    either, and "chicken or vegetable broth" is two broths."""
+    found = [w for w in (match_words(p) for p in _OR.split(part)) if w]
+    last = found[-1][-1] if found else ""
+    return [w if w[-1] in GENERIC or last not in GENERIC else w + [last] for w in found]
+
+
 def part_matches(part: str, items: Sequence[str]) -> Optional[bool]:
     """True/False, or None when the part carries no substance and should be
     ignored entirely. The three-valued return is load-bearing: `cover_line`
@@ -120,7 +177,9 @@ def part_matches(part: str, items: Sequence[str]) -> Optional[bool]:
     if is_prep_fragment(tokens):
         return None
 
-    head = stem(head_noun(tokens))
+    wanted = choices(part)
+    if not wanted:
+        return None
     qualifier = QUALIFIER.search(low)
     is_preserved = bool(FORM.search(low))
 
@@ -131,10 +190,9 @@ def part_matches(part: str, items: Sequence[str]) -> Optional[bool]:
         # canned/frozen must line up in both directions
         if is_preserved != bool(FORM.search(it)):
             continue
-        for word in it.split():
-            base = stem(word)
-            if base == head or head in base or base in head:
-                return True
+        have = match_words(item) or [stem(w) for w in it.split()]
+        if have and any(same_thing(words, have) for words in wanted):
+            return True
     return False
 
 

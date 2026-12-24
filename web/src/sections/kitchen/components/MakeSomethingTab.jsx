@@ -1,5 +1,5 @@
 import { Suspense, lazy, useRef, useState } from 'react';
-import { coverLine } from '@kitchen-lib/matcher.js';
+import { coverLine, isHeading } from '@kitchen-lib/matcher.js';
 import { validateRecipe } from '@kitchen-lib/validate.js';
 import { fmtTime, needToBuy } from '../utils.js';
 import { VEG_PICKS, PROTEIN_PICKS, STATUSES } from '../constants.js';
@@ -25,7 +25,7 @@ function matchRecipes(recipes, pantry) {
   recipes.forEach((r) => {
     if (!r.ingredients) return;
     const lines = r.ingredients.split('\n').map((l) => l.trim())
-      .filter((l) => l && !/^(dough|filling|syrup|sauce|frosting|for rolling|glaze)\s*:/i.test(l));
+      .filter((l) => l && !isHeading(l));
     if (!lines.length) return;
     const have = [], need = [];
     let usesOnHand = 0;

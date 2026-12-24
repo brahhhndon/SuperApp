@@ -336,6 +336,468 @@
     "beef"
    ],
    "staples": []
+  },
+  {
+   "line": "1 eggplant",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1 cup buttermilk",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "2 bell peppers",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1 red bell pepper",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "3 tbsp fish sauce",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1/3 cup cocoa powder",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1/2 cup kalamata olives",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "2 tbsp red wine vinegar",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "2 green onions",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1 cup powdered sugar",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "black pepper",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1 tsp freshly ground pepper",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "2 tbsp vegetable oil",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1 cup water or chicken broth",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1/2 cup melted butter or oil",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "2 berries",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1 tomato",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "cookies",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "Rub:",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "Salt and pepper",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
+  },
+  {
+   "line": "1 cup rice",
+   "onHand": [
+    "berry",
+    "sweet potatoes"
+   ],
+   "staples": [
+    "olive oil",
+    "butter",
+    "eggs",
+    "black pepper",
+    "soy sauce",
+    "baking powder",
+    "chicken broth",
+    "sugar",
+    "rice vinegar",
+    "rice",
+    "onion",
+    "flour",
+    "tomatoes"
+   ]
   }
  ],
  "validate": [

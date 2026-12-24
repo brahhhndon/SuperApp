@@ -3193,6 +3193,24 @@ class TestQuickCapture:
         assert (recipe["status"], recipe["notes"]) == ("Idea", "From Sam's mum.")
         assert saved["saved"]["href"] == "/kitchen?open={}".format(recipe["id"])
 
+    def test_a_recipe_page_keeps_what_the_card_has_no_box_for(self, client, monkeypatch):
+        """The card posts only the fields it shows; the photo and the dish's own
+        category, servings and times were lost (review, Dec 24)."""
+        import capture
+
+        ld = {"@type": "Recipe", "name": "Capture tart", "recipeCategory": "Dessert", "recipeYield": "8 servings",
+              "recipeCuisine": "Sicilian", "cookTime": "PT40M", "image": "https://example.com/tart.jpg",
+              "recipeIngredient": ["1 crust"], "recipeInstructions": ["y" * 5000]}
+        html = '<script type="application/ld+json">{}</script>'.format(json.dumps(ld))
+        filed = capture.schema_org(html, "https://example.com/tart")
+        made = capture._insert("app", "https://example.com/tart", filed)
+        shown = {k: filed["fields"][k] for k in ("title", "cuisine", "protein", "url", "notes", "ingredients", "instructions")}
+        client.post("/api/capture/{}/save".format(made["id"]), json={"kind": "recipe", "fields": shown})
+        row = next(r for r in client.get("/api/kitchen/recipes").json() if r["title"] == "Capture tart")
+        got = client.get("/api/kitchen/recipes/{}".format(row["id"])).json()
+        assert (got["cat"], got["servings"], got["cookTime"], got["cuisine"]) == ("Dessert", 8, 40, "Italian")
+        assert got["imageUrl"] == "https://example.com/tart.jpg" and got["instructions"] == "y" * 5000
+
     def test_an_event_needs_its_date_and_then_is_saved_in_nyc(self, client, filer):
         filer.append({"kind": "event", "confidence": 0.9, "title": "Capture show",
                       "fields": {"title": "Capture show", "date": "", "venue": "Elsewhere"}})

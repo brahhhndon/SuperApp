@@ -145,3 +145,27 @@ class TestQualifiersAndForms:
         and a faithful port does not quietly improve the thing it copies.
         """
         assert part_matches("tomato paste", ["tomatoes"]) is False
+
+
+class TestWholeWordsOnly:
+    """Review, Dec 24: a part of a word counted, so the list left these off."""
+
+    @pytest.mark.parametrize("line,have", [
+        ("1 eggplant", "eggs"), ("1 cup buttermilk", "butter"), ("2 bell peppers", "black pepper"),
+        ("3 tbsp fish sauce", "soy sauce"), ("1/3 cup cocoa powder", "baking powder"),
+        ("1/2 cup kalamata olives", "olive oil"), ("2 tbsp red wine vinegar", "rice vinegar"),
+        ("2 cups rice", "rice vinegar"), ("2 green onions", "onion"), ("1 cup powdered sugar", "sugar"),
+        ("3 cups vegetable broth", "chicken broth"),
+    ])
+    def test_a_different_thing_is_still_to_buy(self, line, have):
+        assert part_matches(line, [have]) is False
+
+    @pytest.mark.parametrize("line,have", [
+        ("1 pint berries", "berry"), ("1 berry", "berries"), ("1 tomato", "tomatoes"), ("2 radishes", "radish"),
+        ("1 tsp freshly ground black pepper", "black pepper"), ("1 tsp pepper", "black pepper"),
+        ("1 red bell pepper", "peppers"), ("2 tbsp vegetable oil", "neutral oil"),
+        ("1 cup water or chicken broth", "chicken broth"), ("1/2 cup melted butter or oil", "butter"),
+        ("1 cup chicken or vegetable broth", "chicken broth"),
+    ])
+    def test_the_same_thing_is_covered(self, line, have):
+        assert part_matches(line, [have]) is True

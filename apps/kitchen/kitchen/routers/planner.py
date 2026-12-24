@@ -25,20 +25,12 @@ from core import attribution
 from kitchen import notion_sync, repo
 from kitchen.deps import get_session
 from kitchen.matcher import cover_line
-from kitchen.shopping import nothing_to_buy
+from kitchen.shopping import nothing_to_buy, recipe_lines
 from kitchen.shape import row_to_planned_meal
 
 router = APIRouter(tags=["planner"])
 
 _ISO = re.compile(r"^\d{4}-\d{2}-\d{2}$")
-
-# Section headers inside an ingredient list ("Dough:", "For rolling:") are
-# structure, not things to buy. Same list the coverage bar already skips.
-_HEADING = re.compile(
-    r"^(dough|filling|syrup|sauce|frosting|for rolling|glaze|topping|marinade)\s*:",
-    re.IGNORECASE,
-)
-
 
 def _valid_date(value: str):
     """A real calendar date, or None. Shape *and* range — a regex alone accepts
@@ -188,10 +180,7 @@ def shopping_list(
         recipe = repo.load_full(session, recipe_id)
         if not recipe:
             continue
-        for line in (recipe.get("ingredients") or "").split("\n"):
-            line = line.strip()
-            if not line or _HEADING.match(line):
-                continue
+        for line in recipe_lines(recipe):
             match = cover_line(line, on_hand, staples)
             if match is None and nothing_to_buy(line):
                 continue                       # water, ice: nothing to buy

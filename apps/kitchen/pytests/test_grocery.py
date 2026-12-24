@@ -7,6 +7,8 @@ is the one most of these rows test: add only what is certainly the same.
 
 from __future__ import annotations
 
+import time
+
 import pytest
 
 from kitchen import grocery
@@ -196,3 +198,48 @@ def test_every_item_has_one_aisle_and_always_the_same_one(key, aisle):
 ])
 def test_singular(word, single):
     assert grocery.singular(word) == single
+
+
+@pytest.mark.parametrize("line,pieces", [
+    ("2 tsp cumin, 2 tsp paprika, 1 tsp salt", ["2 tsp cumin", "2 tsp paprika", "1 tsp salt"]),
+    ("Rub: 2 tsp cumin, 1 tsp paprika", ["2 tsp cumin", "1 tsp paprika"]),
+    ("Tortillas, shredded cabbage, and salsa, for serving", ["Tortillas", "shredded cabbage", "salsa, for serving"]),
+    ("Salt, pepper, 1 tbsp olive oil", ["Salt", "pepper", "1 tbsp olive oil"]),
+    ("1 cucumber and 2 tomatoes, diced", ["1 cucumber", "2 tomatoes, diced"]),
+    ("1 tsp salt, 1 tbsp fennel seed", ["1 tsp salt", "1 tbsp fennel seed"]),
+    ("Sesame seed, Italian seasoning, grape jelly", ["Sesame seed", "Italian seasoning", "grape jelly"]),
+    ("3 cloves garlic, minced", ["3 cloves garlic, minced"]),
+    ("4 boneless, skinless chicken thighs, cut into pieces", ["4 boneless, skinless chicken thighs, cut into pieces"]),
+    ("2 cups vegetables (broccoli, carrots, 1 onion), sliced", ["2 cups vegetables (broccoli, carrots, 1 onion), sliced"]),
+    ("Zest and juice of 2 lemons", ["Zest and juice of 2 lemons"]),
+    ("1,000 g flour", ["1,000 g flour"]),
+    ("1 pack basil, \u00be finely chopped and the rest left whole", ["1 pack basil, \u00be finely chopped and the rest left whole"]),
+    ("2 cups wine (, dry (Merlot, 1 bottle), or stock)", ["2 cups wine (, dry (Merlot, 1 bottle), or stock)"]),
+])
+def test_a_line_that_lists_several_things_is_several(line, pieces):
+    assert grocery.split_line(line) == pieces
+
+
+@pytest.mark.parametrize("line,qty,unit,name", [
+    ("1\u20442 cup sugar", 0.5, "cup", "sugar"), ("1 1\u20442 cups flour", 1.5, "cup", "flour"),
+    ("1 cup/240 ml milk", 1, "cup", "milk"), ("200g/7oz flour", 200, "g", "flour"),
+    ("1 lb 4 oz beef", 1.25, "lb", "beef"), ("1 14-ounce can tomatoes", 1, "can", "tomatoes"),
+    ("2 14.5 oz cans beans", 2, "can", "beans"), ("1 T-bone steak", 1, None, "T-bone steak"),
+    ("1,000 g flour", 1000, "g", "flour"), ("2 x 400g tins plum tomatoes", 2, "can", "plum tomatoes"),
+    ("1.2 kg / 2.4lb chuck beef (, cut into 1.5\" cubes (Note 1))", 1.2, "kg", "chuck beef"),
+    ("2 carrots trimmed and finely chopped", 2, None, "carrots"),
+])
+def test_amounts_as_recipe_sites_write_them(line, qty, unit, name):
+    got = parse_line(line)
+    assert (got["qty"], got["unit"], got["name"]) == (pytest.approx(qty), unit, name)
+
+
+@pytest.mark.parametrize("line", [
+    "1 cup " + "(" * 20000, "1 cup " + "(" * 10000 + ")" * 10000, "1 cup a" + " and" * 5000, "1 cup a" + " " * 20000 + "b",
+])
+def test_a_hostile_line_is_read_quickly(line):
+    """CodeQL, Dec 24: a pattern that backtracks made one line cost seconds."""
+    started = time.perf_counter()
+    for piece in grocery.split_line(line):
+        parse_line(piece)
+    assert time.perf_counter() - started < 1

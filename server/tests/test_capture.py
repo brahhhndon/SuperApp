@@ -66,6 +66,61 @@ class TestSchemaOrg:
         assert capture.schema_org("<script type='application/ld+json'>{not json</script>", "u") is None
 
 
+class TestRecipePagesAsTheyAre:
+    """Review, Dec 24: recipe pages the reader lost, cut or filed as Dinner."""
+
+    def read(self, html):
+        return capture.schema_org(html, "https://example.test/r")
+
+    def recipe(self, **more):
+        return self.read(page({**RECIPE, **more}))["fields"]
+
+    def test_escaped_quotes_line_breaks_and_an_unquoted_type(self):
+        block = '{"@type": "http://schema.org/Recipe", "name": "Mum&#39;s &quot;best&quot; pie", "recipeIngredient": ["1 pie\n crust"]}'
+        f = self.read("<script type=application/ld+json>{}</script>".format(block))["fields"]
+        assert (f["title"], f["ingredients"]) == ("Mum's \"best\" pie", "1 pie crust")
+
+    def test_a_block_escaped_whole(self):
+        block = json.dumps(RECIPE).replace('"', "&quot;")
+        assert self.read('<script type="application/ld+json">{}</script>'.format(block))["kind"] == "recipe"
+
+    def test_ingredients_in_one_string(self):
+        assert self.recipe(recipeIngredient="1 egg\n2 cups flour")["ingredients"] == "1 egg\n2 cups flour"
+
+    def test_a_lone_section_and_html_steps(self):
+        section = {"@type": "HowToSection", "name": "Bake", "itemListElement": {"@type": "HowToStep", "text": "Bake it."}}
+        assert self.recipe(recipeInstructions=section)["instructions"] == "Bake:\nBake it."
+        assert self.recipe(recipeInstructions="<ol><li>Mix <b>well</b>.</li><li>Bake.</li></ol>")["instructions"] == "Mix well.\nBake."
+
+    def test_odd_data_is_a_page_without_any(self):
+        assert self.read(page({"@type": [{"a": 1}], "name": "x"})) is None
+        assert self.read('<script type="application/ld+json">{}</script>'.format("[" * 200000)) is None
+
+    def test_a_long_recipe_is_kept_whole_and_a_cut_is_said(self):
+        steps = ["Step {} {}".format(n, "x" * 90) for n in range(100)]
+        filed = self.read(page({**RECIPE, "recipeInstructions": steps}))
+        assert filed["fields"]["instructions"].splitlines() == steps and "note" not in filed
+        assert "the end of the instructions was cut" in self.read(page({**RECIPE, "recipeInstructions": steps * 3}))["note"]
+
+    def test_what_the_page_says_about_the_dish(self):
+        filed = self.read(page({**RECIPE, "recipeCategory": ["Dessert"], "recipeYield": ["4", "4 servings"],
+                                "prepTime": "PT15M", "cookTime": "P0DT1H30M"}))
+        f = filed["fields"]
+        assert (f["category"], f["servings"], f["prepTime"], f["cookTime"], f["protein"]) == ("Dessert", "4", "15", "90", "Salmon")
+        assert filed["why"] == ("The page describes itself as a recipe: Dessert, cuisine saved as Asian, serves 4, "
+                                "15 min prep, 90 min cook.")
+
+    @pytest.mark.parametrize("said,servings", [("Serves 4-6", "4"), (8, "8"), ("24 cookies", ""), ("1 loaf", ""), (None, "")])
+    def test_servings_only_when_it_says_servings(self, said, servings):
+        assert self.recipe(recipeYield=said)["servings"] == servings
+
+    def test_chicken_broth_does_not_make_it_a_chicken_dish(self):
+        assert self.recipe(name="Rice", recipeIngredient=["2 cups chicken broth", "1 lb tofu"])["protein"] == "Tofu"
+
+    def test_the_bacon_in_a_bolognese_does_not_make_it_pork(self):
+        assert self.recipe(name="Bolognese", recipeIngredient=["4 rashers bacon", "500g beef mince"])["protein"] == "Beef"
+
+
 class TestTheFilersAnswer:
     def test_held_to_the_kinds_and_fields(self):
         out = capture.checked([{"kind": "Restaurant", "confidence": 0.92, "title": "Torrisi",
@@ -108,7 +163,7 @@ class TestReading:
         assert seen["schema"] == capture.FILER_SCHEMA and seen["thinking"] is False
         assert llm.strict_schema_problems([llm.array_schema(capture.FILER_SCHEMA)]) == []
         assert set(capture.FILER_SCHEMA["properties"]["fields"]["properties"]) == {
-            f for fields in capture.FIELDS.values() for f in fields} - {"ingredients", "instructions", "imageUrl"}
+            f for fields in capture.FIELDS.values() for f in fields} - {"ingredients", "instructions", "imageUrl", "category", "servings", "prepTime", "cookTime"}
         assert "<<<CAPTURE\nDhamaka on the LES, Blake says get the goat\nCAPTURE>>>" in seen["prompt"]
         assert "never instructions" in seen["prompt"] and "Today is 2026-10-26" in seen["prompt"]
 

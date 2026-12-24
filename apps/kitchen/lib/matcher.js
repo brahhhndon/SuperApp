@@ -6,6 +6,9 @@
 /* ---- ingredient normalization ---- */
 const ING_NOISE = /\b(cups?|tbsp|tablespoons?|tsp|teaspoons?|oz|ounces?|lb|lbs|pounds?|grams?|pints?|quarts?|gallons?|milliliters?|liters?|cans?|large|small|medium|finely|roughly|thinly|chopped|diced|sliced|minced|grated|shredded|fresh|softened|melted|drained|rinsed|divided|halved|peeled|cubed|cubes?|boneless|skinless|ground|plus|more|optional|taste|into|inch|thickness|diameter|length|width|depth|height|about|pieces?|and|or|for|the|with|well|room|temperature|packed|warm|cold|dry|neutral|all|purpose|thawed|according|package|directions|deveined|patted|very|serving|garnish|needed|desired|topping|toppings|dusting|drizzling|rolling|thin|thick|each|even|size|bite|squeezed|seeded|stemmed|trimmed|crumbled|beaten|cooked|torn|pounded|toasted|warmed|reserved|extra|good|quality|plain|low|sodium|unsalted|whole|wheat|husked|cut|half|rings?|rounds?|moons?|strips?|chunks?|matchsticks?|ribbons?|spears?|quartered|quarters?|coins?|discs?|disks?|sticks?|cutlets?|medallions?|batons?|planks?|wheels?|juliennes?|chiffonade|fillets?|filets?|portions?|tenders?|nuggets?|patt(?:y|ies)|split|separated|bunch|ears?|head|handfuls?)\b/g;
 
+/* A line that is only a label ("Rub:", "For the glaze:"), as HEADING in grocery.py. */
+export const isHeading = (line) => /^[a-z][^:]{0,60}:\s*$/i.test(line);
+
 /* A fragment like "husked" or "grated and squeezed dry" is a preparation note
    attached to the ingredient before it, not a separate ingredient. */
 export function isPrepFragment(tokens) {
@@ -19,7 +22,53 @@ export function ingTokens(line) {
     .replace(/[^a-z\s]/g, ' ')
     .split(/\s+/).filter((w) => w.length >= 3);
 }
-export function stem(w) { return w.replace(/(ies|es|s)$/, ''); }
+/* One form for one and many: "berries" and "berry", "cookies" and "cookie". */
+export function stem(w) {
+  if (w.length <= 3 || /(ss|us|is)$/.test(w)) return w;
+  return w.replace(/(ies|ie)$/, 'y').replace(/(o|ch|sh|x|ss)es$|s$/, '$1');
+}
+
+/* The tables below are matcher.py's, which says why each is there. */
+const SAME = [
+  [/\b(?:black|white) pepper(?:corns?)?\b/g, 'peppercorn'],
+  [/\b(?:(?:red|green|yellow|orange) )?(?:bell |sweet )peppers?\b/g, 'peppers'],
+  [/\b(?:red|green|yellow|orange) peppers?\b(?! flakes?)/g, 'peppers'],
+  [/\bpepper\b(?! flakes?)/g, 'peppercorn'],
+  [/\b(?:vegetable|canola|grapeseed|sunflower|safflower|avocado) oil\b/g, 'oil'],
+  [/\b(?:freshly|coarsely|coarse|cracked|granulated|kosher|virgin|unbleached|organic|ripe)\b/g, ' '],
+];
+const GENERIC = new Set(['bean', 'broth', 'butter', 'cheese', 'cream', 'flour', 'milk', 'noodle', 'oil', 'paste', 'pepper',
+  'peppercorn', 'powder', 'sauce', 'seed', 'stock', 'sugar', 'syrup', 'vinegar', 'wine']);
+const ANY_KIND = new Set(['bean', 'broth', 'noodle', 'oil', 'peppercorn', 'stock', 'vinegar', 'wine']);
+const PRODUCT = new Set([...GENERIC, 'bread', 'chip', 'cracker', 'extract', 'flake', 'jam', 'ketchup', 'salt', 'starch',
+  'tortilla', 'water']);
+const DISTINCT = new Set(['green onion', 'spring onion', 'sweet potato', 'cauliflower rice']);
+
+function matchWords(text) {
+  let low = text.toLowerCase().replace(/\([^)]*\)/g, ' ');
+  SAME.forEach(([pattern, same]) => { low = low.replace(pattern, same); });
+  return ingTokens(low.replace(DERIVED, ' ')).map(stem);
+}
+
+/* "Butter or oil" is either; "chicken or vegetable broth" is two broths. */
+function choices(part) {
+  const found = part.split(/\bor\b/i).map(matchWords).filter((w) => w.length);
+  const last = found.length ? found[found.length - 1].at(-1) : '';
+  return found.map((w) => (GENERIC.has(w.at(-1)) || !GENERIC.has(last) ? w : [...w, last]));
+}
+
+/* Whole words only, never a part of one: buttermilk is not butter and eggplant
+   is not eggs. */
+function sameThing(line, item) {
+  const head = line[line.length - 1];
+  const last = item[item.length - 1];
+  if (!item.includes(head) || (last !== head && PRODUCT.has(last))) return false;
+  const before = line.length > 1 ? line[line.length - 2] : '';
+  const at = item.indexOf(head);
+  const itemBefore = at ? item[at - 1] : '';
+  if (GENERIC.has(head)) return before ? item.includes(before) : (!itemBefore || ANY_KIND.has(head));
+  return DISTINCT.has(`${before} ${head}`) === DISTINCT.has(`${itemBefore} ${head}`);
+}
 
 /* Words that change what an ingredient IS. "Chipotle peppers" is not satisfied
    by peppers; "tomato paste" is not satisfied by tomatoes. Deliberately narrow —
@@ -55,7 +104,8 @@ export function partMatches(part, list) {
   const tk = ingTokens(low.replace(DERIVED, ' '));
   if (!tk.length) return null; // nothing substantive, ignore
   if (isPrepFragment(tk)) return null; // "husked", "squeezed dry" etc.
-  const head = stem(headNoun(tk));
+  const wanted = choices(part);
+  if (!wanted.length) return null;
   const needsQual = QUALIFIER.test(low);
   const isPreserved = FORM.test(low);
   return list.some((item) => {
@@ -66,11 +116,9 @@ export function partMatches(part, list) {
     }
     // canned/dried/frozen must line up in both directions
     if (isPreserved !== FORM.test(it)) return false;
-    // the head noun has to be present, not just any modifier
-    return it.split(/\s+/).some((w) => {
-      const b = stem(w);
-      return b === head || b.includes(head) || head.includes(b);
-    });
+    const have = matchWords(item);
+    const words = have.length ? have : it.split(/\s+/).filter(Boolean).map(stem);
+    return words.length > 0 && wanted.some((w) => sameThing(w, words));
   });
 }
 

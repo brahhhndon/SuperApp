@@ -384,3 +384,34 @@ class TestServingsOnTheWeek:
     def test_servings_can_go_back_to_as_the_recipe_makes(self, client):
         meal = plan(client, recipe(client, "Tacos", "1 onion")["id"], servings=6)
         assert client.patch("/api/planned/{}".format(meal["id"]), json={"servings": None}).json()["servings"] is None
+
+
+class TestReviewDec24:
+    def add(self, client, words):
+        return client.post("/api/shopping/items", json={"text": words}).json()
+
+    def test_every_spice_on_one_line_is_on_the_list(self, client):
+        r = recipe(client, "Ribs", "Rub:\n2 tsp smoked paprika, 1 tbsp fennel seed, 1 tsp cayenne\nSauce: 2 tbsp fish sauce")
+        plan(client, r["id"])
+        assert {i["name"] for i in build(client)["items"]} == {"smoked paprika", "fennel seed", "cayenne", "fish sauce"}
+        older = client.get("/api/shopping-list", params={"start": MON, "end": SUN}).json()["items"]
+        assert sorted(i["item"] for i in older) == [
+            "1 tbsp fennel seed", "1 tsp cayenne", "2 tbsp fish sauce", "2 tsp smoked paprika"]
+
+    def test_a_second_amount_is_added_not_dropped(self, client):
+        self.add(client, "1 lemon")
+        got = self.add(client, "4 lemons")
+        assert got["created"] is False and [i["text"] for i in got["items"]] == ["5 lemons"]
+
+    def test_the_same_words_twice_change_nothing(self, client):
+        self.add(client, "4 lemons")
+        assert [i["text"] for i in self.add(client, "4 lemons")["items"]] == ["4 lemons"]
+
+    def test_an_amount_that_cannot_be_added_gets_its_own_line(self, client):
+        self.add(client, "1 cup flour")
+        got = self.add(client, "200 g flour")
+        assert got["created"] is True and {i["text"] for i in got["items"]} == {"1 cup flour", "200 g flour"}
+
+    def test_several_things_typed_at_once_are_not_taken_for_the_first(self, client):
+        self.add(client, "milk")
+        assert {i["text"] for i in self.add(client, "milk, eggs, bread")["items"]} == {"milk", "milk, eggs, bread"}

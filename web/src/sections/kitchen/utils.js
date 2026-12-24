@@ -1,4 +1,4 @@
-import { coverLine } from '@kitchen-lib/matcher.js';
+import { coverLine, isHeading } from '@kitchen-lib/matcher.js';
 
 export { fmtTime } from '@kitchen-lib/format.js';
 
@@ -16,7 +16,7 @@ export function computeCoverage(recipe, pantry) {
   const onHand = [...(pantry.veg || []), ...(pantry.protein || [])];
   const staples = pantry.pantry || [];
   const lines = recipe.ingredients.split('\n').map((l) => l.trim())
-    .filter((l) => l && !/^(dough|filling|syrup|sauce|frosting|for rolling|glaze)\s*:/i.test(l));
+    .filter((l) => l && !isHeading(l));
   let have = 0, total = 0;
   lines.forEach((l) => {
     const c = coverLine(l, onHand, staples);

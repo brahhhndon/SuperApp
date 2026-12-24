@@ -25,6 +25,8 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
+from .matcher import ing_tokens
+
 # ── Amounts ─────────────────────────────────────────────────────────────────
 
 VULGAR = {"¼": 0.25, "½": 0.5, "¾": 0.75, "⅓": 1 / 3, "⅔": 2 / 3, "⅛": 0.125,
@@ -111,6 +113,7 @@ for _name, _plural in (("clove", "cloves"), ("can", "cans"), ("jar", "jars"), ("
     _unit(_name, _name, 1, _plural)
 _unit("package", "package", 1, "packages", "pkg", "pkgs", "packet", "packets")
 
+_unit("can", "can", 1.0, "tin", "tins")            # as British recipes write it
 _PLURAL_UNIT = {"cup": "cups", "clove": "cloves", "can": "cans", "jar": "jars", "package": "packages",
                 "bunch": "bunches", "head": "heads", "sprig": "sprigs", "stick": "sticks", "slice": "slices",
                 "pinch": "pinches", "dash": "dashes", "handful": "handfuls", "piece": "pieces", "bag": "bags",
@@ -120,12 +123,15 @@ _PLURAL_UNIT = {"cup": "cups", "clove": "cloves", "can": "cans", "jar": "jars", 
 # only in that exact case; "L" and "mL" are a liter and a milliliter.
 _CASED = {"T", "t", "L", "mL"}
 # Longest first, so "fl oz" wins over "oz" and "tablespoons" over "t".
-_UNIT_RE = re.compile(r"^({})(?![A-Za-z])\.?\s*".format(
+_UNIT_RE = re.compile(r"^({})(?![A-Za-z]|-[A-Za-z])\.?\s*".format(
     "|".join(re.escape(s) for s in sorted(_UNITS, key=len, reverse=True))), re.IGNORECASE)
 
 # A number that is a size, not a count: "1-inch piece", "8-oz can".
 # Only hyphenated ("8-oz") or the word inch: "8 oz cream cheese" is 8 ounces.
 _SIZE_SUFFIX = re.compile(r"^(?:-\s*(?:inch(?:es)?|in|oz|ounces?)\b\.?|\s*inch(?:es)?\b)", re.IGNORECASE)
+
+_EACH = re.compile(r"^(?:x\s*)?{}\s*-?\s*(?:oz|ounces?|lbs?|pounds?|g|grams?|ml|inch)\b\.?\s*(?=(?:cans?|tins?|jars?|packages?|pkgs?|"
+                   r"bags?|box(?:es)?|bottles?|cartons?|containers?)\b)".format(NUM), re.IGNORECASE)
 
 _SIZES = {"small", "medium", "large", "extra-large", "jumbo", "big", "heaping", "heaped", "level", "scant", "generous"}
 
@@ -153,7 +159,8 @@ _ALIASES = {
 # What follows the thing and is about how much or how to use it, not what it is.
 _TAIL = re.compile(r"\s*(?:\bplus\b|\bto taste\b|\bfor (?:serving|garnish|dusting|rolling|frying|drizzling|the\b)"
                    r"|\bas needed\b|\bif desired\b|\boptional\b|\bor more\b|\bdivided\b).*$", re.IGNORECASE)
-_HEADING = re.compile(r"^[A-Za-z][A-Za-z ,&'-]{0,40}:\s*$")
+# A line that is only a label ("Rub:", "For the glaze (double it):") is structure, not a thing to buy.
+HEADING = re.compile(r"^[A-Za-z][^:]{0,60}:\s*$")
 
 
 _INVARIANT = {"molasses", "series", "species", "grits", "oats", "swiss", "brussels", "chives"}
@@ -190,6 +197,100 @@ def item_key(name: str) -> str:
     return _ALIASES.get(key, key)
 
 
+_JUICE_OF = re.compile(r"^(juice|zest|juice and zest|zest and juice)\s+(?:of|from)\s+({})\s+(.*)$".format(NUM),
+                       re.IGNORECASE)
+# "Rub: 2 tsp cumin, 1 tsp paprika": what the line is for, before what it lists.
+_LABEL = re.compile(r"^[A-Za-z][A-Za-z '&-]{0,40}:\s+(?=\S)")
+_AND_AMOUNT = re.compile(r"\s+(?:and|\+)\s+(?=(?:{})\s)".format(NUM), re.IGNORECASE)
+# A later part that starts with one of these, or is only these, is about the
+# thing before it: "skin on", "to serve", "such as basil".
+_ABOUT = {"a", "about", "as", "at", "bone", "bone-in", "but", "cut", "each", "for", "from", "if", "in", "into",
+          "like", "not", "of", "on", "one", "or", "plus", "preferably", "ideally", "see", "skin", "skin-on", "so",
+          "such", "tails", "then", "to", "until", "use", "using", "very", "with", "without", "your"}
+
+
+# Things that end the way "chopped", "slicing" and "separately" do.
+_ENDS_LIKE_PREP = re.compile(r"(?:seed|weed|seasoning|dressing|stuffing|pudding|frosting|icing|filling|herring|jelly)$")
+
+
+def _commas(text: str) -> List[str]:
+    """Split at commas and semicolons, but not inside parentheses or "1,000"."""
+    parts, depth = [""], 0
+    for i, ch in enumerate(text):
+        depth = max(0, depth + (ch == "(") - (ch == ")"))
+        if ch in ",;" and not depth and not re.match(r"\d{3}\b", text[i + 1:]):
+            parts.append("")
+        else:
+            parts[-1] += ch
+    return parts
+
+
+def _without_parens(text: str) -> Tuple[str, List[str]]:
+    """The text outside parentheses, and what was in each outermost pair. One
+    pass, so a line of nothing but parentheses costs no more than another."""
+    outside, inside, depth, start = [], [], 0, 0
+    for i, ch in enumerate(text):
+        if ch == "(":
+            if not depth:
+                outside.append(text[start:i])
+                start = i + 1
+            depth += 1
+        elif ch == ")" and depth:
+            depth -= 1
+            if not depth:
+                inside.append(text[start:i].strip(" ,"))
+                start = i + 1
+    outside.append(text[start:])                  # one never closed is part of the line
+    return " ".join(" ".join(outside).split()), [p for p in inside if p]
+
+
+def _is_thing(part: str) -> bool:
+    """Whether a comma part names something to buy, not how to prepare it."""
+    words = part.lower().split()
+    if not words or words[0].strip("(") in _ABOUT:
+        return False
+    if _LEADING.match(part):
+        # "¾ finely chopped and the rest left whole" is about the basil before it.
+        after = _LEADING.sub("", part, count=1).lower().split()
+        while after and after[0] in _PREP:
+            after.pop(0)
+        if not after or after[0] in ("and", "or", "then"):
+            return False
+    tokens = ing_tokens(part)
+    if not tokens or _LEADING.match(part) or _ENDS_LIKE_PREP.search(tokens[-1]):
+        return bool(tokens)
+    return not tokens[-1].endswith(("ed", "ing", "ly"))
+
+
+def split_line(line: str) -> List[str]:
+    """One line as one line for each thing in it: "2 tsp cumin, 2 tsp paprika"
+    is two, and so is "Salt and pepper". A later part is its own thing when it
+    has its own amount, or when nothing in the line has one ("Tortillas,
+    cabbage, and crema"). "3 cloves garlic, minced" is one."""
+    text = " ".join(str(line or "").split())
+    bare = _LABEL.sub("", re.sub(r"^[-•*·]\s*", "", text))
+    if _JUICE_OF.match(bare):
+        return [bare]
+    pieces = [p for c in _commas(bare) for p in _AND_AMOUNT.split(c)]
+    pieces = [re.sub(r"^and\s+", "", p.strip(), flags=re.IGNORECASE) for p in pieces if p.strip()]
+    measured = [bool(_LEADING.match(p)) and not _SIZE_SUFFIX.match(p[_LEADING.match(p).end():]) for p in pieces]
+    if not any(measured):
+        halves = [re.split(r"\s+and\s+", p, flags=re.IGNORECASE) for p in pieces]
+        pieces = [x for p, h in zip(pieces, halves) for x in (h if all(_is_thing(x) for x in h) else [p])]
+        measured = [False] * len(pieces)
+    out: List[str] = []
+    listing = True
+    for piece, has_amount in zip(pieces, measured):
+        # The first thing may still be to come: "4 boneless, skinless chicken breasts".
+        named = bool(out) and bool(ing_tokens(out[-1]))
+        listing = listing and not has_amount          # "Salt, pepper, 1 tbsp oil": a list until an amount
+        if not out or (named and _is_thing(piece) and (has_amount or listing)):
+            out.append(piece)
+        else:
+            out[-1] += ", " + piece
+    return out if len(out) > 1 else [bare]
+
+
 def parse_line(line: str) -> Optional[Dict[str, Any]]:
     """One ingredient line as {qty, unit, family, size, name, key, note, raw}.
 
@@ -202,15 +303,16 @@ def parse_line(line: str) -> Optional[Dict[str, Any]]:
         "1 can (15 oz) black beans, drained"   → 1 can black bean
         "2-3 chipotle peppers in adobo"        → 3 (the larger end)
     """
-    raw = " ".join(str(line or "").split())
+    raw = " ".join(str(line or "").replace("\u2044", "/").split())      # "1⁄2", as many recipe sites write it
+    raw = re.sub(r"(?<=\d),(?=\d{3}\b)", "", raw)                          # "1,000 g"
     text = re.sub(r"^[-•*·]\s*", "", raw)
-    if not text or _HEADING.match(text):
+    if not text or HEADING.match(text):
         return None
 
     qty: Optional[float] = None
     notes: List[str] = []
     # "Juice of 1 lemon", "zest of 2 limes": what to buy is the lemon.
-    jm = re.match(r"^(juice|zest|juice and zest|zest and juice)\s+(?:of|from)\s+({})\s+(.*)$".format(NUM), text, re.IGNORECASE)
+    jm = _JUICE_OF.match(text)
     if jm:
         notes.append(jm.group(1).lower())
         text = "{} {}".format(jm.group(2), jm.group(3))
@@ -235,11 +337,16 @@ def parse_line(line: str) -> Optional[Dict[str, Any]]:
         rest = re.sub(r"^an?\s+", "", text, flags=re.IGNORECASE)
         if _UNIT_RE.match(rest) or " of " not in rest.lower():
             qty, text = 1.0, rest
+    if qty is not None:
+        # "1 14-ounce can tomatoes": a count, then the size of each.
+        each = _EACH.match(text)
+        if each:
+            notes.append(each.group(0).strip())
+            text = text[each.end():]
 
     # "1 (14 oz) can tomatoes" and "1 can (15 oz) beans": the size is a note.
-    for paren in re.findall(r"\(([^)]*)\)", text):
-        notes.append(paren.strip())
-    text = re.sub(r"\s*\([^)]*\)\s*", " ", text).strip()
+    text, asides = _without_parens(text)
+    notes.extend(asides)
 
     size = ""
     first = text.split(" ", 1)[0].lower() if text else ""
@@ -264,7 +371,12 @@ def parse_line(line: str) -> Optional[Dict[str, Any]]:
                 text = re.sub(r"^of\s+", "", text, flags=re.IGNORECASE)
                 # "1 tbsp. plus 1 tsp. soy sauce": the second amount is added
                 # when it is the same kind of unit, else kept as a note.
-                pm = re.match(r"^plus\s+({})\s*".format(NUM), text, re.IGNORECASE)
+                # So is "1 lb 4 oz"; "1 cup/240 ml" says the one amount twice.
+                again = re.match(r"^/\s*{}\s*".format(NUM), text)
+                twice = _UNIT_RE.match(text[again.end():]) if again else None
+                if twice:
+                    text = text[again.end() + twice.end():].lstrip()
+                pm = re.match(r"^(?:(?:plus|and|\+)\s+)?({})\s*".format(NUM), text, re.IGNORECASE)
                 more = _UNIT_RE.match(text[pm.end():]) if pm else None
                 more_unit = _UNITS.get(more.group(1)) or {k.lower(): v for k, v in _UNITS.items()
                                                          if k not in _CASED}.get(more.group(1).lower()) if more else None
@@ -294,7 +406,7 @@ def parse_line(line: str) -> Optional[Dict[str, Any]]:
         name_at += 1
     name = parts[name_at] if parts else ""
     notes.extend(p for p in parts[name_at + 1:] if p)
-    name = name.strip(" .;")
+    name = name.strip(" .;*()")
 
     # "4 garlic cloves": the count unit came after the thing.
     if qty is not None and unit is None:
@@ -304,6 +416,10 @@ def parse_line(line: str) -> Optional[Dict[str, Any]]:
 
     keep_prep = unit in _KEEPS_PREP
     display = " ".join(w for w in name.split() if keep_prep or w.lower() not in _PREP) or name
+    kept = display.split()
+    while len(kept) > 1 and kept[-1].lower() in ("and", "or"):      # "carrots trimmed and finely chopped"
+        kept.pop()
+    display = " ".join(kept)
     if keep_prep and display:
         words = display.lower().split()
         words[-1] = singular(words[-1])

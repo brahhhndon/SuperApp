@@ -31,12 +31,6 @@ from kitchen import grocery, repo
 from kitchen.db import ShoppingAisle, ShoppingItem, ShoppingState
 from kitchen.matcher import ALWAYS, cover_line, ing_tokens, split_parts
 
-# Section headers in an ingredient list ("Dough:", "For rolling:") are
-# structure, not things to buy. The planner's own list skips the same ones.
-_HEADING = re.compile(
-    r"^(dough|filling|syrup|sauce|frosting|for rolling|glaze|topping|marinade)\s*:",
-    re.IGNORECASE,
-)
 AISLE_ORDER = {name: i for i, name in enumerate(grocery.AISLES)}
 
 
@@ -66,6 +60,13 @@ def nothing_to_buy(line: str) -> bool:
     (review, Nov 15 2026)."""
     bares = [" ".join(ing_tokens(part)) for part in split_parts(line)]
     return any(ALWAYS.match(b) for b in bares) and all(ALWAYS.match(b) or not b for b in bares)
+
+
+def recipe_lines(recipe: Dict[str, Any]) -> List[str]:
+    """A recipe's ingredients, one line for each thing to buy, headings left out."""
+    return [piece for line in (recipe.get("ingredients") or "").split("\n")
+            if line.strip() and not grocery.HEADING.match(line.strip())
+            for piece in grocery.split_line(line)]
 
 
 def plan_id(key: str) -> str:
@@ -107,10 +108,7 @@ def needed(session: Session, start: str, end: str) -> Dict[str, Any]:
         factor = servings_factor(meal.get("servings"), recipe.get("servings"))
         if factor != 1:
             scaled.append({"title": title, "servings": meal.get("servings"), "makes": recipe.get("servings")})
-        for line in (recipe.get("ingredients") or "").split("\n"):
-            line = line.strip()
-            if not line or _HEADING.match(line):
-                continue
+        for line in recipe_lines(recipe):
             match = cover_line(line, on_hand, staples)
             if match is None and nothing_to_buy(line):
                 continue                       # water, ice: nothing to buy
@@ -237,17 +235,49 @@ def _now(session: Session) -> str:
     return session.execute(select(func.datetime("now"))).scalar_one()
 
 
+def _read_typed(typed: str) -> tuple[Optional[Dict[str, Any]], str]:
+    """A typed line parsed, and its key. "milk, eggs, bread" is one line with
+    several things in it, so it is never taken for milk alone."""
+    parsed = grocery.parse_line(typed) if len(grocery.split_line(typed)) == 1 else None
+    return parsed, parsed["key"] if parsed else typed.lower()
+
+
+def _add_amount(row: ShoppingItem, typed: str, parsed: Optional[Dict[str, Any]]) -> Optional[bool]:
+    """Put a second amount on a line already there: "1 lemon", then "4 lemons",
+    is 5 lemons. True when the line changed, False when it already says it,
+    None when the two cannot be added (a cup and a gram)."""
+    if parsed is None or parsed["qty"] is None or typed.lower() == row.line_text.lower():
+        return False
+    there = grocery.parse_line(row.line_text)
+    if there is None or there["qty"] is None:
+        row.line_text = typed
+        row.amount = grocery.amount_text(parsed["qty"], parsed["unit"])
+        return True
+    if there["family"] != parsed["family"] or (there["family"] is None and there["unit"] != parsed["unit"]):
+        return None
+    both = grocery.combine([{**there, "meal": ""}, {**parsed, "meal": ""}])[0]
+    row.line_text, row.amount = both["text"], both["amount"]
+    return True
+
+
 def add_manual_with_status(session: Session, words: str, person: str) -> tuple[Optional[Dict[str, Any]], bool]:
     """A line typed in: "paper towels", "2 lb chicken thighs". Returns `(item, created)`.
-    Adding something already on the list and not checked returns `(existing, False)`."""
+    Something already on the list and not checked returns `(existing, False)`, with
+    this amount added to it."""
     typed = " ".join(str(words or "").split())[:200]
     if not typed:
         return None, False
-    parsed = grocery.parse_line(typed)
-    key = parsed["key"] if parsed else typed.lower()
+    parsed, key = _read_typed(typed)
     for row in session.scalars(select(ShoppingItem).where(
             ShoppingItem.source == "manual", ShoppingItem.key == key, ShoppingItem.checked == 0,
             ShoppingItem.cleared == 0)):
+        changed = _add_amount(row, typed, parsed)
+        if changed is None:
+            continue
+        if changed:
+            row.version += 1
+            row.updated_at = _now(session)
+            session.flush()
         return _shape(row), False
     aisle = _overrides(session).get(key) or grocery.aisle_for(key)
     amount = ""
@@ -263,7 +293,7 @@ def add_manual_with_status(session: Session, words: str, person: str) -> tuple[O
 def add_manual(session: Session, words: str, person: str) -> Optional[Dict[str, Any]]:
     """A line typed in: "paper towels", "2 lb chicken thighs". Kept as typed;
     parsed only for its aisle and for spotting the same thing twice. Adding
-    something already on the list and not checked adds nothing."""
+    something already on the list and not checked adds its amount, not a line."""
     item, _created = add_manual_with_status(session, words, person)
     return item
 
@@ -310,9 +340,8 @@ def change_item(session: Session, item_id: str, body: Dict[str, Any], person: st
         typed = " ".join(str(body["text"] or "").split())[:200]
         if not typed:
             raise ValueError("a line needs words")
-        parsed = grocery.parse_line(typed)
+        parsed, row.key = _read_typed(typed)
         row.line_text = typed
-        row.key = parsed["key"] if parsed else typed.lower()
         row.name = parsed["name"] if parsed else typed
         row.amount = grocery.amount_text(parsed["qty"], parsed.get("unit")) if parsed and parsed.get("qty") is not None else ""
     row.version += 1
