@@ -60,6 +60,8 @@ PLAN_MATCHERS: List[Callable[[sqlite3.Connection, sqlite3.Row], Optional[Tuple[s
 # (server/nights.py); Money itself knows no section.
 PLAN_LINKS: List[Callable[[sqlite3.Connection, Any], Optional[Dict[str, Any]]]] = []
 LINK_LOOKBACK_DAYS = 10
+# How far back a surprise may still have a charge to hide: (today) -> the day the oldest was planned, or None.
+PLAN_SINCE: List[Callable[[date], Optional[date]]] = []
 
 
 def _rows(conn: sqlite3.Connection, ids: Iterable[str]) -> List[sqlite3.Row]:
@@ -544,9 +546,10 @@ def apply_privacy(conn: sqlite3.Connection, row: Any) -> Optional[str]:
     return None
 
 
-def link_plans(conn: sqlite3.Connection, row: Any) -> Optional[str]:
+def link_plans(conn: sqlite3.Connection, row: Any, only_private: bool = False) -> Optional[str]:
     """Tie a purchase to the plan it paid for, and make it private when that
-    plan is a surprise. Returns "plan" when it made it private."""
+    plan is a surprise. Returns "plan" when it made it private. With
+    `only_private` a plan that is not a surprise is left alone."""
     if row["amount"] <= 0 or row["removed"]:
         return None
     for finder in PLAN_LINKS:
@@ -555,27 +558,53 @@ def link_plans(conn: sqlite3.Connection, row: Any) -> Optional[str]:
         except Exception:                          # noqa: BLE001 — a broken finder skips, never stops sorting
             log.exception("money: a plan finder failed")
             continue
-        if not found:
+        if not found or (only_private and not found.get("private")):
             continue
         conn.execute("INSERT OR IGNORE INTO plan_links (plan_key, transaction_id) VALUES (?, ?)",
                      (found["key"], row["id"]))
-        if found.get("private") and not row["private"]:
-            _make_private(conn, row["id"], found.get("label") or "", "plan")
-            return "plan"
-        return None
+        if not found.get("private"):
+            return None
+        conn.execute("UPDATE plan_links SET hid = 1 WHERE plan_key = ? AND transaction_id = ?",
+                     (found["key"], row["id"]))
+        if row["private"]:
+            return None
+        _make_private(conn, row["id"], found.get("label") or "", "plan")
+        # A refund that landed while the purchase was still shown names the shop too (apply_privacy).
+        for refund in conn.execute("SELECT id FROM transactions WHERE refund_of = ? AND private = 0",
+                                   (row["id"],)).fetchall():
+            _make_private(conn, refund["id"], found.get("label") or "", "refund")
+        return "plan"
     return None
 
 
 def link_recent(conn: sqlite3.Connection, today: date) -> int:
-    """Look again at the last ten days' purchases no plan has claimed: a night
-    made a surprise after its charge landed is still made private."""
-    since = (today - timedelta(days=LINK_LOOKBACK_DAYS)).isoformat()
+    """Look again at the last ten days' purchases no plan has claimed, and at
+    every purchase a surprise may still have to hide: back to when the oldest
+    one ahead was planned (PLAN_SINCE), tied already or not. One it hid that
+    you have shown again since stays shown (plan_links.hid)."""
+    recent = (today - timedelta(days=LINK_LOOKBACK_DAYS)).isoformat()
+    since = recent
+    for ask in PLAN_SINCE:
+        try:
+            oldest = ask(today)
+        except Exception:                          # noqa: BLE001 — as a finder's: the last ten days are still read
+            log.exception("money: a plan's start could not be read")
+            continue
+        if oldest is not None:
+            since = min(since, oldest.isoformat())
     made = 0
     for row in conn.execute(
-            "SELECT * FROM transactions WHERE date >= ? AND kind = 'spend' AND removed = 0 AND amount > 0 "
-            "AND id NOT IN (SELECT transaction_id FROM plan_links)", (since,)).fetchall():
-        if link_plans(conn, row):
+            "SELECT t.*, EXISTS (SELECT 1 FROM plan_links l WHERE l.transaction_id = t.id) AS tied "
+            "FROM transactions t WHERE t.date >= ? AND t.kind = 'spend' AND t.removed = 0 AND t.amount > 0 "
+            "AND (NOT EXISTS (SELECT 1 FROM plan_links l WHERE l.transaction_id = t.id) OR (t.private = 0 "
+            "AND NOT EXISTS (SELECT 1 FROM plan_links l WHERE l.transaction_id = t.id AND l.hid = 1)))",
+            (since,)).fetchall():
+        if link_plans(conn, row, only_private=bool(row["tied"]) or row["date"] < recent):
             made += 1
+    if made:
+        from apps.money import recurring
+
+        recurring.rename_merged(conn)              # as for one made private by hand (privacy._renamed)
     return made
 
 

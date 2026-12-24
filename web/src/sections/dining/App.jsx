@@ -505,7 +505,7 @@ export default function App() {
         await api.updatePlan(plan.id, { surprise });
         await loadPlans();
       }, surprise
-        ? `${plan.display_name} is a surprise: the calendar says only Busy, and Money keeps the charge private.`
+        ? `${plan.display_name} is a surprise: the calendar says only Busy, and Money hides what you pay there from the day you planned it.`
         : `${plan.display_name} is no longer a surprise.`);
     } finally {
       setBusyPlanId(null);

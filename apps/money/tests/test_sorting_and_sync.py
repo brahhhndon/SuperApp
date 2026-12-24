@@ -469,6 +469,47 @@ class TestPlanLinks:
         # Ten days on, it is history: nothing is looked at again.
         assert sorting.link_recent(conn, date(2026, 11, 30)) == 0
 
+    def test_a_tied_charge_is_hidden_when_its_plan_becomes_a_surprise_and_can_be_shown_again(self, conn, monkeypatch):
+        from datetime import date
+
+        from apps.money import privacy, sorting
+
+        plan = {"key": "dining:8", "private": False, "label": ""}
+        monkeypatch.setattr(sorting, "PLAN_LINKS", [lambda c, r: plan if r["merchant_name"] == "Lilia" else None])
+        monkeypatch.setattr(sorting, "PLAN_SINCE", [lambda today: date(2026, 11, 1)])
+        acct = add_account(conn, add_login(conn), "amex", "credit", "credit card", 0)
+        ids = insert(conn, plaid_tx(acct, 180.0, "2026-11-06", merchant="Lilia"),
+                     plaid_tx(acct, 9.0, "2026-11-06", merchant="Blue Bottle"))
+        refund = insert(conn, plaid_tx(acct, -20.0, "2026-11-07", merchant="Lilia"))[0]
+        sorting.sort_new(conn, ids, claude=False)
+        conn.execute("UPDATE transactions SET refund_of = ? WHERE id = ?", (ids[0], refund))
+        assert sorting.link_recent(conn, date(2026, 11, 25)) == 0
+
+        def private():
+            return {r["id"]: r["private"] for r in conn.execute("SELECT id, private FROM transactions")}
+
+        plan.update(private=True, label="Surprise")
+        # Nineteen days on: past the ten an ordinary plan has, not past the day this one was made.
+        assert sorting.link_recent(conn, date(2026, 11, 25)) == 1
+        assert private() == {ids[0]: 1, ids[1]: 0, refund: 1}
+        privacy.make_public(conn, ids[0])
+        assert sorting.link_recent(conn, date(2026, 11, 25)) == 0
+        assert private()[ids[0]] == 0, "shown again on purpose, and hidden again by the next sync"
+
+    def test_an_old_charge_is_still_not_tied_to_an_ordinary_plan(self, conn, monkeypatch):
+        from datetime import date
+
+        from apps.money import sorting
+
+        monkeypatch.setattr(sorting, "PLAN_LINKS", [])
+        monkeypatch.setattr(sorting, "PLAN_SINCE", [lambda today: date(2026, 11, 1), lambda today: 1 / 0])
+        acct = add_account(conn, add_login(conn), "amex", "credit", "credit card", 0)
+        ids = insert(conn, plaid_tx(acct, 180.0, "2026-11-06", merchant="Lilia"))
+        sorting.sort_new(conn, ids, claude=False)
+        sorting.PLAN_LINKS.append(lambda c, r: {"key": "dining:8", "private": False, "label": ""})
+        sorting.link_recent(conn, date(2026, 11, 25))
+        assert conn.execute("SELECT COUNT(*) FROM plan_links").fetchone()[0] == 0
+
     def test_a_broken_finder_never_stops_sorting(self, conn, monkeypatch):
         from apps.money import sorting
 

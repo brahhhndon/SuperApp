@@ -9,7 +9,10 @@ here, and each section keeps knowing nothing of the other:
     three days after (a bill can post late). Money records the tie.
   * **Surprises.** A night marked a surprise (Date Night, "Surprise") has its
     charge made private as it lands, under "Surprise date night", so the shop
-    never shows in Money. The calendar side is Date Night's own.
+    never shows in Money. Tickets and deposits are paid ahead, so a surprise
+    claims a charge at its restaurant from the day it was planned, and one
+    already in Money is hidden when Surprise is switched on (`hide_surprise`).
+    The calendar side is Date Night's own.
   * **What a place costs.** `costs()` gives Date Night each night's charge and
     each place's usual bill, from the ties, and what is safe to spend until
     payday, so picking a place can show one against the other.
@@ -20,10 +23,13 @@ does not hand to another screen or to the device's saved copy of it.
 
 from __future__ import annotations
 
+import logging
 import re
 import sqlite3
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Any, Dict, List, Optional
+
+log = logging.getLogger(__name__)
 
 PREFIX = "dining:"
 SURPRISE_LABEL = "Surprise date night"
@@ -63,8 +69,10 @@ def same_place(restaurant: str, merchant: str) -> bool:
     return len(joined_mine) >= 6 and joined_mine in joined_theirs
 
 
-def _nights(on_or_after: date, on_or_before: date) -> List[Dict[str, Any]]:
-    from sqlalchemy import select
+def _nights(day: date) -> List[Dict[str, Any]]:
+    """The nights a charge of `day` may have paid for: one on that day or the
+    three before it, or a surprise still ahead that was planned by then."""
+    from sqlalchemy import and_, or_, select
 
     from app.database import SessionLocal
     from app.models import PlannedNight
@@ -72,12 +80,36 @@ def _nights(on_or_after: date, on_or_before: date) -> List[Dict[str, Any]]:
     session = SessionLocal()
     try:
         rows = session.scalars(select(PlannedNight).where(
-            PlannedNight.date >= on_or_after, PlannedNight.date <= on_or_before,
-            PlannedNight.status != "cancelled")).all()
-        return [{"id": n.id, "date": n.date, "name": n.display_name, "surprise": bool(n.surprise),
-                 "restaurant_id": n.restaurant_id} for n in rows]
+            PlannedNight.date >= day - timedelta(days=POSTS_WITHIN_DAYS), PlannedNight.status != "cancelled",
+            or_(PlannedNight.date <= day, and_(
+                PlannedNight.surprise.is_(True),
+                PlannedNight.created_at < datetime.combine(day + timedelta(days=1), datetime.min.time()))))).all()
+        return [{"id": n.id, "date": n.date, "name": n.display_name, "surprise": bool(n.surprise)} for n in rows]
     finally:
         session.close()
+
+
+def surprises_since(today: date) -> Optional[date]:
+    """The day the oldest surprise still to be paid for was planned."""
+    from sqlalchemy import func, select
+
+    from app.database import SessionLocal
+    from app.models import PlannedNight
+
+    session = SessionLocal()
+    try:
+        first = session.scalar(select(func.min(PlannedNight.created_at)).where(
+            PlannedNight.surprise.is_(True), PlannedNight.status != "cancelled",
+            PlannedNight.date >= today - timedelta(days=POSTS_WITHIN_DAYS)))
+        return first.date() if first else None
+    finally:
+        session.close()
+
+
+def _names(night_name: str, row: Any) -> bool:
+    # Plaid's cleaned merchant name and the statement's own line, each on its
+    # own: run together, "Lilia" + "LILIA NAILS" would read as one longer name.
+    return any(same_place(night_name, line) for line in (row["merchant_name"], row["name"]) if line)
 
 
 def find_night(_conn: sqlite3.Connection, row: Any) -> Optional[Dict[str, Any]]:
@@ -85,24 +117,59 @@ def find_night(_conn: sqlite3.Connection, row: Any) -> Optional[Dict[str, Any]]:
     if row["amount"] <= 0:
         return None
     day = date.fromisoformat(row["authorized_date"] or row["date"])
-    # Plaid's cleaned merchant name and the statement's own line, each on its
-    # own: run together, "Lilia" + "LILIA NAILS" would read as one longer name.
-    lines = [line for line in (row["merchant_name"], row["name"]) if line]
-    nights = [n for n in _nights(day - timedelta(days=POSTS_WITHIN_DAYS), day)
-              if any(same_place(n["name"], line) for line in lines)]
+    nights = [n for n in _nights(day) if _names(n["name"], row)]
     if not nights:
         return None
-    night = max(nights, key=lambda n: n["date"])   # the nearest night before the charge
-    return {"key": "{}{}".format(PREFIX, night["id"]), "private": night["surprise"],
-            "label": SURPRISE_LABEL if night["surprise"] else ""}
+    been = [n for n in nights if n["date"] <= day]
+    # The nearest night before the charge, else the next surprise it was paid ahead for.
+    night = max(been, key=lambda n: n["date"]) if been else min(nights, key=lambda n: n["date"])
+    # Dinner somewhere a surprise is also planned may be either one's bill: hidden, not guessed.
+    private = any(n["surprise"] for n in nights)
+    return {"key": "{}{}".format(PREFIX, night["id"]), "private": private,
+            "label": SURPRISE_LABEL if private else ""}
+
+
+def hide_surprise(night_id: int, switched_on: bool) -> None:
+    """A surprise was planned, changed or switched on: hide what was already
+    paid for it now, not at the next bank sync. Switching it on hides even a
+    charge you had shown again. The next sync does the same work, so a failure
+    here (Money busy or not set up) is logged and the night is saved anyway."""
+    from apps.money import db as money_db
+    from apps.money import sorting
+
+    try:
+        conn = money_db.connect()
+        try:
+            if switched_on:
+                conn.execute("UPDATE plan_links SET hid = 0 WHERE plan_key = ?", ("{}{}".format(PREFIX, night_id),))
+            sorting.link_recent(conn, date.today())
+            conn.commit()
+        finally:
+            conn.close()
+    except Exception:                              # noqa: BLE001
+        log.exception("nights: a surprise's charges could not be hidden now; the next bank sync will try again")
 
 
 def register() -> None:
     """Called once at startup (server/main.py)."""
+    from app.services import surprises
     from apps.money import sorting
 
-    if find_night not in sorting.PLAN_LINKS:
-        sorting.PLAN_LINKS.append(find_night)
+    for hooks, mine in ((sorting.PLAN_LINKS, find_night), (sorting.PLAN_SINCE, surprises_since),
+                        (surprises.CHANGED, hide_surprise)):
+        if mine not in hooks:
+            hooks.append(mine)
+
+
+def _made_since(night: Any, linked_at: str) -> bool:
+    """Whether the night was made after the tie: SQLite gives a deleted night's
+    id to the next one planned, which would take over the old dinner's cost."""
+    from app.services.booking_window import app_tz
+
+    if night.created_at is None:
+        return False
+    tied = datetime.strptime(linked_at, "%Y-%m-%dT%H:%M:%SZ").replace(tzinfo=timezone.utc)
+    return night.created_at.replace(tzinfo=app_tz(), microsecond=0) > tied
 
 
 def costs(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str, Any]:
@@ -112,19 +179,12 @@ def costs(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str, A
 
     today = today or date.today()
     links = conn.execute(
-        "SELECT l.plan_key, t.amount, t.date, t.private FROM plan_links l "
+        "SELECT l.plan_key, l.linked_at, t.amount, t.date, t.private, t.name, t.merchant_name FROM plan_links l "
         "JOIN transactions t ON t.id = l.transaction_id WHERE l.plan_key LIKE ? AND t.removed = 0",
         (PREFIX + "%",)).fetchall()
     by_night: Dict[int, Dict[str, Any]] = {}
-    for link in links:
-        night_id = int(link["plan_key"][len(PREFIX):])
-        entry = by_night.setdefault(night_id, {"amount": 0.0, "date": link["date"], "private": False})
-        entry["amount"] += float(link["amount"])
-        entry["date"] = max(entry["date"], link["date"])
-        entry["private"] = entry["private"] or bool(link["private"])
-
     places: Dict[int, List[float]] = {}
-    if by_night:
+    if links:
         from sqlalchemy import select
 
         from app.database import SessionLocal
@@ -132,10 +192,21 @@ def costs(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str, A
 
         session = SessionLocal()
         try:
-            for night in session.scalars(select(PlannedNight).where(PlannedNight.id.in_(list(by_night)))).all():
-                spent = by_night[night.id]
-                if night.restaurant_id and not spent["private"]:
-                    places.setdefault(night.restaurant_id, []).append(spent["amount"])
+            ids = {int(link["plan_key"][len(PREFIX):]) for link in links}
+            planned = {n.id: n for n in session.scalars(select(PlannedNight).where(PlannedNight.id.in_(ids)))}
+            for link in links:
+                night = planned.get(int(link["plan_key"][len(PREFIX):]))
+                # The name saves a night put back from Notion, which is newer than its own dinner's tie.
+                if night is None or (_made_since(night, link["linked_at"]) and not _names(night.display_name, link)):
+                    continue
+                entry = by_night.setdefault(night.id, {"amount": 0.0, "date": link["date"], "private": False})
+                entry["amount"] += float(link["amount"])
+                entry["date"] = max(entry["date"], link["date"])
+                entry["private"] = entry["private"] or bool(link["private"])
+            for night_id, spent in by_night.items():
+                place = planned[night_id].restaurant_id
+                if place and not spent["private"]:
+                    places.setdefault(place, []).append(spent["amount"])
         finally:
             session.close()
 

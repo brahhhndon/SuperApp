@@ -6,3 +6,4 @@
 #
 # From the day after that date the entry fails pre-push until someone looks again: fix it, or give it a
 # new date and say why. Keep the dates close (a month or two). An empty list is the normal state.
+GHSA-rr9w-vmjp-9cg9  no fixed release yet; Pillow comes only through WeasyPrint and nothing here calls ImageMath  2027-01-31

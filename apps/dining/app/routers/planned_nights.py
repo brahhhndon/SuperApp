@@ -27,7 +27,7 @@ from app.schemas import (
     PlannedNightRead,
     PlannedNightUpdate,
 )
-from app.services import google_calendar, ics_export, planned_nights_sync
+from app.services import google_calendar, ics_export, planned_nights_sync, surprises
 from app.services.booking_window import today_local
 from app.services.google_calendar import GoogleCalendarError
 from app.updates import reject_impossible_nulls
@@ -113,6 +113,7 @@ def create_night(payload: PlannedNightCreate, db: Session = Depends(get_db)) -> 
             for key in viewer.SURPRISE_FIELDS:
                 setattr(existing, key, False if key == "surprise" else None)
         was_live = existing.status != "cancelled"
+        was_surprise = was_live and bool(existing.surprise)
         same_place = (existing.restaurant_id, existing.custom_name) == (payload.restaurant_id, payload.custom_name)
         existing.restaurant_id = payload.restaurant_id
         existing.custom_name = payload.custom_name
@@ -134,6 +135,7 @@ def create_night(payload: PlannedNightCreate, db: Session = Depends(get_db)) -> 
         db.commit()
         db.refresh(existing)
         attribution.note(db, attribution.edited, "night", existing.id, commit=True)
+        surprises.changed(existing, was_surprise)
         # The hold follows the night it now holds (its title, or "Busy").
         if before is not None:
             after = google_calendar.surprise_fields(existing)
@@ -153,6 +155,7 @@ def create_night(payload: PlannedNightCreate, db: Session = Depends(get_db)) -> 
     db.commit()
     db.refresh(night)
     attribution.note(db, attribution.added, "night", night.id, commit=True)
+    surprises.changed(night)
     return night
 
 
@@ -202,6 +205,7 @@ def update_night(
     db.commit()
     db.refresh(night)
     attribution.note(db, attribution.edited, "night", night.id, commit=True)
+    surprises.changed(night, was_surprise)
     # A hold already on the calendar follows the night: made a surprise, it
     # says only "Busy" from now on; a surprise no longer, its title is back.
     if night.calendar_event_id and bool(night.surprise) != was_surprise:

@@ -3351,6 +3351,108 @@ class TestDateNightAndMoney:
         assert costs["nights"][str(night["id"])] == {"private": True}
         assert "412" not in str(costs) and "Bernardin" not in str(costs)
 
+    @pytest.fixture
+    def tidy(self, client):
+        """Removes the nights a test planned, and their charges' ties. Every module shares this
+        database: a surprise left in it is a "Busy" on the partner's Home (test_partner_access.py),
+        and SQLite gives a deleted night's id to the next test's, within the second a tie is timed to."""
+        from apps.money import db as money_db
+
+        nights = lambda: {n["id"] for n in client.get("/api/dining/planned-nights?include_past=true").json()}  # noqa: E731
+        before = nights()
+        yield
+        made = nights() - before
+        for night_id in made:
+            client.delete("/api/dining/planned-nights/{}".format(night_id))
+        conn = money_db.connect()
+        conn.executemany("DELETE FROM plan_links WHERE plan_key = ?", [("dining:{}".format(i),) for i in made])
+        conn.commit()
+        conn.close()
+
+    def _planned_on(self, night_id, day):
+        from datetime import datetime
+
+        from app.database import SessionLocal
+        from app.models import PlannedNight
+
+        with SessionLocal() as session:
+            session.get(PlannedNight, night_id).created_at = datetime.fromisoformat(day + "T21:30:00")
+            session.commit()
+
+    def _private(self, tx):
+        from apps.money import db as money_db
+
+        conn = money_db.connect()
+        try:
+            return tuple(conn.execute("SELECT private, private_label FROM transactions WHERE id = ?",
+                                      (tx["id"],)).fetchone())
+        finally:
+            conn.close()
+
+    def test_a_surprise_paid_for_ahead_is_private_from_the_day_it_was_planned(self, tidy, client):
+        night = client.post("/api/dining/planned-nights", json={
+            "date": "2032-02-14", "custom_name": "Atomix", "surprise": True}).json()
+        self._planned_on(night["id"], "2032-01-10")
+        assert self._charge("Atomix", "2032-01-09", 90.0)["private"] == 0
+        assert self._charge("Atomix", "2032-01-10", 900.0)["private"] == 1
+        assert client.get("/api/nights/costs").json()["nights"][str(night["id"])] == {"private": True}
+
+    def test_an_ordinary_night_paid_for_ahead_is_not_claimed(self, tidy, client):
+        night = client.post("/api/dining/planned-nights", json={"date": "2032-03-14", "custom_name": "Oxomoco"}).json()
+        self._planned_on(night["id"], "2032-01-10")
+        assert self._charge("Oxomoco", "2032-02-01", 90.0)["private"] == 0
+        assert str(night["id"]) not in client.get("/api/nights/costs").json()["nights"]
+
+    def test_dinner_where_a_surprise_is_also_planned_is_private(self, tidy, client):
+        for day, surprise in (("2032-04-02", False), ("2032-04-20", True)):
+            night = client.post("/api/dining/planned-nights", json={
+                "date": day, "custom_name": "Crown Shy", "surprise": surprise}).json()
+            self._planned_on(night["id"], "2032-03-20")
+        assert self._charge("Crown Shy", "2032-04-02", 210.0)["private"] == 1
+
+    def test_switching_surprise_on_hides_what_was_already_paid(self, tidy, client):
+        from datetime import date, timedelta
+
+        today = date.today()
+        # One charge tied to its night already, and one paid ahead that no ordinary night claims.
+        for name, night_day, paid in (("Tatiana", today, today), ("Semma", today + timedelta(days=40),
+                                                                  today - timedelta(days=30))):
+            night = client.post("/api/dining/planned-nights", json={
+                "date": night_day.isoformat(), "custom_name": name}).json()
+            self._planned_on(night["id"], (today - timedelta(days=31)).isoformat())
+            tx = self._charge(name, paid.isoformat(), 300.0)
+            assert self._private(tx) == (0, "")
+            assert client.patch("/api/dining/planned-nights/{}".format(night["id"]),
+                                json={"surprise": True}).status_code == 200
+            assert self._private(tx) == (1, "Surprise date night"), name
+
+    def test_a_surprise_saves_even_when_money_cannot_be_read(self, tidy, client, monkeypatch):
+        from apps.money import sorting
+
+        monkeypatch.setattr(sorting, "link_recent", lambda *a: 1 / 0)
+        made = client.post("/api/dining/planned-nights", json={
+            "date": "2032-05-01", "custom_name": "Dhamaka", "surprise": True})
+        assert made.status_code == 201
+
+    def test_a_new_night_does_not_take_over_a_deleted_ones_cost(self, tidy, client):
+        from apps.money import db as money_db
+
+        old = client.post("/api/dining/planned-nights", json={"date": "2032-06-01", "custom_name": "Misi"}).json()
+        self._charge("Misi", "2032-06-01", 175.0)
+        costs = lambda: client.get("/api/nights/costs").json()["nights"]  # noqa: E731
+        assert costs()[str(old["id"])]["amount"] == 175.0
+        conn = money_db.connect()
+        conn.execute("UPDATE plan_links SET linked_at = '2020-01-01T00:00:00Z' WHERE plan_key = ?",
+                     ("dining:{}".format(old["id"]),))
+        conn.commit()
+        conn.close()
+        # The same dinner under a newer row (put back from Notion with its id) keeps its cost.
+        assert costs()[str(old["id"])]["amount"] == 175.0
+        client.delete("/api/dining/planned-nights/{}".format(old["id"]))
+        new = client.post("/api/dining/planned-nights", json={"date": "2032-07-01", "custom_name": "Llama Inn"}).json()
+        assert new["id"] == old["id"], "SQLite gave the id out again, which is what this is about"
+        assert str(new["id"]) not in costs()
+
     def test_an_ordinary_night_says_what_it_cost_and_what_the_place_usually_costs(self, client):
         place = client.post("/api/dining/restaurants", json={"name": "Via Carota"})
         assert place.status_code in (200, 201), place.text
