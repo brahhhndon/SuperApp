@@ -37,7 +37,7 @@ import os
 import re
 import sqlite3
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 import httpx
 
@@ -281,6 +281,10 @@ def tracked(conn: sqlite3.Connection, now: datetime, plans: Optional[Dict[str, D
     for r in conn.execute("SELECT * FROM bookings WHERE kind = 'flight' AND trip_id IS NOT NULL "
                           "AND state IN ('attached', 'added')").fetchall():
         fields = json.loads(r["fields_json"] or "{}")
+        # A booking's stop is never tracked by its name as well, whatever became of the booking: a cancelled
+        # flight was still asked about, under the name on its stop (review 2026-12-24).
+        if r["stop_id"]:
+            linked_stops.add(r["stop_id"])
         if fields.get("status") == "cancelled":
             continue
         ident = (fields.get("flight_number") or "").replace(" ", "").upper()
@@ -295,11 +299,12 @@ def tracked(conn: sqlite3.Connection, now: datetime, plans: Optional[Dict[str, D
         # The wall clock of an airport not listed is not guessed into an instant: AeroAPI's answer, searched a
         # day either side, says which flight it is by its own zone (review 2026-11-15, #11).
         guessed = not _utc(fields.get("departs_utc")) and airports.zone(fields.get("from")) is None
-        if r["stop_id"]:
-            linked_stops.add(r["stop_id"])
         out.append({"key": "b:{}".format(r["id"]), "trip_id": r["trip_id"], "ident": ident, "departs": departs,
                     "origin": fields.get("from") or "", "to": fields.get("to") or "", "stop_id": r["stop_id"],
                     "booking_id": r["id"], "local": (fields.get("departs") or "")[:16] if guessed else None})
+    # A flight replaced by a newer booking before its stop was handed over (bookings.py) still names its stop.
+    linked_stops.update(r["stop_id"] for r in conn.execute(
+        "SELECT stop_id FROM bookings WHERE kind = 'flight' AND how = 'replaced' AND stop_id IS NOT NULL"))
     for trip_id, built in (plans or {}).items():
         for day in built.get("days") or []:
             for stop in day.get("stops") or []:
@@ -497,7 +502,8 @@ def run_once(now: Optional[datetime] = None, client: Optional[httpx.Client] = No
                     kept = old
                     failed.append("{}: the push did not go out".format(f["ident"]))
             _save(conn, f, row, kept, now, changed=bool(lines) and kept is data)
-            if lines and kept is data and f.get("stop_id") and departure(data) != departure(old):
+            if lines and kept is data and f.get("stop_id") and (
+                    departure(data) != departure(old) or bool(data.get("cancelled")) != bool((old or {}).get("cancelled"))):
                 moved_trips.add(f["trip_id"])
     finally:
         conn.close()
@@ -545,11 +551,12 @@ def run_job() -> str:
 
 def estimates(trip_id: Optional[str], conn: Optional[sqlite3.Connection] = None) -> Dict[str, datetime]:
     """stop id → the estimated departure, for each of the trip's flight stops that AeroAPI says leaves
-    five minutes or more from its schedule (calendar_sync moves the event, and its alerts, there)."""
+    five minutes or more from its schedule, or (a booking's) from the time the booking has: a schedule the
+    airline changed without an email. calendar_sync moves the event there, and alerts.py the phone's."""
     own = conn is None
     try:
         conn = conn or db.connect()
-        rows = conn.execute("SELECT stop_id, data_json FROM flight_status WHERE trip_id = ? AND stop_id IS NOT NULL",
+        rows = conn.execute("SELECT stop_id, booking_id, departs_at, data_json FROM flight_status WHERE trip_id = ? AND stop_id IS NOT NULL",
                             (scope.resolve(trip_id),)).fetchall()
     except sqlite3.Error:
         return {}
@@ -563,9 +570,23 @@ def estimates(trip_id: Optional[str], conn: Optional[sqlite3.Connection] = None)
             continue
         sched = _utc(data.get("scheduled_out") or data.get("scheduled_off"))
         best = departure(data)
-        if sched and best and abs((best - sched).total_seconds()) >= 5 * 60:
+        expected = [sched, _utc(r["departs_at"]) if r["booking_id"] else None]
+        if best and any(e and abs((best - e).total_seconds()) >= 5 * 60 for e in expected):
             out[r["stop_id"]] = best
     return out
+
+
+def cancelled_stops(trip_id: Optional[str]) -> Set[str]:
+    """The trip's flight stops whose flight FlightAware says is cancelled: nothing to be at."""
+    conn = db.connect()
+    try:
+        rows = conn.execute("SELECT stop_id, data_json FROM flight_status WHERE trip_id = ? AND stop_id IS NOT NULL",
+                            (scope.resolve(trip_id),)).fetchall()
+    except sqlite3.Error:
+        rows = []
+    finally:
+        conn.close()
+    return {r["stop_id"] for r in rows if (json.loads(r["data_json"] or "null") or {}).get("cancelled")}
 
 
 def for_trip(trip_id: Optional[str], owner: bool = True, now: Optional[datetime] = None) -> Dict[str, Any]:

@@ -6,7 +6,7 @@
  * a failed sync leaves the last good trip up *and says so*; and the two action
  * lists come in the server's order of urgency, not re-sorted here.
  */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -216,7 +216,7 @@ describe('the trip', () => {
     expect(within(card).getByText('Calle Ejemplo 123, Depto 3, Condesa, 06100 CDMX')).toBeInTheDocument();
     const walk = within(card).getByRole('link', { name: /Walk/ });
     expect(new URL(walk.getAttribute('href')).searchParams.get('destination'))
-      .toBe('Calle Ejemplo 123, Depto 3, Condesa, 06100 CDMX, Ciudad de México');
+      .toBe('Calle Ejemplo 123, Depto 3, Condesa, 06100 CDMX');      // it names its city: no second one after it
     expect(within(card).getByRole('link', { name: 'Uber' })).toBeInTheDocument();
     expect(within(card).getByRole('button', { name: 'Copy address' })).toBeInTheDocument();
     // The taxi home: the address full screen, in Spanish.
@@ -438,6 +438,40 @@ describe('on the ground', () => {
     const uber = new URL(within(card).getByRole('link', { name: 'Uber' }).href);
     expect(uber.host).toBe('m.uber.com');
     expect(JSON.parse(uber.searchParams.get('drop[0]'))).toEqual({ latitude: 19.42, longitude: -99.16 });
+  });
+
+  it('drops one stop’s tickets when the card moves on to the next', async () => {
+    const p = tripDayPlan();
+    p.days = [{ date: '2026-10-27', label: 'Tue Oct 27', stops: [
+      tue('n1', 'Museo Uno', '12:30', 750, { ends: 765, tickets: 1 }), tue('n2', 'Museo Dos', '14:00', 840, { ends: 900, tickets: 1 })] }];
+    stub([p]);
+    const plain = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options) => (String(url).includes('/stops/n1/tickets')
+      ? { ok: true, status: 200, json: async () => ({ tickets: [{ name: 'uno.pdf', url: 'https://files.example/uno.pdf' }] }) }
+      : plain(url, options)));
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    const card = await screen.findByRole('region', { name: 'Now' });
+    await userEvent.click(within(card).getByRole('button', { name: /Open the ticket/ }));
+    expect(await within(card).findByRole('link', { name: /uno\.pdf/ })).toBeInTheDocument();
+    // 95 minutes later the first is over. The clock jumps and one minute runs: every tick between took 20 seconds.
+    vi.setSystemTime(Date.now() + 94 * 60 * 1000);
+    await act(async () => { await vi.advanceTimersByTimeAsync(60 * 1000); });
+    expect(within(card).getByRole('heading', { name: 'Museo Dos' })).toBeInTheDocument();
+    expect(within(card).queryByRole('link', { name: /uno\.pdf/ })).toBeNull();
+    expect(within(card).getByRole('button', { name: /Open the ticket/ })).toBeInTheDocument();
+  });
+
+  it('directions on another trip end with that trip’s city, not Mexico City', async () => {
+    const p = tripDayPlan();
+    p.config = { is_default: false, city: 'Lisbon', map_city: 'Lisbon, Portugal', timezone: 'Europe/Lisbon', currency: 'EUR' };
+    p.days[0].stops[2] = { ...ROSETTA_LUNCH, name: 'A Cevicheria', address: '', notes: 'OpenTable.', link: null,
+      booking: { ...ROSETTA_LUNCH.booking, status: 'open' }, places: [place('A Cevicheria', { neighborhood: 'Príncipe Real' })] };
+    stub([p]);
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    const card = await screen.findByRole('region', { name: 'Now' });
+    expect(new URL(within(card).getByRole('link', { name: /Walk/ }).href).searchParams.get('destination'))
+      .toBe('A Cevicheria, Príncipe Real, Lisbon, Portugal');
+    expect(card.innerHTML).not.toMatch(/M%C3%A9xico|México/);
   });
 
   it('the Now card folds to what and where, and stays folded', async () => {
@@ -688,11 +722,16 @@ describe('refresh and the calendar', () => {
     expect(await screen.findByText('From Notion: 2 stops changed — Voraz, Ballet Folklórico.')).toBeInTheDocument();
   });
 
-  it('a refresh that finds nothing new keeps the plan instead of downloading it again', async () => {
+  it('a refresh that finds nothing new in Notion still brings the phone the plan the server has', async () => {
     const none = { added: 0, changed: 0, removed: 0 };
     const success = { ok: true, finished_at: new Date().toISOString(), trip_name: 'Mexico City',
       missing_properties: [], changes: { itinerary: none, places: none, days: none, stops: [], first: false } };
-    route([withCalendar(OFF)], { syncBody: { last_attempt: success, last_success: success } });
+    // Read from Notion since this phone drew its plan, by the hourly sync say: an extra stop.
+    const newer = withCalendar(OFF);
+    newer.sync = { last_attempt: success, last_success: success };
+    newer.days[0].stops.push({ ...newer.days[0].stops[0], id: 's9', name: 'Added elsewhere' });
+    newer.trip.name = 'Mexico City, again';
+    route([withCalendar(OFF), newer], { syncBody: { last_attempt: success, last_success: success } });
     render(<MemoryRouter><TripApp /></MemoryRouter>);
     await screen.findByText('Synced 5 min ago');
     const plansBefore = globalThis.fetch.mock.calls.filter(([u]) => String(u).includes('/api/trip/plan')).length;
@@ -700,7 +739,8 @@ describe('refresh and the calendar', () => {
     expect(await screen.findByText('Already up to date with Notion.')).toBeInTheDocument();
     expect(await screen.findByText('Synced just now')).toBeInTheDocument();
     const plansAfter = globalThis.fetch.mock.calls.filter(([u]) => String(u).includes('/api/trip/plan')).length;
-    expect(plansAfter).toBe(plansBefore);
+    expect(plansAfter).toBe(plansBefore + 1);
+    expect(await screen.findByRole('heading', { name: 'Mexico City, again' })).toBeInTheDocument();
   });
 
   it('turns the calendar on with one tap', async () => {

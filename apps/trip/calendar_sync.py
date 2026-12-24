@@ -187,8 +187,9 @@ def _stop_kind(stop: Dict[str, Any]) -> Optional[str]:
     return None
 
 
-def _moved(estimated: datetime, on: date, stop: Dict[str, Any], ends: int, zone: str, description: str):
-    """A flight's event at its estimated departure, as long as it was: (start, end, summary, description)."""
+def _moved(estimated: datetime, on: date, stop: Dict[str, Any], ends: int, zone: str, description: str,
+           source: str = "FlightAware's estimate"):
+    """A stop's event at the time now known, as long as it was: (start, end, summary, description)."""
     from zoneinfo import ZoneInfo
 
     local = estimated.astimezone(ZoneInfo(zone))
@@ -196,7 +197,7 @@ def _moved(estimated: datetime, on: date, stop: Dict[str, Any], ends: int, zone:
     start = local.replace(tzinfo=None, second=0, microsecond=0)
     end = start + timedelta(minutes=length)
     planned = "{:02d}:{:02d}".format(stop["starts"] // 60, stop["starts"] % 60)
-    note = "FlightAware's estimate: {} (planned {} on {})".format(start.strftime("%H:%M"), planned, on.isoformat())
+    note = "{}: {} (planned {} on {})".format(source, start.strftime("%H:%M"), planned, on.isoformat())
     return (start.strftime("%Y-%m-%dT%H:%M:%S"), end.strftime("%Y-%m-%dT%H:%M:%S"),
             "{} (now {})".format(stop["name"], start.strftime("%H:%M")), "{}\n\n{}".format(note, description).strip())
 
@@ -213,14 +214,17 @@ def desired(plan: Dict[str, Any], today: date, trip_id: Optional[str] = None) ->
     visibility = "private" if trips.is_private(trip_id) else "default"
     # A flight that FlightAware says leaves late (or early) moves to its estimated time, and its three-hour
     # and one-hour alerts with it (flights.py). Nothing is known until the flight is in the next 48 hours.
-    from apps.trip import flights
+    # A booking an email changed or cancelled whose stop does not say so yet is followed too (bookings.py).
+    from apps.trip import bookings, flights
 
     moved = flights.estimates(trip_id)
+    gone, rebooked, _ = bookings.as_known(trip_id)
+    gone |= flights.cancelled_stops(trip_id)
     out: Dict[str, Dict[str, Any]] = {}
     for day in plan.get("days") or []:
         for stop in day["stops"]:
             kind = _stop_kind(stop)
-            if kind is None:
+            if kind is None or stop["id"] in gone:
                 continue
             on = date.fromisoformat(stop["date"])
             if on < today:
@@ -231,6 +235,9 @@ def desired(plan: Dict[str, Any], today: date, trip_id: Optional[str] = None) ->
             summary, description = stop["name"], _description(stop)
             if kind == "flight" and stop["id"] in moved:
                 start_at, end_at, summary, description = _moved(moved[stop["id"]], on, stop, ends, zone, description)
+            elif stop["id"] in rebooked:
+                start_at, end_at, summary, description = _moved(rebooked[stop["id"]], on, stop, ends, zone, description,
+                                                                "From the booking's latest email")
             out[key] = {
                 "summary": summary,
                 "location": _location(stop, cfg.calendar_city),
@@ -244,7 +251,7 @@ def desired(plan: Dict[str, Any], today: date, trip_id: Optional[str] = None) ->
             }
     for r in plan.get("reminders") or []:
         on = date.fromisoformat(r["date"])
-        if on < today:
+        if on < today or r["stop_id"] in gone:
             continue
         key = "deadline:{}:{}".format(r["stop_id"], r["date"])
         # A stop can have a reconfirm and a cancel-by on one day: two events.

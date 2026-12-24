@@ -257,6 +257,8 @@ REVIEWED = {
         'the Unfiled tray is drawn for him only (Bookings `owner`, and UnfiledTray checks isPartner())',
     ('sections/trip/Bookings.jsx', 'POST', '/api/trip/bookings/x1/add'):
         'Add to the itinerary is drawn for him only (BookingRow `owner`)',
+    ('sections/trip/Bookings.jsx', 'POST', '/api/trip/bookings/x1/change'):
+        'an offered change is sent to him only, and its buttons are drawn for him only (BookingChange `owner`)',
     ('sections/trip/Bookings.jsx', 'POST', '/api/trip/bookings/x1/dismiss'):
         "Leave it out is in the Unfiled tray, drawn for him only",
     ('sections/trip/Bookings.jsx', 'POST', '/api/trip/bookings/x1/file'):

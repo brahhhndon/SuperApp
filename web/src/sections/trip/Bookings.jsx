@@ -102,6 +102,55 @@ function AddToItinerary({ booking, onDone }) {
   );
 }
 
+/**
+ * A change an email made to a booking whose stop is in the itinerary (bookings.py): said once it is on the stop, or
+ * asked, with the preview and one tap, when a model read it, when he had set the stop's time himself, or when Notion
+ * did not take it. Left alone, the stop stays as it is and the button stays here.
+ */
+const WAITS = {
+  model: 'Read by the model from an email, so nothing has changed yet.',
+  trip: 'This looks like the same flight, rescheduled.',
+  edited: 'You set the time on this stop yourself, so it was not changed.',
+  notion: 'Notion did not take the change yet.',
+};
+
+function BookingChange({ booking, owner, onChange }) {
+  const { act } = useContext(EditContext);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const change = booking.change;
+  if (!change) return null;
+  if (change.state === 'applied') return <p className="trip-task-detail">{change.text}. The itinerary is updated.</p>;
+  if (!owner) return null;
+  const answer = async (apply) => {
+    setBusy(true);
+    setError('');
+    try {
+      await act(() => api.post(`/bookings/${booking.id}/change`, { apply }),
+        apply ? `${booking.title}: the itinerary is updated` : `${booking.title}: the itinerary is left as it was`);
+      onChange();
+    } catch (err) {
+      setError(err.message || 'Notion did not take it.');
+    } finally {
+      setBusy(false);
+    }
+  };
+  const left = change.state === 'left';
+  return (
+    <div className="trip-confirm" role="group" aria-label={`A change to ${booking.title}`}>
+      <p className="trip-task-detail"><strong>{change.text}</strong></p>
+      <p className="trip-meta">{left ? 'You left the itinerary as it was.' : WAITS[change.reason]}</p>
+      <div className="trip-actions">
+        <button type="button" className={`btn${left ? '' : ' btn-primary'}`} onClick={() => answer(true)} disabled={busy}>
+          {busy ? 'Saving…' : change.cancelled ? 'Mark the stop cancelled' : 'Update the itinerary'}
+        </button>
+        {!left && <button type="button" className="btn" onClick={() => answer(false)} disabled={busy}>Leave it</button>}
+      </div>
+      {error && <p className="trip-banner" role="alert">{error}</p>}
+    </div>
+  );
+}
+
 function BookingRow({ booking, status, owner, onChange }) {
   const f = booking.fields || {};
   const line = booking.kind === 'flight' ? flightLine(status) : null;
@@ -117,6 +166,7 @@ function BookingRow({ booking, status, owner, onChange }) {
         {f.confirmation && <p className="trip-task-detail">Confirmation <span className="trip-mono">{f.confirmation}</span></p>}
         {booking.kind === 'lodging' && f.address && <p className="trip-meta">{f.address}</p>}
         {line && <p className="trip-task-detail" role="status"><Chip tone={line.tone}>{line.text}</Chip></p>}
+        <BookingChange booking={booking} owner={owner} onChange={onChange} />
         {owner && (
           <div className="trip-actions">
             <AddToItinerary booking={booking} onDone={onChange} />

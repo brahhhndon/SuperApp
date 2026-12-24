@@ -43,8 +43,8 @@ _DAY_KEYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 Interval = Tuple[int, int]          # minutes from 00:00; end may pass 1440
 
 # A day name in any of the spellings the research used: Mon, Tues, Thurs,
-# Monday. Anchored on a word boundary so "Sunday" is a day and "sunset" is not.
-_DAY = r"(?:mon|tue|wed|thu|fri|sat|sun)(?:day|s|rs|nesday|rsday|urday|sday)?\.?"
+# Monday, Mondays. Anchored on a word boundary so "Sunday" is a day and "sunset" is not.
+_DAY = r"(?:mon|tue|wed|thu|fri|sat|sun)(?:day|s|rs|nesday|rsday|urday|sday)?s?\.?"
 _DAY_RE = re.compile(r"\b(" + _DAY + r")\b", re.I)
 _DASH = r"\s*(?:[-–—]|to)\s*"
 _DAY_RANGE = _DAY + r"(?:" + _DASH + _DAY + r")?"
@@ -57,6 +57,16 @@ _TIMES = _TIME_RANGE + r"(?:\s*(?:&|and|,)\s*" + _TIME_RANGE + r")*"
 _GROUP_RE = re.compile(r"\b(" + _DAY_SPEC + r")\s*:?\s*(" + _TIMES + r")", re.I)
 _TIME_RANGE_RE = re.compile(r"(" + _TIME + r")\s*[-–—]\s*(" + _TIME + r")", re.I)
 _TIME_PARTS_RE = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*(am|pm|a\.m\.|p\.m\.)?", re.I)
+
+# A closed day named beside the hours: "Daily 1pm-11pm, closed Mondays", "Daily 1pm-11pm except Mon".
+_CLOSED_INLINE_RE = re.compile(r"\b(?:closed(?:\s+(?:on|every))?|except(?:\s+(?:on|for))?)\s*:?\s*("
+                               + _DAY_RANGE + r"(?:\s*(?:&|,|and|/)\s*" + _DAY_RANGE + r")*)(?!\w)", re.I)
+# Not every week: one date ("Closed Mon Oct 26"), part of a day ("Closed Mon lunch"), or one source's word
+# ("closed Sun per AAA"). None of them closes that weekday.
+_NOT_WEEKLY_RE = re.compile(r"\s*(?:\d|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*\.?\s+\d|per\b"
+                            r"|(?:morning|lunch|brunch|afternoon|evening|dinner|night)s?\b|of\b)", re.I)
+_BEFORE_CLOSED = ("am", "pm", "a.m.", "p.m.", "noon", "midnight", "and", "but", "daily", "day", "is")
+_ONE_OF_THE_MONTH_RE = re.compile(r"\b(?:first|second|third|fourth|last|1st|2nd|3rd|4th|some|alternate)\s*$", re.I)
 
 # Words that mean the text does not trust itself. Kept separate from parsing:
 # a schedule can parse cleanly and still say "verify".
@@ -123,6 +133,37 @@ def _days(spec: str) -> List[int]:
                 break
             i = (i + 1) % 7
     return sorted(set(out))
+
+
+def _one_by_one(spec: str) -> List[int]:
+    """The days `spec` names by themselves, not inside a range: `Mon & Wed-Fri` -> [0]."""
+    spec = spec.strip()
+    if re.match(r"daily|every\s+day", spec, re.I):
+        return []
+    parts = re.split(r"\s*(?:&|,|\band\b|/)\s*", spec)
+    return [d for part in parts if len(_days(part)) == 1 for d in _days(part)]
+
+
+_DAY_RANGE_RE = re.compile(r"\b" + _DAY_RANGE + r"(?!\w)", re.I)
+
+
+def _closed_spans(text: str, start: int = 0, end: Optional[int] = None) -> List[Tuple[int, int]]:
+    """Where `text` ("Mondays", "Mon-Tue & Sun") names days closed every week."""
+    return [m.span() for m in _DAY_RANGE_RE.finditer(text, start, len(text) if end is None else end)
+            if not _NOT_WEEKLY_RE.match(text[m.end():]) and not _ONE_OF_THE_MONTH_RE.search(text[:m.start()])]
+
+
+def _take_closed_asides(part: str, closed: Set[int]) -> str:
+    """"Daily 1-11pm, closed Mondays": its days added to `closed`, and the text without them, so what is
+    left reads as hours alone. "Bookstore closed Sun" is the shop's day, not the place's."""
+    for aside in list(_CLOSED_INLINE_RE.finditer(part)):
+        word = re.search(r"([a-z][a-z.']*)$", part[:aside.start()].rstrip(), re.I)
+        if word and word.group(1).lower() not in _BEFORE_CLOSED:
+            continue
+        for start, end in _closed_spans(part, *aside.span(1)):
+            closed.update(_days(part[start:end]))
+            part = part[:start] + " " * (end - start) + part[end:]
+    return part
 
 
 def _clock(token: str) -> Tuple[Optional[int], Optional[int], Optional[str]]:
@@ -207,24 +248,28 @@ def parse(text: Optional[str]) -> Schedule:
     # Any source saying "by appointment" decides it: the booking, not a door.
     schedule.appointment = bool(_APPOINTMENT_RE.search(raw))
 
-    for part in re.split(r"\s*·\s*", read):
+    named: Set[int] = set()              # days given hours by name, not inside a range
+    parts = re.split(r"\s*·\s*", read)
+    while parts:
+        part = parts.pop(0)
         closed = re.match(r"\s*closed\s*:?\s*(.*)", part, re.I)
         if closed:
             body = closed.group(1)
+            # "Closed Mon; Tue-Sun 1-11pm": what follows is the hours, not more closed days.
+            split = re.match(r"([^;.]*)[;.]\s*(.+)", body, re.S)
+            if split and _GROUP_RE.search(split.group(2)):
+                body = split.group(1)
+                parts.insert(0, split.group(2))
             # "Closed: unknown (Mon per Chilango, Sun per AAA)" names days it is
             # *not* sure about. Taking them as closed would invent a fact.
             if re.search(r"unknown|conflict|omits|\?", body, re.I):
                 continue
             body = re.sub(r"\([^)]*\)", " ", body)
-            for token in _DAY_RE.findall(body):
-                idx = _day_index(token)
-                if idx is not None:
-                    schedule.closed.add(idx)
-            spans = re.findall(_DAY + _DASH + _DAY, body, re.I)
-            for span in spans:
-                schedule.closed.update(_days(span))
+            for start, end in _closed_spans(body):
+                schedule.closed.update(_days(body[start:end]))
             continue
 
+        part = _take_closed_asides(part, schedule.closed)
         # Parentheticals are sources and asides ("(MICHELIN 2026)", "(Thu 'Noche
         # Azul' 17:15-21:00)"). An aside's hours are an exception, not the
         # schedule, and reading them as one would open Casa Azul until nine.
@@ -243,14 +288,18 @@ def parse(text: Optional[str]) -> Schedule:
                 span = _interval(tr.group(1), tr.group(2))
                 if span is None:
                     continue
+                named.update(_one_by_one(group.group(1)))
                 for d in days:
                     schedule.intervals.setdefault(d, []).append(span)
 
     for d in schedule.intervals:
         schedule.intervals[d] = sorted(set(schedule.intervals[d]))
-    # A day both listed with hours and named closed is a contradiction in the
-    # text; the hours are the more specific claim.
-    schedule.closed -= set(schedule.intervals)
+    # "Daily 1-11pm · Closed Mondays": the named closed day is the more specific
+    # claim, and wins over a range it falls in (Daily, Mon-Sun). A day given hours
+    # by its own name and also named closed is a contradiction; there the hours stand.
+    schedule.closed -= named
+    for d in schedule.closed:
+        schedule.intervals.pop(d, None)
     return schedule
 
 

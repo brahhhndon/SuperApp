@@ -274,3 +274,27 @@ class TestGoogleMapsFirst:
 
     def test_an_old_style_conflict_is_still_a_conflict(self):
         assert at(TAVERNA, TUE, "Dinner").status == "conflict"
+
+
+class TestANamedClosedDay:
+    """A place the note says is closed that day is closed, however the note spells it, and whatever range
+    ("Daily", "Mon-Sun") the day also falls in (review 2026-12-24)."""
+
+    @pytest.mark.parametrize("text", [
+        "Daily 1pm-11pm · Closed Mondays", "Daily 1pm-11pm · Closed Monday", "Daily 1pm-11pm · Closed Mon",
+        "Daily 1pm-11pm · Closed: Mon", "Daily 1pm-11pm except Monday", "Daily 1pm-11pm, closed Mondays",
+        "Mon-Sun 13:00-23:00 (closed on Mondays)", "Closed Mondays; Tue-Sun 1-11pm", "Closed Mondays. Daily 1-11pm",
+        "Tue-Sun 1pm-11pm · Closed Mondays"])
+    def test_monday_is_closed_and_tuesday_is_open(self, text):
+        assert at(text, MON, "19:00").status == "closed"
+        assert at(text, TUE, "19:00").status == "open"
+        assert hours.minutes_left(hours.parse(text), MON, 19 * 60) is None          # "nearby and open" reads this
+
+    @pytest.mark.parametrize("text", [
+        "Daily 1pm-11pm · Closed Mon Nov 2",               # one date, not every Monday
+        "Daily 1pm-11pm · Closed Mon lunch",               # part of the day
+        "Daily 1pm-11pm · Closed the last Monday of the month",
+        "Daily 1pm-11pm; bookstore closed Mondays",        # the shop's day, not the house's
+        "Mon 18:00-22:00; Tue-Sun 12:00-22:00 · Closed: Mon"])      # its own hours, by name: the hours stand
+    def test_what_does_not_close_every_monday(self, text):
+        assert at(text, MON, "19:00").status == "open"

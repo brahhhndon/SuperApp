@@ -70,6 +70,10 @@ def extract(stop: Dict[str, Any], year: int) -> List[Dict[str, Any]]:
                         due = date(year - 1, month, day)
                     except ValueError:
                         continue
+                # And the other way across New Year: "Return the car by Jan 2" on a stop of Dec 30 is days after it,
+                # not a year before. Only that near: "Book by Feb 10" on a stop of November is that February.
+                elif on is not None and (on - due).days > 330:
+                    due = date(year + 1, month, day)
                 key = (due, sentence)
                 if key in seen:
                     continue

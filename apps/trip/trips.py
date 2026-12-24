@@ -29,7 +29,7 @@ import logging
 import sqlite3
 import time
 from datetime import date, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, List, Optional, Tuple
 
 from apps.trip import db, scope
 from core import access
@@ -61,6 +61,38 @@ def _state(start: Optional[str], end: Optional[str], today: date) -> str:
     if start and start <= iso:
         return "now"
     return "soon"
+
+
+# A stop this many days or fewer outside the trip's dates (the flight home the day after) is part of the trip;
+# one farther out (a mistyped year) is listed on its own day and stretches nothing.
+SPAN_SLACK_DAYS = 14
+
+
+def span(start: Optional[str], end: Optional[str], stop_days: List[str]) -> Tuple[Optional[str], Optional[str]]:
+    """The first and last day of a trip: its own dates (Travel Plans), stretched by the stops just outside them.
+    A trip without dates of its own has its stops'."""
+    try:
+        first = date.fromisoformat((start or end or "")[:10])
+        last = date.fromisoformat((end or start or "")[:10])
+    except ValueError:
+        return (min(stop_days), max(stop_days)) if stop_days else (start, end)
+    slack = timedelta(days=SPAN_SLACK_DAYS)
+    near = [d for d in map(date.fromisoformat, stop_days) if first - slack <= d <= last + slack]
+    return min([first] + near).isoformat(), max([last] + near).isoformat()
+
+
+def _stop_days(conn: sqlite3.Connection, trip_id: str) -> List[str]:
+    """The days of a trip's stops, on its own clock, from the last sync: one small read, not a plan."""
+    from apps.trip import when       # here: when reads the trips' config
+
+    out = set()
+    for r in conn.execute("SELECT json_extract(props, '$.Date') AS d FROM pages WHERE source = 'itinerary' "
+                          "AND trip_id = ? AND json_extract(props, '$.Date') IS NOT NULL", (trip_id,)):
+        value = json.loads(r["d"])
+        on = when.span(value, trip_id)[0]
+        if on is not None:
+            out.add(on.isoformat())
+    return sorted(out)
 
 
 def _has_plan(conn: sqlite3.Connection, row: sqlite3.Row) -> bool:
@@ -163,8 +195,13 @@ def _item(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -> Dict[str, 
         found = _dates_from_the_plan(conn, row, today)
         if found:
             start, end = found["start"], found["end"]
-    state = _state(start, end, today)
     plan_here = _has_plan(conn, row)
+    # On until its last stop: a flight home the day after the trip's end still has its alerts, digest and Today
+    # card. Only a trip that is not long over is asked, so the history costs nothing.
+    first, last = start, end
+    if plan_here and start and (end or start) >= (today - timedelta(days=SPAN_SLACK_DAYS)).isoformat():
+        first, last = span(start, end, _stop_days(conn, row["id"]))
+    state = _state(first, last, today)
     partner = access.is_partner()
     setup = creation.status(conn, row["id"])
     if partner and setup:
@@ -173,7 +210,7 @@ def _item(conn: sqlite3.Connection, row: sqlite3.Row, today: date) -> Dict[str, 
         setup = {"state": setup["state"], "done": setup["done"], "total": setup["total"]}
     return {
         "id": row["id"], "name": row["name"], "start": start, "end": end, "state": state,
-        "days_until": (date.fromisoformat(start) - today).days if state == "soon" and start else None,
+        "days_until": (date.fromisoformat(first) - today).days if state == "soon" and first else None,
         "kind": "planned" if plan_here else "idea", "has_plan": plan_here, "gone": bool(row["gone_at"]),
         "pinned": bool(row["pinned_at"]), "url": None if partner else row["url"], "source": "notion",
         # Who made it, whether it is hidden from the partner, and whether THIS viewer may change it: the owner
@@ -289,7 +326,7 @@ def active(lead_days: int = 0, today: Optional[date] = None, conn: Optional[sqli
             item = _item(conn, row, here)
             if not item["has_plan"] or item["gone"]:
                 continue
-            ahead = (date.fromisoformat(item["start"]) - here).days if item["state"] == "soon" and item["start"] else None
+            ahead = item["days_until"]
             if item["state"] == "now" or (ahead is not None and ahead <= lead_days):
                 found.append(item)
     finally:

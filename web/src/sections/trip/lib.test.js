@@ -224,20 +224,35 @@ describe('notes you can tap', () => {
   });
 });
 
+const MX = { city: 'Ciudad de México' };       // Mexico City's own `mapCity` (tripConfig.js)
+
 describe('directions', () => {
   const params = (url) => Object.fromEntries(new URL(url).searchParams);
 
   it('to the business when its place id is known', () => {
-    const p = params(directionsUrl({ name: 'Bijou Drinkery Room', google_place_id: 'ChIJabc' }));
+    const p = params(directionsUrl({ name: 'Bijou Drinkery Room', google_place_id: 'ChIJabc' }, 'walking', MX));
     expect(p).toEqual({ api: '1', travelmode: 'walking', destination: 'Bijou Drinkery Room, Ciudad de México',
       destination_place_id: 'ChIJabc' });
   });
 
   it('to an address, then to a name and neighborhood', () => {
-    expect(params(directionsUrl({ name: 'Em', address: 'Av. Ámsterdam 76, Condesa' })).destination)
+    expect(params(directionsUrl({ name: 'Em', address: 'Av. Ámsterdam 76, Condesa' }, 'walking', MX)).destination)
       .toBe('Av. Ámsterdam 76, Condesa, Ciudad de México');
-    expect(params(directionsUrl({ name: 'Molino El Pujol', zone: 'Condesa (home)' })).destination)
+    expect(params(directionsUrl({ name: 'Molino El Pujol', zone: 'Condesa (home)' }, 'walking', MX)).destination)
       .toBe('Molino El Pujol, Condesa, Ciudad de México');
+  });
+
+  it('ends with the trip’s own city, and with none when the address already says where it is', () => {
+    const to = (target, city) => params(directionsUrl(target, 'walking', { city })).destination;
+    expect(to({ name: 'A Cevicheria', neighborhood: 'Príncipe Real' }, 'Lisbon, Portugal')).toBe('A Cevicheria, Príncipe Real, Lisbon, Portugal');
+    expect(to({ name: 'A Cevicheria' }, '')).toBe('A Cevicheria');                                  // never another trip's
+    expect(to({ address: 'Rua Exemplo 1, Lisboa, Portugal' }, 'Lisbon, Portugal')).toBe('Rua Exemplo 1, Lisboa, Portugal');
+    // A day out of town: the trip's city after a whole address would send him back to it.
+    expect(to({ address: '1 Rue Exemple, 78000 Versailles' }, 'Paris')).toBe('1 Rue Exemple, 78000 Versailles');
+    expect(to({ address: '1 Rue Exemple' }, 'Paris')).toBe('1 Rue Exemple, Paris');
+    expect(new URL(routeUrl([{ name: 'Louvre' }], 'Paris')).searchParams.get('destination')).toBe('Louvre, Paris');
+    expect(new URL(bookingLinks({ name: 'Cervejaria', texts: ['OpenTable.'], city: 'Lisbon, Portugal' })[0].href).search)
+      .toBe('?q=Cervejaria%20OpenTable%20Lisbon');
   });
 
   it('a stop with neither a place nor an address has nowhere to send you', () => {
@@ -467,7 +482,7 @@ describe('directions on an iPhone', () => {
   const rosetta = { name: 'Restaurante Rosetta', neighborhood: 'Roma Norte', google_place_id: 'ChIJrosetta', lat: 19.42, lon: -99.16 };
 
   it('goes through the Google Maps app by its own scheme, named not pinned', () => {
-    const url = directionsUrl(rosetta, 'transit', { app: true });
+    const url = directionsUrl(rosetta, 'transit', { app: true, ...MX });
     expect(url).toBe('comgooglemaps://?daddr=Restaurante%20Rosetta%2C%20Roma%20Norte%2C%20Ciudad%20de%20M%C3%A9xico&directionsmode=transit');
     expect(opensApp(url)).toBe(true);
     expect(linkProps(url, { userAgent: 'iPhone' })).toEqual({});
@@ -495,7 +510,7 @@ describe('directions on an iPhone', () => {
     const before = globalThis.localStorage;
     Object.defineProperty(globalThis, 'localStorage', { configurable: true, value: { getItem: (k) => store.get(k) ?? null, setItem: () => {} } });
     try {
-      const url = new URL(directionsUrl(rosetta, 'transit'));
+      const url = new URL(directionsUrl(rosetta, 'transit', MX));
       expect(url.host).toBe('maps.apple.com');
       expect(url.searchParams.get('destination')).toBe('Restaurante Rosetta, Roma Norte, Ciudad de México');
       expect(url.searchParams.get('mode')).toBe('transit');

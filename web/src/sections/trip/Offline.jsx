@@ -44,6 +44,9 @@ export function offlineStatus(now = Date.now(), storage = viewerStorage()) {
     plan: plan?.saved && fresh(plan.saved, now) ? plan.saved : null,
     places: places?.saved && fresh(places.saved, now) ? { saved: places.saved, count: places.places.length } : null,
     confirmations: stops.filter((s) => s.confirmation).length,
+    // Tickets are files Notion signs for an hour: nothing on this phone, so the card says so.
+    tickets: stops.filter((s) => s.tickets > 0).map((s) => ({ id: s.id, name: s.name, date: s.date }))
+      .filter((s) => !s.date || s.date >= zonedNow(plan?.plan?.trip?.timezone, new Date(now)).iso),
     maps,
   };
   return { ...status, ready: Boolean(status.plan && status.places) };
@@ -89,7 +92,9 @@ export function OfflineCard({ city = 'the city', timezone }) {
   const mapsUrl = `https://maps.apple.com/?q=${encodeURIComponent(city)}`;
   return (
     <Fold id="offline" title="Offline" defaultOpen={startOpen}
-      aside={status.ready ? <Chip tone="positive">Ready offline</Chip> : <Chip tone="warning">Not ready</Chip>}>
+      aside={status.ready
+        ? <Chip tone={status.tickets.length ? 'dim' : 'positive'}>{status.tickets.length ? 'Ready, except tickets' : 'Ready offline'}</Chip>
+        : <Chip tone="warning">Not ready</Chip>}>
       <ul className="trip-offline">
         <Row done={Boolean(status.plan)}>
           {status.plan ? `The plan is on this phone, saved ${ago(status.plan)}.` : 'The plan is not saved yet: open Plan once with a signal.'}
@@ -109,6 +114,12 @@ export function OfflineCard({ city = 'the city', timezone }) {
             ? `${status.confirmations} confirmation ${status.confirmations === 1 ? 'number is' : 'numbers are'} in the saved plan.`
             : 'No confirmation numbers in the plan yet.'}
         </Row>
+        {status.tickets.length > 0 && (
+          <Row>
+            Tickets need a connection: they are not saved with the plan. Before you go, open them and save each to
+            this phone (Share, then Save to Files or Photos): {status.tickets.map((t) => t.name).join(', ')}.
+          </Row>
+        )}
         {(isDefault || spanish) && <Row done>Show driver works with no signal: open a place and tap Show driver.</Row>}
         <Row done={status.maps}>
           Download {city} in Apple Maps for offline directions: in Maps, your photo, Offline Maps, Download New Map.{' '}

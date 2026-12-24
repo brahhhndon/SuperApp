@@ -32,20 +32,20 @@ const Sheet = lazy(() => import('../../shared/Sheet.jsx'));
  */
 export default function PlaceSheet({ place, onClose }) {
   const { goToDay, days, todayIso } = useContext(PlaceContext);
-  const { isDefault, spanish } = useContext(TripConfigContext);        // Día de Muertos hours and the Spanish driver card are Mexico City's
+  const { isDefault, spanish, mapCity } = useContext(TripConfigContext);        // Día de Muertos hours and the Spanish driver card are Mexico City's
   const [driver, setDriver] = useState(false);
 
   // Closed: the sheet stays mounted, empty, so it can slide away.
   if (!place) return <><Sheet open={false} onClose={onClose} scope="section-trip" className="trip-place-sheet" /></>;
   const visits = visitsOf(days, place.id);
   const tier = tierLabel(place.tier);
-  const directions = directionsUrl(place);
-  const transit = directionsUrl(place, 'transit');
+  const directions = directionsUrl(place, 'walking', { city: mapCity });
+  const transit = directionsUrl(place, 'transit', { city: mapCity });
   const uber = uberUrl(place);
   // Citymapper knows Mexico City's metro, Metrobús and buses; it needs an
   // exact pin, so a place whose coordinates are rounded gets none.
   const citymapper = citymapperUrl(place);
-  const links = placeLinks(place);
+  const links = placeLinks(place, mapCity);
   const open = place.open ? openNowLabel({ status: place.open }) : null;
   const far = place.from_me != null ? `${metersLabel(place.from_me)} from you` : homeLabel(place) && `${homeLabel(place)} from home`;
   const badges = [

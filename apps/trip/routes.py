@@ -727,6 +727,10 @@ def trip_bookings() -> dict:
     if not owner:
         # The guess kept beside a booking may be a private trip's id (two trips held its dates): not hers.
         listed = [{k: v for k, v in b.items() if k not in ("suggested_trip", "how")} for b in listed]
+        # A change still on offer is his to answer, and may come from a booking in his tray: she is told of one made.
+        for b in listed:
+            if b["change"] and b["change"]["state"] != "applied":
+                b["change"] = None
     out = {"bookings": listed, "flights": flights.for_trip(None, owner=owner)}
     if owner:
         out["unfiled"] = len(bookings.unfiled())
@@ -765,6 +769,15 @@ def add_booking(booking_id: int) -> dict:
     """The owner's confirm: the booking becomes a booked stop in Notion, through edits.py."""
     _owner_only()
     return _booking_call(lambda b: b.add_to_itinerary(booking_id))
+
+
+@api_router.post("/bookings/{booking_id}/change")
+def answer_booking_change(booking_id: int, body: dict = Body(...)) -> dict:
+    """The owner's answer to a change an email made: put it on the stop in Notion (`apply: true`), or leave the stop."""
+    _owner_only()
+    if not isinstance(body, dict) or not isinstance(body.get("apply"), bool):
+        raise HTTPException(400, "send apply, true or false")
+    return _booking_call(lambda b: b.answer_change(booking_id, body["apply"]))
 
 
 @api_router.get("/flights")

@@ -285,13 +285,14 @@ function shortStop(name) {
 /** Reusable routes for a free afternoon or evening, each walkable in order. */
 export function Crawls({ crawls }) {
   const { open, lookup } = useContext(PlaceContext);
+  const { mapCity } = useContext(TripConfigContext);
   if (!crawls?.length) return <p className="trip-dim">No crawls written yet.</p>;
   return (
     <div className="trip-crawls">
       <p className="trip-dim">Routes to drop into any free afternoon or evening. Tap a stop for everything about it.</p>
       {crawls.map((crawl) => {
         const stops = crawl.stops.map((s) => ({ ...s, place: s.place_id ? lookup(s.place_id) : null }));
-        const route = routeUrl(stops.map((s) => s.place || { name: s.name }));
+        const route = routeUrl(stops.map((s) => s.place || { name: s.name }), mapCity);
         return (
           <Fold key={crawl.id} id={`crawl-${crawl.id}`} defaultOpen={false} className="trip-crawl"
             title={crawl.emoji ? `${crawl.emoji} ${crawl.name}` : crawl.name}
@@ -417,6 +418,7 @@ function bookingNote(place) {
 
 /** The best reservable places not in the plan, for a night that opens up. */
 export function WorthBooking({ ids }) {
+  const { mapCity } = useContext(TripConfigContext);
   const { open, lookup } = useContext(PlaceContext);
   const places = (ids || []).map(lookup).filter(Boolean);
   if (!places.length) return null;
@@ -427,7 +429,7 @@ export function WorthBooking({ ids }) {
         {places.map((p) => (
           <PlaceRow key={p.id} place={p} onOpen={open} note={bookingNote(p)}>
             <div className="trip-actions trip-booklinks">
-              <BookLinks links={placeLinks(p).filter((l) => l.label !== 'Google Maps')} limit={2} />
+              <BookLinks links={placeLinks(p, mapCity).filter((l) => l.label !== 'Google Maps')} limit={2} />
             </div>
           </PlaceRow>
         ))}

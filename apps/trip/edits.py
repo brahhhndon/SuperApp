@@ -279,6 +279,91 @@ def edit_stop(stop_id: str, *, time: Optional[str] = None, clock: Optional[str] 
     return flat
 
 
+def _swap_lines(current: str, base: str, want: str) -> str:
+    """`current` with each line of `base` that `want` says differently ("Check out 2026-12-08") put right, and
+    everything the owner wrote kept."""
+    before, after = base.splitlines(), want.splitlines()
+    for line in before:
+        if line in after or line not in current:
+            continue
+        label = line.split(" ")[0]
+        newer = next((w for w in after if w not in before and w.split(" ")[0] == label), None)
+        if newer:
+            current = current.replace(line, newer)
+    return current
+
+
+def follow_booking(stop_id: str, base: Dict[str, Any], want: Dict[str, Any], *, by_hand: bool = False,
+                   client: Optional[Client] = None) -> str:
+    """Make a stop say what its booking now says (bookings.py): `base` is the stop as the app last wrote it, `want`
+    as the booking has it now, both `{day, minute, time, name, notes, cancelled}`. The page is read again first,
+    and one PATCH writes only what changed. Answers:
+
+      written   Notion has the change
+      same      the stop already said so: nothing was written
+      edited    the stop's time is not the one the app wrote: it is the owner's, and nothing was written
+                (never with `by_hand`, his own press)
+      gone      the stop is not in the itinerary any more
+    """
+    conn = db.connect()
+    try:
+        if _row(conn, "itinerary", stop_id) is None:
+            return "gone"
+        trip = _trip_of(conn, stop_id)
+
+        def change(c: Client) -> Any:
+            page = c.page(stop_id)
+            if page.get("in_trash") or page.get("archived"):
+                return "gone", None
+            props = flatten(page)["props"]
+            properties: Dict[str, Any] = {}
+            if bool(want.get("cancelled")) != bool(base.get("cancelled")):
+                off = props.get("Reservation status") == "Cancelled"
+                if want.get("cancelled") and not off:
+                    properties["Reservation status"] = {"select": {"name": "Cancelled"}}
+                elif off and not want.get("cancelled"):
+                    properties["Reservation status"] = {"select": {"name": "Booked"}}
+                    properties["Booking"] = {"select": {"name": "Booked"}}
+            if not want.get("cancelled"):
+                day, start, end = when.span(props.get("Date"), trip)
+                at = (day.isoformat() if day else None, start)
+                written, wanted = (base.get("day"), base.get("minute")), (want["day"], want["minute"])
+                words, said = (props.get("Time") or "").strip(), (base.get("time") or "").strip()
+                if wanted != written or want.get("time") != base.get("time"):
+                    if (at != written or words != said) and at != wanted and not by_hand:
+                        return "edited", None
+                    moves = wanted != written and at != wanted
+                    if moves:
+                        on = date.fromisoformat(want["day"])
+                        _on_the_trip(conn, trip, on)
+                        length = (want["minute"] + (end - start) if None not in (want["minute"], start, end) else None)
+                        properties["Date"] = _date_value(on, want["minute"], trip, end=length)
+                        if day != on:
+                            properties["Day"] = {"select": {"name": day_label(on)}}
+                            properties["Order"] = {"number": _order_after(conn, trip, on)}
+                    if words != (want.get("time") or "") and (moves or by_hand or words == said):
+                        properties["Time"] = {"rich_text": text(want.get("time") or "")}
+                if props.get("Stop") == base.get("name") and want["name"] != base.get("name"):
+                    properties["Stop"] = {"title": text(want["name"])}
+                notes = props.get("Notes") or ""
+                newer = (want.get("notes") or "" if notes.strip() == (base.get("notes") or "").strip()
+                         else _swap_lines(notes, base.get("notes") or "", want.get("notes") or ""))
+                if newer.strip() != notes.strip():
+                    properties["Notes"] = {"rich_text": text(newer)}
+            if not properties:
+                return "same", page
+            return "written", c.update_page(stop_id, properties)
+
+        outcome, page = _send(client, change, trip)
+        if page is not None:
+            _store(conn, "itinerary", page, trip)
+    finally:
+        conn.close()
+    if outcome == "written":
+        _follow(trip)
+    return outcome
+
+
 def _order_after(conn, trip: str, on: date) -> float:
     """The Order that puts a new stop last on its day."""
     last = 0.0

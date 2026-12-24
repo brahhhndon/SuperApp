@@ -349,7 +349,21 @@ export function setMapsOpenIn(value, storage = viewerStorage()) {
   try { storage?.setItem(MAPS_KEY, MAPS_CHOICES.includes(value) ? value : 'web'); } catch { /* convenience only */ }
 }
 
-export const CITY = 'Ciudad de México';
+const folded = (text) => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+/**
+ * The words that say which city a target is in, to end a search with: the trip's own (`mapCity`, tripConfig.js),
+ * and none when the address says it already: it names the city or the country, or carries a postcode. A second
+ * city after a full address ("Sintra 2710, Portugal, Lisbon") contradicts it.
+ */
+export function cityFor(target, city) {
+  if (!city || !target?.address) return city || '';
+  const parts = String(city).split(',').map((p) => folded(p).trim()).filter(Boolean);
+  const address = folded(target.address);
+  const named = [parts[0], parts[parts.length - 1]].some((p) => p && address.includes(p));
+  const postcode = /\d{4,}/.test(address.split(',').slice(1).join(','));
+  return named || postcode ? '' : city;
+}
 
 /** A trip place or stop as the shared link builder's target (shared/links.js). */
 export function linkTarget(target) {
@@ -364,15 +378,17 @@ export function linkTarget(target) {
 /**
  * Directions to a target; `mode` is one of TRAVEL's. Opens where this phone
  * was told to (mapsOpenIn): the Google Maps app, Apple Maps, or Google's web
- * link with the place id when there is one.
+ * link with the place id when there is one. `city` is the trip's (`mapCity`);
+ * with none, the target is named on its own, never with another trip's city.
  */
-export function directionsUrl(target, mode = 'walking', { app = null } = {}) {
+export function directionsUrl(target, mode = 'walking', { app = null, city = '' } = {}) {
   if (!target) return null;
   const travel = TRAVEL.some((t) => t.id === mode) ? mode : 'walking';
   const choice = app === null ? mapsOpenIn() : app ? 'app' : 'web';
   const to = linkTarget(target);
-  if (choice === 'apple') return appleDirections(to, { mode: travel, city: CITY });
-  return googleDirections(to, { mode: travel, city: CITY, app: choice === 'app' });
+  const where = cityFor(to, city);
+  if (choice === 'apple') return appleDirections(to, { mode: travel, city: where });
+  return googleDirections(to, { mode: travel, city: where, app: choice === 'app' });
 }
 
 /** An Uber to the target, from wherever the phone is (shared/links.js). */
@@ -534,8 +550,8 @@ export function recallPlan(storage = viewerStorage(), trip = getActiveTrip()) {
  */
 /**
  * Whether a sync brought in nothing at all: every source's counts zero and
- * not the first read. Then the plan the phone holds is still the plan, and
- * downloading it again (the trip's places are most of a megabyte) is waste.
+ * not the first read. Then the plan just drawn is still the plan, and the check
+ * on opening does not download it again (the trip's places are most of a megabyte).
  */
 export function nothingChanged(changes) {
   if (!changes || changes.first) return false;
@@ -599,7 +615,7 @@ function hostLabel(url) {
  * no link — "OpenTable (Rosetta Mexico)" — gets a search for the place on that
  * platform, labeled as a search so it is never mistaken for the page itself.
  */
-export function bookingLinks({ name, link, texts = [] }) {
+export function bookingLinks({ name, link, texts = [], city = '' }) {
   const out = [];
   const seen = new Set();
   const add = (href, label, kind = 'page') => {
@@ -630,7 +646,7 @@ export function bookingLinks({ name, link, texts = [] }) {
   }
   for (const platform of PLATFORMS) {
     if (!platform.word.test(text) || out.some((o) => o.label === platform.label)) continue;
-    const q = encodeURIComponent(`${name} ${platform.label} Ciudad de México`);
+    const q = encodeURIComponent([name, platform.label, city.split(',')[0]].filter(Boolean).join(' '));
     out.push({ href: `https://www.google.com/search?q=${q}`, label: `Find on ${platform.label}`, kind: 'search' });
   }
   return out;
@@ -641,7 +657,7 @@ export function bookingLinks({ name, link, texts = [] }) {
  * then its own Link, its places' Booking link, and whatever its notes and
  * "How to book" name.
  */
-export function stopBookingLinks(stop) {
+export function stopBookingLinks(stop, city = '') {
   const place = (stop?.places || [])[0];
   return bookingLinks({
     name: place?.name || stop?.name,
@@ -654,6 +670,7 @@ export function stopBookingLinks(stop) {
         ? { href: p.booking_link, label: p.name || hostLabel(p.booking_link) } : p.booking_link))),
     ],
     texts: [stop?.notes, ...(stop?.places || []).map((p) => p.how_to_book)],
+    city,
   });
 }
 
@@ -661,11 +678,11 @@ export function stopBookingLinks(stop) {
  * A place's own links, from Notion's columns: book it, its website, its
  * Instagram, its Google Maps page, a call. Each only when the column has one.
  */
-export function placeLinks(place) {
+export function placeLinks(place, city = '') {
   if (!place) return [];
   const out = [];
   const booking = bookingLinks({ name: place.name, link: place.booking_link && { href: place.booking_link, label: 'Book' },
-    texts: [place.how_to_book] })[0];
+    texts: [place.how_to_book], city })[0];
   if (booking) out.push(booking);
   if (place.website) out.push({ href: place.website, label: 'Website', kind: 'page' });
   if (place.instagram) out.push({ href: place.instagram, label: 'Instagram', kind: 'page' });
@@ -1066,8 +1083,8 @@ export function visitsOf(days, placeId) {
  * Walking directions through a list of places, in order, from wherever the
  * phone is (shared/links.js has Google's limits).
  */
-export function routeUrl(places) {
-  return googleRoute((places || []).map(linkTarget), { city: CITY });
+export function routeUrl(places, city = '') {
+  return googleRoute((places || []).map(linkTarget), { city });
 }
 
 const EXPLORE_KEY = 'trip.explore.v1';
