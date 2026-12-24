@@ -958,7 +958,7 @@ def _post(url: str, headers: Dict[str, str], payload: dict,
 
 # The Messages API version every Claude request sends. 2026-10-21 (released
 # Oct 21, 2026) rejects `temperature`, `top_p` and `top_k` on every model, and
-# the 5.5 models also refuse assistant prefill and, on Opus and Sonnet, a forced
+# the 5.5 and 5.6 models also refuse assistant prefill and, on Opus and Sonnet, a forced
 # `tool_choice`: none of these is sent anywhere here, and a test holds that.
 # Never send Claude's cited text back in a user turn on this version either
 # (a 400); nothing here uses citations yet.
@@ -1008,6 +1008,47 @@ class ClaudeRefusal(ProviderError):
         self.category = category
 
 
+class ClaudeSchemaFailure(ProviderError):
+    """The answer never matched its schema (HTTP 200, `stop_reason:
+    "schema_enforcement_failed"`; Opus 5.6 and Sonnet 5.6). Anthropic says to
+    discard the whole response: its JSON can be cut short and its tool calls
+    must not run. Sending the request again can succeed, so each caller that
+    sends a schema does that once before it lets this out."""
+
+    def __init__(self) -> None:
+        super().__init__("Claude's answer never matched the shape asked for")
+
+
+# How often a request whose answer failed its schema is sent, in all.
+SCHEMA_TRIES = 2
+
+
+def _check_stop(data: Dict[str, Any]) -> None:
+    """Raise for a response that must not be read: before its text is parsed
+    or any of its tool calls runs."""
+    stop = data.get("stop_reason")
+    if stop == "refusal":
+        raise ClaudeRefusal(data)
+    if stop == "schema_enforcement_failed":
+        raise ClaudeSchemaFailure()
+
+
+def _answered(send: Callable[[], Dict[str, Any]]) -> Dict[str, Any]:
+    """`send()`'s response once it may be read, sent again once if the answer
+    failed its schema. Both are billed, and both reach ai_log's dollars."""
+    for left in reversed(range(SCHEMA_TRIES)):
+        data = send()
+        try:
+            _check_stop(data)
+        except ClaudeSchemaFailure:
+            if not left:
+                raise
+            log.warning("Claude's answer failed its schema; asking once more")
+            continue
+        return data
+    raise AssertionError("unreachable")
+
+
 def array_schema(item: Dict[str, Any]) -> Dict[str, Any]:
     """The structured-output schema for "a JSON array of `item`".
 
@@ -1022,19 +1063,28 @@ def array_schema(item: Dict[str, Any]) -> Dict[str, Any]:
 
 # How to ask a model for no thinking (review Nov 20; Anthropic's model notes). `{"type": "disabled"}`
 # is what Haiku 5.5 takes, at effort high or below. Sonnet 5.5 refuses it with a 400 that names
-# `between_tools` instead, also only at high or below. Opus 5.5 and Fable always think and refuse both,
-# so the field is left out and the low effort keeps the thinking short. Setting PERSONAL_MODEL to
-# Sonnet or Opus made every thinking=False call (shop sorting, mail, capture) a 400 before this.
-_ALWAYS_THINKS = ("claude-opus-5-5", "claude-fable", "claude-mythos")
+# `between_tools` instead, also only at high or below. Opus 5.5, Opus 5.6, Sonnet 5.6 and Fable always
+# think and refuse both, so the field is left out and the low effort keeps the thinking short.
+# The models that can stop thinking are the ones listed, and any other id gets nothing: a list of the
+# ones that can't made every thinking=False call (shop sorting, mail, capture) a 400 on a new model
+# nobody had added yet, which is what the 5.6 models did.
+_THINKING_OFF = {
+    "claude-haiku-5-5": {"type": "disabled"},
+    "claude-sonnet-5-5": {"type": "between_tools"},
+    "claude-sonnet-5": {"type": "disabled"},
+    "claude-opus-5": {"type": "disabled"},
+    "claude-opus-4-8": {"type": "disabled"},
+}
 _HIGH_OR_BELOW = (None, "low", "medium", "high")
 
 
 def _thinking_off(model: str, effort: Optional[str]) -> Optional[Dict[str, Any]]:
-    if model.startswith(_ALWAYS_THINKS) or effort not in _HIGH_OR_BELOW:
+    from core import pricing
+
+    if effort not in _HIGH_OR_BELOW:
         return None
-    if model.startswith("claude-sonnet-5-5"):
-        return {"type": "between_tools"}
-    return {"type": "disabled"}
+    off = _THINKING_OFF.get(pricing.family(model))
+    return dict(off) if off else None
 
 
 def call_claude(prompt: str, max_tokens: int, config: LLMConfig,
@@ -1051,7 +1101,8 @@ def call_claude(prompt: str, max_tokens: int, config: LLMConfig,
     `thinking=False` asks for no thinking in the form the model accepts
     (`_thinking_off`): `disabled` for Haiku 5.5, `between_tools` for Sonnet 5.5,
     and nothing at all for a model whose thinking is always on.
-    A refusal raises `ClaudeRefusal` before anything is parsed."""
+    A refusal raises `ClaudeRefusal` before anything is parsed, and an answer
+    that fails its schema twice raises `ClaudeSchemaFailure`."""
     if not config.anthropic_api_key:
         raise ProviderError("ANTHROPIC_API_KEY is not configured")
 
@@ -1071,14 +1122,16 @@ def call_claude(prompt: str, max_tokens: int, config: LLMConfig,
         off = _thinking_off(body["model"], effort)
         if off is not None:
             body["thinking"] = off
-    _check_dollar_cap()
-    data = _anthropic_messages({
-        "x-api-key": config.anthropic_api_key,
-        "anthropic-version": ANTHROPIC_VERSION,
-        "content-type": "application/json",
-    }, body)
-    if data.get("stop_reason") == "refusal":
-        raise ClaudeRefusal(data)
+
+    def send() -> Dict[str, Any]:
+        _check_dollar_cap()
+        return _anthropic_messages({
+            "x-api-key": config.anthropic_api_key,
+            "anthropic-version": ANTHROPIC_VERSION,
+            "content-type": "application/json",
+        }, body)
+
+    data = _answered(send)
     text = "".join(
         block.get("text", "")
         for block in data.get("content", [])
@@ -1144,6 +1197,7 @@ def call_claude_tools(system: str, question: str, tools: List[Dict[str, Any]],
     if not config.anthropic_api_key:
         raise ProviderError("ANTHROPIC_API_KEY is not configured")
     messages: List[Dict[str, Any]] = list(history or []) + [{"role": "user", "content": question}]
+    broken = 0
     for _ in range(max_turns):
         if budget is not None and not budget():
             raise ProviderError("the hourly limit for questions is reached; try again later")
@@ -1159,11 +1213,23 @@ def call_claude_tools(system: str, question: str, tools: List[Dict[str, Any]],
         if cache:
             body["cache_control"] = {"type": "ephemeral"}
         data = _claude_request(body, config)
+        try:
+            _check_stop(data)
+        except ClaudeSchemaFailure:
+            # Discarded whole: nothing of it joins the conversation, so the next
+            # turn asks the same thing again, inside the same budget and turns.
+            broken += 1
+            if broken >= SCHEMA_TRIES:
+                raise
+            log.warning("Claude's tool call failed its schema; asking once more")
+            continue
         stop = data.get("stop_reason")
         content = data.get("content") or []
-        if stop == "refusal":
-            raise ClaudeRefusal(data)
         calls = [b for b in content if b.get("type") == "tool_use"]
+        if calls and stop != "tool_use":
+            # Cut off inside a call (max_tokens): its input can parse as a whole
+            # answer with half the figures, so neither `finish` nor a tool runs.
+            raise ProviderError("Claude's answer was cut off ({})".format(stop))
         for call in calls:
             if call.get("name") == finish:
                 return call.get("input") or {}
@@ -1195,16 +1261,14 @@ def call_claude_json(system: str, prompt: str, schema: Dict[str, Any], config: "
     outputs), parsed. For one-shot judgments such as the subscription audit."""
     if not config.anthropic_api_key:
         raise ProviderError("ANTHROPIC_API_KEY is not configured")
-    data = _claude_request({
+    data = _answered(lambda: _claude_request({
         "model": model or AGENT_MODEL,
         "max_tokens": max_tokens,
         "system": system,
         "messages": [{"role": "user", "content": prompt}],
         "output_config": {"effort": effort, "format": {"type": "json_schema", "schema": schema}},
         "fallbacks": "default",
-    }, config)
-    if data.get("stop_reason") == "refusal":
-        raise ClaudeRefusal(data)
+    }, config))
     if data.get("stop_reason") == "max_tokens":
         raise ProviderError("Claude's answer was cut off")
     text = "".join(b.get("text", "") for b in data.get("content") or [] if b.get("type") == "text")
@@ -1321,7 +1385,7 @@ def call_personal(prompt: str, max_tokens: int, config: LLMConfig,
     `thinking=False`: for pure classification and extraction (shop sorting,
     email, capture, the trip gist), where Haiku's thinking buys nothing; the
     request says `disabled` and the thinking room is not added. A model that
-    thinks anyway (Opus 5.5, Fable, or an effort above high: `_thinking_off`
+    thinks anyway (Opus, Sonnet 5.6, Fable, or an effort above high: `_thinking_off`
     sends nothing) keeps the room, or its thinking is paid out of a
     `max_tokens` sized for the answer alone and the reply stops inside it
     (second review Nov 20, #3). A job that writes (Career's tailor and
@@ -1472,9 +1536,8 @@ def _personal_blocks(content: List[Dict[str, Any]], max_tokens: int, config: LLM
                 "messages": [{"role": "user", "content": content}],
                 "output_config": {"effort": effort},
             }, config)
-            if data.get("stop_reason") == "refusal":
-                # The same distinct error call_claude raises, so ai_log and mail record it as a refusal.
-                raise ClaudeRefusal(data)
+            # The same distinct error call_claude raises, so ai_log and mail record it as a refusal.
+            _check_stop(data)
             reply = answer(data)
         except Exception as exc:                      # noqa: BLE001 — logged whatever it was, then raised as it was
             _logged(feature, PERSONAL_MODEL, prompt, started, error=exc, usage=usage)
@@ -1950,7 +2013,7 @@ def model_for(provider: str) -> str:
 
 # Room for Sonnet's thinking on a direct Claude call (Recipe Box's "Claude"),
 # on top of the caller's answer budget. Sonnet 5.5 always thinks (it refuses
-# `disabled`), at effort `high` unless told otherwise, and without this the
+# `disabled`), at effort `high` unless told otherwise (Sonnet 5.6: `medium`), and without this the
 # thinking spent the same 2,500 tokens the recipe JSON needed. Unused room is
 # not billed.
 CLAUDE_THINKING_ROOM = 4096

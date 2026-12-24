@@ -8,9 +8,12 @@ and `core/budget.py` refuses a paid Claude request once the day's total
 reaches `AI_DAILY_DOLLAR_CAP`.
 
 Prices are dollars per million tokens, from Anthropic's pricing page as read
-on 2026-11-19 (platform.claude.com/docs/en/about-claude/pricing.md):
+on 2026-11-19, and again on 2026-12-23 for the 5.6 models
+(platform.claude.com/docs/en/about-claude/pricing.md):
 
   model              input  output  cache read        5-minute cache write
+  claude-opus-5-6    $4     $20     $0.20 (0.05x)     $5 (1.25x)
+  claude-sonnet-5-6  $2     $10     $0.10 (0.05x)     $2.50 (1.25x)
   claude-opus-5-5    $4     $20     $0.20 (0.05x)     $5 (1.25x)
   claude-sonnet-5-5  $2     $10     $0.10 (0.05x)     $2.50 (1.25x)
   claude-haiku-5-5   $0.10  $0.50   $0.01 (0.1x)      $0.125 (1.25x)   prompt up to 100K tokens
@@ -49,6 +52,8 @@ from typing import Any, Dict, Optional, Tuple
 _Price = Tuple[float, float, float]
 
 PRICES: Dict[str, _Price] = {
+    "claude-opus-5-6": (4.0, 20.0, 0.05),
+    "claude-sonnet-5-6": (2.0, 10.0, 0.05),
     "claude-opus-5-5": (4.0, 20.0, 0.05),
     "claude-sonnet-5-5": (2.0, 10.0, 0.05),
     "claude-haiku-5-5": (0.10, 0.50, 0.1),
@@ -88,7 +93,7 @@ def is_paid(label: str) -> bool:
     return model_id(label).startswith("claude-")
 
 
-def _family(model: str) -> str:
+def family(model: str) -> str:
     """The table's id for `model`: itself, or the entry it is a dated snapshot
     or variant of ("claude-haiku-5-5-20261015" is Haiku 5.5). Matched exactly
     before, so a snapshot id in a response was priced as Opus, 40 times a
@@ -108,7 +113,7 @@ def _family(model: str) -> str:
 def _prices(model: str, prompt_tokens: int) -> Optional[_Price]:
     if not model.startswith("claude-"):
         return None
-    model = _family(model)
+    model = family(model)
     if prompt_tokens > LONG_PROMPT_TOKENS and model in LONG_PROMPT_PRICES:
         return LONG_PROMPT_PRICES[model]
     return PRICES.get(model) or PRICES[UNKNOWN_CLAUDE]

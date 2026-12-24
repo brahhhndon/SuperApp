@@ -89,6 +89,13 @@ def test_opus_prices_reads_at_a_twentieth_and_writes_at_a_quarter_more():
                         cache_write_1h=1_000_000) == pytest.approx(8.0)
 
 
+@pytest.mark.parametrize("model, dollars, read", [("claude-opus-5-6", 6.0, 0.20), ("claude-sonnet-5-6", 3.0, 0.10)])
+def test_the_5_6_models_cost_what_5_5_does(model, dollars, read):
+    """Priced as an unknown model, a million tokens in and 100K out came to $15."""
+    assert pricing.cost(model, 1_000_000, 100_000) == pytest.approx(dollars)
+    assert pricing.cost(model, 1_000_000, 0, cache_read=1_000_000) == pytest.approx(read)
+
+
 def test_haiku_has_two_tiers_by_prompt_length_cache_included():
     assert pricing.cost("claude-haiku-5-5", 100_000, 1_000_000) == pytest.approx(0.01 + 0.50)
     # 50K uncached + 60K cache read is a 110K prompt: the upper tier, every kind.

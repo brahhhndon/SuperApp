@@ -142,6 +142,69 @@ class TestRefusals:
         assert got == {("mail", "refused"), ("gist", "error")}
 
 
+BROKEN = "schema_enforcement_failed"
+
+
+class TestAnswersThatFailTheirSchema:
+    """Opus 5.6 and Sonnet 5.6 can end a request with a schema or a strict tool
+    as HTTP 200, `stop_reason: "schema_enforcement_failed"`. The response is to
+    be discarded whole; sending the request again can succeed."""
+
+    TOOLS = [{"name": "answer", "input_schema": ITEM}, {"name": "look", "input_schema": ITEM}]
+
+    @staticmethod
+    def _call(name, stop="tool_use", **given):
+        return {"stop_reason": stop, "content": [{"type": "tool_use", "id": "t", "name": name, "input": given}]}
+
+    def test_a_list_is_asked_for_once_more_and_the_first_answer_is_dropped(self, sent):
+        sent.replies[:] = [claude_reply('{"items": [{"a": "half"}, {"a": "wro', stop_reason=BROKEN),
+                           claude_reply('{"items": [{"a": "whole"}]}')]
+        assert llm.call_claude("p", 100, KEY, schema=ITEM) == [{"a": "whole"}]
+        assert len(sent) == 2 and sent[0]["json"] == sent[1]["json"]
+
+    def test_failing_twice_is_an_error_and_not_a_half_read_list(self, sent):
+        sent.replies[:] = [claude_reply('{"items": [{"a": "half"}, {"a": "wro', stop_reason=BROKEN)]
+        with pytest.raises(llm.ClaudeSchemaFailure) as caught:
+            llm.call_claude("p", 100, KEY, schema=ITEM)
+        assert isinstance(caught.value, llm.ProviderError) and len(sent) == 2
+
+    def test_the_json_path_does_the_same(self, sent):
+        sent.replies[:] = [claude_reply('{"findings": []}', stop_reason=BROKEN), claude_reply('{"findings": [1]}')]
+        assert llm.call_claude_json("s", "p", {}, KEY) == {"findings": [1]}
+        sent.clear()
+        sent.replies[:] = [claude_reply('{"findings": []}', stop_reason=BROKEN)]
+        with pytest.raises(llm.ClaudeSchemaFailure):
+            llm.call_claude_json("s", "p", {}, KEY)
+        assert len(sent) == 2
+
+    def test_a_broken_final_answer_is_not_returned(self, sent):
+        sent.replies[:] = [self._call("answer", BROKEN, a="half"), self._call("answer", a="whole")]
+        assert llm.call_claude_tools("s", "q", self.TOOLS, lambda n, a: {}, "answer", KEY) == {"a": "whole"}
+        assert sent[1]["json"]["messages"] == [{"role": "user", "content": "q"}], "nothing of it is sent back"
+
+    def test_a_broken_tool_call_never_runs(self, sent):
+        ran = []
+        sent.replies[:] = [self._call("look", BROKEN, a="half")]
+        with pytest.raises(llm.ClaudeSchemaFailure):
+            llm.call_claude_tools("s", "q", self.TOOLS, lambda n, a: ran.append(a), "answer", KEY)
+        assert ran == [] and len(sent) == 2
+
+    def test_asking_again_counts_against_the_hourly_limit(self, sent):
+        sent.replies[:] = [self._call("answer", BROKEN, a="half"), self._call("answer", a="whole")]
+        allowed = iter([True, False])
+        with pytest.raises(llm.ProviderError, match="hourly limit"):
+            llm.call_claude_tools("s", "q", self.TOOLS, lambda n, a: {}, "answer", KEY, budget=lambda: next(allowed))
+        assert len(sent) == 1
+
+    @pytest.mark.parametrize("name", ["answer", "look"])
+    def test_a_call_cut_off_at_max_tokens_is_not_used_either(self, sent, name):
+        ran = []
+        sent.replies[:] = [self._call(name, "max_tokens", a="half")]
+        with pytest.raises(llm.ProviderError, match="cut off"):
+            llm.call_claude_tools("s", "q", self.TOOLS, lambda n, a: ran.append(a), "answer", KEY)
+        assert ran == []
+
+
 class TestThinkingPerCall:
     def test_thinking_off_says_disabled_and_drops_the_thinking_room(self, sent):
         llm.call_personal("p", 300, KEY, thinking=False)
@@ -151,6 +214,7 @@ class TestThinkingPerCall:
         assert body["output_config"]["effort"] == "low", "disabled is allowed on Haiku only at high or below"
 
     @pytest.mark.parametrize("model, effort", [("claude-opus-5-5", "low"), ("claude-fable-5-2", "low"),
+                                               ("claude-opus-5-6", "low"), ("claude-sonnet-5-6", "low"),
                                                ("claude-haiku-5-5", "xhigh")])
     def test_a_model_that_thinks_anyway_keeps_the_room(self, sent, monkeypatch, model, effort):
         """Second review Nov 20, #3: with thinking=False the room was dropped even when
@@ -258,6 +322,12 @@ class TestThinkingOffPerModel:
         ("claude-sonnet-5-5", {"type": "between_tools"}),
         ("claude-opus-5-5", None),
         ("claude-fable-5-2", None),
+        # Dec 23: both refuse `disabled` and `between_tools` at every effort.
+        ("claude-opus-5-6", None),
+        ("claude-sonnet-5-6", None),
+        # A dated snapshot is its model; an id nobody has listed is asked for nothing.
+        ("claude-haiku-5-5-20261015", {"type": "disabled"}),
+        ("claude-haiku-6", None),
     ])
     def test_each_model_gets_what_it_accepts(self, sent, model, want):
         llm.call_claude("p", 300, KEY, model=model, effort="low", thinking=False)

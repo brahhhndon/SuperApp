@@ -83,10 +83,22 @@ def test_numbers_are_read_from_figures_and_words(ev):
     assert ev.correct({"summary": "", "figures": [{"amount": 411.7}]}, 411.89)
 
 
-def test_cost_is_priced_per_token_kind(ev):
-    usage = {"input": 1_000_000, "write": 0, "read": 1_000_000, "output": 1_000_000}
-    assert ev.cost_of("claude-opus-5-5", usage) == pytest.approx(4.00 + 0.20 + 20.00)
-    assert ev.cost_of("claude-sonnet-5-5", usage) == pytest.approx(2.00 + 0.10 + 10.00)
+def test_dollars_come_from_the_apps_own_price_table(ev, monkeypatch):
+    """The eval kept its own table and priced a model it lacked as Opus 5.5."""
+    from core import llm, pricing
+
+    million = {"input_tokens": 1_000_000, "cache_read_input_tokens": 1_000_000, "output_tokens": 1_000_000}
+    small = {"input_tokens": 60_000, "output_tokens": 0}
+    replies = [{"model": "claude-sonnet-5-6", "usage": million}, {"usage": small}, {"usage": small}]
+    monkeypatch.setattr(llm, "_claude_request", lambda body, config: replies.pop(0))
+    tally = {"input": 0, "write": 0, "read": 0, "output": 0, "requests": 0, "dollars": 0.0}
+    request = ev._counting(tally, "claude-haiku-5-5")
+    request({}, None)
+    assert tally["dollars"] == pytest.approx(2.00 + 0.10 + 10.00)
+    request({}, None), request({}, None)
+    # Two 60K prompts are each under Haiku's 100K step, though together they pass it.
+    assert tally["dollars"] == pytest.approx(12.10 + 2 * pricing.cost("claude-haiku-5-5", 60_000))
+    assert tally["requests"] == 3 and not hasattr(ev, "PRICES")
 
 
 def test_the_live_call_is_ask_moneys_own_loop_with_caching(ev):

@@ -43,14 +43,6 @@ QUESTIONS = HERE / "ask_money_questions.json"
 TOLERANCE = 0.5
 DEFAULT_MODELS = "claude-opus-5-5:low,claude-sonnet-5-5:medium"
 
-# List prices per million tokens (Pricing docs, Nov 2026): input, 5-minute
-# cache write, cache read, output.
-PRICES = {
-    "claude-opus-5-5": (4.00, 5.00, 0.20, 20.00),
-    "claude-sonnet-5-5": (2.00, 2.50, 0.10, 10.00),
-    "claude-haiku-5-5": (0.10, 0.125, 0.01, 0.50),
-}
-
 
 # ── The seeded database ──────────────────────────────────────────────────────
 
@@ -189,15 +181,12 @@ def correct(answer: Dict[str, Any], want: float) -> bool:
 
 # ── Running it ───────────────────────────────────────────────────────────────
 
-def cost_of(model: str, usage: Dict[str, int]) -> float:
-    price_in, write, read, price_out = PRICES.get(model, PRICES["claude-opus-5-5"])
-    return (usage["input"] * price_in + usage["write"] * write + usage["read"] * read
-            + usage["output"] * price_out) / 1_000_000
-
-
-def _counting(tally: Dict[str, int]) -> Callable:
-    """core.llm._claude_request, adding each response's usage to `tally`."""
-    from core import llm
+def _counting(tally: Dict[str, Any], model: str) -> Callable:
+    """core.llm._claude_request, adding each response's usage and dollars to
+    `tally`. Priced a response at a time by core/pricing.py, the table the
+    daily cap uses: Haiku's price depends on each prompt's length, and a
+    refused request re-run on another model costs that model's rate."""
+    from core import llm, pricing
 
     real = llm._claude_request
 
@@ -209,6 +198,7 @@ def _counting(tally: Dict[str, int]) -> Callable:
         tally["read"] += int(usage.get("cache_read_input_tokens") or 0)
         tally["output"] += int(usage.get("output_tokens") or 0)
         tally["requests"] += 1
+        tally["dollars"] += pricing.cost_of_response(data, fallback_model=model)
         return data
 
     return request
@@ -241,8 +231,8 @@ def run(models: List[Tuple[str, str]], call_for: Callable[[str, str], Callable] 
     real_request = llm._claude_request
     for model, effort in models:
         name = "{}:{}".format(model, effort)
-        tally = {"input": 0, "write": 0, "read": 0, "output": 0, "requests": 0}
-        llm._claude_request = _counting(tally)
+        tally = {"input": 0, "write": 0, "read": 0, "output": 0, "requests": 0, "dollars": 0.0}
+        llm._claude_request = _counting(tally, model)
         right = 0
         try:
             for q, want in zip(questions, keys):
@@ -255,7 +245,7 @@ def run(models: List[Tuple[str, str]], call_for: Callable[[str, str], Callable] 
                     (answer.get("summary") or job.get("error") or "")[:100].replace("\n", " ")))
         finally:
             llm._claude_request = real_request
-        dollars = cost_of(model, tally)
+        dollars = tally["dollars"]
         results[name] = {"correct": right, "of": len(questions), "dollars": round(dollars, 4),
                          "per_correct": round(dollars / right, 4) if right else None, "usage": tally}
     out("")
