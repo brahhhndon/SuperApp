@@ -13,6 +13,8 @@ about the twenty sitting on zero.
 
 from __future__ import annotations
 
+from datetime import timedelta
+
 import pytest
 
 from app.models import Restaurant, Scan
@@ -28,8 +30,9 @@ def a_restaurant(db, name, starred=False):
 
 
 def scans(db, restaurant, n, result="open"):
-    for _ in range(n):
-        db.add(Scan(date=today_local(), restaurant_id=restaurant.id, result=result))
+    """One check on each of `n` evenings: an evening is one sample."""
+    for ahead in range(n):
+        db.add(Scan(date=today_local() + timedelta(days=ahead), restaurant_id=restaurant.id, result=result))
     db.commit()
 
 

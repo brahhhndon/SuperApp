@@ -1,4 +1,4 @@
-import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import api from "../api.js";
 import CalendarSettings from "./CalendarSettings.jsx";
 import MeasureAll from "./MeasureAll.jsx";
@@ -14,6 +14,10 @@ import {
   neighborhoodOptions, readFilters, savable, sortRows, understand, writeFilters,
 } from "../find.js";
 import { isPartner } from "../../../shared/viewer.js";
+import { useBusy } from "../../../shared/useBusy.js";
+import { hasReleaseRule } from "../board.js";
+
+const Sheet = lazy(() => import("../../../shared/Sheet.jsx"));
 
 const DIFFICULTIES = [
   ["", "—"],
@@ -199,6 +203,57 @@ export function MeasureWindow({ draft, onUse }) {
   );
 }
 
+/** What the form changed. An empty box and no value are one, and so are 30 and "30". */
+export function changedFields(initial, draft, sent) {
+  const plain = (v) => (v === "" || v === undefined || v === null ? null
+    : typeof v === "number" ? String(v) : JSON.stringify(v).replace(/^"(.*)"$/s, "$1"));
+  return Object.fromEntries(
+    Object.entries(sent).filter(([field]) => plain(initial[field]) !== plain(draft[field])),
+  );
+}
+
+/** When a place releases its tables, for its line in the list; never an hour nobody gave. */
+export function releaseWords(row) {
+  if (row.drop_type === "none") return "guest list";
+  if (!hasReleaseRule(row)) return "release time not known";
+  return `${row.drop_type === "rolling" ? `${row.days_out}d` : "monthly"} · ${row.drop_label}`;
+}
+
+/**
+ * The step before a delete, with what goes and what stays. There is no Undo:
+ * the page goes to Notion's trash and the alarms come off one or two calendars.
+ */
+function DeleteSheet({ row, onClose, onDelete }) {
+  const { busy, run, props } = useBusy();
+  const keep = useRef(null);
+  return (
+    <Sheet open={Boolean(row)} onClose={onClose} title={row ? `Delete ${row.name}?` : ""} titleId="dn-delete-title"
+      scope="section-dining" closeLabel="Close without deleting" initialFocus={keep}>
+      {row && (
+        <>
+          <p>These go with it:</p>
+          <ul>
+            <li>its star and votes, and its drop alarms, which come off the calendar</li>
+            <li>every check and every drop recorded for it</li>
+            <li>its page in Notion, which goes to Notion&apos;s trash</li>
+          </ul>
+          <p>A night planned there stays planned, by name. There is no Undo here.</p>
+          {!row.closed && <p>Closed for good? Tick Closed in the form instead, and its history stays.</p>}
+          <div className="dn-actions">
+            <button type="button" className="btn" ref={keep} onClick={onClose} disabled={Boolean(busy)}>
+              Keep it
+            </button>
+            <button type="button" className="btn btn-danger" {...props("delete")}
+              onClick={() => run("delete", () => onDelete(row))}>
+              {busy ? "Deleting…" : `Delete ${row.name}`}
+            </button>
+          </div>
+        </>
+      )}
+    </Sheet>
+  );
+}
+
 function EditForm({ initial, onSave, onCancel, onDelete, saving }) {
   const [draft, setDraft] = useState(initial);
 
@@ -236,7 +291,7 @@ function EditForm({ initial, onSave, onCancel, onDelete, saving }) {
 
   const submit = (event) => {
     event.preventDefault();
-    onSave({
+    const sent = {
       ...draft,
       days_out: numberOrNull(draft.days_out),
       drop_hour: numberOrNull(draft.drop_hour),
@@ -253,7 +308,11 @@ function EditForm({ initial, onSave, onCancel, onDelete, saving }) {
       tip: draft.tip || null,
       flag_note: draft.flag_note || null,
       open_dates: draft.open_dates || null,
-    });
+    };
+    // An edit sends only what was changed here: the whole row put this form's
+    // older copy back over what had changed elsewhere since it opened, and a
+    // rolling place with no days out refused every edit for that alone.
+    onSave(draft.id ? { id: draft.id, name: draft.name, changes: changedFields(initial, draft, sent) } : sent);
   };
 
   return (
@@ -514,6 +573,10 @@ export default function AdminScreen({ onClose, say }) {
   const [prefillDiscoveryId, setPrefillDiscoveryId] = useState(null);
   const [importing, setImporting] = useState(false);
   const [saving, setSaving] = useState(false);
+  // The place Delete was pressed for, until it is confirmed. The sheet is
+  // mounted from the first press on, so it can slide away when closed.
+  const [deleting, setDeleting] = useState(null);
+  const [deleteUsed, setDeleteUsed] = useState(false);
   // Every filter lives in the address (find.js), so "a casual Thai place open
   // Wednesday" can be bookmarked and survives a refresh.
   const [filters, setFiltersState] = useState(() => readFilters(window.location.hash));
@@ -628,13 +691,12 @@ export default function AdminScreen({ onClose, say }) {
     setSaving(true);
     try {
       if (draft.id) {
-        const { id, ...patch } = draft;
-        delete patch.drop_label;
-        delete patch.platform_name;
-        delete patch.difficulty_name;
-        delete patch.effective_speed_tier;
-        delete patch.updated_at;
-        await api.updateRestaurant(id, patch);
+        if (Object.keys(draft.changes).length === 0) {
+          say("Nothing was changed.");
+          setEditing(null);
+          return;
+        }
+        await api.updateRestaurant(draft.id, draft.changes);
         say(`Saved ${draft.name}.`);
       } else {
         const created = await api.createRestaurant(draft);
@@ -672,6 +734,7 @@ export default function AdminScreen({ onClose, say }) {
     try {
       await api.deleteRestaurant(row.id);
       say(`Deleted ${row.name}.`);
+      setDeleting(null);
       setEditing(null);
       await load();
     } catch (error) {
@@ -847,12 +910,7 @@ export default function AdminScreen({ onClose, say }) {
               </h4>
               <span className="dn-cmeta">
                 {row.platform_name} ·{" "}
-                {row.drop_type === "rolling"
-                  ? `${row.days_out}d`
-                  : row.drop_type === "none"
-                  ? "guest list"
-                  : "monthly"}{" "}
-                · {row.drop_label}
+                {releaseWords(row)}
               </span>
             </div>
             <p className="dn-cwhere">
@@ -876,7 +934,7 @@ export default function AdminScreen({ onClose, say }) {
                 initial={editing}
                 onSave={save}
                 onCancel={() => setEditing(null)}
-                onDelete={() => remove(row)}
+                onDelete={() => { setDeleteUsed(true); setDeleting(row); }}
                 saving={saving}
               />
             </div>
@@ -900,6 +958,11 @@ export default function AdminScreen({ onClose, say }) {
           {importing && <ImportPanel onDone={load} say={say} />}
           <CalendarSettings say={say} />
         </Fold>
+      )}
+      {deleteUsed && (
+        <Suspense fallback={null}>
+          <DeleteSheet row={deleting} onClose={() => setDeleting(null)} onDelete={remove} />
+        </Suspense>
       )}
     </div>
   );

@@ -37,7 +37,7 @@ from app.schemas import (
     ScanRead,
     ScanSummary,
 )
-from app.services import notion_sync, prime_speed, settings_store
+from app.services import drop_alarms, notion_sync, prime_speed, settings_store
 from app.services.booking_window import fmt_short, now_local, window_for
 
 router = APIRouter(prefix="/scans", tags=["scans"])
@@ -95,6 +95,17 @@ def _live_result(prime: int, total: int) -> str:
     if prime == 1 or total:
         return "partial"
     return "gone"
+
+
+def _not_on_sale(restaurant: Restaurant, night: date_type, now: datetime) -> str:
+    """Why an empty answer for this night is no news, or "": its tables are not
+    released yet, or the place is closed then, by what is saved for it."""
+    window = window_for(restaurant, night, now)
+    if window.state == "upcoming" and window.opens is not None:
+        return "its tables are released {} at {}".format(fmt_short(window.opens.date()), restaurant.drop_label)
+    if window.state == "closed":
+        return "it is closed that night"
+    return ""
 
 
 @router.post("/live", response_model=LiveCheckOut)
@@ -158,21 +169,33 @@ def live_check(payload: LiveCheckRequest, db: Session = Depends(get_db)) -> Live
         restaurant.last_live_check = "{} for {}: {} · checked {}{}".format(
             fmt_short(payload.date), payload.party_size, found.note, stamp,
             "" if "releases" in found.note else release)
-        restaurant.link_status = "unbookable (live check): {} won't book this listing or night".format(name)
+        # "unbookable" is about the listing, and turns every coming drop on the
+        # Board to "Check rule". A night not released yet, or closed, is about
+        # the date: the platform knows the page, so the link is good.
+        restaurant.link_status = (
+            "ok (live check): {} knows this page" if found.date_only
+            else "unbookable (live check): {} won't book this listing").format(name)
         restaurant.link_checked_at = checked
         db.commit()
+        if drops_moved:
+            drop_alarms.drops_changed()
         notion_sync.after_change(restaurant, fields=sent)
         return LiveCheckOut(
             platform=found.platform, platform_name=name, party=payload.party_size,
             summary=found.summary(), listed=False, note=found.note,
-            message="{} isn't bookable on {}: {}".format(restaurant.name, name, found.note),
+            message=("{}: {}".format(restaurant.name, found.note) if found.date_only
+                     else "{} isn't bookable on {}: {}".format(restaurant.name, name, found.note)),
         )
+    not_yet = "" if found.slots else _not_on_sale(restaurant, payload.date, checked)
+    said = found.note or not_yet
     restaurant.last_live_check = "{} for {}: {}{} · checked {}{}".format(
         fmt_short(payload.date), payload.party_size, found.summary(8),
-        " — {}".format(found.note) if found.note else "", stamp, release)
+        " — {}".format(said) if said else "", stamp, release)
     restaurant.link_status = "ok (live check): {} knows this page".format(name)
     restaurant.link_checked_at = checked
-    scan = Scan(
+    # Nothing there before the release, or on a night it is closed, is not
+    # "gone": no scan, so the card keeps its release and the rating its record.
+    scan = None if not_yet else Scan(
         date=payload.date,
         restaurant_id=restaurant.id,
         window_start=span[0],
@@ -181,12 +204,10 @@ def live_check(payload: LiveCheckRequest, db: Session = Depends(get_db)) -> Live
         detail="{} for {} on {}".format(found.summary(), payload.party_size, name),
         checked_by="live",
     )
-    db.add(scan)
+    if scan is not None:
+        db.add(scan)
     db.commit()
-    db.refresh(scan)
     if drops_moved:
-        from app.services import drop_alarms
-
         drop_alarms.drops_changed()
     # To Notion: the latest answer, the venue id and the link's health. The
     # write runs on its own thread; a Notion outage never fails the check.
@@ -200,12 +221,14 @@ def live_check(payload: LiveCheckRequest, db: Session = Depends(get_db)) -> Live
         message = "{}: {} {}".format(restaurant.name, ", ".join(clock.twelve_hour(t) for t in prime), span_words)
     elif found.slots:
         message = "{}: nothing {}, but {}".format(restaurant.name, between, found.summary(6))
+    elif not_yet:
+        message = "{}: nothing {}: {}".format(restaurant.name, "yet" if "released" in not_yet else "that night", not_yet)
     else:
         message = "{}: nothing for {} that night".format(restaurant.name, payload.party_size)
     if found.next_release:
         message += ". Next Tock release: {}".format(found.next_release)
     return LiveCheckOut(
-        scan=ScanRead.model_validate(scan),
+        scan=ScanRead.model_validate(scan) if scan is not None else None,
         platform=found.platform,
         platform_name=name,
         party=payload.party_size,

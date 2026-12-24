@@ -28,7 +28,7 @@ def test_each_part_is_what_its_own_endpoint_says(client, night):
         "alarms": "/api/alarms",
         "drop_checks": "/api/drop-checks/pending",
     }
-    assert set(body) == set(parts)
+    assert set(body) == set(parts) | {"drop_proposals"}       # that one has no endpoint of its own
     for key, path in parts.items():
         assert body[key] == client.get(path).json(), key
     assert any(p["custom_name"] == "First screen test" for p in body["plans"])

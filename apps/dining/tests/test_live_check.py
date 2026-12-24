@@ -109,7 +109,7 @@ class TestWhatACheckRecords:
         _, last, status = written[0]
         assert ": Not on OpenTable: The restaurant does not take online reservations. · checked " in last
         assert "nothing" not in last
-        assert status == "unbookable (live check): OpenTable won't book this listing or night"
+        assert status == "unbookable (live check): OpenTable won't book this listing"
 
 
 class TestWhatGoesToNotion:

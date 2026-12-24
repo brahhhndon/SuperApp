@@ -22,11 +22,33 @@ export const STATUS_LOOK = {
 
 export const STATUS_ORDER = Object.keys(STATUS_LOOK);
 
+/**
+ * Whether the app knows when a restaurant releases a night, so that a star
+ * means an alarm: the server's rule (booking_window.py `has_release_rule`).
+ */
+export function hasReleaseRule(r) {
+  if (r.drop_hour === null || r.drop_hour === undefined) return false;
+  if (r.drop_type === 'rolling') return r.days_out !== null && r.days_out !== undefined;
+  return r.drop_type === 'monthly_1' || r.drop_type === 'monthly_15';
+}
+
+// Made once each. Building an Intl formatter costs far more than using one, and
+// every row on the board asked for several on every tick of the clock.
+const clocks = new Map();
+function clockFormat(timeZone) {
+  let made = clocks.get(timeZone);
+  if (!made) {
+    made = new Intl.DateTimeFormat('en-US', {
+      timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short',
+    });
+    clocks.set(timeZone, made);
+  }
+  return made;
+}
+
 function parts(ms, timeZone) {
   const out = {};
-  new Intl.DateTimeFormat('en-US', {
-    timeZone, weekday: 'short', hour: 'numeric', minute: '2-digit', hourCycle: 'h23', timeZoneName: 'short',
-  }).formatToParts(new Date(ms)).forEach((p) => { out[p.type] = p.value; });
+  clockFormat(timeZone).formatToParts(new Date(ms)).forEach((p) => { out[p.type] = p.value; });
   return out;
 }
 
@@ -37,12 +59,18 @@ export function clockIn(ms, timeZone = NY) {
   return { clock: twelve(hour, Number(p.minute), false), weekday: p.weekday, zone: p.timeZoneName };
 }
 
+// Asked again only when the device's offset moves (a flight, daylight saving).
+let device = { offset: null, zone: NY };
 function deviceZone() {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || NY;
-  } catch {
-    return NY;
+  const offset = new Date().getTimezoneOffset();
+  if (device.offset !== offset) {
+    let zone = NY;
+    try {
+      zone = Intl.DateTimeFormat().resolvedOptions().timeZone || NY;
+    } catch { /* New York, then */ }
+    device = { offset, zone };
   }
+  return device.zone;
 }
 
 const pad = (n) => String(n).padStart(2, '0');
@@ -92,10 +120,14 @@ export function announcement(prev, next, name) {
   return null;
 }
 
+// en-CA writes YYYY-MM-DD.
+const NY_DATE = new Intl.DateTimeFormat('en-CA', { timeZone: NY, year: 'numeric', month: '2-digit', day: '2-digit' });
+const NY_SECOND = new Intl.DateTimeFormat('en-US', {
+  timeZone: NY, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23',
+});
+
 function nyDate(ms) {
-  // en-CA writes YYYY-MM-DD.
-  return new Intl.DateTimeFormat('en-CA', { timeZone: NY, year: 'numeric', month: '2-digit', day: '2-digit' })
-    .format(new Date(ms));
+  return NY_DATE.format(new Date(ms));
 }
 
 const WEEKDAY = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -197,7 +229,6 @@ export function sameMinute(target, targets) {
 /** "10:00:41", this device's corrected clock in New York: when a table was seen gone. */
 export function goneAt(nowMs) {
   const p = {};
-  new Intl.DateTimeFormat('en-US', { timeZone: NY, hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' })
-    .formatToParts(new Date(nowMs)).forEach((x) => { p[x.type] = x.value; });
+  NY_SECOND.formatToParts(new Date(nowMs)).forEach((x) => { p[x.type] = x.value; });
   return `${pad(Number(p.hour) % 24)}:${p.minute}:${p.second}`;
 }

@@ -19,7 +19,7 @@ from core import attribution
 
 from app.config import settings as env_settings
 from app.database import get_db
-from app.models import PlannedNight, Restaurant
+from app.models import CalendarBlock, PlannedNight, Restaurant
 from app.schemas import (
     ConfirmRequest,
     HoldRequest,
@@ -27,7 +27,7 @@ from app.schemas import (
     PlannedNightRead,
     PlannedNightUpdate,
 )
-from app.services import drop_alarms, google_calendar, ics_export, planned_nights_sync, surprises
+from app.services import drop_alarms, google_calendar, ics_export, planned_nights_sync, removals, surprises
 from app.services.booking_window import today_local
 from app.services.google_calendar import GoogleCalendarError
 from app.updates import reject_impossible_nulls
@@ -248,6 +248,7 @@ def delete_night(
             google_calendar.delete_hold(db, night.calendar_event_id, **google_calendar.event_calendar(db, night))
         except GoogleCalendarError as exc:
             raise HTTPException(status_code=500, detail=str(exc))
+        _free_evening(db, night)
     elif night.calendar_event_id:
         _drop_orphan_hold(db, night)
     planned_nights_sync.deleted(night.id)
@@ -262,7 +263,7 @@ def _drop_orphan_hold(db: Session, night: PlannedNight) -> None:
     the app's hold, is read back by every sync as a booked block: the evening
     shows unavailable and its drops lose their alarms for good (review of
     2026-11-15, M5). The partner's delete and the card's un-plan reach here; a
-    failure is logged and the night is still removed."""
+    failure is remembered (services/removals.py) and the night is still removed."""
     from core import access
 
     try:
@@ -271,6 +272,21 @@ def _drop_orphan_hold(db: Session, night: PlannedNight) -> None:
     except Exception:                              # noqa: BLE001 — the night goes either way
         log.warning("planned night %s: its calendar hold %s could not be removed",
                     night.id, night.calendar_event_id, exc_info=True)
+        # Kept, and tried at each sync until the event is off the calendar.
+        removals.remember_event(db, removals.OWNER, night.calendar_event_id, night.date,
+                                night.calendar_id or google_calendar.calendar_id(db))
+    _free_evening(db, night)
+
+
+def _free_evening(db: Session, night: PlannedNight) -> None:
+    """The hold was read back as a "booked" evening; without it the evening is
+    free now, not at the next sync. His calendar is read again in seconds, in
+    case something else is on that night."""
+    title = google_calendar.surprise_fields(night)["summary"]
+    block = db.scalar(select(CalendarBlock).where(CalendarBlock.date == night.date))
+    if block is not None and block.source == "google_sync" and block.block_type == "booked" and block.label == title:
+        db.delete(block)
+    drop_alarms.reread_calendar()
 
 
 @router.delete("/by-date/{target}", status_code=204)

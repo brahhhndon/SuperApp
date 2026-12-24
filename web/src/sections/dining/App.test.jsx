@@ -34,7 +34,7 @@ vi.mock('./api.js', () => ({
     deleteAlarm: vi.fn(), sync: vi.fn(), primeSpeedPreview: vi.fn(),
     primeSpeedApply: vi.fn(), logScan: vi.fn(), saveBlock: vi.fn(),
     deleteBlock: vi.fn(), plan: vi.fn(), unplanDate: vi.fn(), deletePlan: vi.fn(),
-    confirmPlan: vi.fn(), createHold: vi.fn(), removeHold: vi.fn(),
+    liveCheck: vi.fn(), confirmPlan: vi.fn(), createHold: vi.fn(), removeHold: vi.fn(),
     updateRestaurant: vi.fn(), restaurants: vi.fn(), settings: vi.fn(),
     availableCalendars: vi.fn(), launchpadUpcoming: vi.fn(),
   },
@@ -259,6 +259,37 @@ describe('the drop-check panel', () => {
   });
 });
 
+describe('what the drop checks settled (2026-12-24)', () => {
+  const settled = {
+    restaurant_id: 7, name: 'Blue Hill at Stone Barns', observations: 2, configured: '13:00', observed: '09:00',
+    agrees: false, settled: true, conflicting: [], proposes_change: true, clears_flag: false,
+  };
+
+  it('is still offered after a reload, with no question waiting', async () => {
+    api.firstScreen.mockImplementation(async () => ({
+      months: [MONTH], plans: [], status: SYNC_UNAUTHORIZED, alarms: ALARMS_EMPTY, drop_checks: [], drop_proposals: [settled],
+    }));
+    api.acceptDropCheck.mockResolvedValue({});
+    render(<MemoryRouter><DiningApp /></MemoryRouter>);
+    const use = await screen.findByRole('button', { name: 'Use 09:00' });
+    expect(within(use.closest('.dn-panel')).getByText('Blue Hill at Stone Barns')).toBeTruthy();
+    await userEvent.click(use);
+    expect(api.acceptDropCheck).toHaveBeenCalledWith(7);
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Use 09:00' })).toBeNull());
+  });
+
+  it('an answer that could not be saved says so', async () => {
+    api.dropChecksPending.mockResolvedValue([{
+      restaurant_id: 7, name: 'Blue Hill at Stone Barns', expected_at: '2026-09-15T13:00:00', expected_time: '13:00', flag_note: null,
+    }]);
+    api.recordDropCheck.mockRejectedValue(new Error('The answer was not saved.'));
+    render(<MemoryRouter><DiningApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: 'On time' }));
+    expect(await screen.findByText(/The answer was not saved/)).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'On time' })).toBeEnabled();
+  });
+});
+
 describe('navigating away and back', () => {
   it('reaches Discoveries and the tracker again', async () => {
     api.discoveries = vi.fn().mockResolvedValue([]);
@@ -412,6 +443,39 @@ describe('choosing a night (review, 2026-11-15)', () => {
     await act(async () => { release(); await slow; });
     expect(screen.queryByRole('heading', { name: 'Fri Sep 11' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Sat Sep 12' })).toBeTruthy();
+  });
+
+  it('a check that finishes after another night was tapped does not draw the earlier one', async () => {
+    const row = {
+      restaurant: {
+        id: 7, name: 'Le Bernardin', neighborhood: 'Midtown', borough: 'Manhattan', cuisine: 'French',
+        price_tier: '$$$$', difficulty_name: 'Very hard', platform_name: 'Resy', drop_type: 'monthly_1', drop_hour: 9,
+        speed_tier: 2, booking_url: 'https://resy.com/cities/new-york-ny/venues/x', link_verified: true, live_check: true, starred: false,
+      },
+      window: { state: 'open', since_days: 20 }, verdict: { cls: 'cold', head: 'Likely tight', sub: '' },
+    };
+    api.night.mockImplementation(async (date) => (date === '2026-09-11'
+      ? { ...night(date, 'Fri Sep 11'), open_now: [row] } : night(date, 'Sat Sep 12')));
+    let answer;
+    api.liveCheck.mockImplementation(() => new Promise((resolve) => { answer = resolve; }));
+    const user = userEvent.setup();
+    render(<MemoryRouter><DiningApp /></MemoryRouter>);
+    await ready();
+    const grid = () => within(document.querySelector('.dn-grid'));
+    await waitFor(() => grid().getByText('11'));
+    await user.click(grid().getByText('11').closest('button'));
+    await user.click(await screen.findByRole('button', { name: /already open/i }));
+    await user.click(await screen.findByRole('button', { name: /^Le Bernardin/ }));
+    await user.click(await screen.findByRole('button', { name: 'Check now' }));
+    await user.click(grid().getByText('12').closest('button'));
+    expect(await screen.findByRole('heading', { name: 'Sat Sep 12' })).toBeTruthy();
+    const asked = api.night.mock.calls.length;
+    await act(async () => { answer({ message: 'Le Bernardin: nothing for 2 that night' }); });
+    await waitFor(() => expect(api.night.mock.calls.length).toBeGreaterThan(asked));
+    await act(async () => {});
+    expect(api.night.mock.calls.at(-1)[0]).toBe('2026-09-12');
+    expect(screen.getByRole('heading', { name: 'Sat Sep 12' })).toBeTruthy();
+    expect(screen.queryByRole('heading', { name: 'Fri Sep 11' })).toBeNull();
   });
 
   it('a night is planned at a restaurant by its id, not its name (two locations)', () => {

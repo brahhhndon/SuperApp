@@ -448,6 +448,10 @@ def disconnect(db: Session) -> Dict[str, Any]:
     row = account(db)
     if row is None:
         return {"disconnected": False, "removed": 0}
+    from app.services import removals
+
+    # A deleted restaurant's alarm still to come off: the last chance to.
+    removals.drain(db, removals.PARTNER)
     removed = 0
     for alarm in db.scalars(select(PartnerDropAlarm)).all():
         if alarm.calendar_event_id and row.state == "connected":

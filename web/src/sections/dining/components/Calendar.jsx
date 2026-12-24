@@ -20,13 +20,12 @@ const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
 /**
  * The month grid. Every value shown — busy/booked/maybe, the winnable count,
- * whether a cell is selectable — is computed by the backend, so this component
+ * the past — is computed by the backend, so this component
  * does no date maths at all.
  */
 export default function Calendar({
   month,
   selected,
-  scanMode,
   scanDates,
   onSelect,
   onPrev,
@@ -52,9 +51,10 @@ export default function Calendar({
     if (day.planned_name) classes.push("planned");
     if (scanDates.includes(day.date)) classes.push("scanned");
 
-    // In scan mode any non-past day can be queued, including busy ones — you
-    // might want to know what was available on a night you ended up missing.
-    const disabled = scanMode ? day.is_past : !day.selectable;
+    // Only a past day is closed. A busy or booked one opens too: its block is
+    // edited and removed in the night's panel, so a night marked busy by
+    // mistake could not be reached to undo it.
+    const disabled = day.is_past;
 
     // A planned night draws a ✓ and nothing else, so without naming it here the
     // cell reads as ", 0 fast-selling spots still winnable" — which is true and
@@ -152,13 +152,11 @@ export default function Calendar({
               : day.winnable > 0
                 ? `${day.winnable} fast-selling spot${day.winnable === 1 ? "" : "s"} still winnable`
                 : "Nothing planned";
-          const disabled = scanMode ? false : !day.selectable;
           return (
             <li key={day.date}>
               <button
                 type="button"
                 className={`dn-agenda-row is-${state}${selected === day.date ? " sel" : ""}${day.is_today ? " today" : ""}`}
-                disabled={disabled}
                 onClick={() => onSelect(day)}
                 aria-pressed={selected === day.date}
               >

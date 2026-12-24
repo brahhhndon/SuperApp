@@ -272,6 +272,15 @@ class Restaurant(Base):
         return parse_open_dates(self.open_dates)
 
     @property
+    def open_dates_from_tock(self) -> bool:
+        """Whether Open dates are Tock's own (Check now copies them when the
+        link names one experience). Tock lists only what it has released, so
+        its list says nothing about a night after its last date."""
+        from core import availability
+
+        return bool((availability.tock_page(self.booking_url) or {}).get("experience"))
+
+    @property
     def drop_label(self) -> str:
         """"9:00am", "12:00am": the app's one way of writing a time."""
         from core import clock
@@ -696,6 +705,37 @@ class PartnerCalendarAccount(Base):
     error: Mapped[str] = mapped_column(Text, nullable=False, default="")
     connected_at: Mapped[Optional[datetime]] = mapped_column(DateTime, default=now_stamp)
     refreshed_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+
+
+class PendingEventDelete(Base):
+    """A calendar event still to be removed: an alarm of a deleted restaurant,
+    or a removed night's hold (services/removals.py). No foreign key: the row
+    it came from has gone, which is why the event's id is kept here."""
+
+    __tablename__ = "pending_event_deletes"
+    __table_args__ = (UniqueConstraint("person", "event_id", name="uq_pending_event"),)
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    person: Mapped[str] = mapped_column(String, nullable=False)          # owner | partner: whose calendar
+    event_id: Mapped[str] = mapped_column(String, nullable=False)
+    calendar_id: Mapped[Optional[str]] = mapped_column(String)           # his only; NULL: the write calendar
+    day: Mapped[Optional[date_type]] = mapped_column(Date)               # the day the event is on
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    created_at: Mapped[Optional[datetime]] = mapped_column(DateTime, default=now_stamp)
+
+
+class DeletedRestaurant(Base):
+    """A restaurant deleted in the app, by its App id (services/removals.py):
+    the Notion pass trashes its page once rather than importing it. Written
+    only by a delete, so a lost or emptied database never holds one."""
+
+    __tablename__ = "deleted_restaurants"
+
+    app_id: Mapped[int] = mapped_column(Integer, primary_key=True, autoincrement=False)
+    name: Mapped[Optional[str]] = mapped_column(String)
+    deleted_at: Mapped[Optional[datetime]] = mapped_column(DateTime, default=now_stamp)
+    # Set once the page is in Notion's trash (or was not there).
+    page_gone_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
 
 
 class Setting(Base):

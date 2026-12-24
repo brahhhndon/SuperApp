@@ -36,7 +36,7 @@ from app.schemas import (
     WindowPreviewResponse,
     open_days_to_column,
 )
-from app.services import drop_alarms, notion_sync
+from app.services import drop_alarms, notion_sync, removals
 from app.services.booking_window import fmt_short, now_local, verdict_for, window_for
 from app.updates import apply_update
 
@@ -188,11 +188,13 @@ def import_restaurants(payload: ImportRequest, db: Session = Depends(get_db)) ->
                 fresh.append(row)
             continue
 
+        # Only what the file holds: a record with a name and a tip changes the
+        # tip, and does not put the form's defaults over the rest.
         current = _comparable(row)
         differing = [
             field
             for field in EXPORT_FIELDS + ("open_days", "meals")
-            if field in incoming and incoming[field] != current.get(field)
+            if field in validated.model_fields_set and incoming[field] != current.get(field)
         ]
 
         if not differing:
@@ -217,7 +219,7 @@ def import_restaurants(payload: ImportRequest, db: Session = Depends(get_db)) ->
             changes.append(ImportChange(name=row.name, action="delete"))
             if not payload.dry_run:
                 gone.append(row.id)
-                db.delete(row)
+                removals.forget_restaurant(db, row)
 
     if not payload.dry_run and (created or updated or deleted):
         db.commit()
@@ -624,6 +626,8 @@ def restaurant_nights(
         # restaurant for a fortnight that is your own calendar.
         message = "Every night {} is open for is one you are busy or booked on.".format(
             restaurant.name)
+    elif all(entry.state == "unknown" for entry in bookable):
+        message = "When {} releases its tables is not known, so there is no alarm to set.".format(restaurant.name)
     elif upcoming_count == 0:
         message = (
             "Every free night in range is already past its drop — cancellations "
@@ -687,7 +691,7 @@ def update_restaurant(
     before = {name: getattr(restaurant, name) for name in changes}
     apply_update(restaurant, changes)
     _keep_measure(restaurant)
-    # What this edit changed, not what it sent: the form sends the whole row.
+    # What this edit changed, not what it sent: a client may send the whole row.
     changed = [name for name, value in before.items() if getattr(restaurant, name) != value]
 
     # Only a change to the window itself is held to it. 33 of the owner's
@@ -738,8 +742,10 @@ def delete_restaurant(restaurant_id: int, db: Session = Depends(get_db)) -> None
     restaurant = db.get(Restaurant, restaurant_id)
     if restaurant is None:
         raise HTTPException(status_code=404, detail="No restaurant with id {}".format(restaurant_id))
-    # Before the delete: the hook needs the id, and the row is gone after.
-    notion_sync.after_change(restaurant, deleted=True)
-    db.delete(restaurant)
+    # Its alarms and its Notion page are written down with the delete and taken
+    # away after it, off this request: either service may be down, and the
+    # leftovers are tried again at each sync (services/removals.py).
+    removals.forget_restaurant(db, restaurant)
     db.commit()
+    notion_sync.after_change(restaurant, deleted=True)
     drop_alarms.drops_changed()

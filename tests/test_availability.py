@@ -514,3 +514,31 @@ class TestMeasure:
             av.measure_window("https://www.opentable.com/r/carbone-new-york", date(2026, 11, 3))
         with pytest.raises(av.CannotCheck, match="no booking link"):
             av.measure_window(None, date(2026, 11, 3))
+
+
+class TestARefusalAboutTheDateIsNotAboutTheListing:
+    """A date not released yet marked a good link "unbookable" (2026-12-24)."""
+
+    def test_opentable_not_open_yet_is_the_date_and_no_online_booking_is_the_listing(self, monkeypatch):
+        monkeypatch.setenv("APIFY_TOKEN", "apify_api_" + "x" * 36)
+
+        def asked(item):
+            return av.check(OT, date(2026, 10, 27), 2, http=FakeApify(item).client())
+
+        assert asked(dict(ot_item("not_yet_bookable", message=""), bookingWindowDays=30)).date_only
+        assert not asked(ot_item("invalid_request",
+                                 message="The restaurant does not take online reservations.")).date_only
+
+    def test_sevenrooms_by_request_is_the_date(self):
+        fake = FakeSevenRooms([{"name": "Dinner", "is_closed": False,
+                                "times": [sr_time("2026-12-15 19:00:00", "request")]}])
+        assert av.check(SR, date(2026, 12, 15), 2, http=fake.client()).date_only
+
+    def test_tock_past_its_list_is_the_date(self, monkeypatch):
+        monkeypatch.setenv("CITY_SOLVER_URL", "http://solver.lan:8191/")
+        result = av.check(TOCK_DINING, date(2027, 1, 20), 2, http=FakeTock().client())
+        assert not result.listed and result.date_only
+
+    def test_resy_without_the_venue_is_the_listing(self):
+        result = av.check(URL, date(2026, 11, 4), 2, http=FakeResy(offered=False).client())
+        assert not result.listed and not result.date_only

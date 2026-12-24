@@ -73,6 +73,35 @@ describe('Drop mode', () => {
     expect(href).toBe(null);
   });
 
+  it('opens on time in a hidden tab, where the clock on screen stops', () => {
+    vi.useFakeTimers();
+    try {
+      globalThis.__now = DROP - 90000;
+      render(<DropMode target={target()} onClose={() => {}} onOutcome={vi.fn()} onNotify={vi.fn()} />);
+      globalThis.__now = DROP;                     // no tick is drawn: only the timer runs
+      act(() => { vi.advanceTimersByTime(90000); });
+      expect(href).toBe(URL);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a tab that slept through the drop says so instead of jumping, and opens one only just late', () => {
+    const wake = () => act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    globalThis.__now = DROP - 90000;
+    const first = render(<DropMode target={target()} onClose={() => {}} onOutcome={vi.fn()} onNotify={vi.fn()} />);
+    globalThis.__now = DROP + 10 * 60000;
+    wake();
+    expect(href).toBe(null);
+    expect(screen.getByText(/Tables opened while this tab was asleep/)).toBeInTheDocument();
+    first.unmount();
+    globalThis.__now = DROP - 90000;
+    render(<DropMode target={target({ key: '2-x' })} onClose={() => {}} onOutcome={vi.fn()} onNotify={vi.fn()} />);
+    globalThis.__now = DROP + 20000;
+    wake();
+    expect(href).toBe(URL);
+  });
+
   it('has no Booked or Missed before T0', () => {
     globalThis.__now = DROP - 60000;
     render(<DropMode target={target()} onClose={() => {}} onOutcome={vi.fn()} onNotify={vi.fn()} />);

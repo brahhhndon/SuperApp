@@ -65,8 +65,8 @@
 .section-dining .dn-cell:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }
 .section-dining .dn-cell.pad { background: none; cursor: default; }
 .section-dining .dn-cell.free { background: var(--felt); }
-.section-dining .dn-cell.busy { background: var(--felt-lo); cursor: default; opacity: 0.5; }
-.section-dining .dn-cell.booked { background: var(--felt-lo); cursor: default; opacity: 0.5; }
+.section-dining .dn-cell.busy { background: var(--felt-lo); }
+.section-dining .dn-cell.booked { background: var(--felt-lo); }
 .section-dining .dn-cell.maybe { background: var(--felt-lo); }
 .section-dining .dn-cell.past { opacity: 0.22; cursor: default; }
 .section-dining .dn-cell.sel { border-color: var(--brass); background: var(--felt); box-shadow: 0 0 0 1px var(--brass); }
@@ -76,7 +76,9 @@
 
 .section-dining .dn-num { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-md); line-height: 1; }
 .section-dining .dn-cell.free .dn-num { color: var(--bone); }
-.section-dining .dn-cell.busy .dn-num { color: var(--bone-dim); }
+/* A taken evening is dimmed by its color, not faded: it opens now, and faded text on a live button is too faint to read. */
+.section-dining .dn-cell.busy .dn-num,
+.section-dining .dn-cell.booked .dn-num { color: var(--bone-dim); }
 .section-dining .dn-today { position: absolute; top: 4px; right: 4px; width: 4px; height: 4px; border-radius: var(--radius-round); background: var(--brass); }
 .section-dining .dn-tag { font-size: var(--text-2xs); line-height: 1.15; color: var(--bone-dim); margin-top: auto; overflow: hidden; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; }
 .section-dining .dn-win { margin-top: auto; font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-lg); font-weight: var(--weight-display); color: var(--brass); line-height: 1; }
@@ -979,9 +981,8 @@
     cursor: pointer;
   }
 
-  .section-dining .dn-agenda-row:disabled { cursor: default; }
   .section-dining .dn-agenda-row.is-busy,
-  .section-dining .dn-agenda-row.is-booked { opacity: 0.6; }
+  .section-dining .dn-agenda-row.is-booked { background: var(--felt-lo); color: var(--bone-dim); }
   .section-dining .dn-agenda-row.is-planned { border-color: var(--info); }
   .section-dining .dn-agenda-row.sel { border-color: var(--brass); box-shadow: 0 0 0 1px var(--brass); }
   .section-dining .dn-agenda-row:focus-visible { outline: 2px solid var(--brass); outline-offset: 1px; }

@@ -99,3 +99,11 @@ describe('the research jobs’ sources (Notion, 2026-11-06)', () => {
     expect(screen.queryByText(/^Sources/)).toBeNull();
   });
 });
+
+it('a star on a place with no release time never says an alarm is on (2026-12-24)', () => {
+  const unsaid = row({ verdict: { cls: '', head: 'Release time not known' } });
+  Object.assign(unsaid.restaurant, { drop_hour: null, starred: true });
+  card({ row: unsaid });
+  expect(screen.getByRole('button', { name: /Starred, no alarm/ })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: /Alarm on/ })).toBeNull();
+});

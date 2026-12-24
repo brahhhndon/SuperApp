@@ -12,7 +12,7 @@ import api from '../api.js';
 
 vi.mock('../api.js', () => ({
   default: {
-    restaurants: vi.fn(), updateRestaurant: vi.fn(), settings: vi.fn(), availableCalendars: vi.fn(),
+    restaurants: vi.fn(), updateRestaurant: vi.fn(), deleteRestaurant: vi.fn(), settings: vi.fn(), availableCalendars: vi.fn(),
     saveSettings: vi.fn(), previewWindow: vi.fn(), measureWindow: vi.fn(),
     measureAll: vi.fn(), measureAllProgress: vi.fn(),
   },
@@ -90,6 +90,60 @@ describe('every place measured', () => {
     expect(await screen.findByText(/^Most reliable late in the evening: by then/)).toBeInTheDocument();
     // An empty measure list is every place measured, not "nothing saved yet".
     expect(screen.queryByRole('link', { name: 'Look in Discoveries' })).toBeNull();
+  });
+});
+
+async function openRow(name) {
+  const row = (await screen.findByText(name)).closest('.dn-card');
+  await userEvent.click(within(row).getByRole('button', { expanded: false }));
+  return row;
+}
+
+describe('deleting a place (2026-12-24)', () => {
+  it('asks first, saying what goes with it, and Keep it deletes nothing', async () => {
+    show();
+    const row = await openRow('Torrisi');
+    await userEvent.click(within(row).getByRole('button', { name: /^Delete/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Delete Torrisi?' });
+    expect(sheet).toHaveTextContent('drop alarms, which come off the calendar');
+    expect(sheet).toHaveTextContent("goes to Notion's trash");
+    expect(sheet).toHaveTextContent('There is no Undo here');
+    expect(api.deleteRestaurant).not.toHaveBeenCalled();
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Keep it' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete Torrisi?' })).toBeNull());
+    expect(api.deleteRestaurant).not.toHaveBeenCalled();
+  });
+
+  it('deletes once when confirmed', async () => {
+    api.deleteRestaurant.mockResolvedValue(null);
+    show();
+    const row = await openRow('Torrisi');
+    await userEvent.click(within(row).getByRole('button', { name: /^Delete/ }));
+    const sheet = await screen.findByRole('dialog', { name: 'Delete Torrisi?' });
+    await userEvent.click(within(sheet).getByRole('button', { name: 'Delete Torrisi' }));
+    await waitFor(() => expect(api.deleteRestaurant).toHaveBeenCalledTimes(1));
+    expect(api.deleteRestaurant).toHaveBeenCalledWith(3);
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Delete Torrisi?' })).toBeNull());
+  });
+});
+
+describe('saving an edit (2026-12-24)', () => {
+  it('sends only what was changed, so a place with no days out can be saved', async () => {
+    api.restaurants.mockResolvedValue([place({ id: 9, name: 'Unsaid', days_out: null, drop_hour: null, tip: 'Old tip' })]);
+    show();
+    const row = await openRow('Unsaid');
+    expect(row).toHaveTextContent('release time not known');
+    await userEvent.type(within(row).getByDisplayValue('East Village'), ' South');
+    await userEvent.click(within(row).getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(api.updateRestaurant).toHaveBeenCalledWith(9, { neighborhood: 'East Village South' }));
+  });
+
+  it('with nothing changed sends nothing', async () => {
+    show();
+    const row = await openRow('Torrisi');
+    await userEvent.click(within(row).getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(within(screen.getByText('Torrisi').closest('.dn-card')).getByRole('button', { expanded: false })).toBeInTheDocument());
+    expect(api.updateRestaurant).not.toHaveBeenCalled();
   });
 });
 
