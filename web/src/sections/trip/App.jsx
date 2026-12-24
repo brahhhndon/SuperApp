@@ -178,8 +178,9 @@ function Events({ events, run, available, onStart, starting }) {
 function Actions({ stop }) {
   // A booked stop is bought: "Find on Ticketmaster" would lead to buying it
   // again. Real links (Manage booking, the order's page) stay.
+  const { mapCity } = useContext(TripConfigContext);
   const booked = stop.booking?.status === 'booked';
-  const links = stopBookingLinks(stop).filter((l) => !(booked && l.kind === 'search'));
+  const links = stopBookingLinks(stop, mapCity).filter((l) => !(booked && l.kind === 'search'));
   return (
     <div className="trip-actions">
       <GoButtons target={stopTarget(stop)} />
@@ -199,14 +200,15 @@ function Actions({ stop }) {
  * should not have to retype the destination into another app.
  */
 function GoButtons({ target }) {
-  const walk = directionsUrl(target, 'walking');
+  const { mapCity } = useContext(TripConfigContext);
+  const walk = directionsUrl(target, 'walking', { city: mapCity });
   if (!walk) return null;
   const uber = uberUrl(target);
   return (
     <span className="trip-go" role="group" aria-label="Get there">
       <a className="btn btn-primary" href={walk} {...linkProps(walk)}><Icon name="place" /> Walk</a>
       {TRAVEL.filter((t) => t.id !== 'walking').map((t) => {
-        const href = directionsUrl(target, t.id);
+        const href = directionsUrl(target, t.id, { city: mapCity });
         return <a key={t.id} className="btn trip-go-alt" href={href} {...linkProps(href)}>{t.label}</a>;
       })}
       {uber && <a className="btn trip-go-alt" href={uber} {...linkProps(uber)}>Uber</a>}
@@ -459,9 +461,11 @@ function NowCard({ days, todayIso, minute }) {
       <Reservation stop={featured} full={false} />
       {featured.notes && <Prose className="trip-now-notes" text={featured.notes} pageId={featured.id} />}
       {!now && <LeaveBy next={next} minute={minute} />}
-      <Tickets stop={featured} />
+      {/* Keyed by the stop: this card moves on by itself, and what was fetched for the last stop (its tickets, its
+          write-up) must go with it, not stay under the next one's name at the door. */}
+      <Tickets key={`tickets-${featured.id}`} stop={featured} />
       <Actions stop={featured} />
-      <WriteUp pageId={featured.id} label="The plan for this stop" />
+      <WriteUp key={`plan-${featured.id}`} pageId={featured.id} label="The plan for this stop" />
       {now && next && (
         <p className="trip-now-then">
           Then <strong>{next.name}</strong> {untilLabel(minutesToNext)}
@@ -529,6 +533,7 @@ const NEARBY_KEY = 'trip.nearby.v1';
  * else, and only when asked — nothing tracks you between taps.
  */
 function AroundMe({ timeZone }) {
+  const { mapCity } = useContext(TripConfigContext);
   const [kind, setKind] = useState('all');
   const [openOnly, setOpenOnly] = useState(false);
   const [result, setResult] = useState(() => {
@@ -610,7 +615,7 @@ function AroundMe({ timeZone }) {
           {result.places.map((p) => {
             const open = openNowLabel(p.open);
             const friend = p.friends?.[0];
-            const directions = directionsUrl(p);
+            const directions = directionsUrl(p, 'walking', { city: mapCity });
             return (
               <li key={p.id} className="trip-task trip-near">
                 <Chip tone={open.tone}>{open.label}</Chip>
@@ -719,6 +724,7 @@ function CalendarCard({ calendar, onChange }) {
 
 /** Everything confirmed, in order, with what you need to show or change it. */
 function Booked({ days, toBook }) {
+  const { mapCity } = useContext(TripConfigContext);
   const booked = bookedStops(days);
   const waiting = (toBook || []).filter((s) => s.booking.status === 'pending');
   return (
@@ -755,7 +761,7 @@ function Booked({ days, toBook }) {
                   <p className="trip-task-name">{stop.name}</p>
                   <p className="trip-meta">{stop.booking.detail}</p>
                   {stop.confirmation && <p className="trip-task-detail"><Linked text={stop.confirmation} /></p>}
-                  <div className="trip-actions trip-booklinks"><BookLinks links={stopBookingLinks(stop)} limit={2} /></div>
+                  <div className="trip-actions trip-booklinks"><BookLinks links={stopBookingLinks(stop, mapCity)} limit={2} /></div>
                 </div>
               </li>
             ))}
@@ -903,6 +909,7 @@ function SyncBanner({ sync }) {
 }
 
 function BookNext({ items }) {
+  const { mapCity } = useContext(TripConfigContext);
   const [all, setAll] = useState(false);
   const shown = all ? items : items.slice(0, SHORT_LIST);
   return (
@@ -926,7 +933,7 @@ function BookNext({ items }) {
                   </p>
                   <p className="trip-task-detail"><Linked text={stop.booking.detail} /></p>
                   {place?.how_to_book && <p className="trip-how">{twelveHour(place.how_to_book)}</p>}
-                  <div className="trip-actions trip-booklinks"><BookLinks links={stopBookingLinks(stop)} limit={2} /></div>
+                  <div className="trip-actions trip-booklinks"><BookLinks links={stopBookingLinks(stop, mapCity)} limit={2} /></div>
                 </div>
                 {stop.url && (
                   <a className="trip-link" href={stop.url} {...linkProps(stop.url)}>
@@ -1514,14 +1521,15 @@ export default function TripApp() {
       const result = await api.post('/sync');
       same = nothingChanged(result?.last_success?.changes);
       if (!(quiet && same)) setReport(changesLabel(result?.last_success?.changes));
-      // Nothing new in Notion: keep the plan this phone has and update only
-      // when it was last checked, instead of downloading it all again.
+      // Nothing new in Notion: the check on opening keeps the plan it has just drawn and updates only when it was
+      // last checked. A Refresh he asked for reads the plan again all the same: this phone's copy may be older
+      // than the server's (an earlier sync, an edit made elsewhere), and "up to date" must be true of it.
       if (same) setData((prev) => (prev ? { ...prev, sync: result } : prev));
     } catch (err) {
       setSyncError(err.message || 'The sync failed.');
     } finally {
       setSyncing(false);
-      if (!same) await load();
+      if (!same || !quiet) await load();
     }
   }, [load]);
 

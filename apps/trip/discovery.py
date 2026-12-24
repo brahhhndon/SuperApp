@@ -203,7 +203,7 @@ def _read_config(conn: sqlite3.Connection, row: Dict[str, Any]) -> None:
         return
     found = trips.row_config(row.get("props") or {})
     warnings = []
-    kept = conn.execute("SELECT timezone, currency FROM trips WHERE id = ?", (row["id"],)).fetchone()
+    kept = conn.execute("SELECT timezone, currency, where_ FROM trips WHERE id = ?", (row["id"],)).fetchone()
     if found.get("timezone") and not config.zone_ok(found["timezone"]):
         # Say what the app does meanwhile: it keeps the zone it held, and only a trip that never had one reads as Mexico City's.
         uses = ("keeps using {}".format(kept["timezone"]) if kept and kept["timezone"] and config.zone_ok(kept["timezone"])
@@ -224,6 +224,10 @@ def _read_config(conn: sqlite3.Connection, row: Dict[str, Any]) -> None:
         if found.get(key):
             sets.append("{} = ?".format(column))
             args.append(found[key])
+    if found.get("where") and kept and kept["where_"] and found["where"] != kept["where_"]:
+        # Moved to another place in Notion: the city the app kept is the old one's (creation.update does the same).
+        sets += ["city = ?", "local_city = NULL"]
+        args.append(found["where"])
     # What a country says (country.py): a two-letter code and a units word the app knows; anything else is left out.
     if re.fullmatch(r"[A-Za-z]{2}", found.get("country") or ""):
         sets.append("country = ?")

@@ -140,10 +140,12 @@ class TestTheEmptyPlan:
         assert (config["home"]["lat"], config["home"]["lon"]) == (48.8566, 2.3522)
         assert config["currency_word"] and config["currency_symbol"] and config["fx_quote"] == "USD"
 
-    def test_a_stop_ends_the_emptiness_and_only_its_day_is_listed(self, trip, fake):
+    def test_the_first_stop_keeps_the_trips_other_days(self, trip, fake):
         edits.create_stop("2026-12-02", name="Louvre", kind="See", client=fake, trip_id=trip)
         out = plan.build(TODAY, trip_id=trip)
-        assert [d["date"] for d in out["days"]] == ["2026-12-02"] and out["days"][0]["stops"][0]["name"] == "Louvre"
+        # The other days are still there to add to (review 2026-12-24: they went with the first stop).
+        assert [(d["date"], [s["name"] for s in d["stops"]]) for d in out["days"]] == [
+            ("2026-12-01", []), ("2026-12-02", ["Louvre"]), ("2026-12-03", []), ("2026-12-04", [])]
 
 
 # ── A stop of its own, a place, and taking them back ─────────────────────────

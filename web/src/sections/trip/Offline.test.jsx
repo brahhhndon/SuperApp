@@ -43,6 +43,17 @@ describe('the offline pack', () => {
     expect(screen.getByText(/2 places are on this phone/)).toBeInTheDocument();
   });
 
+  it('says which stops’ tickets need a connection, and does not call the phone ready without them', () => {
+    const days = [{ date: '2099-10-29', stops: [{ id: 'a', name: 'Museo', date: '2099-10-29', tickets: 2 }, { id: 'b', name: 'Walk', date: '2099-10-29', tickets: 0 }] },
+      { date: '2020-10-29', stops: [{ id: 'c', name: 'Long over', date: '2020-10-29', tickets: 1 }] }];
+    rememberPlan({ ...PLAN, days });
+    rememberPlaces([{ id: 'p1', name: 'Contramar' }]);
+    render(<OfflineCard city="Mexico City" />);
+    expect(screen.getByText('Ready, except tickets')).toBeInTheDocument();
+    if (!screen.queryByText(/Tickets need a connection/)) fireEvent.click(screen.getByRole('button', { name: /Offline/ }));
+    expect(screen.getByText(/Tickets need a connection.*: Museo\./)).toBeInTheDocument();
+  });
+
   it('remembers that the Apple Maps download was done', async () => {
     render(fold(<OfflineCard city="Mexico City" />));
     expect(screen.getByRole('link', { name: 'Open Apple Maps' })).toHaveAttribute('href', 'https://maps.apple.com/?q=Mexico%20City');

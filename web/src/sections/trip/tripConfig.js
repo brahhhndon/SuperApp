@@ -14,6 +14,7 @@ export const DEFAULT_FRIENDS = ['Avery', 'Blake', 'Casey'];
 export const MEXICO_CITY = {
   home: [19.43260, -99.13320],            // a central point (the Zócalo); a trip sets its own stay
   center: [19.4195, -99.1650],            // between Condesa, Roma and Juárez
+  mapCity: 'Ciudad de México',            // what a maps search of a place here ends with
   code: 'MXN', word: 'Pesos', symbol: 'MX$', quote: 'US$',
   language: 'Spanish', spanish: true, units: 'imperial', emergency: '911', plug: null,
   isDefault: true,                        // Mexico City's: its Día de Muertos hours, its Spanish menus and driver card
@@ -40,6 +41,8 @@ export function fromPlan(config) {
     home,
     // Mexico City keeps the middle it has always opened on; any other trip opens on its stay.
     center: config.is_default ? MEXICO_CITY.center : home,
+    // The trip's own city, for directions and searches; with none known, none: never another trip's.
+    mapCity: config.map_city || (config.is_default ? MEXICO_CITY.mapCity : ''),
     code: config.currency || MEXICO_CITY.code,
     word: capitalize(config.currency_word) || MEXICO_CITY.word,
     symbol: config.currency_symbol || MEXICO_CITY.symbol,

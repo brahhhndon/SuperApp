@@ -266,8 +266,9 @@ def build(today: Optional[date] = None, conn=None, trip_id: Optional[str] = None
                             (scope.setting_key("created_places", trip),)).fetchone()
         places_added_here = set(json.loads(made["value"])) if made else set()
         # The trip's own dates, for a trip with no stops yet (an empty plan still has its days).
-        row = conn.execute("SELECT name, start_date, end_date FROM trips WHERE id = ?", (trip,)).fetchone()
-        trip_row = {"name": row["name"], "start": row["start_date"], "end": row["end_date"]} if row else {}
+        row = conn.execute("SELECT name, start_date, end_date, city, where_ FROM trips WHERE id = ?", (trip,)).fetchone()
+        trip_row = {"name": row["name"], "start": row["start_date"], "end": row["end_date"],
+                    "city": row["where_"] or row["city"]} if row else {}
     finally:
         if own:
             conn.close()
@@ -377,15 +378,21 @@ def build(today: Optional[date] = None, conn=None, trip_id: Optional[str] = None
         if not days or days[-1]["date"] != key:
             days.append({"date": key, "label": stop["day"] or key, "stops": []})
         days[-1]["stops"].append(stop)
-    # A trip with no stops yet is still a trip with days: the empty plan the owner adds to.
-    # Only when there are no stops at all, so every plan that has any is what it was.
-    if not stops and trip_row.get("start") and trip_row.get("end"):
+    # Every day of the trip, with or without a stop on it: the plan is added to from its days. The trip's own
+    # dates, stretched by a stop just outside them (trips.span); a stop far outside keeps its own day only.
+    from apps.trip import trips
+
+    dated = [s["date"] for s in stops if s["date"]]
+    start, end = trips.span(trip_row.get("start") or None, trip_row.get("end") or None, dated)
+    if trip_row.get("start") and trip_row.get("end"):
         try:
-            days = [{"date": d.isoformat(), "label": template.day_label(d), "stops": []}
-                    for d in template.days_between(date.fromisoformat(trip_row["start"]),
-                                                   date.fromisoformat(trip_row["end"]))]
-        except ValueError:
-            days = []
+            whole = [d.isoformat() for d in template.days_between(date.fromisoformat(start), date.fromisoformat(end))]
+        except ValueError:                              # longer than the app plans: the days that have stops
+            whole = []
+        have = {d["date"] for d in days}
+        days += [{"date": d, "label": template.day_label(date.fromisoformat(d)), "stops": []}
+                 for d in whole if d not in have]
+        days.sort(key=lambda d: (d["date"] == "undated", d["date"]))
     to_book = sorted(
         (s for s in stops if s["booking"]["status"] not in ("booked", "none-needed", "cancelled")),
         key=lambda s: (s["booking"]["rank"], s["date"] or "9999", s["booking"]["by"] or ""),
@@ -417,11 +424,6 @@ def build(today: Optional[date] = None, conn=None, trip_id: Optional[str] = None
         d.setdefault("warnings", [])
         d.setdefault("also_near", [])
 
-    dated = [s["date"] for s in stops if s["date"]]
-    start = min(dated) if dated else None
-    end = max(dated) if dated else None
-    if not stops:
-        start, end = (trip_row.get("start") or None), (trip_row.get("end") or None)
     success = syncs["last_success"]
     return {
         "synced": True,
@@ -453,7 +455,9 @@ def build(today: Optional[date] = None, conn=None, trip_id: Optional[str] = None
         "events": found["events"],
         "guide": extra,
         # What the trip's own money and map are (config.py): the web reads these, not Mexico City's.
-        "config": {"city": cfg.city, "timezone": cfg.timezone, "currency": cfg.currency,
+        # `map_city` ends a maps search of a place: where the trip is, in words, and None when nothing says (`city`
+        # then falls back to the trip's name, which no map knows).
+        "config": {"city": cfg.city, "map_city": cfg.local_city if cfg.is_default else trip_row.get("city"), "timezone": cfg.timezone, "currency": cfg.currency,
                    "currency_word": cfg.currency_word, "currency_symbol": cfg.currency_symbol,
                    "fx_quote": cfg.fx_quote, "home": {"lat": cfg.home[0], "lon": cfg.home[1], "label": cfg.home_label},
                    "is_default": cfg.is_default,

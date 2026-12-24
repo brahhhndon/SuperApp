@@ -39,7 +39,7 @@ FIELDS: Dict[str, Tuple[str, ...]] = {
     # `departs_utc`: the departure as an instant, when the markup wrote its offset (Trip's flight status
     # polls by it; `departs` is the wall clock at the airport, which says nothing of the zone).
     "flight": ("airline", "flight_number", "from", "to", "departs", "arrives", "confirmation", "passenger",
-               "status", "departs_utc"),
+               "status", "departs_utc", "arrives_utc"),
     "lodging": ("name", "address", "check_in", "check_out", "confirmation", "status"),
     "order": ("event", "merchant", "order_number", "date", "total", "currency", "items", "tracking_number",
               "carrier", "expected", "status"),
@@ -279,7 +279,13 @@ def split_when(value: Any) -> Tuple[str, str]:
 
 
 def _when_text(value: Any) -> str:
-    day, clock = split_when(value)
+    """A flight's or a stay's time as the wall clock it was written in. An offset written out as +00:00 is a place's
+    own (London, Lisbon and Reykjavik in winter): only a trailing Z is a machine's UTC, read on the local
+    clock. A flight's is then put on its airport's (apps/trip/bookings.py airport_clock)."""
+    text = str(_first(value) or "").strip()
+    if re.search(r"T\d.*\+00:?00$", text):
+        text = re.sub(r"\+00:?00$", "", text)
+    day, clock = split_when(text)
     return "{}T{}".format(day, clock) if day and clock else day
 
 
@@ -330,6 +336,7 @@ def _from_node(node: Dict[str, Any]) -> Optional[Found]:
             "confirmation": str(_first(node.get("reservationNumber")) or "").strip(),
             "passenger": _name(node.get("underName")), "status": status,
             "departs_utc": _instant_utc(flight.get("departureTime")),
+            "arrives_utc": _instant_utc(flight.get("arrivalTime")),
         }
     if kind == "LodgingReservation":
         place = _first(node.get("reservationFor")) or {}
@@ -744,7 +751,7 @@ Subject: {subject}
 # kinds hold 27 keys between them, past the 24 optional parameters a strict
 # schema may have, and a pair list has none. Field names only, never a value
 # (a schema is cached by Anthropic outside zero retention).
-MODEL_KEYS = tuple(dict.fromkeys(k for kind in KINDS for k in FIELDS[kind] if k != "departs_utc"))
+MODEL_KEYS = tuple(dict.fromkeys(k for kind in KINDS for k in FIELDS[kind] if not k.endswith("_utc")))
 MODEL_SCHEMA = {
     "type": "object",
     "properties": {

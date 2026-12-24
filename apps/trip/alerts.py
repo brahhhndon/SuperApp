@@ -13,6 +13,9 @@ or a slow run still says it late rather than never; the `once` key keeps it to
 one. A stop just after midnight has its hour alert the evening before: each run
 also looks at tomorrow's early stops. Times are the trip's clock (when.py), never
 the server's.
+
+A flight that leaves late, early or not at all, and a booking an email moved or cancelled, are told at the time
+now known and not at the planned one (`as_now_known`), as the calendar does.
 """
 
 from __future__ import annotations
@@ -32,6 +35,34 @@ LEADS = (60, 15)                # minutes before a stop
 DEADLINE_LEAD = 60
 UNTIMED_DEADLINE_AT = 10 * 60   # a deadline with a day and no time rings at ten
 UNTIMED_CATCH_UP = 120          # ... or, if no run was there to say it, until noon
+
+
+def as_now_known(built: Dict[str, Any], trip_id: Optional[str]) -> Dict[str, Any]:
+    """The plan with each moved stop on the day and minute it is now at, and the cancelled ones out: what
+    FlightAware estimates (flights.py), else what the booking's latest email said (bookings.py)."""
+    from apps.trip import bookings, flights
+
+    gone, rebooked, marks = bookings.as_known(trip_id)
+    gone |= flights.cancelled_stops(trip_id)
+    moved = {**rebooked, **flights.estimates(trip_id)}
+    if not (gone or moved or marks):
+        return built
+    days = {d["date"]: {**d, "stops": []} for d in built.get("days") or []}
+    for day in built.get("days") or []:
+        for stop in day.get("stops") or []:
+            on = day["date"]
+            if stop["id"] in gone:
+                continue
+            if stop["id"] in moved and stop.get("starts") is not None:
+                at = moved[stop["id"]].astimezone(when.zone(trip_id))
+                on = at.date().isoformat()
+                # Its own once-key: the planned time's alert may have gone out already.
+                stop = {**stop, "starts": at.hour * 60 + at.minute, "time": "", "mark": "moved"}
+            elif stop["id"] in marks:
+                stop = {**stop, "mark": marks[stop["id"]]}
+            days.setdefault(on, {"date": on, "stops": []})["stops"].append(stop)
+    return {**built, "days": list(days.values()),
+            "reminders": [r for r in built.get("reminders") or [] if r.get("stop_id") not in gone]}
 
 
 def _in_window(fire_at: int, now: int, until: int) -> bool:
@@ -84,7 +115,7 @@ def _due_on(built: Dict[str, Any], today: date, now_min: int, trip_id: Optional[
             until = stop["starts"] - (LEADS[i + 1] if i + 1 < len(LEADS) else 0)
             if _in_window(stop["starts"] - lead, now_min, until):
                 out.append({
-                    "once": "stop:{}:{}:{}".format(stop["id"], today.isoformat(), lead),
+                    "once": ":".join(str(p) for p in ("stop", stop["id"], today.isoformat(), lead, stop.get("mark")) if p),
                     "title": "{}: {}".format("In an hour" if lead == 60 else "In 15 minutes", stop["name"]),
                     "body": _door(stop), "url": trips.link(trip_id, "plan"), "tag": "trip-stop-{}".format(stop["id"]),
                 })
@@ -151,7 +182,7 @@ def run_alerts_for(now: Optional[Any] = None, trip_id: Optional[str] = None, nam
     if not push.subscriptions():
         return "no phone has alerts on"
     private = trips.is_private(scope.resolve(trip_id))
-    messages = due(built, today, moment.hour * 60 + moment.minute, trip_id=scope.resolve(trip_id))
+    messages = due(as_now_known(built, scope.resolve(trip_id)), today, moment.hour * 60 + moment.minute, trip_id=scope.resolve(trip_id))
     if named:
         messages = [{**m, "title": "{}: {}".format(trip.get("name") or "Trip", m["title"])} for m in messages]
     if not messages:

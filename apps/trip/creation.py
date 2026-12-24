@@ -920,7 +920,11 @@ def update(client: Client, trip_id: str, changes: Dict[str, Any], person: str = 
             home = found["home"]
             sets += ["home_lat = ?", "home_lon = ?", "home_label = ?"]
             args += [home["lat"], home["lon"], home.get("label") or found.get("where") or row["where_"] or row["name"]]
-        if "name" in found and not row["city"]:
+        if found.get("where") and found["where"] != row["where_"]:
+            # Another place: its city goes with it, or menus, hours and searches keep asking about the old one.
+            sets += ["city = ?", "local_city = NULL"]
+            args.append(found["where"])
+        elif "name" in found and not row["city"]:
             sets.append("city = ?")
             args.append(found["name"])
         sets.append("row_edited = ?")

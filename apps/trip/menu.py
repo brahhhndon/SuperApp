@@ -30,6 +30,7 @@ from core import llm
 
 MAX_BYTES = 8 * 1024 * 1024
 MAX_ITEMS = 80
+MAX_PRICE = 100_000_000      # a dish is 150,000 in dong and more in rupiah: past this it is not a price
 MAX_TOKENS = 4096
 TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 
@@ -65,12 +66,25 @@ def _price(value: Any) -> Optional[float]:
     if isinstance(value, bool):
         return None
     if isinstance(value, (int, float)):
-        return float(value) if 0 < value < 100000 else None
+        return float(value) if 0 < value < MAX_PRICE else None
     if isinstance(value, str):
-        found = re.search(r"\d[\d,]*(?:\.\d+)?", value)
-        if found:
-            return _price(float(found.group(0).replace(",", "")))
+        found = re.findall(r"\d+(?:[.,]\d+)*", value)
+        # "2 x 180" is not one price, and neither is a range.
+        return _price(amount(found[0])) if len(found) == 1 else None
     return None
+
+
+def amount(written: str) -> Optional[float]:
+    """An amount as printed, whichever way its separators go: "5,500", "12,50", "1.200", "1.234,50". The last one is
+    a decimal point when one or two digits follow it, a thousands mark when three do; None when it is neither.
+    The notes' prices are read the same way (web/src/sections/trip/money.js amountOf)."""
+    whole, cents = written, ""
+    last = re.fullmatch(r"(.*)([.,])(\d{1,2})", written)
+    if last and last.group(2) not in last.group(1):
+        whole, cents = last.group(1), last.group(3)
+    if not re.fullmatch(r"\d+|\d{1,3}(?:,\d{3})+|\d{1,3}(?:\.\d{3})+", whole):
+        return None
+    return float(re.sub(r"[.,]", "", whole) + ("." + cents if cents else ""))
 
 
 def _text(value: Any, limit: int) -> str:

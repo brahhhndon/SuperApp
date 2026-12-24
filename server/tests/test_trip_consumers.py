@@ -259,7 +259,7 @@ class TestCapture:
     def test_mexico_citys_own_wording_while_it_is_on(self, world):
         from server import capture
 
-        assert capture._trip_phrase(date(2026, 10, 28)) == "their trip to Mexico City (Oct 28 - Oct 30, 2026)"
+        assert capture._trip_phrase(date(2026, 10, 28)) == "their trip to Mexico City (Oct 23 - Nov 2, 2026)"
 
     def test_with_no_trip_it_says_a_trip_they_are_planning_and_names_nothing(self, world):
         from server import capture

@@ -597,6 +597,7 @@ REFUSED_TO_THE_PARTNER = [
     # dismissing are his; the flight-status budget is his AeroAPI account's spend.
     ("GET", "/api/trip/bookings/unfiled"), ("POST", "/api/trip/bookings/1/file"),
     ("POST", "/api/trip/bookings/1/add"), ("POST", "/api/trip/bookings/1/dismiss"),
+    ("POST", "/api/trip/bookings/1/change"),
     ("GET", "/api/trip/flights/settings"), ("POST", "/api/trip/flights/settings"),
     # Auth, hooks, and anything that is not a route.
     ("GET", "/auth/google/login"), ("GET", "/api/dining/auth/google/status"), ("GET", "/api/nope"),

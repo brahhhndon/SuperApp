@@ -27,5 +27,12 @@ describe('review L1 (2026-11-11): money read in the same money, and amounts writ
     expect(withDollars('Dinner €45 pp, wine 30 € each', 1.08, '€', 'US$')).toBe(
       'Dinner €45 (≈US$48.60) pp, wine 30 € (≈US$32.40) each');
   });
+
+  it('reads a decimal comma and thousands by dots (review 2026-12-24), and leaves what is neither alone', () => {
+    expect(withDollars('Coffee 4,50 €, tasting menu 1.234,50 €', 1, '€', 'US$')).toBe('Coffee 4,50 € (≈US$4.50), tasting menu 1.234,50 € (≈US$1,235)');
+    expect(withDollars('Suite €1.200, villa €1.250.000', 1, '€', 'US$')).toBe('Suite €1.200 (≈US$1,200), villa €1.250.000 (≈US$1,250,000)');
+    expect(withDollars('US$1,234.50 or MX$5,500', 0.05)).toBe('US$1,234.50 or MX$5,500 (≈US$275)');
+    expect(withDollars('€1,2,3', 1, '€', 'US$')).toBe('€1,2,3');
+  });
 });
 

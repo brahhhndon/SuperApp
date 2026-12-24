@@ -3,7 +3,7 @@
  * only after the preview's Confirm, the Unfiled tray and the flight budget are his, a flight's status reads
  * as one line, and a leg is Google's transit time when the server has one and the walk otherwise.
  */
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -97,6 +97,45 @@ describe('Bookings from email', () => {
 });
 
 describe('a flight’s status line', () => {
+  const changed = (over) => ({ ...FLIGHT, state: 'added', stop_id: 's1',
+    change: { text: 'Now departs 1:00pm (was 5:00pm)', state: 'offered', reason: 'model', cancelled: false, ...over } });
+  const listOf = (booking) => ({ bookings: [booking], unfiled: 0, flights: { configured: false, reason: 'off', flights: [] } });
+
+  it('asks before a change a model read goes on the stop, and sends his answer', async () => {
+    const sent = vi.fn((init) => { sent.body = JSON.parse(init.body); return changed({ state: 'applied' }); });
+    respond({ 'GET /bookings': listOf(changed()), 'GET /bookings/unfiled': { bookings: [], trips: [] }, 'POST /bookings/7/change': sent });
+    const { default: Bookings } = await load('owner');
+    render(<Bookings />);
+    expect(await screen.findByText('Now departs 1:00pm (was 5:00pm)')).toBeInTheDocument();
+    expect(screen.getByText(/nothing has changed yet/)).toBeInTheDocument();
+    expect(sent).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: 'Update the itinerary' }));
+    expect(sent.body).toEqual({ apply: true });
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Leave it' })).toBeEnabled());   // the first is saved
+    await userEvent.click(screen.getByRole('button', { name: 'Leave it' }));
+    expect(sent.body).toEqual({ apply: false });
+  });
+
+  it('says a change already made, with nothing to press; one left can still be made; hers has no buttons', async () => {
+    respond({ 'GET /bookings': listOf(changed({ state: 'applied', reason: 'notion' })), 'GET /bookings/unfiled': { bookings: [], trips: [] } });
+    let { default: Bookings } = await load('owner');
+    render(<Bookings />);
+    expect(await screen.findByText('Now departs 1:00pm (was 5:00pm). The itinerary is updated.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Update the itinerary' })).toBeNull();
+    cleanup();
+    respond({ 'GET /bookings': listOf(changed({ state: 'left' })), 'GET /bookings/unfiled': { bookings: [], trips: [] } });
+    ({ default: Bookings } = await load('owner'));
+    render(<Bookings />);
+    expect(await screen.findByRole('button', { name: 'Update the itinerary' })).toBeEnabled();
+    expect(screen.queryByRole('button', { name: 'Leave it' })).toBeNull();
+    cleanup();
+    respond({ 'GET /bookings': listOf(changed()) });
+    ({ default: Bookings } = await load('partner'));
+    render(<Bookings />);
+    expect(await screen.findByText('Flight TP202 JFK → LIS')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Update the itinerary' })).toBeNull();
+  });
+
   it('says cancelled, on time, or the gate', async () => {
     const { flightLine } = await load('owner');
     expect(flightLine({ cancelled: true })).toEqual({ tone: 'critical', text: 'Cancelled' });

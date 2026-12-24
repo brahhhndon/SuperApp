@@ -18,6 +18,7 @@ Trip is a mode of Today while a trip is active (see `navigation-and-objects.md`)
 **Bookings**
 - Parsed confirmations (Gmail, [phase 4]; until then entered by hand) and an Unfiled tray for anything that couldn't be read. Each booking holds its confirmation number and any QR code, cached for offline.
   (2026-11-14, built: on the Book tab as "From your email", apps/trip/bookings.py. schema.org flights and stays on one trip's dates attach to it, the city breaking a tie; what the model read, or what matches no one trip, waits in the owner-only Unfiled tray with a suggested trip. Nothing reaches Notion until he presses Add to the itinerary and confirms the preview, which goes through edits.py. A flight in the next 48 hours shows FlightAware's gate, delay or cancellation (apps/trip/flights.py, `AEROAPI_KEY`), pushed on change, and a delay moves its calendar alerts. Leg times between stops and "Leave by" use Google Routes' transit time where `GOOGLE_MAPS_API_KEY` has the Routes API, the walk otherwise (apps/trip/transit.py). QR codes are not read yet.)
+  (2026-12-24: an email that changes or cancels a booking already in the itinerary changes its stop too. Read from the sender's schema.org data, the stop is updated in Notion at once and the phone is told once; read by a model, it waits on the booking's row for Update the itinerary or Leave it. A time the owner set on the stop himself is never written over: that is an offer as well. A stop he deleted is not made again. A rescheduled flight, under a new number or day, takes over the old one's stop. Alerts and the calendar leave out what is cancelled and follow a change Notion has not taken yet.)
 
 **Helpers**
 - Show driver: full-screen card with the address in Spanish, neighborhood and a landmark in large type.
@@ -25,7 +26,7 @@ Trip is a mode of Today while a trip is active (see `navigation-and-objects.md`)
 
 **Offline pack (T−3 checklist)**
 - Download the area in Apple Maps (gives offline transit directions).
-- The app pre-caches the trip, bookings, places and a PMTiles map extract; shows "Ready offline" when done.
+- The app pre-caches the trip, bookings, places and a PMTiles map extract; shows "Ready offline" when done. Tickets are not in the pack (2026-12-24): the card names the stops whose tickets need a connection, and says "Ready, except tickets".
 
 ## Desktop
 
