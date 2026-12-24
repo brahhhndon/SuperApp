@@ -329,29 +329,19 @@ def _average_cost(conn: sqlite3.Connection, account_id: str, security_id: str, d
     return cost / float(r["quantity"]) if cost is not None else None
 
 
-def _fifo(rows: List[Dict[str, Any]], opening: float) -> Dict[str, Optional[float]]:
-    """Each sale's cost by first in, first out, or None where a unit sold has
-    no known cost. `opening` units of unknown cost were there before. Taxes'
-    own replay (splits scale the lots, a day's arrivals come before its sales),
-    so Investments' realized gain and Taxes agree (review, Nov 15, F24)."""
+def realized(conn: sqlite3.Connection, items: List[Dict[str, Any]], today: date) -> Dict[str, Any]:
+    """Each sale's gain, by Taxes' own replay, dates and cost for units bought
+    before the activity, so the two agree (review, Nov 15, F24). A retirement
+    account's sales are in it, and said so: it is a gain, not a tax figure."""
     from apps.money import taxes
 
-    _, sold = taxes.replay(rows, opening)
-    out: Dict[str, Optional[float]] = {}
-    for sale in sold:
-        pieces = sale["pieces"]
-        known = bool(pieces) and all(p["each"] is not None for p in pieces)
-        out[sale["row"]["id"]] = round(sum(p["each"] * p["units"] for p in pieces), 2) if known else None
-    return out
-
-
-def realized(conn: sqlite3.Connection, items: List[Dict[str, Any]], today: date) -> Dict[str, Any]:
-    rows = [dict(r) for r in conn.execute(
-        "SELECT v.*, s.ticker, s.name AS security_name, a.name AS account_name, l.source AS source "
+    rows = taxes.by_trade_date([dict(r) for r in conn.execute(
+        "SELECT v.*, s.ticker, s.name AS security_name, a.name AS account_name, a.subtype AS account_subtype, "
+        "l.source AS source "
         "FROM investment_activity v JOIN accounts a ON a.id = v.account_id JOIN logins l ON l.id = a.login_id "
         "LEFT JOIN securities s ON s.id = v.security_id "
         "WHERE l.status != 'removed' AND a.hidden = 0 AND v.security_id IS NOT NULL AND v.quantity IS NOT NULL "
-        "ORDER BY v.date, v.id")]
+        "ORDER BY v.date, v.id")])
     held = {(i["account_id"], i["security_id"]): float(i.get("quantity") or 0) for i in items}
     # The day each account's holdings were read, a sold-out one's too: activity after it is not in
     # them (taxes.sales).
@@ -364,26 +354,25 @@ def realized(conn: sqlite3.Connection, items: List[Dict[str, Any]], today: date)
     for key, group in groups.items():
         if not any((r["type"] or "").lower() == "sell" for r in group):
             continue
-        fifo: Dict[str, Optional[float]] = {}
+        opening = None
         if key[0] in read_on:
-            from apps.money import taxes
-
-            opening = taxes._opening(held.get(key, 0.0), [r for r in group if (r["date"] or "") <= read_on[key[0]]])
-            if opening is not None:
-                fifo = _fifo(group, opening)
+            opening = taxes._opening(held.get(key, 0.0), [r for r in group if r["posted"] <= read_on[key[0]]])
+        pieces = {} if opening is None else {s["row"]["id"]: s["pieces"] for s in taxes.replay(group, opening)[1]}
         for r in group:
             if (r["type"] or "").lower() != "sell":
                 continue
             proceeds = _proceeds(r)
             sold = abs(float(r["quantity"] or 0))
-            cost, method = fifo.get(r["id"]), "fifo"
-            if cost is None:
-                each = _average_cost(conn, r["account_id"], r["security_id"], r["date"])
-                cost, method = (round(each * sold, 2), "average") if each is not None else (None, None)
+            parts = pieces.get(r["id"]) or [{"units": sold, "each": None}]
+            method = "average" if any(p["each"] is None for p in parts) else "fifo"
+            undated = taxes.undated_cost(conn, r, group, opening) if method == "average" else 0.0
+            cost = None if undated is None else round(
+                sum((undated if p["each"] is None else p["each"]) * p["units"] for p in parts), 2)
             gain = round(proceeds - cost, 2) if proceeds is not None and cost is not None else None
             sales.append({"id": r["id"], "date": r["date"], "security_id": r["security_id"],
                           "ticker": r.get("ticker"), "name": r.get("security_name") or "",
                           "account_name": r.get("account_name") or "", "quantity": sold,
+                          "sheltered": taxes.sheltered(r),
                           "proceeds": round(proceeds, 2) if proceeds is not None else None,
                           "cost": cost, "gain": gain, "method": method if gain is not None else None})
     sales.sort(key=lambda s: (s["date"], s["id"]), reverse=True)
@@ -394,6 +383,7 @@ def realized(conn: sqlite3.Connection, items: List[Dict[str, Any]], today: date)
         unknown = [s for s in chosen if s["gain"] is None]
         return {"gain": round(sum(s["gain"] for s in known), 2) if known else None,
                 "sales": len(chosen), "known": len(known), "unknown": len(unknown),
+                "sheltered": sum(1 for s in chosen if s["sheltered"]),
                 "unknown_proceeds": round(sum(s["proceeds"] or 0 for s in unknown), 2)}
 
     year = str(today.year)

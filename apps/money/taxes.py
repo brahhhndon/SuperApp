@@ -31,9 +31,13 @@ bought on Feb 29 is long-term from Mar 1 two years on.
 out (assumed, and labeled so; a broker may use another method), split by
 term like Form 8949's Parts I and II. A sale whose units go back before the
 activity has the unknown part at the average cost on the reading before
-the sale, with no term. A loss sale with a buy of the same security within
-30 days before or after it is flagged as a possible wash sale; nothing is
-adjusted. Crypto is not checked. Income: dividends (Plaid's subtypes, its
+the sale (less what its dated lots cost), with no term. A loss sale with a
+buy of the same security within 30 days before or after it is flagged as a
+possible wash sale; nothing is adjusted. Crypto is not checked. Sales go by
+the trade date where the brokerage gives one (Plaid's `transaction_datetime`;
+its `date` is the posting date, typically settlement, and Form 8949 wants the
+trade date). Retirement and other tax-advantaged accounts (`SHELTERED`) are
+left out and counted, but a buy in one can still make a wash sale. Income: dividends (Plaid's subtypes, its
 "qualified dividend" apart), interest, capital gain distributions, and
 Coinbase's staking rewards, USDC interest and one-off rewards (staking.py's
 kinds, portfolio.REWARDS), each valued when it arrived.
@@ -58,6 +62,17 @@ from typing import Any, Dict, List, Optional, Tuple
 from apps.money import db, portfolio, staking, views
 
 WASH_DAYS = 30
+# A sale on the last trading day of the year posts by this day of January.
+LATE_POST_DAY = 5
+# Until this day (month, day) the year opened first is the one being filed.
+FILING_ENDS = (4, 15)
+# Plaid's account subtypes whose trades and income are on no tax-year form.
+SHELTERED = frozenset((
+    "401a", "401k", "403b", "457b", "529", "education savings account", "fixed annuity",
+    "health reimbursement arrangement", "hsa", "ira", "keogh", "non-taxable brokerage account", "other annuity",
+    "pension", "profit sharing plan", "retirement", "roth", "roth 401k", "roth 403b", "roth 457b", "sarsep",
+    "sep ira", "simple ira", "thrift savings plan", "variable annuity",
+    "isa", "lif", "lira", "lrif", "lrsp", "prif", "qshr", "rdsp", "resp", "rlif", "rrif", "rrsp", "sipp", "tfsa"))
 TOLERANCE = 1e-6
 
 NOTE = ("Estimates for your own records, not tax advice. Check every figure against your 1099-B and your "
@@ -117,6 +132,16 @@ def days_to_long(acquired: Optional[date], today: date) -> Optional[int]:
 def scope(partner: bool) -> str:
     """The accounts a view reads, written after "a.": hers and joint, or his and joint."""
     return "owner IN ('partner', 'both')" if partner else db.HIS
+
+
+def sheltered(row: Any) -> bool:
+    return (row["account_subtype"] or "").strip().lower() in SHELTERED
+
+
+def by_trade_date(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Activity dated the day it was traded where that is known, with the
+    posting date kept as `posted`."""
+    return [dict(r, date=r["traded_on"] or r["date"], posted=r["date"] or "") for r in rows]
 
 
 # ── First in, first out ──────────────────────────────────────────────────────
@@ -316,12 +341,13 @@ def position_lots(p: Dict[str, Any], group: List[Dict[str, Any]], today: date) -
 def _activity(conn: sqlite3.Connection, partner: bool, security_id: Optional[str] = None) -> List[Dict[str, Any]]:
     where = " AND v.security_id = ?" if security_id else ""
     args: Tuple[Any, ...] = (security_id,) if security_id else ()
-    return [dict(r) for r in conn.execute(
+    return by_trade_date([dict(r) for r in conn.execute(
         "SELECT v.*, s.ticker, s.name AS security_name, s.type AS security_type, a.name AS account_name, "
+        "a.subtype AS account_subtype, "
         "l.source AS source FROM investment_activity v JOIN accounts a ON a.id = v.account_id "
         "JOIN logins l ON l.id = a.login_id LEFT JOIN securities s ON s.id = v.security_id "
         "WHERE l.status != 'removed' AND a.hidden = 0 AND a." + scope(partner) +
-        " AND v.security_id IS NOT NULL AND v.quantity IS NOT NULL" + where + " ORDER BY v.date, v.id", args)]
+        " AND v.security_id IS NOT NULL AND v.quantity IS NOT NULL" + where + " ORDER BY v.date, v.id", args)])
 
 
 def holding_lots(conn: sqlite3.Connection, security_id: str, today: date, partner: bool = False) -> Dict[str, Any]:
@@ -373,7 +399,7 @@ def sales(conn: sqlite3.Connection, today: date, partner: bool = False) -> List[
     for key, group in groups.items():
         if not any((r["type"] or "").lower() == "sell" for r in group):
             continue
-        opening = (_opening(held.get(key, 0.0), [r for r in group if (r["date"] or "") <= read[key[0]]])
+        opening = (_opening(held.get(key, 0.0), [r for r in group if r["posted"] <= read[key[0]]])
                    if key[0] in read else None)
         if opening is None:
             # The activity doesn't explain the position: every unit sold is of unknown date.
@@ -383,20 +409,61 @@ def sales(conn: sqlite3.Connection, today: date, partner: bool = False) -> List[
         else:
             _, matched = replay(group, opening)
         for sale in matched:
-            out.extend(_sale_rows(conn, sale, buys.get(key[1], [])))
+            out.extend(_sale_rows(conn, sale, buys.get(key[1], []), group, opening))
     out.sort(key=lambda s: (s["date_sold"], s["id"]), reverse=True)
     return out
 
 
-def _sale_rows(conn: sqlite3.Connection, sale: Dict[str, Any], buys: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+def undated_cost(conn: sqlite3.Connection, sold: Dict[str, Any], group: List[Dict[str, Any]],
+                 opening: Optional[float]) -> Optional[float]:
+    """What a unit of unknown cost cost, for a sale: on the latest reading
+    before it that the activity explains, the holding's total less what its
+    dated lots cost, as `position_lots` does. The plain average counted later
+    buys twice (review, Dec 24). That average is still the answer where no
+    reading adds up."""
+    if opening is not None:
+        for h in conn.execute(
+                "SELECT h.day, h.quantity, h.value, h.cost_basis, s.type FROM holdings h JOIN securities s "
+                "ON s.id = h.security_id WHERE h.account_id = ? AND h.security_id = ? AND h.day <= ? "
+                "AND h.quantity > 0 ORDER BY h.day DESC LIMIT 10",
+                (sold["account_id"], sold["security_id"], sold["date"])).fetchall():
+            cost = views._known_cost(dict(h))
+            lots, _ = replay([r for r in group if r["posted"] <= h["day"]], opening)
+            held, quantity = sum(l["units"] for l in lots), float(h["quantity"])
+            undated = sum(l["units"] for l in lots if l["each"] is None)
+            if cost is None or undated <= TOLERANCE or abs(held - quantity) > TOLERANCE * max(1.0, quantity):
+                continue
+            rest = cost - sum(l["units"] * l["each"] for l in lots if l["each"] is not None)
+            if rest >= 0:
+                return rest / undated
+    return portfolio._average_cost(conn, sold["account_id"], sold["security_id"], sold["date"])
+
+
+def _replacements(sale: Dict[str, Any], buys: List[Dict[str, Any]], sold_on: date) -> List[Dict[str, Any]]:
+    """The buys that may make this loss a wash sale: within the window, less
+    the units the sale itself used. Selling part of one fresh buy is not one
+    (Rev. Rul. 56-602), so a buy counts only when other units were sold too."""
+    start, end = (sold_on - timedelta(days=WASH_DAYS)).isoformat(), (sold_on + timedelta(days=WASH_DAYS)).isoformat()
+    used: Dict[Any, float] = {}
+    for p in sale["pieces"]:
+        used[p["lot"]] = used.get(p["lot"], 0.0) + p["units"]
+    out = []
+    for b in buys:
+        left = abs(float(b["quantity"])) - used.get(b["id"], 0.0)
+        if start <= b["date"] <= end and left > TOLERANCE and set(used) != {b["id"]}:
+            out.append({"date": b["date"], "quantity": round(left, 8), "account_name": b.get("account_name") or ""})
+    return out
+
+
+def _sale_rows(conn: sqlite3.Connection, sale: Dict[str, Any], buys: List[Dict[str, Any]],
+               group: List[Dict[str, Any]], opening: Optional[float]) -> List[Dict[str, Any]]:
     row = sale["row"]
     sold_on = date.fromisoformat(row["date"])
     quantity = abs(float(row["quantity"] or 0))
     proceeds = portfolio._proceeds(row)
     average: Optional[float] = None
     if any(p["each"] is None for p in sale["pieces"]):
-        average = portfolio._average_cost(conn, row["account_id"], row["security_id"], row["date"])
-    sold_lots = {p["lot"] for p in sale["pieces"] if p["lot"]}
+        average = undated_cost(conn, row, group, opening)
     by_term: Dict[Optional[str], Dict[str, Any]] = {}
     for piece in sale["pieces"]:
         acquired = _day(piece["acquired"])
@@ -425,9 +492,7 @@ def _sale_rows(conn: sqlite3.Connection, sale: Dict[str, Any], buys: List[Dict[s
         method = "average" if g["average"] else ("fifo" if cost is not None else None)
         wash = []
         if gain is not None and gain < -0.005 and not _crypto(row):
-            start, end = (sold_on - timedelta(days=WASH_DAYS)).isoformat(), (sold_on + timedelta(days=WASH_DAYS)).isoformat()
-            wash = [{"date": b["date"], "quantity": abs(float(b["quantity"])), "account_name": b.get("account_name") or ""}
-                    for b in buys if start <= b["date"] <= end and b["id"] not in sold_lots]
+            wash = _replacements(sale, buys, sold_on)
         out.append({
             "id": "{}:{}".format(row["id"], t or "unknown"), "sale_id": row["id"],
             "security_id": row["security_id"], "ticker": row.get("ticker"), "name": row.get("security_name") or "",
@@ -435,7 +500,10 @@ def _sale_rows(conn: sqlite3.Connection, sale: Dict[str, Any], buys: List[Dict[s
             "description": _description(g["units"], row), "quantity": round(g["units"], 8),
             "date_acquired": acquired, "date_sold": row["date"], "term": t,
             "proceeds": _r(part_proceeds), "cost_basis": _r(cost), "gain": _r(gain), "method": method,
-            "wash_sale": wash,
+            "wash_sale": wash, "sheltered": sheltered(row),
+            # Dated the day it posted, early in January: the trade may have been the year before's.
+            "maybe_year_before": (not row["traded_on"] and not _crypto(row) and sold_on.month == 1
+                                  and sold_on.day <= LATE_POST_DAY),
             # The days units in it were moved in from another account: their date bought is unknown.
             "moved_in": sorted(g["moved_in"]),
         })
@@ -453,9 +521,11 @@ def _sum(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
 
 
 def income(conn: sqlite3.Connection, partner: bool = False) -> Dict[str, Dict[str, Any]]:
-    """Each year's investment income by kind, valued when it arrived."""
+    """Each year's investment income by kind, valued when it arrived, with
+    how many entries in tax-advantaged accounts were left out (`sheltered`)."""
     rows = conn.execute(
-        "SELECT v.date, v.type, v.subtype, v.quantity, v.amount, v.security_id, l.source FROM investment_activity v "
+        "SELECT v.date, v.type, v.subtype, v.quantity, v.amount, v.security_id, l.source, "
+        "a.subtype AS account_subtype FROM investment_activity v "
         "JOIN accounts a ON a.id = v.account_id JOIN logins l ON l.id = a.login_id "
         "WHERE l.status != 'removed' AND a.hidden = 0 AND a." + scope(partner)).fetchall()
     years: Dict[str, Dict[str, Any]] = {}
@@ -478,6 +548,10 @@ def income(conn: sqlite3.Connection, partner: bool = False) -> Dict[str, Dict[st
             continue
         y = years.setdefault(r["date"][:4], {k: 0.0 for k in INCOME_KINDS})
         y.setdefault("unpriced", 0)
+        y.setdefault("sheltered", 0)
+        if sheltered(r):
+            y["sheltered"] += 1
+            continue
         if r["amount"] is None:
             y["unpriced"] += 1
             continue
@@ -496,14 +570,19 @@ INCOME_KINDS = ("dividends", "qualified", "interest", "cap_gain_short", "cap_gai
 
 
 def tax_year(conn: sqlite3.Connection, year: Optional[int], today: date, partner: bool = False) -> Dict[str, Any]:
-    """GET /taxes: one year's sales by term, its income, and the years there are."""
+    """GET /taxes: one year's sales by term, its income, and the years there
+    are. Unasked, the year being filed: last year's until April 15."""
     every = sales(conn, today, partner)
     by_year = income(conn, partner)
-    years = sorted({int(s["date_sold"][:4]) for s in every} | {int(y) for y in by_year} | {today.year},
+    years = sorted({int(s["date_sold"][:4]) for s in every} | {int(y) for y in by_year} | {today.year, today.year - 1},
                    reverse=True)
-    year = year or today.year
-    rows = [s for s in every if s["date_sold"][:4] == str(year)]
-    inc = by_year.get(str(year)) or dict({k: 0.0 for k in INCOME_KINDS}, unpriced=0, total=0.0)
+    year = year or (today.year - 1 if (today.month, today.day) <= FILING_ENDS else today.year)
+    in_year = [s for s in every if s["date_sold"][:4] == str(year)]
+    rows = [s for s in in_year if not s["sheltered"]]
+    inc = dict(by_year.get(str(year)) or dict({k: 0.0 for k in INCOME_KINDS}, unpriced=0, total=0.0, sheltered=0))
+    left_out = {"sales": len({s["sale_id"] for s in in_year if s["sheltered"]}), "income": inc.pop("sheltered")}
+    next_january = {s["sale_id"] for s in every if s["maybe_year_before"] and not s["sheltered"]
+                    and s["date_sold"][:4] == str(year + 1)}
     since = conn.execute(
         "SELECT MIN(v.date) FROM investment_activity v JOIN accounts a ON a.id = v.account_id "
         "JOIN logins l ON l.id = a.login_id WHERE l.status != 'removed' AND a.hidden = 0 AND a." +
@@ -518,6 +597,9 @@ def tax_year(conn: sqlite3.Connection, year: Optional[int], today: date, partner
         "wash_sales": sum(1 for r in rows if r["wash_sale"]),
         "crypto_sales": sum(1 for r in rows if r["crypto"]),
         "income": inc,
+        "left_out": left_out,
+        # Sales in the first days of the next January that may have been traded in this year.
+        "next_january": len(next_january),
         "note": NOTE,
     }
 
@@ -564,9 +646,14 @@ def csv_8949(answer: Dict[str, Any]) -> str:
             note.append("Bought before the activity kept reaches: date unknown.")
         if r["cost_basis"] is None:
             note.append("Cost unknown.")
+        if r["maybe_year_before"]:
+            note.append("Dated the day it posted: if you sold it in December, it belongs to the year before.")
         w.writerow([PART_WORDS[r["term"]], r["description"], _form_date(r["date_acquired"]),
                     _form_date(r["date_sold"]), _money(r["proceeds"]), _money(r["cost_basis"]), "", "",
                     _money(r["gain"]), r["account_name"], METHOD_WORDS[r["method"]], " ".join(note)])
     w.writerow([])
+    if answer["left_out"]["sales"]:
+        w.writerow(["{} in retirement or other tax-advantaged accounts left out.".format(
+            "1 sale" if answer["left_out"]["sales"] == 1 else "{} sales".format(answer["left_out"]["sales"]))])
     w.writerow(["Estimates from Money for {}. {}".format(answer["year"], NOTE)])
     return out.getvalue()

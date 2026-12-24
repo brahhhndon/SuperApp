@@ -67,6 +67,24 @@ beforeEach(() => {
 });
 afterEach(() => { cleanup(); vi.restoreAllMocks(); setViewer(HIM); });
 
+describe('what a tax year leaves out or may have in the wrong year (review, Dec 24)', () => {
+  it('says so, and says nothing when there is nothing', async () => {
+    const [short] = YEAR.sales;
+    money.get.mockResolvedValue({ ...YEAR, left_out: { sales: 1, income: 2 }, next_january: 1,
+      sales: [{ ...short, maybe_year_before: true }] });
+    render(<TaxYear />);
+    fireEvent.click(await screen.findByRole('button', { name: /Tax year 2026/ }));
+    expect(screen.getByText('Left out: 1 sale and 2 income entries in retirement or other tax-advantaged accounts.')).toBeTruthy();
+    expect(screen.getByText(/1 sale posted in the first days of January 2027/)).toBeTruthy();
+    expect(screen.getByText(/If you sold it in December, it belongs to the year before/)).toBeTruthy();
+    cleanup();
+    money.get.mockResolvedValue({ ...YEAR, left_out: { sales: 0, income: 0 }, next_january: 0 });
+    render(<TaxYear />);
+    await screen.findByRole('button', { name: /Tax year 2026/ });
+    expect(screen.queryByText(/Left out|first days of January|sold it in December/)).toBeNull();
+  });
+});
+
 describe('tax lots', () => {
   it('lists each lot with its term, days until long-term, and where it came from', () => {
     render(<TaxLots lots={LOTS} security={SEC} />);

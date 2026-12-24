@@ -17,7 +17,7 @@ import os
 import re
 import json
 import sqlite3
-from datetime import datetime, timezone
+from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 from typing import Any, Dict, Iterable, List, Optional, Tuple
 
@@ -588,17 +588,32 @@ def close_out(conn: sqlite3.Connection, account_id: str, day: str) -> int:
         (day, account_id, account_id, day)).rowcount
 
 
+def _traded_on(a: Dict[str, Any]) -> Optional[str]:
+    """The New York day of Plaid's `transaction_datetime`, or None. Midnight
+    exactly is a day with no time, kept as written. One after the posting date
+    or weeks before it is not a trade date."""
+    try:
+        moment = datetime.fromisoformat(str(a.get("transaction_datetime") or "").replace("Z", "+00:00"))
+        posted = date.fromisoformat(a.get("date") or "")
+    except ValueError:
+        return None
+    if moment.tzinfo and moment.time() != datetime.min.time():
+        moment = moment.astimezone(ZoneInfo("America/New_York"))
+    return moment.date().isoformat() if 0 <= (posted - moment.date()).days <= 14 else None
+
+
 def upsert_activity(conn: sqlite3.Connection, activity: Iterable[Dict[str, Any]]) -> int:
     n = 0
     for a in activity:
         conn.execute(
             "INSERT INTO investment_activity (id, account_id, security_id, date, name, type, subtype, "
-            "quantity, amount, price, fees) VALUES (?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE "
+            "quantity, amount, price, fees, traded_on) VALUES (?,?,?,?,?,?,?,?,?,?,?,?) ON CONFLICT(id) DO UPDATE "
             "SET date=excluded.date, name=excluded.name, type=excluded.type, subtype=excluded.subtype, "
-            "quantity=excluded.quantity, amount=excluded.amount, price=excluded.price, fees=excluded.fees",
+            "quantity=excluded.quantity, amount=excluded.amount, price=excluded.price, fees=excluded.fees, "
+            "traded_on=COALESCE(excluded.traded_on, traded_on)",
             (a["investment_transaction_id"], a["account_id"], a.get("security_id"), a.get("date") or "",
              a.get("name") or "", a.get("type") or "", a.get("subtype") or "", a.get("quantity"),
-             a.get("amount"), a.get("price"), a.get("fees")))
+             a.get("amount"), a.get("price"), a.get("fees"), _traded_on(a)))
         n += 1
     return n
 

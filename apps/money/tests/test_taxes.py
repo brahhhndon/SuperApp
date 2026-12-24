@@ -327,3 +327,103 @@ def test_a_holding_with_shares_moved_in_shows_them_undated(world):
     moved = [l for l in p["lots"] if l.get("moved_in")]
     assert [(l["acquired"], l["quantity"], l["term"], l["moved_in"]) for l in moved] == [(None, 5, None, "2026-06-01")]
     assert "moved in from another account" in p["gap"] and "unknown" in p["gap"]
+
+
+# ── The year's figures (review, Dec 24, 2026) ────────────────────────────────
+
+def _year(world, year, sid, today=TODAY):
+    return [r for r in taxes.tax_year(world, year, today)["sales"] if r["security_id"] == sid]
+
+
+def test_a_retirement_account_is_left_out_but_its_buy_still_counts(world):
+    from apps.money import portfolio
+    _security(world, "s-kos", "KO")
+    rh = world.execute("SELECT login_id FROM accounts WHERE id = 'rh-1'").fetchone()[0]
+    add_account(world, rh, "roth-1", "investment", "roth", current=0, name="Roth IRA")
+    before = taxes.tax_year(world, 2026, TODAY)
+    _act(world, "roth-1", "r1", "2026-02-01", "buy", "buy", "s-kos", 10, 1000)
+    _act(world, "roth-1", "r2", "2026-03-01", "sell", "sell", "s-kos", -10, -3000)
+    _act(world, "roth-1", "r3", "2026-03-02", "cash", "dividend", "s-kos", 0, -50)
+    _hold(world, "roth-1", "s-kos", 0, 0)
+    after = taxes.tax_year(world, 2026, TODAY)
+    assert (after["all"], after["income"]) == (before["all"], before["income"])
+    assert before["left_out"] == {"sales": 0, "income": 0} and after["left_out"] == {"sales": 1, "income": 1}
+    assert "KO" not in taxes.csv_8949(after) and "1 sale in retirement" in taxes.csv_8949(after)
+    assert portfolio.realized(world, portfolio._latest(world), TODAY)["all"]["sheltered"] == 1
+    # Sold at a loss in the brokerage, bought back in the Roth.
+    _act(world, "sw-1", "k1", "2025-01-02", "buy", "buy", "s-kos", 5, 1000)
+    _act(world, "sw-1", "k2", "2026-08-01", "sell", "sell", "s-kos", -5, -500)
+    _act(world, "roth-1", "r4", "2026-08-10", "buy", "buy", "s-kos", 5, 500)
+    [row] = _year(world, 2026, "s-kos")
+    assert row["wash_sale"] == [{"date": "2026-08-10", "quantity": 5, "account_name": "Roth IRA"}]
+
+
+@pytest.mark.parametrize("sold, bought, want", [
+    (150, "2026-12-10", 50),        # 50 of the fresh hundred are still held
+    (100, "2026-12-10", 100),
+    (200, "2026-12-10", None),      # every share sold
+    (150, "2026-11-20", 50),        # 30 days before
+    (150, "2026-11-19", None),      # 31
+])
+def test_a_wash_sale_when_the_sale_used_part_of_the_fresh_buy(world, sold, bought, want):
+    _security(world, "s-xyz", "XYZ")
+    _act(world, "sw-1", "x1", "2026-10-01", "buy", "buy", "s-xyz", 100, 5000)
+    _act(world, "sw-1", "x2", bought, "buy", "buy", "s-xyz", 100, 4000)
+    _act(world, "sw-1", "x3", "2026-12-20", "sell", "sell", "s-xyz", -sold, -30 * sold)
+    _hold(world, "sw-1", "s-xyz", 200 - sold, 30 * (200 - sold), day="2026-12-21")
+    [row] = _year(world, 2026, "s-xyz", date(2026, 12, 21))
+    assert [w["quantity"] for w in row["wash_sale"]] == ([want] if want else [])
+
+
+def test_part_of_one_fresh_buy_sold_is_not_a_wash_sale(world):
+    _security(world, "s-xyz", "XYZ")
+    _act(world, "sw-1", "x2", "2026-10-10", "buy", "buy", "s-xyz", 100, 4000)
+    _act(world, "sw-1", "x3", "2026-10-20", "sell", "sell", "s-xyz", -40, -1200)
+    _hold(world, "sw-1", "s-xyz", 60, 1800)
+    [row] = _year(world, 2026, "s-xyz")
+    assert row["gain"] == -400 and row["wash_sale"] == []
+
+
+def test_shares_from_before_the_activity_cost_what_the_dated_lots_leave(world):
+    """Ten at $50 long ago, ten at $200 this year, all sold at $210 in two
+    sales: $1,700 made. The plain average said $950."""
+    from apps.money import portfolio
+    _security(world, "s-old", "OLD")
+    _act(world, "sw-1", "o1", "2026-02-01", "buy", "buy", "s-old", 10, 2000)
+    _hold(world, "sw-1", "s-old", 20, 4200, cost=2500, day="2026-05-01")
+    _act(world, "sw-1", "o2", "2026-06-01", "sell", "sell", "s-old", -10, -2100)
+    _hold(world, "sw-1", "s-old", 10, 2100, cost=2000, day="2026-06-02")
+    _act(world, "sw-1", "o3", "2026-07-01", "sell", "sell", "s-old", -10, -2100)
+    _hold(world, "sw-1", "s-old", 0, 0, day="2026-11-14")
+    assert sorted(r["gain"] for r in _year(world, 2026, "s-old")) == [100, 1600]
+    sales = portfolio.realized(world, portfolio._latest(world), TODAY)["sales"]
+    assert sorted(s["gain"] for s in sales if s["security_id"] == "s-old") == [100, 1600]
+
+
+@pytest.mark.parametrize("traded, year, flagged", [
+    ("2026-12-31T20:30:00Z", 2026, False),
+    ("2026-12-31T00:00:00Z", 2026, False),      # a day with no time, not the evening before
+    ("2027-01-01T01:00:00Z", 2026, False),      # 8pm in New York
+    (None, 2027, True),
+    ("2026-06-01T15:00:00Z", 2027, True),       # not this trade's date
+])
+def test_a_sale_belongs_to_the_year_it_was_traded(world, traded, year, flagged):
+    _security(world, "s-xyz", "XYZ")
+    _act(world, "sw-1", "x1", "2025-12-31", "buy", "buy", "s-xyz", 1, 100)
+    sale = {"investment_transaction_id": "x2", "account_id": "sw-1", "security_id": "s-xyz", "date": "2027-01-04",
+            "name": "", "type": "sell", "subtype": "sell", "quantity": -1, "amount": -90, "transaction_datetime": traded}
+    store.upsert_activity(world, [sale])
+    store.upsert_activity(world, [dict(sale, transaction_datetime=None)])     # a later answer without it
+    _hold(world, "sw-1", "s-xyz", 0, 0, day="2027-01-05")
+    today = date(2027, 1, 5)
+    [row] = _year(world, year, "s-xyz", today)
+    assert row["maybe_year_before"] is flagged
+    assert row["term"] == ("long" if flagged else "short")
+    assert taxes.tax_year(world, 2026, today)["next_january"] == (1 if flagged else 0)
+    assert ("Dated the day it posted" in taxes.csv_8949(taxes.tax_year(world, year, today))) is flagged
+
+
+@pytest.mark.parametrize("today, year", [("2027-01-01", 2026), ("2027-04-15", 2026), ("2027-04-16", 2027)])
+def test_it_opens_on_the_year_being_filed(conn, today, year):
+    got = taxes.tax_year(conn, None, date.fromisoformat(today))
+    assert got["year"] == year and got["years"] == [2027, 2026]

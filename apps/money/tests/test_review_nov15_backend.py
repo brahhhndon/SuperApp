@@ -365,12 +365,20 @@ class TestInvestments:
         assert lots == []
         assert [(p["lot"], p["acquired"]) for p in sales[0]["pieces"]] == [("z-buy", "2026-03-02")]
 
-    def test_investments_and_taxes_agree_across_a_split(self):
-        from apps.money import portfolio
+    def test_investments_and_taxes_agree_across_a_split(self, conn):
+        from apps.money import portfolio, store, taxes
+        _brokerage(conn)
+        conn.execute("DELETE FROM investment_activity")
+        conn.execute("DELETE FROM holdings")
         rows = [{"id": "b", "date": "2025-01-02", "type": "buy", "subtype": "buy", "quantity": 10, "amount": 1000},
                 {"id": "s", "date": "2025-06-02", "type": "transfer", "subtype": "split", "quantity": 10},
                 {"id": "x", "date": "2026-01-05", "type": "sell", "subtype": "sell", "quantity": -20, "amount": -2400}]
-        assert portfolio._fifo(rows, 0.0) == {"x": 1000.0}
+        store.upsert_activity(conn, [dict(r, investment_transaction_id=r["id"], account_id="rh-closed",
+                                          security_id="s-aapl") for r in rows])
+        store.upsert_holdings(conn, "2026-01-06", [{"account_id": "rh-closed", "security_id": "s-aapl", "quantity": 0}])
+        today = date(2026, 11, 15)
+        [mine], [tax] = portfolio.realized(conn, [], today)["sales"], taxes.sales(conn, today)
+        assert mine["cost"] == tax["cost_basis"] == 1000.0
 
     def test_interest_in_coin_has_a_cost(self):
         from apps.money import portfolio

@@ -188,7 +188,8 @@ class TestRealized:
         got = portfolio.realized(world, portfolio._latest(world), TODAY)
         sale = got["sales"][0]
         assert sale["gain"] is None and sale["cost"] is None and sale["method"] is None
-        assert got["this_year"] == {"gain": None, "sales": 1, "known": 0, "unknown": 1, "unknown_proceeds": 450}
+        assert got["this_year"] == {"gain": None, "sales": 1, "known": 0, "unknown": 1, "unknown_proceeds": 450,
+                                    "sheltered": 0}
 
     def test_average_cost_from_the_reading_before_the_sale(self, world):
         _hold(world, "rh-1", "s-aapl", 13, 2600, cost=1300, day="2026-11-01")   # $100 a share then

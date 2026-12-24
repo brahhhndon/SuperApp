@@ -252,6 +252,11 @@ function RealizedRow({ label, t }) {
             {t.unknown} of {t.sales} {t.sales === 1 ? 'sale' : 'sales'} with no known cost ({usd(t.unknown_proceeds, { whole: true })} sold)
           </span>
         )}
+        {t?.sheltered > 0 && (
+          <span className="money-dim money-small money-block">
+            {t.sheltered} of {t.sales} {t.sales === 1 ? 'sale' : 'sales'} in retirement or other tax-advantaged accounts
+          </span>
+        )}
       </dd>
     </div>
   );

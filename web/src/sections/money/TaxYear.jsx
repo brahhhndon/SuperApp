@@ -113,6 +113,10 @@ const INCOME = [
   ['rewards', 'Coinbase one-off rewards'],
 ];
 
+function count(n, one, many) {
+  return n ? `${n.toLocaleString('en-US')} ${n === 1 ? one : many}` : '';
+}
+
 function SaleRow({ s }) {
   const acquired = s.date_acquired === 'various' ? 'bought on several dates'
     : s.date_acquired ? `bought ${dateWithYear(s.date_acquired)}`
@@ -126,6 +130,11 @@ function SaleRow({ s }) {
           Sold {dateWithYear(s.date_sold)}, {acquired} · {s.term ? TERM[s.term] : 'Term unknown'} · {s.account_name}
           {s.method === 'average' ? ' · average cost' : ''}
         </span>
+        {s.maybe_year_before && (
+          <span className="money-small money-warn-text money-block" role="note">
+            Dated the day it posted. If you sold it in December, it belongs to the year before.
+          </span>
+        )}
         {s.wash_sale.length > 0 && (
           <span className="money-small money-warn-text money-block" role="note">
             {`Possible wash sale: bought again ${s.wash_sale.map((b) => dateWithYear(b.date)).join(', ')}, within 30 days of this loss. Not adjusted here.`}
@@ -173,6 +182,9 @@ export default function TaxYear() {
   };
 
   const inc = answer.income || {};
+  const left = answer.left_out || {};
+  const leftWords = [count(left.sales, 'sale', 'sales'), count(left.income, 'income entry', 'income entries')]
+    .filter(Boolean).join(' and ');
   const incomeRows = INCOME.filter(([k]) => inc[k]);
   const all = answer.all;
   const summary = [
@@ -202,6 +214,14 @@ export default function TaxYear() {
           {answer.wash_sales} {answer.wash_sales === 1 ? 'loss has' : 'losses have'} a buy of the same security within 30 days. A wash sale can change what a loss counts for; Money doesn’t work that out.
         </p>
       )}
+      {answer.next_january > 0 && (
+        <p className="money-small money-warn-text" role="note">
+          {count(answer.next_january, 'sale', 'sales')} posted in the first days of January {answer.year + 1}. If you sold in December, it belongs to {answer.year}: look under {answer.year + 1}.
+        </p>
+      )}
+      {leftWords && (
+        <p className="money-dim money-small">Left out: {leftWords} in retirement or other tax-advantaged accounts.</p>
+      )}
       {answer.sales.length > 0 && (
         <ul className="money-rows" aria-label={`Sales in ${answer.year}, newest first`}>
           {answer.sales.map((s) => <SaleRow key={s.id} s={s} />)}
@@ -220,7 +240,7 @@ export default function TaxYear() {
       </button>
       {saved && <p className="money-dim money-small" role="status">{saved}</p>}
       <p className="money-dim money-small money-inv-note">
-        Sales are matched first in, first out over the activity kept{answer.since ? ` (since ${dateWithYear(answer.since)})` : ''}; where units go back further, the average cost before the sale, with no term. Your own and joint accounts. Crypto isn’t checked for wash sales. Coinbase rewards are valued when each arrived.
+        Sales are matched first in, first out over the activity kept{answer.since ? ` (since ${dateWithYear(answer.since)})` : ''}; where units go back further, their average cost before the sale, with no term. Sales go by the trade date where the brokerage gives one, else the day they posted. Your own and joint accounts. Crypto isn’t checked for wash sales. Coinbase rewards are valued when each arrived.
         {inc.unpriced > 0 ? ` ${inc.unpriced} income ${inc.unpriced === 1 ? 'entry came' : 'entries came'} without a dollar value and ${inc.unpriced === 1 ? 'isn’t' : 'aren’t'} counted.` : ''}
       </p>
     </Fold>
