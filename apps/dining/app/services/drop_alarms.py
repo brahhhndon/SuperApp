@@ -268,6 +268,25 @@ def plan_alarms(db: Session, now: Optional[datetime] = None, person: str = OWNER
     return sorted(grouped.values(), key=lambda a: (a.drop_at, a.restaurant.name))
 
 
+def unskip(db: Session, night: PlannedNight, now: Optional[datetime] = None) -> None:
+    """A night was just planned, moved or changed to another place: if the drop that opens it was skipped
+    before, the skip is over, or the night has no event and no push and nothing says so. Skipping again
+    after planning still holds. The caller commits. Her skip is left alone for a surprise, since its going would tell her."""
+    if night.status == "cancelled" or booked(night) or night.restaurant_id is None:
+        return
+    restaurant = db.get(Restaurant, night.restaurant_id)
+    if restaurant is None or not has_release_rule(restaurant):
+        return
+    window = window_for(restaurant, night.date, now or now_local())
+    if window.state != "upcoming":
+        return
+    people = ("owner",) if night.surprise else ("owner", PARTNER)
+    for row in db.scalars(select(BoardTarget).where(
+            BoardTarget.person.in_(people), BoardTarget.restaurant_id == restaurant.id,
+            BoardTarget.drop_at == window.opens, BoardTarget.skipped.is_(True))).all():
+        row.skipped = False
+
+
 def planned_for_viewer(db: Session, now: Optional[datetime] = None,
                        partner: Optional[bool] = None) -> List[DesiredAlarm]:
     """The drops of the person asking: his, or (the partner) hers. What the
@@ -669,9 +688,10 @@ def push_due_alarms(db: Session, now: Optional[datetime] = None) -> str:
             # Only on delivery. An undelivered push that marked itself sent
             # would be the alarm silently not happening, which is the whole
             # failure this exists to cover for.
-            if not marks:
-                marks = [OwnerReleasePush(restaurant_id=alarm.restaurant.id, drop_at=alarm.drop_at)]
-                db.add(marks[0])
+            # Always here too: a skip and its undo delete and remake the calendar's row, mark and all.
+            if not any(isinstance(row, OwnerReleasePush) for row in marks):
+                marks.append(OwnerReleasePush(restaurant_id=alarm.restaurant.id, drop_at=alarm.drop_at))
+                db.add(marks[-1])
             for row in marks:
                 setattr(row, name, now)
             # Kept as each one goes, not once at the end: a restart between

@@ -383,16 +383,19 @@ def run_sync_job() -> str:
 
     if not notion_hub.configured():
         return "Notion is not set up (NOTION_TOKEN, NOTION_SUPERAPP_PAGE), so there is nothing to sync with"
+    from app.services import drop_alarms
+
     db = SessionLocal()
     try:
         with notion_hub.Hub() as hub:
             counts = sync(db, hub)
+    except Exception:
+        drop_alarms.drops_changed()             # what it pulled before failing is saved
+        raise
     finally:
         db.close()
     log.info("dining: %s", describe(counts))
     if counts["pulled"] or counts["imported"]:
-        from app.services import drop_alarms
-
         drop_alarms.drops_changed()             # a star or a release rule may be among them
     return describe(counts)
 

@@ -555,6 +555,63 @@ class TestALostDatabaseIsNotADeletion:
         assert fake.trashed == [] and sorted(session.scalars(select(PlannedMeal.id))) == ids
         assert "kitchen:putback:week:app" in notes()
 
+    @pytest.mark.parametrize("kind,side", [("week", "app"), ("week", "notion"), ("pantry", "app"), ("pantry", "notion")])
+    def test_a_put_back_that_fails_half_way_goes_on_next_time(self, session, monkeypatch, kind, side):
+        """What was left is too little to look like a lost table; it is remembered instead (review, 2026-12-23)."""
+        fake, source = FakeNotion(), "ds-This Week" if kind == "week" else "ds-Pantry"
+        if kind == "week":
+            self._meals(session)
+        else:
+            repo.replace_pantry(session, {"veg": ["Leeks", "Kale", "Chard", "Fennel"]})
+        run(session, fake)
+        if side == "notion":
+            fake.pages[source].clear()
+        elif kind == "week":
+            session.query(PlannedMeal).delete()
+        else:
+            repo.replace_pantry(session, {"veg": []})
+        session.commit()
+        name = "create_page" if side == "notion" else "update_page"
+        real, calls = getattr(fake, name), []
+
+        def third_fails(*args, **kw):
+            calls.append(1)
+            if len(calls) == 3:
+                raise NotionError("503")
+            return real(*args, **kw)
+
+        monkeypatch.setattr(fake, name, third_fails)
+        try:
+            run(session, fake)
+        except NotionError:
+            session.rollback()
+        run(session, fake)
+        here = session.query(PlannedMeal).count() if kind == "week" else len(repo.read_pantry(session)["veg"])
+        assert (here, len(fake.pages[source])) == (4, 4)
+
+    def test_meals_taken_off_by_hand_stay_off_however_many(self, session):
+        from kitchen.routers import planner
+
+        fake = FakeNotion()
+        self._meals(session)
+        run(session, fake)
+        for row in session.query(PlannedMeal).limit(3).all():
+            planner.remove_planned(row.id, session)
+        session.commit()
+        assert run(session, fake)["week"]["removed"] == 3
+        assert session.query(PlannedMeal).count() == len(fake.pages["ds-This Week"]) == 1
+
+    def test_pantry_items_taken_off_by_hand_stay_off_however_many(self, session):
+        fake = FakeNotion()
+        repo.replace_pantry(session, {"veg": ["Leeks", "Kale", "Chard", "Fennel"]})
+        run(session, fake)
+        before = notion_sync.pantry_keys(session)
+        repo.change_pantry(session, {}, {"veg": ["Leeks", "Kale", "Chard"]})
+        notion_sync.attribute_pantry(session, before, notion_sync.pantry_keys(session))
+        session.commit()
+        run(session, fake)
+        assert repo.read_pantry(session)["veg"] == ["Fennel"] and len(fake.pages["ds-Pantry"]) == 1
+
     def test_two_of_four_meals_deleted_in_notion_is_a_deletion(self, session):
         self._meals(session)
         fake = FakeNotion()

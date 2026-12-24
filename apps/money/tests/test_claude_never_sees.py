@@ -132,7 +132,8 @@ def ask_everything(keys):
     for context in contexts:
         job = agent.ask("Where did my money go?", TODAY, call=fake_model(seen), background=False, context=context)
         assert job["status"] == "done", job["error"]
-        shown.append(json.dumps(job, default=str))
+        # Not the job's random id: its hex held the planted card number once (CI, 2026-12-23).
+        shown.append(json.dumps({k: v for k, v in job.items() if k != "id"}, default=str))
     return "\n".join(seen), "\n".join(shown)
 
 

@@ -12,7 +12,7 @@ from datetime import date
 
 import pytest
 
-from core import notion_hub, sync_notes
+from core import notion_hub, sync_notes, two_way
 from core.notion import NotionError
 
 from app.database import SessionLocal, create_all
@@ -106,6 +106,7 @@ class FakeNotion:
 @pytest.fixture
 def db(tmp_path, monkeypatch):
     monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
+    monkeypatch.setattr(two_way, "_deleted", {})        # nights other modules deleted through the routes
     create_all()
     monkeypatch.setattr(notion_hub.Hub, "source", lambda self, section, title: "ds-" + title)
     session = SessionLocal()
@@ -242,6 +243,115 @@ class TestBothWays:
         assert sorted(n.id for n in db.query(PlannedNight)) == ids
         assert len(fake.pages["ds-Planned nights"]) == 4 and fake.trashed == []
         assert "dining:putback:" + side in notes()
+
+    def _four(self, db, fake, **first):
+        rows = [plan(db, date=date(2026, 10, 26 + i), custom_name="Night {}".format(i), **(first if i == 0 else {}))
+                for i in range(4)]
+        ids = [n.id for n in rows]
+        run(db, fake)
+        return ids
+
+    @pytest.mark.parametrize("side", ("app", "notion"))
+    def test_a_put_back_that_fails_half_way_goes_on_next_time(self, db, fake, monkeypatch, side):
+        """What was left is too little to look like a lost table; it is remembered instead (review, 2026-12-23)."""
+        ids = self._four(db, fake)
+        if side == "app":
+            db.query(PlannedNight).delete()
+            db.commit()
+        else:
+            fake.pages["ds-Planned nights"].clear()
+        name = "update_page" if side == "app" else "create_page"
+        real, calls = getattr(fake, name), []
+
+        def third_fails(*args, **kw):
+            calls.append(1)
+            if len(calls) == 3:
+                raise NotionError("503")
+            return real(*args, **kw)
+
+        monkeypatch.setattr(fake, name, third_fails)
+        with pytest.raises(NotionError):
+            run(db, fake)
+        db.rollback()
+        assert run(db, fake)["removed"] == 0
+        assert sorted(n.id for n in db.query(PlannedNight)) == ids and fake.trashed == []
+        assert len(fake.pages["ds-Planned nights"]) == 4
+        assert run(db, fake)["unchanged"] == 4
+
+    def test_a_surprise_put_back_is_still_a_surprise(self, db, fake):
+        first = self._four(db, fake, surprise=True)[0]
+        assert not any("surprise" in str(props).lower() for props in fake.pages["ds-Planned nights"].values())
+        db.query(PlannedNight).delete()
+        db.commit()
+        run(db, fake)
+        assert [n.id for n in db.query(PlannedNight).filter_by(surprise=True)] == [first]
+        assert not any(k.startswith("dining:surprise:") for k in notes())
+
+    def test_a_night_with_no_record_comes_back_hidden_and_says_so(self, db, fake):
+        fake.add("Planned nights", Name="Tacos", Date="2026-11-06", App_id=41)
+        fake.add("Planned nights", Name="Typed in Notion", Date="2026-11-07")
+        run(db, fake)
+        assert {n.custom_name: n.surprise for n in db.query(PlannedNight)} == {"Tacos": True, "Typed in Notion": False}
+        assert len([k for k in notes() if k.startswith("dining:surprise:")]) == 1
+
+    def test_a_night_typed_in_notion_is_no_surprise_when_the_pass_fails_after_it(self, db, fake, monkeypatch):
+        fake.add("Planned nights", Name="Typed", Date="2026-11-07")
+        plan(db)                                        # still to be exported when Notion fails
+        real = fake.create_page
+        monkeypatch.setattr(fake, "create_page", lambda *a, **k: (_ for _ in ()).throw(NotionError("503")))
+        with pytest.raises(NotionError):
+            run(db, fake)
+        db.rollback()
+        monkeypatch.setattr(fake, "create_page", real)
+        run(db, fake)
+        assert {n.custom_name: n.surprise for n in db.query(PlannedNight)} == {"Typed": False, "Tacos al pastor": False}
+        assert len(fake.pages["ds-Planned nights"]) == 2 and notes() == {}
+
+    @pytest.mark.parametrize("where", ("app", "notion"))
+    def test_a_new_night_never_takes_the_id_of_one_waiting_to_come_back(self, db, fake, client, where):
+        ids = self._four(db, fake)
+        db.query(PlannedNight).delete()
+        db.commit()
+        held = client.post("/api/planned-nights", json={"date": "2026-10-29", "custom_name": "On Night 3's date"}).json()
+        run(db, fake)
+        if where == "app":
+            client.post("/api/planned-nights", json={"date": "2026-11-20", "custom_name": "Fresh"})
+        else:
+            fake.add("Planned nights", Name="Fresh", Date="2026-11-20")
+        db.expire_all()
+        run(db, fake)
+        run(db, fake)
+        names = [fake.props(p)["Name"] for p in fake.pages["ds-Planned nights"]]
+        assert sorted(names) == ["Fresh", "Night 0", "Night 1", "Night 2", "Night 3", "On Night 3's date"]
+        assert held["id"] > max(ids) and fake.trashed == []
+
+    def test_nights_deleted_by_hand_stay_deleted_however_many(self, db, fake, client):
+        ids = self._four(db, fake)
+        for night_id in ids[:3]:
+            assert client.delete("/api/planned-nights/{}".format(night_id)).status_code == 204
+        db.expire_all()
+        assert run(db, fake)["removed"] == 3
+        assert [n.id for n in db.query(PlannedNight)] == ids[3:] and len(fake.trashed) == 3
+        assert two_way.deletions("dining", "nights") == set()
+
+    def test_a_put_back_night_whose_date_is_taken_keeps_its_page(self, db, fake):
+        ids = self._four(db, fake)
+        db.query(PlannedNight).delete()
+        db.add(PlannedNight(id=max(ids) + 50, date=date(2026, 10, 27), custom_name="Something new", status="planned"))
+        db.commit()
+        for _ in range(3):
+            assert run(db, fake)["removed"] == 0
+        assert fake.trashed == []
+
+    def test_a_new_night_in_notion_never_takes_a_lost_ones_id(self, db, fake):
+        self._four(db, fake)
+        db.query(PlannedNight).delete()
+        db.commit()
+        pid = fake.add("Planned nights", Name="Fresh", Date="2026-11-08")
+        pages = fake.pages["ds-Planned nights"]
+        fake.pages["ds-Planned nights"] = {pid: pages.pop(pid), **pages}      # Notion answers with it first
+        run(db, fake)
+        assert sorted(n.custom_name for n in db.query(PlannedNight)) == ["Fresh"] + ["Night {}".format(i) for i in range(4)]
 
     def test_a_database_rebuilt_in_notion_is_filled_again(self, db, fake, monkeypatch):
         plan(db)

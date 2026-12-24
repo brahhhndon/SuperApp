@@ -51,10 +51,13 @@ def calendar(monkeypatch):
 
 @pytest.fixture()
 def clean_alarms(db):
-    """Alarms and stars are global state; put them back."""
+    """Alarms, sent marks and stars are global state; put them back."""
+    from app.models import OwnerReleasePush
+
     yield
-    for row in db.scalars(select(DropAlarm)).all():
-        db.delete(row)
+    for ledger in (DropAlarm, OwnerReleasePush):
+        for row in db.scalars(select(ledger)).all():
+            db.delete(row)
     for row in db.scalars(select(Restaurant).where(Restaurant.starred.is_(True))).all():
         row.starred = False
     db.commit()
@@ -900,6 +903,51 @@ class TestOnlyRealDropsAlert:
             drop_alarms.push_due_alarms(db, first.drop_at - timedelta(minutes=minutes))
         assert sent == []
         assert any(t["drop_at"] == first.drop_at.isoformat() for t in board.board(db, NOW)["skipped"])   # the way back
+
+    @pytest.mark.parametrize("surprise", (False, True))
+    def test_planning_a_night_ends_the_skip_that_would_silence_it(self, db, client, fausto, surprise):
+        """Skipped as a starred drop, then a night planned there: it had no event and no push (2026-12-23)."""
+        from app.models import BoardTarget
+
+        first = drop_alarms.plan_alarms(db)[0]
+        night = first.target_dates[0]
+        for person in ("owner", "partner"):
+            db.add(BoardTarget(person=person, restaurant_id=fausto.id, drop_at=first.drop_at, skipped=True))
+        db.commit()
+        made = client.post("/api/planned-nights", json={
+            "date": night.isoformat(), "restaurant_id": fausto.id, "surprise": surprise})
+        assert made.status_code == 201
+        url = "/api/planned-nights/{}".format(made.json()["id"])
+        try:
+            db.expire_all()
+            assert first.key in {a.key for a in drop_alarms.plan_alarms(db)}
+            left = {r.person for r in db.scalars(select(BoardTarget).where(BoardTarget.skipped.is_(True)))}
+            assert left == ({"partner"} if surprise else set())      # hers going would tell her of it
+            # Skipping it again after planning holds, whatever else is edited.
+            db.scalar(select(BoardTarget).where(BoardTarget.person == "owner")).skipped = True
+            db.commit()
+            assert client.patch(url, json={"notes": "Window table."}).status_code == 200
+            db.expire_all()
+            assert first.key not in {a.key for a in drop_alarms.plan_alarms(db)}
+        finally:
+            client.delete(url)
+
+    def test_a_skip_and_its_undo_do_not_send_be_ready_twice(self, db, calendar, fausto, sent):
+        from app.models import BoardTarget
+
+        first = drop_alarms.plan_alarms(db, NOW)[0]
+        at = lambda minutes: first.drop_at - timedelta(minutes=minutes)      # noqa: E731
+        drop_alarms.sync_alarms(db, NOW)
+        drop_alarms.push_due_alarms(db, at(15))
+        row = BoardTarget(person="owner", restaurant_id=fausto.id, drop_at=first.drop_at, skipped=True)
+        db.add(row)
+        db.commit()
+        drop_alarms.sync_alarms(db, at(14))
+        row.skipped = False
+        db.commit()
+        drop_alarms.sync_alarms(db, at(13))
+        drop_alarms.push_due_alarms(db, at(11))
+        assert [kind for kind, _ in sent] == ["release-t15"]
 
     def test_her_skip_is_not_his(self, db, fausto):
         from app.models import BoardTarget

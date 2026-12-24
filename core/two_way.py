@@ -96,6 +96,32 @@ def replaced(base: Optional[Dict[str, Any]], push: Dict[str, Any], notion: Dict[
     return [f for f in push if norm(notion.get(f)) not in (None, False)]
 
 
+# Rows a person deleted in the app, by (section, kind), until a pass has taken them out of Notion too.
+# Three or more at once would otherwise look like a lost table (`wholesale`) and come back. In memory: a
+# restart in those seconds only means the rows are put back, with the note that says so.
+_deleted: Dict[Tuple[str, str], set] = {}
+
+
+def deleted(section: str, kind: str, *keys: Any) -> None:
+    with _lock:
+        _deleted.setdefault((section, kind), set()).update(str(k) for k in keys)
+
+
+def undeleted(section: str, kind: str, *keys: Any) -> None:
+    """These are in the app again, or their deletion has reached Notion."""
+    with _lock:
+        _deleted.get((section, kind), set()).difference_update(str(k) for k in keys)
+
+
+def deletions(section: str, kind: str) -> set:
+    """Read this BEFORE the app's rows, so a row missing from them was recorded first."""
+    with _lock:
+        return set(_deleted.get((section, kind), ()))
+
+
+PUT_BACK = "_put_back"
+
+
 class Base:
     """The last agreed fields of every row of one kind."""
 
@@ -152,6 +178,19 @@ class Base:
 
     def keys(self) -> Iterable[str]:
         return list(self.rows)
+
+    def put_back(self, keys: Iterable[str]) -> None:
+        """Remember, before the first write, that these rows are being put back. A pass that fails half
+        way leaves fewer missing, too few to be `wholesale`, and the next one read the rest as deleted
+        (review of round 2, 2026-12-23). Setting a row's fields clears its mark."""
+        for key in keys:
+            row = {**(self.rows.get(str(key)) or {}), PUT_BACK: True}
+            if self.rows.get(str(key)) != row:
+                self.rows[str(key)] = self._dirty[str(key)] = row
+        self.save()
+
+    def being_put_back(self) -> set:
+        return {k for k, row in self.rows.items() if row.get(PUT_BACK)}
 
     def save(self) -> None:
         if not self._dirty and self._source is None:

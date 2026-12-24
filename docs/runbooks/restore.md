@@ -58,7 +58,10 @@ itself: the container is down, it hangs, or the scheduler dies.
 
 Everything has to finish before 05:00, when the plugin starts and later stops
 the container. A retired target makes `backup_check` fail every night until
-you list it in `BACKUP_CHECK_IGNORE=name1,name2`.
+you list it in `BACKUP_CHECK_IGNORE=name1,name2`. After rolling back to a
+version from before 2026-12-23, add
+`capture,notion-base,prefs,review,schedules,sync-notes,today` there, and take
+them out again when you roll forward.
 
 ## One-time setup (you)
 

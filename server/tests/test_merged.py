@@ -3426,6 +3426,28 @@ class TestDateNightAndMoney:
                                 json={"surprise": True}).status_code == 200
             assert self._private(tx) == (1, "Surprise date night"), name
 
+    def test_a_charge_shown_again_stays_shown_after_surprise_goes_off_and_on(self, tidy, client):
+        from datetime import date
+
+        from apps.money import db as money_db
+        from apps.money import privacy, sorting
+
+        today = date.today()
+        night = client.post("/api/dining/planned-nights", json={
+            "date": today.isoformat(), "custom_name": "Rezdora", "surprise": True}).json()
+        tx = self._charge("Rezdora", today.isoformat(), 260.0)
+        assert self._private(tx)[0] == 1
+        for on in (False, True):
+            client.patch("/api/dining/planned-nights/{}".format(night["id"]), json={"surprise": on})
+        conn = money_db.connect()
+        try:
+            privacy.make_public(conn, tx["id"])
+            sorting.link_recent(conn, today)
+            conn.commit()
+        finally:
+            conn.close()
+        assert self._private(tx)[0] == 0
+
     def test_a_surprise_saves_even_when_money_cannot_be_read(self, tidy, client, monkeypatch):
         from apps.money import sorting
 

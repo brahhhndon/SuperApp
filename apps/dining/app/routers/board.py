@@ -24,6 +24,7 @@ from app import viewer
 from app.database import get_db
 from app.models import PlannedNight
 from app.services import board as service
+from app.services import planned_nights_sync
 from app.services.booking_window import fmt_short, now_local
 
 router = APIRouter(prefix="/board", tags=["board"])
@@ -104,7 +105,7 @@ def edit_target(payload: TargetEdit, db: Session = Depends(get_db)) -> dict:
 
 def _nights_changed() -> None:
     try:
-        from app.services import drop_alarms, partner_calendar, planned_nights_sync
+        from app.services import drop_alarms, partner_calendar
 
         planned_nights_sync.after_change()
         partner_calendar.after_change()
@@ -132,7 +133,8 @@ def _mark_night_booked(db: Session, target: service.Target, row, night: date_typ
     from core import attribution
 
     if held is None:
-        held = PlannedNight(date=night, restaurant_id=target.restaurant.id, status="confirmed", reservation_time=at)
+        held = PlannedNight(id=planned_nights_sync.next_id(db), date=night, restaurant_id=target.restaurant.id,
+                            status="confirmed", reservation_time=at)
         db.add(held)
         db.commit()
         row.booked_change = json.dumps({"night_id": held.id, "created": True})
@@ -183,6 +185,7 @@ def _undo_booked(db: Session, row) -> bool:
             # A hold was added to it since: deleting the night would leave the
             # hold on his calendar with nothing to remove it, so it stays.
             return False
+        planned_nights_sync.deleted(held.id)
         db.delete(held)
     else:
         held.restaurant_id = change.get("restaurant_id")

@@ -29,9 +29,9 @@ import re
 import threading
 from datetime import date as date_type
 from datetime import timedelta
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Iterable, Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from core import attribution, clock, notion_hub, sync_notes, two_way
@@ -91,7 +91,9 @@ def ours(n: PlannedNight, names: Dict[int, str]) -> Dict[str, Any]:
     return {f: two_way.norm(v) for f, v in {
         "date": n.date.isoformat(), "restaurant_id": n.restaurant_id,
         "name": n.custom_name or names.get(n.restaurant_id or 0, ""),
-        "status": STATUS_NAMES.get(n.status or "planned"), "time": n.reservation_time, "notes": n.notes}.items()}
+        "status": STATUS_NAMES.get(n.status or "planned"), "time": n.reservation_time, "notes": n.notes,
+        # Not in FIELDS: never merged, never sent to Notion. Remembered so a night put back is still hidden.
+        "surprise": bool(n.surprise)}.items()}
 
 
 def props_of(n: PlannedNight, names: Dict[int, str], pages: Dict[int, str]) -> Dict[str, Any]:
@@ -113,11 +115,24 @@ def _apply(n: PlannedNight, values: Dict[str, Any], names: Dict[int, str]) -> No
     n.notes = values.get("notes")
 
 
+def next_id(db: Session, also: Iterable[Optional[int]] = ()) -> int:
+    """The id for a new night: above every one Notion may still hold a page for. SQLite gives a deleted
+    or lost night's id to the next one planned, which then overwrote the old night's page."""
+    try:
+        agreed = [int(k) for k in two_way.Base(SECTION, "nights").keys()]
+    except Exception:                               # noqa: BLE001 — planning a night never waits on this
+        log.exception("dining: the last agreement with Notion could not be read")
+        agreed = []
+    return max([db.scalar(select(func.max(PlannedNight.id))) or 0, *agreed, *(k for k in also if k)]) + 1
+
+
 def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) -> Dict[str, Any]:
     counts = {"pulled": 0, "pushed": 0, "imported": 0, "exported": 0, "removed": 0, "unchanged": 0}
     today = today or date_type.today()
     cutoff = (today - timedelta(days=BACK_DAYS)).isoformat()
     names = dict(db.execute(select(Restaurant.id, Restaurant.name)).all())
+
+    from app.services import drop_alarms
 
     def restaurant_pages(client, source):
         out = {}
@@ -136,6 +151,7 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
     def run(client, source):
         base = two_way.Base(SECTION, "nights")
         base.agreed_with(source)
+        gone = {int(k) for k in two_way.deletions(SECTION, "nights")}
         nights = {n.id: n for n in db.scalars(select(PlannedNight).where(PlannedNight.date >= today - timedelta(
             days=BACK_DAYS)))}
         taken = {n.date.isoformat(): n.id for n in db.scalars(select(PlannedNight))}
@@ -164,9 +180,11 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
         notion_hub.require_key(flats, TITLE)
         there = {_int(f["props"].get(KEY)) for f in flats}
         agreed = [int(k) for k in base.keys() if ((base.get(k) or {}).get("date") or "") >= cutoff]
-        put_back = set()
+        agreed = [k for k in agreed if k in nights or k not in gone]
+        put_back = {int(k) for k in base.being_put_back()} - (gone - set(nights))
         for lost, where in (([k for k in agreed if k not in nights and k in there], "the app"),
                             ([k for k in agreed if k in nights and k not in there], "Notion")):
+            lost = [k for k in lost if k not in put_back]
             # Too many to have been deleted by hand: a restored or emptied database (two_way.wholesale).
             if two_way.wholesale(len(lost), len(agreed)):
                 put_back.update(lost)
@@ -175,7 +193,9 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                                     len(lost), where),
                                 "That looks like a restored or emptied database, not a deletion. If you did mean to "
                                 "delete them, delete them again a few at a time.", "/dining", level="today")
-        for page, flat in zip(found, flats):
+        base.put_back(str(k) for k in put_back)
+        # Those being put back first, so a new night can't be given the id one of them is coming back under.
+        for page, flat in sorted(zip(found, flats), key=lambda p: _int(p[1]["props"].get(KEY)) not in put_back):
             props = flat["props"]
             notion = theirs(props)
             key = _int(props.get(KEY))
@@ -196,15 +216,32 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                 if notion["date"] in taken:
                     clash(notion["name"] or "A night", notion["date"], "new:" + flat["id"])
                     continue
-                n = PlannedNight(id=key if key in put_back else None, date=date_type.fromisoformat(notion["date"]))
+                n = PlannedNight(id=key if key in put_back else next_id(db, there), date=date_type.fromisoformat(notion["date"]))
                 _apply(n, {**notion, "status": notion["status"] or "Planned"}, names)
+                if key is not None:
+                    # Notion has no Surprise column. A night the app once had keeps what it was; with no
+                    # record it comes back hidden from the partner, since showing it can't be undone.
+                    old = db.get(PlannedNight, key)     # one from before the window, moved back into it
+                    was = old.surprise if old else (base.get(str(key)) or {}).get("surprise")
+                    n.surprise = was is not False
+                    if was is None:
+                        sync_notes.note("dining:surprise:{}".format(flat["id"]), "dining",
+                                        "{} came back from Notion as a surprise".format(notion["name"] or "A night"),
+                                        "The app had no record of whether it was one, so your partner sees only "
+                                        "\"Busy\". Switch Surprise off if it isn't.", "/dining", level="today")
                 db.add(n)
                 db.flush()
                 taken[notion["date"]] = n.id
                 nights[n.id] = n
+                if key not in put_back:
+                    drop_alarms.unskip(db, n)
                 client.update_page(flat["id"], {KEY: p_number(n.id),
                                                 "Calendar hold": p_checkbox(False)})
+                # Kept now, the row and then the base: a later call that fails would undo the row and leave
+                # the page its id, which the next pass would read as a night the app had lost.
+                db.commit()
                 base.set(str(n.id), ours(n, names))
+                base.save()
                 seen.add(n.id)
                 attribution.note(db, attribution.observe, "night", n.id, page, bot, client=client)
                 sync_notes.clear("dining:clash:new:" + flat["id"])
@@ -232,6 +269,8 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                 taken.pop(old_day, None)
                 _apply(n, {**mine, **pull}, names)
                 taken[n.date.isoformat()] = n.id
+                if {"date", "restaurant_id", "status"} & set(pull):
+                    drop_alarms.unskip(db, n)
                 if n.calendar_event_id and ("date" in pull or "time" in pull):
                     sync_notes.note(
                         "dining:hold:{}".format(n.id), "dining",
@@ -294,6 +333,7 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                 base.drop(key)
         db.commit()
         base.save()
+        two_way.undeleted(SECTION, "nights", *gone)
         return counts
 
     return hub.with_source(SECTION, TITLE, run)
@@ -327,6 +367,11 @@ _pending: Dict[str, threading.Timer] = {}
 _pending_lock = threading.Lock()
 
 
+def deleted(night_id: int) -> None:
+    """A night a person removed in the app, not one a lost database lacks. Called before the row goes."""
+    two_way.deleted(SECTION, "nights", night_id)
+
+
 def after_change() -> None:
     """A night planned, changed or removed in the app: a pass a few seconds
     from now. Never raises; a failure waits for the five-minute pass."""
@@ -353,4 +398,4 @@ def after_change() -> None:
         timer.start()
 
 
-__all__ = ["after_change", "describe", "parse_time", "run_sync_job", "sync", "twelve"]
+__all__ = ["after_change", "deleted", "describe", "next_id", "parse_time", "run_sync_job", "sync", "twelve"]

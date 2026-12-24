@@ -27,7 +27,7 @@ from app.schemas import (
     PlannedNightRead,
     PlannedNightUpdate,
 )
-from app.services import google_calendar, ics_export, planned_nights_sync, surprises
+from app.services import drop_alarms, google_calendar, ics_export, planned_nights_sync, surprises
 from app.services.booking_window import today_local
 from app.services.google_calendar import GoogleCalendarError
 from app.updates import reject_impossible_nulls
@@ -42,7 +42,7 @@ def _then_notion(request: Request):
         planned_nights_sync.after_change()
         # A night planned or changed moves her drops too (a surprise takes its
         # restaurant off her calendar): her own calendar follows in seconds.
-        from app.services import drop_alarms, partner_calendar
+        from app.services import partner_calendar
 
         partner_calendar.after_change()
         # His calendar's alarms too: a night booked is no longer chased.
@@ -136,6 +136,9 @@ def create_night(payload: PlannedNightCreate, db: Session = Depends(get_db)) -> 
         db.refresh(existing)
         attribution.note(db, attribution.edited, "night", existing.id, commit=True)
         surprises.changed(existing, was_surprise)
+        if not (was_live and same_place):
+            drop_alarms.unskip(db, existing)
+            db.commit()
         # The hold follows the night it now holds (its title, or "Busy").
         if before is not None:
             after = google_calendar.surprise_fields(existing)
@@ -150,12 +153,14 @@ def create_night(payload: PlannedNightCreate, db: Session = Depends(get_db)) -> 
                     )
         return existing
 
-    night = PlannedNight(**payload.model_dump())
+    night = PlannedNight(id=planned_nights_sync.next_id(db), **payload.model_dump())
     db.add(night)
     db.commit()
     db.refresh(night)
     attribution.note(db, attribution.added, "night", night.id, commit=True)
     surprises.changed(night)
+    drop_alarms.unskip(db, night)
+    db.commit()
     return night
 
 
@@ -200,12 +205,16 @@ def update_night(
     if changes.get("restaurant_id") is not None and db.get(Restaurant, changes["restaurant_id"]) is None:
         raise HTTPException(status_code=422, detail="No restaurant with id {}".format(changes["restaurant_id"]))
     was_surprise = bool(night.surprise)
+    chased = (night.date, night.restaurant_id, night.status == "cancelled")
     for key, value in changes.items():
         setattr(night, key, value)
     db.commit()
     db.refresh(night)
     attribution.note(db, attribution.edited, "night", night.id, commit=True)
     surprises.changed(night, was_surprise)
+    if chased != (night.date, night.restaurant_id, night.status == "cancelled"):
+        drop_alarms.unskip(db, night)
+        db.commit()
     # A hold already on the calendar follows the night: made a surprise, it
     # says only "Busy" from now on; a surprise no longer, its title is back.
     if night.calendar_event_id and bool(night.surprise) != was_surprise:
@@ -241,6 +250,7 @@ def delete_night(
             raise HTTPException(status_code=500, detail=str(exc))
     elif night.calendar_event_id:
         _drop_orphan_hold(db, night)
+    planned_nights_sync.deleted(night.id)
     db.delete(night)
     db.commit()
 
@@ -272,6 +282,7 @@ def delete_by_date(target: date_type, db: Session = Depends(get_db)) -> None:
     _not_hers(night, "Nothing planned for {}".format(target))
     if night.calendar_event_id:
         _drop_orphan_hold(db, night)
+    planned_nights_sync.deleted(night.id)
     db.delete(night)
     db.commit()
 

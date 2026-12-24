@@ -146,6 +146,7 @@ def remove_planned(planned_id: str, session: Session = Depends(get_session, scop
     row = repo.get_planned(session, planned_id)
     if row is None:
         raise HTTPException(status_code=404, detail={"error": "not found"})
+    notion_sync.meal_deleted(planned_id)
     session.delete(row)
     notion_sync.after_change("week")
     return Response(status_code=status.HTTP_204_NO_CONTENT)

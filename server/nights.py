@@ -143,6 +143,10 @@ def hide_surprise(night_id: int, switched_on: bool) -> None:
             if switched_on:
                 conn.execute("UPDATE plan_links SET hid = 0 WHERE plan_key = ?", ("{}{}".format(PREFIX, night_id),))
             sorting.link_recent(conn, date.today())
+            if switched_on:
+                # What it hid itself is marked so again: shown once more, it stays shown.
+                conn.execute("UPDATE plan_links SET hid = (SELECT private FROM transactions t WHERE t.id = "
+                             "transaction_id) WHERE plan_key = ?", ("{}{}".format(PREFIX, night_id),))
             conn.commit()
         finally:
             conn.close()

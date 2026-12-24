@@ -561,3 +561,22 @@ class TestHowClaudeIsAskedToSort:
         assert llm.strict_schema_problems([llm.array_schema(sorting.ANSWER_SCHEMA)]) == []
         # No enum of category ids: a schema is cached outside zero retention.
         assert "enum" not in json.dumps(sorting.ANSWER_SCHEMA)
+
+
+def test_042_keeps_a_surprise_charge_you_had_shown_again(conn):
+    """The column is new, so the migration has to tell one never hidden from one you chose to show."""
+    import os
+
+    from apps.money import db as money_db
+
+    add_account(conn, add_login(conn, "Union"), "union", "credit", "credit card", current=10)
+    ids = insert(conn, *[plaid_tx("union", 90 + i, "2026-10-28", tx_id="t{}".format(i), merchant="Place {}".format(i))
+                         for i in range(3)])
+    conn.execute("UPDATE transactions SET private = 1, private_label = 'Surprise date night' WHERE id = ?", (ids[0],))
+    conn.execute("UPDATE transactions SET private = 0, private_label = 'Surprise date night' WHERE id = ?", (ids[1],))
+    conn.executemany("INSERT INTO plan_links (plan_key, transaction_id) VALUES ('dining:1', ?)", [(i,) for i in ids])
+    conn.execute("ALTER TABLE plan_links DROP COLUMN hid")
+    with open(os.path.join(money_db.MIGRATIONS_DIR, "042_plan_link_hid.sql")) as f:
+        conn.executescript(f.read())
+    hid = dict(conn.execute("SELECT transaction_id, hid FROM plan_links").fetchall())
+    assert [hid[i] for i in ids] == [1, 1, 0]
