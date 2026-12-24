@@ -158,6 +158,9 @@ function DebtDetails({ items, inPlan, onToggle }) {
                   <dd>{usd(d.original, { whole: true })}{d.original > d.balance ? ` · ${Math.round((1 - d.balance / d.original) * 100)}% paid down` : ''}</dd>
                 </div>
               )}
+              {(d.interest_paid || []).map((y) => (
+                <div key={y.year}><dt>Interest paid in {y.year}</dt><dd>{usd(y.paid)} · from the lender {dateWithYear(y.read_on)}</dd></div>
+              ))}
               {d.payoff && <div><dt>Lender’s payoff date</dt><dd>{dateWithYear(d.payoff)}</dd></div>}
               {d.term && <div><dt>Term</dt><dd>{d.term}</dd></div>}
             </dl>

@@ -178,7 +178,7 @@ describe('a card, opened', () => {
   // Roadmap N12 (Nov 7): the row was a dead end; the sheet shows the rate,
   // interest this year and every statement, and opens the card's purchases.
   it('shows what’s owed, the rate, interest this year and its statements', async () => {
-    const card = { ...CARD, limit: 5000, used: 0.18, apr: 24.99, interest_ytd: 5.6, paid_since_statement: 0, left_to_pay: 500,
+    const card = { ...CARD, limit: 5000, used: 0.18, apr: 24.99, interest_ytd: 5.6, interest_last_year: 41.2, last_year: 2025, paid_since_statement: 0, left_to_pay: 500,
       usage: [{ day: '2026-11-05', used: 0.1 }, { day: '2026-11-06', used: 0.3 }, { day: '2026-11-07', used: 0.18 }],
       statements: [{ issued: '2026-10-16', balance: 500, due: '2026-11-09', minimum: 35, interest: 3.1, apr: 24.99 },
         { issued: '2026-09-16', balance: 380, due: '2026-10-09', minimum: 35, interest: 2.5, apr: 24.99 }] };
@@ -190,6 +190,7 @@ describe('a card, opened', () => {
     expect(within(sheet).getByText('24.99%')).toBeTruthy();
     expect(within(sheet).getByRole('img', { name: /^Limit used, 3 days from Thu Nov 5: 10% then, 18% now; highest 30%/ })).toBeTruthy();
     expect(within(sheet).getByText('$5.60')).toBeTruthy();
+    expect(within(sheet).getByText('Interest in 2025').nextSibling.textContent).toBe('$41.20');
     expect(within(within(sheet).getByRole('list', { name: 'Platinum statements' })).getAllByRole('listitem')).toHaveLength(2);
     expect(within(sheet).getByRole('link', { name: 'See this card’s purchases' }).getAttribute('href')).toBe('/?account=plat#activity');
   });

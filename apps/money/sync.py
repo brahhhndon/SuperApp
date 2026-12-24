@@ -129,7 +129,7 @@ def sync_daily(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.Clien
         return {"ok": False, "message": detail}
     parts = []
     if login["kind"] == "bank":
-        parts.append(("statements", lambda: _statements(conn, login, client, token)))
+        parts.append(("statements", lambda: _statements(conn, login, client, token, today)))
     # Holdings only for a login connected as a brokerage. Not for a bank
     # login that holds investment accounts (review, Nov 7): without consent
     # Plaid answers ACCESS_NOT_GRANTED, which reads as "sign in again", and
@@ -231,13 +231,13 @@ def choose_accounts(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.
             "investments": bool(invests)}
 
 
-def _statements(conn, login, client, token) -> int:
+def _statements(conn, login, client, token, today: Optional[date] = None) -> int:
     """Card statements, and the loans in the same answer (roadmap X11: a
     mortgage, student, auto or personal loan, or a line of credit, kept
     rather than dropped). Counts both."""
     data = client.liabilities(token)
     store.upsert_accounts(conn, login["id"], data["accounts"])
-    return store.upsert_statements(conn, data["credit"]) + store.upsert_loans(conn, data)
+    return store.upsert_statements(conn, data["credit"]) + store.upsert_loans(conn, data, today)
 
 
 def _holdings(conn, login, client, token, today: date) -> int:

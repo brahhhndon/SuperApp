@@ -1166,7 +1166,7 @@ def _tax_year(year: Optional[int], today: Optional[str]) -> Dict[str, Any]:
 def tax_year(year: Optional[int] = Query(default=None, ge=2000, le=2100), today: Optional[str] = None) -> Dict[str, Any]:
     """A tax year (roadmap L3, taxes.py): sales by short and long term,
     assumed first in, first out, possible wash sales flagged, and dividends,
-    interest and Coinbase's rewards. Estimates; the 1099s are the record.
+    interest (banks' too) and Coinbase's rewards. Estimates; the 1099s are the record.
     Not on the partner's allow-list (core/access.py)."""
     return _tax_year(year, today)
 

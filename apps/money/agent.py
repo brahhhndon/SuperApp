@@ -427,7 +427,8 @@ def t_left(conn, args, today):
                                "doesn't see for this user. Safe to spend is their own."}
     if _counts_unseen(conn, db.HIS):
         return {"unavailable": JOINT_UNSEEN}
-    out = left.compute(conn, today)
+    # The partner's own purchases never reach Claude, not even added into a budget (db.claude_accounts).
+    out = left.compute(conn, today, household=False)
     return {
         "month": out["month"], "days_left": out["days_left"], "income_known": out["ready"],
         "coming_in": out["income"]["total"], "received_so_far": out["income"]["received"],
@@ -438,7 +439,9 @@ def t_left(conn, args, today):
                      "bills_coming": b["coming"], "kept": b["kept"]} for b in out["budgets"]],
         "left_to_spend": out["left"], "per_day": out["per_day"],
         "note": "Left to spend this month = coming in, less bills still to come, less spent so far, less what "
-                "budgets still keep. income_known false means no income was found, so the number isn't ready.",
+                "budgets still keep. income_known false means no income was found, so the number isn't ready. "
+                "What a budget has spent here leaves out the partner's own purchases; the app counts them, so its "
+                "number can be higher.",
     }
 
 
@@ -455,14 +458,16 @@ def t_debts(conn, args, today):
             continue
         interest = conn.execute(
             "SELECT COALESCE(SUM(CASE WHEN substr(issued, 1, 4) = ? THEN interest END), 0) AS this_year, "
+            "SUM(CASE WHEN substr(issued, 1, 4) = ? THEN interest END) AS last_year, "
             "COALESCE(SUM(CASE WHEN issued > ? THEN interest END), 0) AS last_12, COUNT(interest) AS n "
-            "FROM statements WHERE account_id = ?", (year, year_ago, d["id"])).fetchone()
+            "FROM statements WHERE account_id = ?", (year, str(today.year - 1), year_ago, d["id"])).fetchone()
         items.append({
             "account": labels[d["id"]], "kind": d["kind_words"], "balance": d["balance"],
             "apr_percent": d["rate"], "rate_type": d["rate_type"], "minimum_payment": d["minimum"],
             "due": d["due"], "overdue": d["overdue"], "limit": d["limit"], "share_of_limit_used": d["used"],
             "original_amount": d["original"], "payoff_date": d["payoff"],
             "interest_charged_this_year": _money(interest["this_year"]) if interest["n"] else None,
+            "interest_charged_last_year": _money(interest["last_year"]) if interest["last_year"] is not None else None,
             "interest_charged_last_12_months": _money(interest["last_12"]) if interest["n"] else None})
     return {"debts": items, "total_owed": _money(sum(i["balance"] for i in items)),
             "minimums_total": _money(sum(i["minimum_payment"] or 0 for i in items)),

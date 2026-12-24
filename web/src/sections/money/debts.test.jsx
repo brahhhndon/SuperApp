@@ -107,7 +107,8 @@ const DEBTS = {
       original: 28000, term: '60 months', kind_name: '', overdue: false, limit: null, used: null },
     { id: 'home', name: 'Mortgage', mask: '', owner: 'both', kind: 'mortgage', kind_words: 'Mortgage', balance: 5000,
       rate: 6.125, rate_type: 'fixed', rate_from: 'lender', minimum: 25, due: '2026-12-01', payoff: '2054-06-01',
-      original: 400000, term: '30 year', kind_name: 'conventional', overdue: false, limit: null, used: null },
+      original: 400000, term: '30 year', kind_name: 'conventional', overdue: false, limit: null, used: null,
+      interest_paid: [{ year: 2027, paid: 1790, read_on: '2027-01-20' }, { year: 2026, paid: 21500, read_on: '2026-12-31' }] },
     { id: 'amex', name: 'Gold', mask: '1004', owner: 'me', kind: 'card', kind_words: 'Card', balance: 1200,
       rate: null, rate_type: null, rate_from: null, minimum: 40, due: '2026-11-22', payoff: null,
       original: null, term: null, kind_name: '', overdue: true, limit: 10000, used: 0.12 },
@@ -137,6 +138,15 @@ describe('the Debts card and sheet', () => {
     expect(gold.textContent).toContain('Past due');
     expect(gold.textContent).toContain('rate not shared');
     expect(within(card).getByRole('button', { name: /Car ending 0042/ }).textContent).toContain('Auto loan · 7.9% APR · $455 minimum');
+  });
+
+  it('keeps last year’s loan interest beside this year’s', async () => {
+    render(<MemoryRouter><Debts /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: 'Plan the payoff' }));
+    const sheet = await screen.findByRole('dialog');
+    fireEvent.click(within(sheet).getByRole('button', { name: /Every debt/ }));
+    expect(within(sheet).getByText('Interest paid in 2026').nextSibling.textContent).toBe('$21,500.00 · from the lender Thu Dec 31, 2026');
+    expect(within(sheet).getByText('Interest paid in 2027').nextSibling.textContent).toContain('$1,790.00');
   });
 
   it('compares avalanche and snowball, takes an extra amount and a missing rate, and lists the plan', async () => {

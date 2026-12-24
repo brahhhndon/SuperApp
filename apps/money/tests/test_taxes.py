@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import csv
 import io
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 from fastapi import FastAPI
@@ -15,7 +15,7 @@ from fastapi.testclient import TestClient
 
 from apps.money import routes, store, taxes
 
-from .conftest import add_account, add_login
+from .conftest import add_account, add_login, insert, plaid_tx
 
 TODAY = date(2026, 11, 14)
 
@@ -427,3 +427,58 @@ def test_a_sale_belongs_to_the_year_it_was_traded(world, traded, year, flagged):
 def test_it_opens_on_the_year_being_filed(conn, today, year):
     got = taxes.tax_year(conn, None, date.fromisoformat(today))
     assert got["year"] == year and got["years"] == [2027, 2026]
+
+
+# ── Bank interest (Dec 24) ───────────────────────────────────────────────────
+
+def _paid_in(account, amount, day, **kw):
+    return plaid_tx(account, -amount, day, merchant=None, name="INTEREST PAYMENT", primary="INCOME",
+                    detailed="INCOME_INTEREST_EARNED", **kw)
+
+
+def test_bank_interest_counts_by_bank_and_only_once(world):
+    coastal, other = add_login(world, "Coastal"), add_login(world, "Harbor")
+    add_account(world, coastal, "sav", "depository", "savings")
+    add_account(world, coastal, "joint", "depository", "checking", owner="both")
+    add_account(world, other, "cd", "depository", "cd")
+    add_account(world, other, "gone", "depository", "savings", hidden=1)
+    add_account(world, other, "hsa", "depository", "hsa")
+    add_account(world, other, "hers", "depository", "savings", owner="partner")
+    # The brokerage's cash account says the same $4.25 its activity does, two days on, and $1 of its own.
+    brokerage = world.execute("SELECT v.account_id, a.login_id, v.date FROM investment_activity v JOIN accounts a "
+                              "ON a.id = v.account_id WHERE v.subtype = 'interest' AND v.amount = -4.25").fetchone()
+    add_account(world, brokerage["login_id"], "sweep", "depository", "cash management")
+    later = (date.fromisoformat(brokerage["date"]) + timedelta(days=2)).isoformat()
+    insert(world, _paid_in("sav", 200, "2026-03-31"), _paid_in("sav", 212, "2026-06-30"),
+           _paid_in("joint", 3, "2026-06-30"), _paid_in("cd", 50, "2026-12-31"), _paid_in("cd", 60, "2025-12-31"),
+           _paid_in("cd", 9, "2026-12-31", pending=True), _paid_in("cd", 8, "2026-02-01", tx_id="dropped"),
+           _paid_in("gone", 7, "2026-02-01"), _paid_in("hsa", 6, "2026-02-01"), _paid_in("hers", 5, "2026-02-01"),
+           _paid_in("sweep", 4.25, later), _paid_in("sweep", 1, "2026-11-01"),
+           plaid_tx("sav", 40, "2026-05-01", primary="BANK_FEES", detailed="BANK_FEES_INTEREST_CHARGE"))
+    store.mark_removed(world, [{"transaction_id": "dropped"}])
+    # Sorted as something else since: still interest to the bank, and to the IRS.
+    world.execute("UPDATE transactions SET kind = 'transfer' WHERE account_id = 'joint'")
+    world.commit()
+    before = 4.25
+    got = taxes.tax_year(world, 2026, TODAY)
+    named = {b["name"]: b["interest"] for b in got["income"]["banks"]}
+    institution = world.execute("SELECT institution_name FROM logins WHERE id = ?", (brokerage["login_id"],)).fetchone()[0]
+    assert named == {"Coastal": 415.0, "Harbor": 50.0, institution: 1.0}
+    assert got["income"]["interest"] == before + 466
+    assert got["income"]["total"] == round(12.5 + 3 + 4.25 + 20 + 30 + 1.5 + 3 + 466, 2)
+    assert got["left_out"]["income"] >= 1                                    # the HSA's
+    assert taxes.tax_year(world, 2025, TODAY)["income"]["banks"] == [{"name": "Harbor", "interest": 60.0}]
+
+
+def test_interest_an_account_lists_as_activity_and_as_a_deposit_counts_once(conn):
+    cash = add_account(conn, add_login(conn, "Schwab"), "cash", "depository", "cash management")
+    _act(conn, cash, "i1", "2026-04-30", "cash", "interest", amount=-10)
+    insert(conn, _paid_in(cash, 6, "2026-04-30"), _paid_in(cash, 4, "2026-04-30"))      # the same $10, in two
+    assert taxes.tax_year(conn, 2026, TODAY)["income"]["interest"] == 10
+
+
+def test_a_year_with_only_bank_interest_is_the_one_opened_in_january(conn):
+    add_account(conn, add_login(conn, "Coastal"), "sav", "depository", "savings")
+    insert(conn, _paid_in("sav", 412, "2026-06-30"))
+    got = taxes.tax_year(conn, None, date(2027, 1, 2))
+    assert (got["year"], got["income"]["interest"], got["income"]["total"]) == (2026, 412.0, 412.0)

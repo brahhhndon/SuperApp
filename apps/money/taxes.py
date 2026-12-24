@@ -40,14 +40,18 @@ trade date). Retirement and other tax-advantaged accounts (`SHELTERED`) are
 left out and counted, but a buy in one can still make a wash sale. Income: dividends (Plaid's subtypes, its
 "qualified dividend" apart), interest, capital gain distributions, and
 Coinbase's staking rewards, USDC interest and one-off rewards (staking.py's
-kinds, portfolio.REWARDS), each valued when it arrived.
+kinds, portfolio.REWARDS), each valued when it arrived. Interest a bank paid
+into savings or checking counts as interest too, by the bank's own label for
+the deposit (Plaid's INCOME_INTEREST_EARNED, however it was sorted since) and
+grouped by bank, to match each 1099-INT. A brokerage can list one payment both
+as activity and as a deposit; it counts once (`_bank_interest`).
 
 Whose: his view reads his own and joint accounts (`db.HIS`); the partner's
 own accounts are hers. The tax routes are not on her allow-list
 (core/access.py), and on a holding's sheet she sees lots only in her own and
 joint accounts.
 
-Read-only: holdings, securities, investment_activity, accounts, logins.
+Read-only: holdings, securities, investment_activity, transactions, accounts, logins.
 Nothing here calls Plaid or Coinbase, and nothing is sent to Claude.
 """
 
@@ -89,6 +93,10 @@ SOURCE_WORDS = {
 ORDINARY_DIVIDENDS = ("dividend", "non-qualified dividend")
 QUALIFIED_DIVIDENDS = ("qualified dividend",)
 INTEREST = ("interest",)
+# Plaid's label (v1 and v2 alike) for interest paid into a bank account.
+BANK_INTEREST = "INCOME_INTEREST_EARNED"
+# The same payment, as a brokerage's activity and as a deposit, can be dated this many days apart.
+SAME_PAYMENT_DAYS = 5
 CAPITAL_GAIN_DISTRIBUTIONS = {"long-term capital gain": "long", "short-term capital gain": "short"}
 
 
@@ -520,15 +528,46 @@ def _sum(rows: List[Dict[str, Any]]) -> Dict[str, Any]:
             "gain": round(sum(r["gain"] for r in known), 2) if known else None}
 
 
+def _bank_interest(conn: sqlite3.Connection, partner: bool, counted: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Interest paid into bank accounts, posted and still there, less what `counted` (the interest in
+    investment activity) already has: any in an account whose interest that year came as activity, and a
+    deposit matching one at the same institution by amount within a few days."""
+    in_activity = {(c["account_id"], c["date"][:4]) for c in counted}
+    unmatched = list(counted)
+    out = []
+    for r in conn.execute(
+            "SELECT t.account_id, t.date, t.amount, l.institution_name AS bank, a.subtype AS account_subtype "
+            "FROM transactions t JOIN accounts a ON a.id = t.account_id JOIN logins l ON l.id = a.login_id "
+            "WHERE t.pfc_detailed = ? AND t.removed = 0 AND t.pending = 0 AND a.type = 'depository' "
+            "AND l.status != 'removed' AND a.hidden = 0 AND a." + scope(partner) +
+            (" AND t.private = 0" if partner else "") + " ORDER BY t.date, t.id", (BANK_INTEREST,)):
+        if (r["account_id"], r["date"][:4]) in in_activity:
+            continue
+        same = next((c for c in unmatched if c["bank"] == r["bank"] and abs(c["amount"] - r["amount"]) < 0.005
+                     and abs((date.fromisoformat(c["date"]) - date.fromisoformat(r["date"])).days)
+                     <= SAME_PAYMENT_DAYS), None)
+        if same is not None:
+            unmatched.remove(same)
+            continue
+        out.append(dict(r))
+    return out
+
+
 def income(conn: sqlite3.Connection, partner: bool = False) -> Dict[str, Dict[str, Any]]:
-    """Each year's investment income by kind, valued when it arrived, with
-    how many entries in tax-advantaged accounts were left out (`sheltered`)."""
+    """Each year's investment income and bank interest by kind, valued when it
+    arrived, with how many entries in tax-advantaged accounts were left out (`sheltered`)."""
     rows = conn.execute(
-        "SELECT v.date, v.type, v.subtype, v.quantity, v.amount, v.security_id, l.source, "
+        "SELECT v.date, v.type, v.subtype, v.quantity, v.amount, v.security_id, v.account_id, l.source, "
+        "l.institution_name AS bank, "
         "a.subtype AS account_subtype FROM investment_activity v "
         "JOIN accounts a ON a.id = v.account_id JOIN logins l ON l.id = a.login_id "
         "WHERE l.status != 'removed' AND a.hidden = 0 AND a." + scope(partner)).fetchall()
     years: Dict[str, Dict[str, Any]] = {}
+    counted: List[Dict[str, Any]] = []
+
+    def in_year(day: str) -> Dict[str, Any]:
+        return years.setdefault(day[:4], dict({k: 0.0 for k in INCOME_KINDS}, unpriced=0, sheltered=0, banks={}))
+
     for r in rows:
         sub = (r["subtype"] or "").strip().lower()
         coinbase = r["source"] == "coinbase"
@@ -546,9 +585,9 @@ def income(conn: sqlite3.Connection, partner: bool = False) -> Dict[str, Dict[st
                 kind = None                 # a reinvestment: the buy of what was paid
         if kind is None:
             continue
-        y = years.setdefault(r["date"][:4], {k: 0.0 for k in INCOME_KINDS})
-        y.setdefault("unpriced", 0)
-        y.setdefault("sheltered", 0)
+        y = in_year(r["date"])
+        if kind == "interest" and r["amount"] is not None:
+            counted.append(dict(r))
         if sheltered(r):
             y["sheltered"] += 1
             continue
@@ -558,7 +597,16 @@ def income(conn: sqlite3.Connection, partner: bool = False) -> Dict[str, Dict[st
         amount = float(r["amount"])
         # Plaid: cash in is negative. Coinbase, in a coin's wallet: the coin's value, positive.
         y[kind] += amount if (coinbase and r["security_id"]) else -amount
+    for r in _bank_interest(conn, partner, counted):
+        y = in_year(r["date"])
+        if sheltered(r):
+            y["sheltered"] += 1
+            continue
+        y["interest"] -= float(r["amount"])
+        y["banks"][r["bank"]] = y["banks"].get(r["bank"], 0.0) - float(r["amount"])
     for y in years.values():
+        y["banks"] = [{"name": name, "interest": round(paid, 2)}
+                      for name, paid in sorted(y["banks"].items(), key=lambda b: (-b[1], b[0]))]
         for k in INCOME_KINDS:
             y[k] = round(y[k], 2)
         y["total"] = round(sum(y[k] for k in INCOME_KINDS), 2)
@@ -579,7 +627,7 @@ def tax_year(conn: sqlite3.Connection, year: Optional[int], today: date, partner
     year = year or (today.year - 1 if (today.month, today.day) <= FILING_ENDS else today.year)
     in_year = [s for s in every if s["date_sold"][:4] == str(year)]
     rows = [s for s in in_year if not s["sheltered"]]
-    inc = dict(by_year.get(str(year)) or dict({k: 0.0 for k in INCOME_KINDS}, unpriced=0, total=0.0, sheltered=0))
+    inc = dict(by_year.get(str(year)) or dict({k: 0.0 for k in INCOME_KINDS}, unpriced=0, total=0.0, sheltered=0, banks=[]))
     left_out = {"sales": len({s["sale_id"] for s in in_year if s["sheltered"]}), "income": inc.pop("sheltered")}
     next_january = {s["sale_id"] for s in every if s["maybe_year_before"] and not s["sheltered"]
                     and s["date_sold"][:4] == str(year + 1)}

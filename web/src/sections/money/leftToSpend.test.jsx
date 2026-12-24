@@ -54,6 +54,7 @@ describe('Left to spend', () => {
     expect(sheet.textContent).toContain('Kept for Groceries');
     expect(sheet.textContent).toContain('$400 budget, $250 spent');
     expect(sheet.textContent).toContain('Partner’s own accounts are left out');
+    expect(sheet.textContent).toContain('A budget counts both people’s spending in its category');
   });
 
   it('says it went over in words, not by color alone', async () => {
