@@ -37,7 +37,7 @@ const themes = ['light', 'dark'];
 //   - the network, not the page: the laptop only. It has the most tabs on
 //     screen (the sidebar's and the section's).
 // A new spec runs everywhere until it is listed here.
-const LIGHT_ONLY = ['sweep', 'transitions', 'sheets', 'tabs', 'reach'];
+const LIGHT_ONLY = ['sweep', 'transitions', 'sheets', 'tabs', 'reach', 'focus'];
 const ONE_PHONE_ONE_LAPTOP = ['find', 'offline', 'restore', 'today', 'colors'];
 const LAPTOP_ONLY = ['no-notion'];
 const PHONE = 'webkit-phone-393-light';

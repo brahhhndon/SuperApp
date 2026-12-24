@@ -340,3 +340,37 @@ describe('arranging the tabs', () => {
     resetArrangements();
   });
 });
+
+describe('leaving what is open over the Box', () => {
+  it('Cook mode opened from a recipe survives its own buttons, and Escape closes it alone', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter initialEntries={['/kitchen?open=r1']}><KitchenApp /></MemoryRouter>);
+    await user.click(await screen.findByRole('button', { name: /^Cook this/ }));
+    await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
+    expect(screen.getByText(/Step 1 of 2/)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText(/Step 1 of 2/)).toBeNull();
+    expect(screen.getByRole('button', { name: /^Cook this/ })).toBeInTheDocument();
+  });
+
+  it('asks before a form with something typed closes, and only then', async () => {
+    const user = userEvent.setup();
+    const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
+    render(<MemoryRouter initialEntries={['/kitchen']}><KitchenApp /></MemoryRouter>);
+    const add = await screen.findByRole('button', { name: /Add/ });
+    await user.click(add);
+    await user.click(await screen.findByRole('button', { name: 'Close' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(ask).not.toHaveBeenCalled();                       // nothing typed
+
+    await user.click(add);
+    await user.type(await screen.findByLabelText('Name'), 'Farro');
+    await user.click(screen.getByRole('button', { name: 'Close' }));
+    expect(ask).toHaveBeenCalledTimes(1);
+    expect(screen.getByLabelText('Name')).toHaveValue('Farro');   // kept
+    ask.mockReturnValue(true);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    ask.mockRestore();
+  });
+});

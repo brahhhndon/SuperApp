@@ -1092,6 +1092,17 @@ while closed — the direct line the trip's digest and deadlines lacked.
   a booked name. Both are in the document and CSS shows one, so the dining
   tests that read the grid ask `.dn-grid` by name.
 
+## Where focus goes (2026-12-24)
+
+Safari does not focus a button that is tapped or clicked: it focuses the nearest focusable box, `<main tabindex="-1">`. Base UI took that for what opened a sheet and, on close, focused the box's first control. In the Recipe Box, scrolled, that was Search, which reads as an open keyboard, so the bottom bar was gone. So the app hands focus back itself:
+
+- `web/src/shared/opener.js` remembers the control last pressed or focused, from app start. `useHandBack(open)` returns a ref for what opens; set `finalFocus={false}` beside it on a Base UI popup. An opener that is gone gives way to what opened it, then to `<main>`, never to a text field on a touch screen.
+- `Sheet` keeps Tab inside, through a toast's Undo, and no longer closes when focus leaves it.
+- A view over the whole screen (Cook mode, the driver's cards) uses `useFullScreenDialog`.
+- Another page opens at its top with focus on its heading (`routeArrival.js`); Back is the browser's.
+
+`e2e/focus.spec.js` checks this in WebKit. A test in Chromium or jsdom that clicks a button does not: both focus it (`safariPress` in `opener.test.jsx` imitates Safari).
+
 ## `web/` — the merged frontend
 
 One Vite app on the current stack — React 19, Vite 8, Vitest 4, React Router 7

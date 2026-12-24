@@ -1,5 +1,25 @@
 import { useEffect, useRef } from 'react';
 
+
+// The entries of what is open now.
+const live = new Set();
+
+/**
+ * Back over an entry whose sheet is gone goes one more. A link followed from inside a sheet goes
+ * on top of the sheet's entry, which can then no longer be taken out: Back came to it later, the
+ * same page again, and seemed to do nothing (Dec 24). Going Forward stops on it, or what lies
+ * past it could not be reached. The shell's, with the router's location and navigation type.
+ */
+export function useSkipClosedSheets(location, navigationType) {
+  const at = useRef(null);
+  useEffect(() => {
+    const state = globalThis.history?.state;
+    const from = at.current;
+    at.current = state?.idx ?? 0;
+    if (navigationType === 'POP' && from > at.current && state?.sheet && !live.has(state.sheet)) globalThis.history.back();
+  }, [location, navigationType]);
+}
+
 /**
  * While a sheet is open it has its own entry in the browser's history, so
  * the phone's Back — the iOS edge-swipe, Android's button, the browser's —
@@ -37,6 +57,7 @@ export function useBackCloses(open, onClose) {
     if (!open || !history) return undefined;
     const push = () => {
       mine.current = `sheet-${Math.random().toString(36).slice(2, 10)}`;
+      live.add(mine.current);
       try {
         history.pushState({ ...(history.state || {}), sheet: mine.current }, '');
       } catch { /* a page that cannot push still closes by its own button */ }
@@ -49,6 +70,7 @@ export function useBackCloses(open, onClose) {
     const onPop = () => {
       const marker = mine.current;
       if (!marker || history.state?.sheet === marker) return;
+      live.delete(marker);
       mine.current = null;
       close.current?.('back', { cancel });
     };
@@ -58,6 +80,7 @@ export function useBackCloses(open, onClose) {
       const marker = mine.current;
       setTimeout(() => {
         if (!marker || mine.current !== marker || isOpen.current) return;
+        live.delete(marker);
         mine.current = null;
         if (history.state?.sheet === marker) history.back();
       }, 0);

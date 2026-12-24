@@ -65,6 +65,13 @@ describe('Show driver', () => {
     expect(screen.getByRole('button', { name: 'Done' })).toHaveFocus();
   });
 
+  it('Tab stays on the card', () => {
+    render(<ShowDriver place={place} onClose={() => {}} />);
+    const done = screen.getByRole('button', { name: 'Done' });
+    expect(fireEvent.keyDown(done, { key: 'Tab' })).toBe(false);       // not the browser's own step
+    expect(done).toHaveFocus();
+  });
+
   it('Escape closes the card and nothing under it', () => {
     const onClose = vi.fn();
     const under = vi.fn();

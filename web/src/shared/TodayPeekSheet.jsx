@@ -11,6 +11,7 @@ import Pending, { usePending } from './Pending.jsx';
 import Sheet from './Sheet.jsx';
 import StatusPill from './StatusPill.jsx';
 import { timeColumn, twelveHour } from './time.js';
+import { useFullScreenDialog } from './useFullScreenDialog.js';
 import './today-peek.css';
 
 const CookMode = lazy(() => import('../sections/kitchen/components/CookMode.jsx'));
@@ -733,32 +734,14 @@ function CityPeek({ item, date, onClose, onChanged, say }) {
 
 function DriverCardOverlay({ name, area, address, onClose }) {
   const closeRef = useRef(null);
-  const onCloseRef = useRef(onClose);
-
-  useEffect(() => {
-    onCloseRef.current = onClose;
-  }, [onClose]);
-
-  useEffect(() => {
-    const previous = globalThis.document?.activeElement;
-    closeRef.current?.focus();
-    const onKey = (e) => {
-      if (e.key === 'Escape') {
-        e.stopImmediatePropagation();
-        onCloseRef.current?.();
-      }
-    };
-    globalThis.addEventListener('keydown', onKey, true);
-    return () => {
-      globalThis.removeEventListener('keydown', onKey, true);
-      previous?.focus?.();
-    };
-  }, []);
+  const box = useFullScreenDialog({ onClose, initialFocus: closeRef });
 
   const card = (
     <div className="section-trip">
       <div
         className="peek-driver"
+        ref={box}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
         aria-label={`Show driver: ${name}`}

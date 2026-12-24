@@ -12,6 +12,7 @@ import './shared/tokens.css';
 import './shared/button.css';
 import { installKeyboard } from './shared/keyboard.js';
 import { installPress } from './shared/press.js';
+import { installOpener } from './shared/opener.js';
 
 // Offline reads. Registered only in a real build: a worker in front of the dev
 // server intercepts the module graph and hot reload, and the resulting
@@ -36,6 +37,9 @@ if (import.meta.env.PROD && window.isSecureContext && 'serviceWorker' in navigat
 // where the on-screen keyboard is. Both are one listener on the document.
 installPress();
 installKeyboard();
+// What was pressed last, so a sheet can hand focus back to it (opener.js). From the start, not
+// with the sheet's own code, which arrives after the press that first opens one.
+installOpener();
 // Section colors chosen on another device (accents.js). This device painted
 // its own copy before the first frame (index.html); the server's is read once
 // the first screen is up, and again whenever the app comes back to the front.

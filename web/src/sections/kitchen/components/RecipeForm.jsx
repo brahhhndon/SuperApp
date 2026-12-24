@@ -1,10 +1,22 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { CATS, STATUSES, CUISINES, PROTEINS, EQUIPMENT, emptyRecipe } from '../constants.js';
 
-export default function RecipeForm({ recipe, onCancel, onSave }) {
+/**
+ * `onUnsaved` hears whether something typed here has not been saved, so the sheet can ask before
+ * closing. `laidOver`: it opened with an unsaved edit already in it (a save that met a
+ * newer copy), so it is unsaved from the start.
+ */
+export default function RecipeForm({ recipe, onCancel, onSave, onUnsaved, laidOver = false }) {
   const isEdit = !!recipe;
   const [form, setForm] = useState(() => ({ ...emptyRecipe(), ...(recipe || {}) }));
   const [steps, setSteps] = useState(() => [...(recipe?.steps || [])]);
+  const now = JSON.stringify([form, steps]);
+  const [opened] = useState(now);
+  const dirty = laidOver || now !== opened;
+  useEffect(() => {
+    onUnsaved?.(dirty);
+    return () => onUnsaved?.(false);
+  }, [onUnsaved, dirty]);
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
   const toggleEquip = (eq) => {

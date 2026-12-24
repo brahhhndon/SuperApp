@@ -1,13 +1,29 @@
 import { useEffect, useState } from 'react';
 
 /**
+ * The page's `#main h1`, now or when it arrives: a page that draws its heading after its data is
+ * looked at again for a few seconds. Returns what stops the looking.
+ */
+export function whenHeading(doc, found) {
+  let timer = null;
+  let tries = 0;
+  const look = () => {
+    const h1 = doc.querySelector('#main h1');
+    if (h1) { found(h1); return; }
+    if ((tries += 1) <= 20) timer = setTimeout(look, 150);
+  };
+  look();
+  return () => clearTimeout(timer);
+}
+
+/**
  * The page's own big title, and whether it has scrolled up under the top bar
  * (iOS's large title: big at the top of the page, then the bar says it once
  * you are reading further down). Shell shows it in the bar when it says more
  * than the section's name: Today's "Wed Oct 29", the trip's "Mexico City".
  *
  * Watches `#main h1` for the route given by `key`; a page that draws its
- * heading after its data arrives is looked for again for a few seconds. All
+ * heading after its data arrives is waited for (whenHeading). All
  * state changes come from the observers, never directly from the effect.
  */
 export function usePageTitle(key) {
@@ -16,14 +32,10 @@ export function usePageTitle(key) {
   useEffect(() => {
     let io = null;
     let mo = null;
-    let timer = null;
-    let tries = 0;
     const doc = globalThis.document;
     if (!doc || typeof IntersectionObserver === 'undefined') return undefined;
 
-    const attach = () => {
-      const h1 = doc.querySelector('#main h1');
-      if (!h1) return false;
+    const stop = whenHeading(doc, (h1) => {
       const bar = parseFloat(getComputedStyle(doc.documentElement).getPropertyValue('--shell-bar-h')) || 0;
       const text = () => (h1.textContent || '').replace(/\s+/g, ' ').trim();
       io = new IntersectionObserver(([entry]) => {
@@ -34,14 +46,8 @@ export function usePageTitle(key) {
         mo = new MutationObserver(() => setState((s) => ({ ...s, key, title: text() })));
         mo.observe(h1, { subtree: true, childList: true, characterData: true });
       }
-      return true;
-    };
-    const look = () => {
-      if (attach() || (tries += 1) > 20) return;
-      timer = setTimeout(look, 150);
-    };
-    look();
-    return () => { clearTimeout(timer); io?.disconnect(); mo?.disconnect(); };
+    });
+    return () => { stop(); io?.disconnect(); mo?.disconnect(); };
   }, [key]);
 
   // A title from the page before is never shown on this one.
