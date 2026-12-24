@@ -144,9 +144,13 @@ def sync_daily(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.Clien
         parts.append(("holdings", lambda: _holdings(conn, login, client, token, today)))
     try:
         item = client.item(token)
-        if item.get("consent_expiration_time"):
+        # Null is an answer too: consent that doesn't run out, as after a renewal
+        # with no end date. Read as "nothing new", the old date stayed and the
+        # bank kept asking to be renewed. Only an answer without the field is
+        # left alone.
+        if "consent_expiration_time" in item:
             conn.execute("UPDATE logins SET consent_expires=? WHERE id=?",
-                         (item["consent_expiration_time"], login["id"]))
+                         (item["consent_expiration_time"] or None, login["id"]))
             conn.commit()                         # not held across the calls below
     except plaid.PlaidError as exc:
         if exc.needs_reconnect:

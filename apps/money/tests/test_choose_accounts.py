@@ -21,7 +21,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from apps.money import plaid, sync, views
+from apps.money import plaid, signals, sync, views
 from apps.money.routes import api_router
 
 from .conftest import add_account, add_login, plaid_account
@@ -172,6 +172,39 @@ class TestAfterChoosing:
     def test_plain_reconnected_calls_no_plaid(self, client, schwab, plaid_answers):
         assert client.post("/api/money/logins/{}/reconnected".format(schwab)).status_code == 200
         assert plaid_answers["sent"] == []
+
+
+class TestWhenConsentRunsOut:
+    """`logins.consent_expires` follows /item/get's consent_expiration_time, null included."""
+
+    def _daily(self, conn, login, plaid_answers, item):
+        plaid_answers["answers"].update({"/item/get": {"item": item},
+                                         "/liabilities/get": {"accounts": [], "liabilities": {}}})
+        row = conn.execute("SELECT * FROM logins WHERE id = ?", (login,)).fetchone()
+        assert sync.sync_daily(conn, row, plaid.Client(), TODAY)["ok"]
+        return conn.execute("SELECT consent_expires FROM logins WHERE id = ?", (login,)).fetchone()[0]
+
+    def _asks(self, conn):
+        return [i for i in signals.reconnects(conn, TODAY) if i["id"].startswith("money:consent:")]
+
+    def test_a_renewal_with_no_end_date_stops_the_reminder(self, conn, schwab, plaid_answers):
+        soon = "2026-11-20T00:00:00Z"
+        assert self._daily(conn, schwab, plaid_answers, {"consent_expiration_time": soon}) == soon
+        assert len(self._asks(conn)) == 1
+        assert self._daily(conn, schwab, plaid_answers, {"consent_expiration_time": None}) is None
+        assert self._asks(conn) == []
+
+    def test_a_renewal_with_a_later_date_takes_it(self, conn, schwab, plaid_answers):
+        self._daily(conn, schwab, plaid_answers, {"consent_expiration_time": "2026-11-20T00:00:00Z"})
+        later = "2027-11-20T00:00:00Z"
+        assert self._daily(conn, schwab, plaid_answers, {"consent_expiration_time": later}) == later
+        assert self._asks(conn) == []
+
+    @pytest.mark.parametrize("item", [{}, {"item_id": "x"}])
+    def test_an_answer_without_the_field_changes_nothing(self, conn, schwab, plaid_answers, item):
+        soon = "2026-11-20T00:00:00Z"
+        self._daily(conn, schwab, plaid_answers, {"consent_expiration_time": soon})
+        assert self._daily(conn, schwab, plaid_answers, item) == soon
 
 
 class TestHoldingsOnABankLogin:
