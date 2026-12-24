@@ -1,17 +1,17 @@
 # Runtime dependencies. Majors are capped so a rebuild months from now doesn't
 # quietly pull a breaking release.
 
-fastapi>=0.165.1,<1.0
-uvicorn[standard]>=0.55.0,<1.0
-SQLAlchemy>=2.1.9,<2.2
+fastapi>=0.168.4,<1.0
+uvicorn[standard]>=0.58.0,<1.0
+SQLAlchemy>=2.1.10,<2.2
 pydantic>=2.14.4,<3.0
 pydantic-settings>=2.16.4,<3.0
-APScheduler>=3.11.3,<4.0
+APScheduler>=3.11.4,<4.0
 
 # Google Calendar: read for the sync job, write for holds.
-google-api-python-client>=2.203.0,<3.0
-google-auth>=2.63.3,<3.0
-google-auth-oauthlib>=1.5.0,<2.0
+google-api-python-client>=2.204.1,<3.0
+google-auth>=2.63.7,<3.0
+google-auth-oauthlib>=1.6.0,<2.0
 
 # zoneinfo falls back to this when the base image ships no system tz database.
 tzdata>=2026.6
@@ -29,4 +29,4 @@ trafilatura>=2.4.0,<3.0
 # working, which is how this went unnoticed: the .venv on the Mac had it as a
 # leftover transitive dep, so tests passed locally and only a clean build
 # (CI, or a container rebuild) would have failed.
-lxml_html_clean>=0.4.7,<1.0
+lxml_html_clean>=0.4.8,<1.0
