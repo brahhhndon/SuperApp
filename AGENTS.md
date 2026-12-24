@@ -38,9 +38,9 @@ deploys it) live in `.agents/local.md` and `CLAUDE.local.md`, which are gitignor
 
 ## Testing
 
-- The image runs Python 3.15.2 and SQLite 3.46.1. Test with `<main-checkout>/.venv-image/bin/python`, which
+- The image runs Python 3.15.2 and SQLite 3.53.4. Test with `<main-checkout>/.venv-image/bin/python`, which
   matches the image. Read the `Dockerfile` for the real versions rather than assuming.
-- New SQL must run on SQLite 3.46, which rejects some SQL a newer Mac SQLite accepts.
+- New SQL must run on the image's SQLite, which can reject SQL another version accepts.
 - Run single test files while you work; leave whole-suite runs to the hooks and `check-all.sh`.
 - Never run Playwright's `--update-snapshots`. A visual change gets its own commit for the maintainer to approve.
 

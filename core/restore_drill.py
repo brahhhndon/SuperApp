@@ -38,7 +38,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import quote
 
-from core import offsite
+from core import offsite, shared_stores
 
 log = logging.getLogger("core.restore_drill")
 
@@ -56,6 +56,8 @@ LIVE: Dict[str, Tuple[str, str]] = {
     "saved-events": ("SAVED_DB", "/data/saved_events.db"),
     "source-health": ("HEALTH_DB", "/data/source_health.db"),
     "digests": ("DIGEST_DIR", "/data/digests"),
+    # Beside schedules.db, all of them: live_path asks shared_stores.
+    **{name: ("SCHEDULES_DB_PATH", "/data/{}.db".format(name)) for name in shared_stores.STORES},
 }
 
 # A table this much smaller in the backup than live, with at least this many
@@ -74,6 +76,8 @@ def live_path(target: str) -> Optional[str]:
     entry = LIVE.get(target)
     if entry is None:
         return None
+    if target in shared_stores.STORES:
+        return shared_stores.path(target)
     if target == "source-health" and not os.environ.get(entry[0]):
         # city.py keeps it beside the digests directory (apps/city/backups.py
         # health_db), and compose sets only DIGEST_DIR, /data/city/digests:

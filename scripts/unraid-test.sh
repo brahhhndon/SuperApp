@@ -6,10 +6,10 @@
 #   NO_BUILD=1 bash scripts/unraid-test.sh      reuse the last candidate image
 #
 # Why (Fix-first #31): the Macs' venvs were Python 3.9 until Nov 20; the image is 3.15 with
-# SQLite 3.46 and WeasyPrint's system libraries. `.venv-image` on the Mac gets
+# its SQLite and WeasyPrint's system libraries. `.venv-image` on the Mac gets
 # the Python right but not SQLite or the libraries; this gets all three,
 # because it is the image. Memory "Test on the image's SQLite": SQL a Mac
-# accepts, 3.46 rejected.
+# accepts, the image's can reject.
 #
 # What it touches on the server, and what it does not:
 #   * builds the committed HEAD (git archive, never the working tree) as

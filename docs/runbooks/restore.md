@@ -30,21 +30,22 @@ re-link all 11 bank logins.
 | `money` | `/data/money/money.db` | `MONEY_DB_PATH` |
 | `push` | `/data/push.db` | `PUSH_DB_PATH` |
 | `saved-events` | `/data/city/saved_events.db` | `SAVED_DB` |
+| `capture`, `notion-base`, `prefs`, `review`, `schedules`, `sync-notes`, `today` | `/data/<name>.db` | beside `SCHEDULES_DB_PATH` |
+| `source-health` | `/data/city/source_health.db` | `HEALTH_DB`, else beside `DIGEST_DIR` |
 | `digests` (`.tar.gz`) | `/data/city/digests/` | `DIGEST_DIR` |
 | `host.env.enc` (R2 only) | `/mnt/user/appdata/super-app/.env` on the host | |
 
-**Not backed up by `core/backup.py`, as of 2026-11-14:** `capture.db`, `meaning.db`,
-`mirror.db`, `notion-base.db`, `review.db`, `schedules.db`, `sync-notes.db` and
-`timers.db` in `/data`. Only the plugin's 7-day tarball has them, and it is
-on-box. City's `source-health` target is also skipped live: `HEALTH_DB` is unset,
-so city looks for `/data/source_health.db`, and the file is at
-`/data/city/source_health.db`.
+**In no backup on purpose** (`EXCUSED` in `core/shared_stores.py`, which a test
+holds complete): `mirror.db` (a copy of Notion; it also holds the Gmail link and
+the AI cost log, and whether to keep it is not decided), `meaning.db` and
+`cache/search.db` (built again), and `timers.db` (over within hours). Only the
+plugin's 7-day tarball has them, and it is on-box.
 
 ## The nightly and weekly jobs
 
 | Time | Job | What it proves | Healthchecks slug |
 |---|---|---|---|
-| 03:00 to 04:45 | each section's `*_backup` | The snapshot was written and passed `integrity_check` | |
+| 03:00 to 04:45 | each section's `*_backup`, and `shared_backup` (03:20) for the stores no section owns | The snapshot was written and passed `integrity_check` | |
 | 03:30 | `city_source_probe` | The NYC sources answered | `nyc-source-probe` |
 | 04:50 | `backup_check` | Every target's newest backup is under `BACKUP_MAX_AGE_HOURS` (26) old and opens | `backup` |
 | 04:52 | `offsite_backup` | The set reached R2. Shows "not configured" until the keys are set | `offsite-backup` |
@@ -121,7 +122,10 @@ effect). The next nightly run then uploads the new one.
 Example: career.db is corrupt, or a bad edit has to be undone.
 
 1. Pick the backup: `ls -lt /mnt/user/appdata/super-app/data/backups/career-*`
-   (or the newest from R2, below).
+   (or the newest from R2, below). For `recipes` or `tracker`, also put back
+   `notion-base-*` **of the same night** as `data/notion-base.db`, the same way:
+   it says what they last agreed with Notion, and a newer one makes an older
+   value in the restored file look like an edit to send there.
 2. Stop the app, put the file in place, remove the old WAL sidecars, and fix the
    owner:
 

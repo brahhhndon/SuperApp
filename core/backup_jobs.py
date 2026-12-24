@@ -1,10 +1,12 @@
-"""The platform's own backup jobs: check, off-site, drill.
+"""The platform's own backup jobs: the shared stores, check, off-site, drill.
 
 Each section backs up its own files on its own schedule (kitchen 03:00, dining
-03:15, career 04:00, money 04:15, trip 04:30, city 04:45). These three belong
+03:15, career 04:00, money 04:15, trip 04:30, city 04:45). These four belong
 to no section, so they get a scheduler of their own, the way
 `core/model_check.py` does:
 
+  * ``shared_backup``  03:20 daily — the small databases no section owns
+    (core/shared_stores.py). Off with the sections' own: BACKUP_ENABLED.
   * ``backup_check``   04:50 daily — every target's newest backup is fresh and
     opens (core/offsite.py `run_backup_check`). Healthchecks: ``backup``.
   * ``offsite_backup`` 04:52 daily — the newest verified set, encrypted, to R2.
@@ -39,13 +41,17 @@ def _flag(name: str, default: bool = True) -> bool:
 
 
 def build():
-    """The scheduler with whichever of the three jobs are switched on."""
-    from core import offsite, restore_drill
+    """The scheduler with whichever of the four jobs are switched on."""
+    from core import offsite, restore_drill, shared_stores
     from core import schedules as coreschedules
     from core.scheduler import Scheduler
 
     scheduler = Scheduler(timezone=os.environ.get("TZ") or "America/New_York")
     coreschedules.register(scheduler)
+    if _flag("BACKUP_ENABLED"):
+        scheduler.add("shared_backup", FEATURE, shared_stores.run_backup_job, "cron",
+                      description="nightly at 03:20: captures, arrangements, schedules and the Notion sync's memory",
+                      hour=3, minute=20)
     if _flag("BACKUP_CHECK_ENABLED"):
         scheduler.add("backup_check", FEATURE, offsite.run_backup_check, "cron",
                       description="nightly at 04:50: every section's newest backup is fresh and opens",

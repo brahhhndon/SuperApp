@@ -129,16 +129,16 @@ def _ids(scheduler):
     return {job["id"]: job for job in scheduler.describe()}
 
 
-def test_the_three_jobs_are_registered_and_say_not_configured(monkeypatch, tmp_path):
+def test_the_four_jobs_are_registered_and_say_not_configured(monkeypatch, tmp_path):
     from core import schedules as coreschedules
 
     monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
-    for name in ("R2_BUCKET", "BACKUP_CHECK_ENABLED", "OFFSITE_BACKUP_ENABLED", "RESTORE_DRILL_ENABLED"):
+    for name in ("R2_BUCKET", "BACKUP_ENABLED", "BACKUP_CHECK_ENABLED", "OFFSITE_BACKUP_ENABLED", "RESTORE_DRILL_ENABLED"):
         monkeypatch.delenv(name, raising=False)
     scheduler = backup_jobs.build()
     try:
         jobs = _ids(scheduler)
-        assert set(jobs) == {"backup_check", "offsite_backup", "restore_drill"}
+        assert set(jobs) == {"shared_backup", "backup_check", "offsite_backup", "restore_drill"}
         assert "(not configured)" in jobs["offsite_backup"]["description"]
         assert jobs["restore_drill"]["kwargs"]["day_of_week"] == "sun"
         assert (jobs["backup_check"]["kwargs"]["hour"], jobs["backup_check"]["kwargs"]["minute"]) == (4, 50)
@@ -152,6 +152,7 @@ def test_each_job_has_its_own_switch(monkeypatch, tmp_path):
     monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
     monkeypatch.setenv("RESTORE_DRILL_ENABLED", "false")
     monkeypatch.setenv("OFFSITE_BACKUP_ENABLED", "false")
+    monkeypatch.setenv("BACKUP_ENABLED", "false")
     scheduler = backup_jobs.build()
     try:
         assert set(_ids(scheduler)) == {"backup_check"}

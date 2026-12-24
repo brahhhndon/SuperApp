@@ -23,6 +23,31 @@ COPY web/ ./web/
 RUN cd web && npm run build
 
 
+# ── SQLite ───────────────────────────────────────────────────────────────────
+# Debian's is 3.46.1, and every version up to 3.51.2 can, rarely, corrupt a WAL database when two
+# connections write or checkpoint at the same instant (https://www.sqlite.org/wal.html#walresetbug).
+# Six sections and their jobs share these files in one process. Built here with Debian's own options,
+# less UPDATE/DELETE LIMIT, which this form of the source cannot have. To move it: the zip on
+# https://www.sqlite.org/download.html, and check sqlite3.c against the SHA3-256 on changes.html.
+FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS sqlite-build
+RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gcc libc6-dev \
+ && rm -rf /var/lib/apt/lists/*
+WORKDIR /src
+RUN curl -fsSL --retry 3 -o sqlite.zip https://www.sqlite.org/2026/sqlite-amalgamation-3530400.zip \
+ && echo "1e71ddf93849c6a6ecf58b827c0692073d2dd7ee40196158068f7b29f422e87d  sqlite.zip" | sha256sum -c - \
+ && python -m zipfile -e sqlite.zip . \
+ && lib="/out/usr/local/lib/$(gcc -dumpmachine)" && mkdir -p "$lib" \
+ && gcc -O2 -fPIC -shared -Wl,-soname,libsqlite3.so.0 -o "$lib/libsqlite3.so.0" sqlite-amalgamation-*/sqlite3.c \
+      -DSQLITE_THREADSAFE=1 -DSQLITE_SECURE_DELETE -DSQLITE_USE_URI -DSQLITE_SOUNDEX -DHAVE_ISNAN \
+      -DSQLITE_ENABLE_COLUMN_METADATA -DSQLITE_ENABLE_DBPAGE_VTAB -DSQLITE_ENABLE_DBSTAT_VTAB \
+      -DSQLITE_ENABLE_FTS3 -DSQLITE_ENABLE_FTS3_PARENTHESIS -DSQLITE_ENABLE_FTS3_TOKENIZER \
+      -DSQLITE_ENABLE_FTS4 -DSQLITE_ENABLE_FTS5 -DSQLITE_ENABLE_LOAD_EXTENSION -DSQLITE_ENABLE_MATH_FUNCTIONS \
+      -DSQLITE_ENABLE_PREUPDATE_HOOK -DSQLITE_ENABLE_RTREE -DSQLITE_ENABLE_SESSION -DSQLITE_ENABLE_STMTVTAB \
+      -DSQLITE_ENABLE_UNLOCK_NOTIFY -DSQLITE_ALLOW_ROWID_IN_VIEW -DSQLITE_LIKE_DOESNT_MATCH_BLOBS \
+      -DSQLITE_MAX_SCHEMA_RETRY=25 -DSQLITE_MAX_VARIABLE_NUMBER=250000 -DSQLITE_MAX_DEFAULT_PAGE_SIZE=32768 \
+      -lm -lpthread -ldl
+
+
 # ── the server ───────────────────────────────────────────────────────────────
 FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS server
 WORKDIR /app
@@ -45,6 +70,11 @@ ENV HOME=/home/app \
     PYTHONUNBUFFERED=1 \
     PYTHONDONTWRITEBYTECODE=1 \
     PIP_NO_CACHE_DIR=1
+# /usr/local/lib/<machine> comes before Debian's own directory in the loader's order. Checked here, so a
+# base image that changes that order stops the build instead of quietly running the old library.
+COPY --from=sqlite-build /out/ /
+RUN ldconfig && python -c "import sqlite3; assert sqlite3.sqlite_version == '3.53.4', sqlite3.sqlite_version"
+
 # Made here, empty, for the entrypoint to chown to PUID:PGID at boot: it named
 # /home/app in its chown, but nothing created it, so HOME did not exist.
 RUN mkdir -p /home/app

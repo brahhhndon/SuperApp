@@ -313,6 +313,25 @@ mirror_state() {
     esac
 }
 
+# SQLite before 3.51.3 can corrupt a WAL database (Dockerfile, "SQLite"). Argument: the version running.
+sqlite_state() {
+    if [[ ! "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+        warn "sqlite" "could not read its version: ${1:0:80}"
+    elif [ "$(printf '%s\n' 3.51.3 "$1" | sort -V | head -1)" = "3.51.3" ]; then
+        say "ok" "sqlite" "$1"
+    else
+        bad "sqlite" "$1 has the WAL-reset bug (fixed in 3.51.3): rebuild the image"
+    fi
+}
+
+echo
+echo "── SQLite ───────────────────────────────────────────────────────────"
+if docker inspect "$CONTAINER" >/dev/null 2>&1; then
+    sqlite_state "$(docker exec "$CONTAINER" python -c 'import sqlite3; print(sqlite3.sqlite_version)' 2>&1)"
+else
+    say "-" "sqlite" "no container to ask"
+fi
+
 echo
 echo "── Notion mirror ────────────────────────────────────────────────────"
 if docker inspect "$CONTAINER" >/dev/null 2>&1; then
