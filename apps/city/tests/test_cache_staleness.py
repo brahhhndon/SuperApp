@@ -39,7 +39,7 @@ def stub_sources(monkeypatch, counter=None):
         return []
 
     for name in ("_fetch_eventbrite", "_fetch_nyc_parks", "_fetch_nyc_parks_programs",
-                 "_fetch_reddit", "_fetch_ra", "_fetch_luma", "_fetch_meetup",
+                 "_fetch_ra", "_fetch_luma", "_fetch_meetup",
                  "_fetch_donyc", "_fetch_dice", "_fetch_songkick",
                  "_fetch_ticketmaster", "_fetch_skint"):
         monkeypatch.setattr(app, name, nothing)
@@ -291,7 +291,7 @@ class TestOpeningTheTabAsksNoSource:
 
 
 class TestTheKeyFollowsTheScopedSources:
-    """Reddit and the local blogs are asked per neighborhood, so the cache
+    """The local blogs are asked per neighborhood, so the cache
     cannot be shared between neighborhoods that ask different ones (review of
     2026-11-20, L5)."""
 
@@ -299,12 +299,11 @@ class TestTheKeyFollowsTheScopedSources:
     def _key(hood):
         return app._cache_key(hood, "2026-09-12", False, "")
 
-    def test_the_key_carries_what_reddit_and_the_blogs_were_asked(self):
+    def test_the_key_carries_what_the_blogs_were_asked(self):
         for hood in app.NEIGHBORHOOD_BOROUGH:
             scoped = app._boroughs_for_search(hood)
-            outlets = app.sources_registry.select(scoped, hood, exclude=(app.SKINT_REGISTRY_KEY,))
+            outlets = app._blog_outlets(scoped, hood)
             key = self._key(hood)
-            assert key[-2] == tuple(app._reddit_subs_for(scoped, hood)), hood
             assert key[-1] == tuple(o.key for o in outlets[:app.LOCAL_BLOGS_MAX_SOURCES]), hood
 
     def test_another_neighborhood_is_not_served_greenpoints_answer(self, monkeypatch):

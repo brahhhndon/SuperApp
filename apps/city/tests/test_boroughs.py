@@ -18,6 +18,7 @@ and a zip belonging to two neighborhoods is right, while a zip belonging to
 none means an event with a real address that cannot be placed.
 """
 
+import asyncio
 import os
 
 import pytest
@@ -101,3 +102,86 @@ class TestTurningThemOnIsStillOneLine:
 
     def test_the_default_borough_is_one_that_is_enabled(self):
         assert app.DEFAULT_BOROUGH in app.ENABLED_BOROUGHS
+
+
+class TestTwoBoroughs:
+    """What went missing with Brooklyn and Manhattan both on (review, Dec 24, 2026)."""
+
+    @pytest.fixture(autouse=True)
+    def both(self, monkeypatch):
+        monkeypatch.setattr(app, "ENABLED_BOROUGHS", ["brooklyn", "manhattan"])
+
+    @pytest.mark.parametrize("address,borough", [
+        ("Times Square Tower, 7 Times Sq, New York", "manhattan"),
+        ("New York, NY", "manhattan"),
+        ("1 Grand Concourse, Bronx, New York", "bronx"),
+        ("31-01 Broadway, Astoria, New York", "queens"),
+        ("East New York", "brooklyn"),
+        ("Hackney Wick, London", None),
+    ])
+    def test_new_york_is_manhattan_only_when_nothing_else_is_named(self, address, borough):
+        assert app._borough_of(address) == borough
+
+    def test_the_blog_cap_reads_an_outlet_from_each_borough(self):
+        read = app._blog_outlets(["brooklyn", "manhattan"])[:3]
+        assert [s.borough for s in read] == ["brooklyn", "manhattan", "brooklyn"]
+        assert [s.key for s in app._blog_outlets(["brooklyn"], "greenpoint")] == [
+            s.key for s in app.sources_registry.select(["brooklyn"], "greenpoint", exclude=(app.SKINT_REGISTRY_KEY,))]
+
+    @staticmethod
+    def _answer(monkeypatch, payload):
+        class Response:
+            status_code = 200
+
+            def raise_for_status(self):
+                return None
+
+            def json(self):
+                return payload
+
+        async def get(*args, **kwargs):
+            return Response()
+
+        monkeypatch.setattr(app._http, "get", get)
+
+    def test_luma_events_are_placed_by_their_address(self, monkeypatch):
+        def entry(name, **geo):
+            return {"event": {"name": name, "start_at": "2026-12-27T01:00:00Z", "geo_address_info": geo, "url": "x"}}
+
+        self._answer(monkeypatch, {"entries": [
+            entry("Zip", city="New York", full_address="7 Times Sq, New York, NY 10036, USA"),
+            entry("City only", city="New York"),
+            entry("Queens", city="New York", sublocality="Queens", full_address="1 Main St, New York, NY 11101"),
+            entry("Elsewhere", city="Jersey City", full_address="1 Main St, Jersey City, NJ 07302"),
+        ]})
+        got = [e["title"] for e in asyncio.run(app._fetch_luma("2026-12-26"))]
+        assert got == ["Zip", "City only"]
+
+    def test_city_permits_drop_closures_and_share_the_list(self, monkeypatch):
+        def row(name, borough, hour=10):
+            return {"event_name": name, "event_type": "Special Event", "event_borough": borough,
+                    "start_date_time": "2026-12-26T{:02d}:00:00.000".format(hour)}
+
+        self._answer(monkeypatch, [row(n, "Brooklyn") for n in (
+            "closed", "Construction", "Cherry Lawn Closure", "2026 No Amplified Sound")]
+            + [row("A walk {}".format(i), "Brooklyn") for i in range(20)]
+            + [row("Zoo late", "Manhattan", 18), row("Zoo early", "Manhattan", 9)])
+        got = [e["title"] for e in asyncio.run(app._fetch_nyc_parks("2026-12-26"))]
+        assert len(got) == app.NYC_EVENTS_CAP_SHARED + 2
+        assert got.index("Zoo early") < got.index("Zoo late")
+        assert not [t for t in got if "losure" in t or t in ("closed", "Construction")]
+
+    def test_new_years_eve_fits_under_dices_cap(self, monkeypatch):
+        urls = ["https://dice.fm/event/x{}-31st-dec-venue-brooklyn-new-york-tickets".format(i) for i in range(69)]
+        asked = []
+
+        async def sitemap(headers):
+            return urls
+
+        async def page(url, headers, valid):
+            asked.append(url)
+
+        monkeypatch.setattr(app, "_dice_event_urls", sitemap)
+        monkeypatch.setattr(app, "_dice_parse_event", page)
+        asyncio.run(app._fetch_dice("2026-12-31"))
+        assert asked == urls

@@ -920,7 +920,17 @@ def _nyc_is_public(name: str) -> bool:
     # "Smith Family Reunion", "John's Birthday Party" etc.
     if re.search(r"\b(family reunion|birthday|baby shower|wedding|repast)\b", n):
         return False
+    # The permit desk's own bookings: "Cherry Lawn Closure", "Construction",
+    # "2026 No Amplified Sound". Ten of the 25 shown for Dec 26 were these.
+    if re.search(r"\b(closures?|closed|construction|no amplified sound|maintenance|load ?(in|out))\b", n):
+        return False
     return True
+
+
+# Rows shown per borough: they carry no link or picture, so a long tail of them
+# buries the sources that do. Per borough, or the first one fills the list.
+NYC_EVENTS_CAP = 25
+NYC_EVENTS_CAP_SHARED = 15
 
 
 async def _fetch_nyc_parks(date_str: str, is_weekend: bool = False) -> list:
@@ -997,6 +1007,8 @@ async def _fetch_nyc_parks(date_str: str, is_weekend: bool = False) -> list:
                 "_event_date": _extract_date(start_raw),
                 "image_url": "",
                 "_nyc_type": evt_type,
+                "_start": start_raw,
+                "_permit_borough": ev.get("event_borough") or "",
                 # No zip on these rows; the community board is the only locator.
                 "_nb_hint": _community_board_neighborhoods(
                     ev.get("community_board"), ev.get("event_borough")),
@@ -1012,10 +1024,15 @@ async def _fetch_nyc_parks(date_str: str, is_weekend: bool = False) -> list:
         "Open Street Partner Event": 3, "Plaza Partner Event": 3,
         "Street Event": 4, "Block Party": 5, "Special Event": 6,
     }
-    results.sort(key=lambda e: (rank.get(e.get("_nyc_type", ""), 9), e["title"].lower()))
-    capped = results[:25]
-    for e in capped:
-        e.pop("_nyc_type", None)
+    results.sort(key=lambda e: (rank.get(e["_nyc_type"], 9), e["_start"], e["title"].lower()))
+    cap = NYC_EVENTS_CAP if len(_bk_keys) < 2 else NYC_EVENTS_CAP_SHARED
+    kept, capped = Counter(), []
+    for e in results:
+        borough = e.pop("_permit_borough")
+        e.pop("_nyc_type"), e.pop("_start")
+        kept[borough] += 1
+        if kept[borough] <= cap:
+            capped.append(e)
     print(f"[nyc-events] {len(capped)} events (of {len(results)} permits)")
     return capped
 
@@ -1055,7 +1072,7 @@ def _strip_html(fragment: str) -> str:
 # stated in its title. Parsing this rather than asking the model which posts
 # matter is the difference between one extraction per search and eleven.
 _SKINT_RANGE = re.compile(
-    r"^[A-Z]{3,4}S?\s*[-–]\s*[A-Z]{3,4}S?\s*,\s*"      # TUES-THURS,
+    r"^[A-Z]{3,4}S?\s*[-–]\s*[A-Z]{3,4}S?\s*,?\s*"     # TUES-THURS,  (12/4 had no comma)
     r"(\d{1,2})/(\d{1,2})"                                   # 9/1
     r"\s*[-–]\s*"
     r"(?:(\d{1,2})/)?(\d{1,2})",                              # -3  or  -9/2
@@ -1081,9 +1098,9 @@ def _skint_title_range(title: str, published: datetime):
     Returns (first, last) as dates, or None when the title is not a roundup.
 
     The year is never printed in these titles, so it comes from the post's
-    publication date — with a rollover guard, because a post published on 30
-    December titled "12/30-1/2" ends in the following year and a naive read
-    would produce a window that ends three hundred days before it starts.
+    publication date in New York: the year that puts the first day nearest to
+    it. "1/1-3" published on 31 December is next year's, and "12/31-1/3" on
+    1 January began last year. The end rolls over when its month is earlier.
     """
     match = _SKINT_RANGE.search(title or "")
     if not match:
@@ -1091,10 +1108,18 @@ def _skint_title_range(title: str, published: datetime):
     start_month, start_day, end_month, end_day = match.groups()
     start_month, start_day, end_day = int(start_month), int(start_day), int(end_day)
     end_month = int(end_month) if end_month else start_month
-    year = published.year
+    posted = (published.astimezone(NYC_TZ) if published.tzinfo else published).date()
+    firsts = []
+    for year in (posted.year - 1, posted.year, posted.year + 1):
+        try:
+            firsts.append(datetime(year, start_month, start_day).date())
+        except ValueError:      # no such day, or a 29 February in the wrong year
+            continue
+    if not firsts:
+        return None
+    first = min(firsts, key=lambda day: abs((day - posted).days))
     try:
-        first = datetime(year, start_month, start_day).date()
-        last = datetime(year + (1 if end_month < start_month else 0),
+        last = datetime(first.year + (1 if end_month < start_month else 0),
                         end_month, end_day).date()
     except ValueError:
         return None
@@ -1703,12 +1728,15 @@ for _bk, _cfg in BOROUGHS.items():
 _BOROUGH_NAME_HINTS = sorted(
     [(cfg["label"].lower(), key) for key, cfg in BOROUGHS.items()] +
     [(tok.replace("-", " "), key)
-     for key, cfg in BOROUGHS.items() for tok in cfg.get("dice_tokens", ())] +
+     for key, cfg in BOROUGHS.items() for tok in cfg.get("dice_tokens", ())
+     if tok != "new-york"] +
     [("the bronx", "bronx"), ("bronx", "bronx"), ("kings county", "brooklyn"),
      ("queens county", "queens"), ("richmond county", "staten-island"),
-     ("new york county", "manhattan")],
+     ("new york county", "manhattan"), ("east new york", "brooklyn")],
     key=lambda p: -len(p[0]),
-)
+    # Last, after every other name: "7 Times Sq, New York" is Manhattan, but
+    # "Bronx, New York" names the state, and the longer hint used to win.
+) + [("new york", "manhattan")]
 
 
 def _borough_of(address: str = "", zip_code: str = "") -> Optional[str]:
@@ -3177,6 +3205,24 @@ async def _blog_post_text(post: dict, source) -> str:
     return _blog_article_text(text)
 
 
+def _blog_outlets(boroughs, neighborhood: str = "") -> list:
+    """The registry's outlets for a search, one from each borough in turn, then
+    the citywide ones. In registry order the cap cut everything after the first
+    borough: with two on, only Brooklyn's papers were ever read.
+
+    The skint has its own fetcher and its own title-window parsing, which is
+    better than a publication-date guess. Reading it here too would extract the
+    same roundup twice and pay twice."""
+    chosen = sources_registry.select(boroughs, (neighborhood or "").strip().lower() or None,
+                                     exclude=(SKINT_REGISTRY_KEY,))
+    seen = Counter()
+    turns = []
+    for source in chosen:
+        turns.append((source.borough is None, seen[source.borough]))
+        seen[source.borough] += 1
+    return [source for _, source in sorted(zip(turns, chosen), key=lambda pair: pair[0])]
+
+
 async def _fetch_local_blogs(date_str: str, is_weekend: bool = False,
                              neighborhood: str = "", extract=None) -> list:
     """The registry's top few outlets for this search, read through a model."""
@@ -3199,14 +3245,7 @@ async def _fetch_local_blogs(date_str: str, is_weekend: bool = False,
     # spends its budget on Brooklyn outlets rather than splitting it across
     # every borough switched on.
     boroughs = _boroughs_for_search(neighborhood)
-    sources = sources_registry.select(
-        boroughs,
-        (neighborhood or "").strip().lower() or None,
-        # The skint has its own fetcher and its own title-window parsing, which
-        # is better than this one's publication-date guess. Reading it here too
-        # would extract the same roundup twice and pay twice.
-        exclude=(SKINT_REGISTRY_KEY,),
-    )[:LOCAL_BLOGS_MAX_SOURCES]
+    sources = _blog_outlets(boroughs, neighborhood)[:LOCAL_BLOGS_MAX_SOURCES]
     if not sources:
         print("[blogs] no registered source for %s" % (boroughs or "no borough"))
         return []
@@ -3421,8 +3460,6 @@ async def _fetch_luma(date_str: str, is_weekend: bool = False) -> list:
         "Accept": "application/json",
     }
 
-    _labels = [_borough_cfg(k)["label"].lower() for k in _active_boroughs()]
-
     results = []
     cursor = None
     for _page in range(12):          # hard ceiling; the loop normally breaks earlier
@@ -3470,9 +3507,13 @@ async def _fetch_luma(date_str: str, is_weekend: bool = False) -> list:
                     continue
 
                 geo = ev.get("geo_address_info") or {}
-                blob = " ".join(str(geo.get(k) or "") for k in
-                                ("city", "sublocality", "city_state", "full_address")).lower()
-                if not any(lbl in blob for lbl in _labels):
+                # The address first (Luma says "New York" for Manhattan, never
+                # the borough: half its events were dropped), then the names.
+                where = str(geo.get("full_address") or "")
+                names = ", ".join(str(geo.get(k)) for k in
+                                  ("sublocality", "city", "city_state") if geo.get(k))
+                borough = _borough_of(where) or _borough_of(names) or _borough_of(str(geo.get("city") or ""))
+                if borough not in _active_boroughs():
                     continue
 
                 name = (ev.get("name") or "").strip()
@@ -3647,6 +3688,7 @@ _DICE_MONTHS = ("jan", "feb", "mar", "apr", "may", "jun",
 
 # The sitemap is ~6MB and changes slowly, so it gets its own long-lived cache.
 _DICE_SITEMAP_TTL = 3600
+DICE_MAX_EVENTS = 100
 _dice_sitemap_cache = {"fetched_at": 0.0, "urls": []}
 # The thread lock guards only the dict reads and writes, never an await. It was
 # once held across the three sitemap downloads: a second search on the same
@@ -3881,8 +3923,10 @@ async def _fetch_dice(date_str: str, is_weekend: bool = False) -> list:
         and _DICE_NYC_MARKER.search(u)
         and any(bk in u.lower() for bk in _tokens)
     ]
-    # Bound the work regardless of how the slug filter behaves.
-    candidates = candidates[:40]
+    # Bound the work regardless of how the slug filter behaves. 100 holds the
+    # busiest single day (69 on New Year's Eve 2026); it was 40.
+    found = len(candidates)
+    candidates = candidates[:DICE_MAX_EVENTS]
     if not candidates:
         print("[dice] 0 candidates in sitemap")
         return []
@@ -3902,7 +3946,7 @@ async def _fetch_dice(date_str: str, is_weekend: bool = False) -> list:
             deduped.append(ev)
 
     print(f"[dice] {len(deduped)} {_scope_label()} events "
-          f"(from {len(candidates)} candidates)")
+          f"(read {len(candidates)} of {found} candidates)")
     return deduped
 
 
@@ -3911,6 +3955,10 @@ async def _fetch_dice(date_str: str, is_weekend: bool = False) -> list:
 #            not event data. Its sitemap, RSS path and search API all 404/400.
 #            It supplied undated editorial links that leaked into every date's
 #            results, so it is retired rather than repointed.
+# Reddit   — ended RSS for subreddits in November 2026 (404 since the 17th), and
+#            its JSON API refuses unauthenticated clients. `_fetch_reddit` above is
+#            no longer asked by a search or the nightly probe.
+RETIRED_SOURCES = {"Reddit"}
 
 # ── Do NYC ────────────────────────────────────────────────────────────────────
 
@@ -5129,7 +5177,8 @@ def source_health(recent_hours: int = 24, baseline_days: int = 14) -> dict:
     probes = _latest_probes(since=base_from)
 
     report = []
-    for src in sorted(set(list(baseline) + list(recent))):
+    # A retired source's old rows would read as silent until they age out.
+    for src in sorted((set(baseline) | set(recent)) - RETIRED_SOURCES):
         r_vals = recent.get(src, [])
         b_vals = baseline.get(src, [])
         r_med, b_med = _median(r_vals), _median(b_vals)
@@ -5241,7 +5290,7 @@ def _latest_probes(since: float) -> dict:
 # The labels the probe asks (from `_source_jobs`); the others are model-backed.
 PROBE_SKIPPED = {"the skint", LOCAL_BLOGS_LABEL}
 PROBED_SOURCES = {
-    "Eventbrite", "NYC Events", "NYC Parks", "Reddit", "Resident Advisor", "Luma",
+    "Eventbrite", "NYC Events", "NYC Parks", "Resident Advisor", "Luma",
     "Meetup", "Do NYC", "Dice.fm", "Songkick", "Ticketmaster",
 }
 # A source whose events are at least this share somewhere outside the
@@ -5578,9 +5627,6 @@ def _source_jobs(date_str: str, is_weekend: bool, neighborhood: str = "", tm_key
         ("Eventbrite",       _fetch_eventbrite,          (date_str, is_weekend)),
         ("NYC Events",       _fetch_nyc_parks,           (date_str, is_weekend)),
         ("NYC Parks",        _fetch_nyc_parks_programs,  (date_str, is_weekend)),
-        # The one source that is scoped to the searched borough rather than to
-        # every enabled one — see `_boroughs_for_search`.
-        ("Reddit",           _fetch_reddit,              (date_str, is_weekend, neighborhood)),
         ("Resident Advisor", _fetch_ra,                  (date_str, is_weekend)),
         ("Luma",             _fetch_luma,                (date_str, is_weekend)),
         ("Meetup",           _fetch_meetup,              (date_str, is_weekend)),
@@ -5594,8 +5640,8 @@ def _source_jobs(date_str: str, is_weekend: bool, neighborhood: str = "", tm_key
         # neighborhood, a Dice or RA listing the better link and price. For a
         # show that appears in both, the ticketed copy should win.
         #
-        # Scoped to the searched borough like Reddit, because it costs a model
-        # call per source rather than one request per borough.
+        # Scoped to the searched borough rather than every enabled one (see
+        # `_boroughs_for_search`), because it costs a model call per source.
         (LOCAL_BLOGS_LABEL,  _fetch_local_blogs,         (date_str, is_weekend, neighborhood)),
         ("Ticketmaster",     _fetch_ticketmaster,        (tm_key, date_str, is_weekend)),
     ]
@@ -5609,18 +5655,17 @@ def _cache_key(neighborhood: str, date_str: str, is_weekend: bool, tm_key: str) 
     neighborhoods on the same day produced all but identical result sets and
     paid for a full ten-source harvest each time.
 
-    But Reddit and the local blogs are scoped to the searched neighborhood
-    (`_boroughs_for_search`), so what they were asked is in the key too: the
-    subreddits and the outlets. Without it a Greenpoint search filled the cache
+    But the local blogs are scoped to the searched neighborhood
+    (`_boroughs_for_search`), so the outlets they were asked are in the key
+    too. Without it a Greenpoint search filled the cache
     with Greenpoint's outlets, and a Park Slope or Upper West Side search on the
     same date was served those for the cache's life (review of 2026-11-20, L5).
-    Two neighborhoods that ask the same subreddits and outlets still share.
+    Two neighborhoods that ask the same outlets still share.
     """
     scoped = _boroughs_for_search(neighborhood)
-    nb = (neighborhood or "").strip().lower()
-    outlets = sources_registry.select(scoped, nb or None, exclude=(SKINT_REGISTRY_KEY,))[:LOCAL_BLOGS_MAX_SOURCES]
+    outlets = _blog_outlets(scoped, neighborhood)[:LOCAL_BLOGS_MAX_SOURCES]
     return (tuple(_active_boroughs()), date_str, bool(is_weekend), bool(tm_key),
-            tuple(_reddit_subs_for(scoped, neighborhood)), tuple(o.key for o in outlets))
+            tuple(o.key for o in outlets))
 
 
 async def search_events_free(
@@ -5849,13 +5894,13 @@ async def search_events_free(
 
     tips = [
         "Results pulled directly from Luma, Eventbrite, Do NYC, Dice.fm, Resident "
-        "Advisor, NYC Parks, Songkick, Meetup, city open data, and Reddit — "
+        "Advisor, NYC Parks, Songkick, Meetup, and city open data — "
         "no AI generation.",
         "Add an OpenRouter API key to have AI rank these results and pick out "
         "the highlights — it reorders what's here, it doesn't invent events.",
     ]
     if tm_key:
-        tips[0] = tips[0].replace("and Reddit", "Reddit, and Ticketmaster")
+        tips[0] = tips[0].replace("and city open data", "city open data, and Ticketmaster")
     else:
         tips.append(
             "Add a free Ticketmaster API key (developer.ticketmaster.com) "
@@ -6054,7 +6099,7 @@ def get_sources(neighborhood: str = ""):
     """
     key = (neighborhood or "").strip().lower() or None
     boroughs = _boroughs_for_search(neighborhood)
-    selected = sources_registry.select(boroughs, key, exclude=(SKINT_REGISTRY_KEY,))
+    selected = _blog_outlets(boroughs, neighborhood)
     would_read = selected[:LOCAL_BLOGS_MAX_SOURCES]
 
     def describe(source, reading: bool) -> dict:

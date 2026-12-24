@@ -81,7 +81,6 @@ ENABLED_BOROUGHS=brooklyn,queens
 | Resident Advisor | Public GraphQL | Nightlife; NY metro filtered to the enabled boroughs. |
 | Songkick | Paginated listing + JSON-LD | Its date filters don't work; pagination does. |
 | Meetup | JSON-LD with date range | Low yield — its borough search returns mostly other boroughs. |
-| Reddit | Per-subreddit Atom feeds | Discussion threads, no reliable event date. |
 | Ticketmaster | Optional free API key | Barclays Center and other major venues. |
 
 **On Dice.fm:** their `/api/` paths are `Disallow` in robots.txt for every
@@ -121,8 +120,7 @@ nothing from either and would report healthy scrapers as dead. Nothing is judged
 until a source has a handful of recorded runs, so a fresh deployment reports
 "not enough history" rather than raising alarms on its first search.
 
-Reddit is the one source that will flag regularly: its feeds rate-limit hard, and
-several searches in quick succession will return 429 for a while.
+Reddit is no longer asked: it ended its subreddit feeds in November 2026.
 
 ---
 

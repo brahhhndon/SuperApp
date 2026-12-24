@@ -51,7 +51,7 @@ New installs start with a set of sample recipes.
 
 What is actually happening in a New York neighborhood today.
 
-- **Sources.** About a dozen public event sources (listings sites, ticketing sites, city parks data, Reddit) plus a registry of neighborhood blogs, read directly. Most need no key. A blog post is read by a model, since it is prose rather than a listing.
+- **Sources.** About a dozen public event sources (listings sites, ticketing sites, city parks data) plus a registry of neighborhood blogs, read directly. Most need no key. A blog post is read by a model, since it is prose rather than a listing.
 - **One row per event.** The same event listed by three sites is merged into one row with a "3 sources" chip.
 - **Place filters.** Pick neighborhoods (several at once) and zip codes. Events are placed by zip, address, neighborhood name or community board, and the app tells you how many were hidden for having no usable address.
 - **Save.** Saved events show on Today and are copied to Notion nightly. On the morning of a saved event, one reminder (if notifications are set up).

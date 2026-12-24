@@ -456,6 +456,10 @@ _RUNG_CAP: contextvars.ContextVar = contextvars.ContextVar("rung_cap", default=N
 # The least time worth giving a rung: under this it cannot answer a real prompt,
 # so starting it only spends a slot of the free tier.
 MIN_RUNG_SECONDS = 10.0
+# The same half-share rule for a caller that named its own, shorter deadline
+# (city 35 s, trip 60 s): at `REQUEST_TIMEOUT` the first rung to hang took
+# 30 of city's 35 and nothing was left for a second.
+DEADLINE_RUNG_SECONDS = 20.0
 
 
 def timeout_for(provider: str) -> float:
@@ -464,16 +468,16 @@ def timeout_for(provider: str) -> float:
     return min(base, cap) if cap else base
 
 
-def rung_cap(remaining: float, others_left: int) -> float:
+def rung_cap(remaining: float, others_left: int, floor: Optional[float] = None) -> float:
     """How long one rung may take with `remaining` seconds of the ladder left.
 
     With another rung still to try, at most half of what is left (but never
-    less than `REQUEST_TIMEOUT`), so a slow model always leaves room for a
+    less than `floor`, `REQUEST_TIMEOUT` unless given), so a slow model always leaves room for a
     second answer; the last rung may use all of it. Never more than remains.
     """
     if others_left <= 0:
         return max(0.0, remaining)
-    return max(0.0, min(remaining, max(REQUEST_TIMEOUT, remaining / 2)))
+    return max(0.0, min(remaining, max(REQUEST_TIMEOUT if floor is None else floor, remaining / 2)))
 
 
 class ProviderError(RuntimeError):
@@ -1798,6 +1802,7 @@ def call_gemini(prompt: str, max_tokens: int, config: LLMConfig) -> list:
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"maxOutputTokens": max_tokens},
         },
+        timeout=timeout_for("gemini"),
     )
     data = response.json()
     if response.status_code >= 400:
@@ -2137,6 +2142,12 @@ def _free_ladder(prompt: str, max_tokens: int, config: LLMConfig,
     # `[the skint] gave up after 45s` was all anyone saw. Nothing was broken
     # except the arithmetic.
     budget = FAILOVER_DEADLINE if deadline is None else max(0.0, float(deadline))
+    if deadline is not None:
+        # The slow reasoning models last, not never. They used to be skipped
+        # whenever their own full timeout (75 s) was longer than the time left,
+        # which on these budgets was always: with the quick ones down, a search
+        # failed with four working providers unasked (review, Dec 24).
+        order.sort(key=lambda p: timeout_for(p) > budget)
 
     errors: List[str] = []
     # Rungs whose last callable probe (core/model_check.py, nightly) answered
@@ -2149,33 +2160,6 @@ def _free_ladder(prompt: str, max_tokens: int, config: LLMConfig,
         if provider in unprobed:
             errors.append("{}: skipped until its next probe passes ({})".format(provider, unprobed[provider]))
             continue
-        # **Do not start a rung that cannot finish.** Checking only the elapsed
-        # time was not enough: a provider started with one second left still runs
-        # for its own full timeout, and `REASONING_TIMEOUT` is 75s — longer than
-        # the entire default source budget. One rung could overrun any deadline
-        # smaller than itself, which is exactly what happened.
-        #
-        # `continue`, not `break`: the next provider may be a fast one that still
-        # fits. A reasoning model needing 75s is skipped on a 40s budget while a
-        # 30s one is still worth trying.
-        # Only when the caller named a deadline. `FAILOVER_DEADLINE` is a
-        # courtesy ceiling, and it is *equal* to `REASONING_TIMEOUT` — so
-        # applying this to the default made a reasoning provider unfittable the
-        # moment any time had elapsed at all, which is to say always. It took
-        # two of this module's own tests to notice.
-        #
-        # A caller-supplied deadline is a different kind of statement: "I will
-        # stop listening at T." Starting a rung that cannot answer before T is
-        # not optimism, it is a guaranteed timeout dressed as an attempt.
-        if deadline is not None:
-            remaining = budget - (time.monotonic() - started)
-            needed = timeout_for(provider)
-            if remaining > 0 and needed > remaining:
-                errors.append(
-                    "{}: skipped, it may take {:.0f}s and {:.0f}s of the "
-                    "{:.0f}s budget is left"
-                    .format(provider, needed, remaining, budget))
-                continue
         if time.monotonic() - started >= budget:
             # Stop trying rather than work through the rest of the ladder.
             #
@@ -2191,19 +2175,19 @@ def _free_ladder(prompt: str, max_tokens: int, config: LLMConfig,
                 .format(time.monotonic() - started, budget,
                         len(order) - order.index(provider)))
             break
+        # A share of what is left, not the rung's own full timeout: see `rung_cap`.
+        remaining = budget - (time.monotonic() - started)
+        others_left = sum(1 for p in order[order.index(provider) + 1:] if p not in unprobed)
+        cap = rung_cap(remaining, others_left, None if deadline is None else DEADLINE_RUNG_SECONDS)
+        if cap < MIN_RUNG_SECONDS:
+            errors.append("{}: skipped, only {:.0f}s of the {:.0f}s budget is left"
+                          .format(provider, remaining, budget))
+            continue
         # Last of the checks: asking spends a slot of the shared hourly budget, so
         # a rung skipped for the deadline or the clock must not be charged (Neon
         # review Nov 22: a 45s city search spent one per reasoning rung).
         if within_budget is not None and not within_budget(provider):
             errors.append("{}: rate limit reached".format(provider))
-            continue
-        # A share of what is left, not the rung's own full timeout: see `rung_cap`.
-        remaining = budget - (time.monotonic() - started)
-        others_left = sum(1 for p in order[order.index(provider) + 1:] if p not in unprobed)
-        cap = rung_cap(remaining, others_left)
-        if cap < MIN_RUNG_SECONDS:
-            errors.append("{}: skipped, only {:.0f}s of the {:.0f}s budget is left"
-                          .format(provider, remaining, budget))
             continue
         token = _RUNG_CAP.set(cap)
         try:

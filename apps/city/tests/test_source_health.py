@@ -106,11 +106,11 @@ class TestTheWindowsMustNotOverlap:
         # b_med == 0 branch then reports a source that worked for years as one
         # that never returned anything.
         for day in range(9, 15):
-            record("Reddit", 20, day)
+            record("Songkick", 20, day)
         for day in range(0, 9):
-            record("Reddit", 0, day + 0.1)
+            record("Songkick", 0, day + 0.1)
 
-        assert status_of(app.source_health(), "Reddit") == "silent"
+        assert status_of(app.source_health(), "Songkick") == "silent"
 
 
 class TestFailingSafely:
@@ -189,8 +189,8 @@ class TestTheNightlyProbe:
         here = {"title": "x", "address": "99 Scott Ave, Brooklyn, NY 11237", "zip_code": "11237"}
         london = {"title": "y", "address": "Hackney Wick, London E9"}
         for name, events in {
-            "_fetch_eventbrite": [here] * 3, "_fetch_nyc_parks": [here], "_fetch_nyc_parks_programs": [here],
-            "_fetch_reddit": [], "_fetch_ra": [london] * 4 + [here], "_fetch_luma": [here],
+            "_fetch_eventbrite": [here] * 3, "_fetch_nyc_parks": [], "_fetch_nyc_parks_programs": [here],
+            "_fetch_ra": [london] * 4 + [here], "_fetch_luma": [here],
             "_fetch_meetup": [here], "_fetch_donyc": RuntimeError("site changed"), "_fetch_dice": [here],
             "_fetch_songkick": [here], "_fetch_ticketmaster": [here],
             "_fetch_skint": [here], "_fetch_local_blogs": [here],
@@ -211,7 +211,7 @@ class TestTheNightlyProbe:
         import asyncio
 
         results = asyncio.run(app.probe_sources())
-        assert results["Reddit"]["count"] == 0
+        assert results["NYC Events"]["count"] == 0
         assert results["Do NYC"]["count"] == 0 and "site changed" in results["Do NYC"]["error"]
         assert results["Resident Advisor"] == {"count": 5, "off_city": 4, "error": None}
         report = app.source_health()

@@ -1450,59 +1450,62 @@ class TestACallersDeadline:
     `[the skint] gave up after 45s`. Nothing was broken except the arithmetic.
     """
 
-    def test_a_provider_that_cannot_finish_in_time_is_not_started(
-            self, config, monkeypatch):
-        tried = []
+    def test_a_slow_model_gets_a_turn_inside_the_callers_time(self, monkeypatch):
+        """A 75 s model was never started on a 35 or 60 s budget, so with the
+        quick ones down a search failed with working providers unasked (review,
+        Dec 24). It is asked last, and stopped in time."""
+        clock = {"now": 0.0}
+        waited = []
 
-        def fake(prompt, max_tokens, provider, cfg):
-            tried.append(provider)
-            return [{"ok": provider}]
+        def hangs(prompt, max_tokens, provider, cfg):
+            allowed = llm.timeout_for(provider)
+            waited.append((provider, allowed))
+            clock["now"] += allowed
+            raise llm.ProviderError("The read operation timed out")
 
-        # Every provider claims to need longer than the budget allows.
-        monkeypatch.setattr(llm, "call_model", fake)
-        monkeypatch.setattr(llm, "timeout_for", lambda provider: 75.0)
+        monkeypatch.setattr(llm, "call_model", hangs)
+        monkeypatch.setattr(llm.time, "monotonic", lambda: clock["now"])
+        monkeypatch.setattr(llm, "_family_of", lambda p: "llama" if p == "groq" else "qwen")
+        with pytest.raises(llm.ProviderError):
+            call_free_provider("p", 100, llm.LLMConfig(groq_api_key="k", nvidia_api_key="k", openrouter_api_key="k"),
+                               deadline=35.0)
+        assert waited[0] == ("groq", llm.DEADLINE_RUNG_SECONDS)
+        assert len(waited) == 2 and clock["now"] <= 35.0
 
-        with pytest.raises(llm.ProviderError) as excinfo:
-            call_free_provider("p", 100, config, deadline=20.0)
+    def test_gemini_keeps_to_its_share(self, monkeypatch):
+        seen = {}
 
-        assert tried == [], "a call was started that could not deliver in time"
-        message = str(excinfo.value)
-        assert "skipped" in message
-        assert "75s" in message and "20s" in message, message
+        class R:
+            status_code = 200
 
-    def test_a_rung_skipped_for_time_spends_no_budget(self, config, monkeypatch):
-        """Neon review Nov 22 #27: the shared hourly budget was charged before the
-        deadline fit and the elapsed check, so a city search on a 45s budget spent a
-        slot on every reasoning rung it then skipped without a request."""
+            def json(self):
+                return {"candidates": [{"content": {"parts": [{"text": "[1]"}]}}]}
+
+        monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: seen.update(k) or R())
+        token = llm._RUNG_CAP.set(12.0)
+        try:
+            llm.call_gemini("p", 100, llm.LLMConfig(gemini_api_key="k"))
+        finally:
+            llm._RUNG_CAP.reset(token)
+        assert seen["timeout"] == 12.0
+
+    def test_a_rung_with_no_time_left_spends_no_budget(self, config, monkeypatch):
+        """Neon review Nov 22 #27: the shared hourly budget is charged only for
+        a rung that is really asked."""
         charged = []
-
-        def within_budget(provider):
-            charged.append(provider)
-            return True
-
         monkeypatch.setattr(llm, "call_model", lambda prompt, max_tokens, provider, cfg: [{"ok": provider}])
-        # Every other rung ahead of groq, so a charge for one would show.
-        monkeypatch.setattr(llm, "_shuffled", lambda items: sorted(items, key=lambda p: p == "groq"))
-        monkeypatch.setattr(llm, "timeout_for",
-                            lambda provider: 30.0 if provider == "groq" else 75.0)
-        provider, _ = call_free_provider("p", 100, config, within_budget=within_budget, deadline=40.0)
-        assert provider == "groq" and charged == ["groq"]
+        with pytest.raises(llm.ProviderError):
+            call_free_provider("p", 100, config, deadline=9.0,
+                               within_budget=lambda provider: charged.append(provider) or True)
+        assert charged == []
 
-    def test_a_fast_provider_is_still_tried_when_a_slow_one_is_skipped(
-            self, config, monkeypatch):
-        """`continue`, not `break`. A reasoning model needing 75s is hopeless on
-        a 40s budget while a 30s one is still worth asking."""
+    def test_the_quick_ones_go_first_on_a_short_deadline(self, config, monkeypatch):
         tried = []
-
-        def fake(prompt, max_tokens, provider, cfg):
-            tried.append(provider)
-            return [{"ok": provider}]
-
-        monkeypatch.setattr(llm, "call_model", fake)
+        monkeypatch.setattr(llm, "call_model",
+                            lambda prompt, max_tokens, provider, cfg: tried.append(provider) or [{"ok": provider}])
         monkeypatch.setattr(
             llm, "timeout_for",
             lambda provider: 75.0 if provider in ("nvidia", "openrouter") else 30.0)
-
         provider, _items = call_free_provider("p", 100, config, deadline=40.0)
         assert provider not in ("nvidia", "openrouter")
         assert tried == [provider]
@@ -1541,10 +1544,10 @@ class TestACallersDeadline:
 
     def test_the_error_names_the_budget_it_ran_out_of(self, config, monkeypatch):
         """"gave up" with no number is what made the real one undiagnosable."""
-        monkeypatch.setattr(llm, "timeout_for", lambda provider: 999.0)
+        monkeypatch.setattr(llm, "call_model", lambda *a: (_ for _ in ()).throw(AssertionError("no time")))
         with pytest.raises(llm.ProviderError) as excinfo:
-            call_free_provider("p", 100, config, deadline=12.0)
-        assert "12s" in str(excinfo.value)
+            call_free_provider("p", 100, config, deadline=9.0)
+        assert "9s" in str(excinfo.value)
 
 
 class TestAnUnusableAnswerIsAFailure:

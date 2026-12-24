@@ -186,7 +186,7 @@ class TestTheKeyTheClientUses:
         import asyncio
 
         for name in ("_fetch_eventbrite", "_fetch_nyc_parks", "_fetch_nyc_parks_programs",
-                     "_fetch_reddit", "_fetch_ra", "_fetch_luma", "_fetch_meetup",
+                     "_fetch_ra", "_fetch_luma", "_fetch_meetup",
                      "_fetch_donyc", "_fetch_dice", "_fetch_songkick",
                      "_fetch_ticketmaster", "_fetch_skint"):
             async def one(*a, _n=name, **k):

@@ -40,6 +40,8 @@ class TestTitleDateRange:
          "2026-08-25", "2026-08-27"),
         # Cross-month, which the same-month shorthand does not cover.
         ("FRI-MON, 8/30-9/2: SKINT WEEKEND", "2026-08-30", "2026-09-02"),
+        # The site left the comma out once (Dec 4, 2026) and that weekend was empty.
+        ("FRI-MON 8/28-31: SKINT WEEKEND", "2026-08-28", "2026-08-31"),
         # En dash rather than hyphen — publishers use both.
         ("TUES–THURS, 9/1–3: SOMETHING", "2026-09-01", "2026-09-03"),
     ])
@@ -57,6 +59,19 @@ class TestTitleDateRange:
         assert first.isoformat() == "2026-12-30"
         assert last.isoformat() == "2027-01-02"
         assert last > first
+
+    @pytest.mark.parametrize("title,published,first,last", [
+        # Posted the day before: January is next year's, not last January.
+        ("FRI-SUN, 1/1-3: SKINT WEEKEND", "2026-12-31T17:00:00+00:00", "2027-01-01", "2027-01-03"),
+        ("FRI-SUN, 1/1-3: SKINT WEEKEND", "2027-01-01T15:00:00+00:00", "2027-01-01", "2027-01-03"),
+        ("THURS-SUN, 12/31-1/3: SKINT", "2026-12-30T17:00:00+00:00", "2026-12-31", "2027-01-03"),
+        # 8pm on New Year's Eve here is already January in UTC.
+        ("THURS-SUN, 12/31-1/3: SKINT", "2027-01-01T01:00:00+00:00", "2026-12-31", "2027-01-03"),
+        ("MON-THURS, 12/28-31: SKINT", "2027-01-01T15:00:00+00:00", "2026-12-28", "2026-12-31"),
+    ])
+    def test_the_year_around_new_year(self, title, published, first, last):
+        got = app._skint_title_range(title, datetime.fromisoformat(published))
+        assert [d.isoformat() for d in got] == [first, last]
 
     @pytest.mark.parametrize("title", [
         "YOU'RE INVITED TO A SPECIAL LIVE TAPING",
