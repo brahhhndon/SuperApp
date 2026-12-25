@@ -14,7 +14,19 @@ catching the one that misbehaves.
 
 from __future__ import annotations
 
+import importlib.util
+import pathlib
+import sys
+
 import pytest
+
+# The shared fake Notion (tests/support/fake_notion.py), by path: `tests` also names other packages.
+if "superapp_fake_notion" not in sys.modules:
+    _spec = importlib.util.spec_from_file_location(
+        "superapp_fake_notion",
+        pathlib.Path(__file__).resolve().parents[3] / "tests" / "support" / "fake_notion.py")
+    sys.modules["superapp_fake_notion"] = importlib.util.module_from_spec(_spec)
+    _spec.loader.exec_module(sys.modules["superapp_fake_notion"])
 
 
 class NetworkAccessDenied(RuntimeError):

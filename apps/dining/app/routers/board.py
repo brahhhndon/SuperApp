@@ -137,11 +137,11 @@ def _mark_night_booked(db: Session, target: service.Target, row, night: date_typ
                             status="confirmed", reservation_time=at)
         db.add(held)
         db.commit()
-        row.booked_change = json.dumps({"night_id": held.id, "created": True})
+        row.booked_change = json.dumps({**_which(held), "created": True})
         db.commit()
         attribution.note(db, attribution.added, "night", held.id, commit=True)
     else:
-        change = {"night_id": held.id, "created": False, "restaurant_id": held.restaurant_id,
+        change = {**_which(held), "created": False, "restaurant_id": held.restaurant_id,
                   "status": held.status, "reservation_time": held.reservation_time}
         if held.status == "cancelled":
             # A Booked over a called-off night starts it fresh, as a plan over
@@ -165,11 +165,17 @@ def _mark_night_booked(db: Session, target: service.Target, row, night: date_typ
     return "Booked {} for {}.".format(target.restaurant.name, fmt_short(night))
 
 
+def _which(night: PlannedNight) -> dict:
+    """The night a Booked press changed. Its id alone could be another night's by the time of an Undo."""
+    return {"night_id": night.id, "date": night.date.isoformat(),
+            "made": night.created_at.isoformat() if night.created_at else None}
+
+
 def _undo_booked(db: Session, row) -> bool:
     """Put back the planned night a Booked press changed: delete the one it
     made, or give the one it confirmed back its restaurant, status and time.
-    A night changed since by someone else (another restaurant now) is left as
-    it is. Whether anything was put back."""
+    A night changed since by someone else (another restaurant or day now) is
+    left as it is. Whether anything was put back."""
     raw, row.booked_change = row.booked_change, None
     try:
         change = json.loads(raw) if raw else None
@@ -180,12 +186,17 @@ def _undo_booked(db: Session, row) -> bool:
     held = db.get(PlannedNight, change.get("night_id"))
     if held is None or held.restaurant_id != row.restaurant_id or viewer.locked(held):
         return False
+    if any(key in change and change[key] != value for key, value in _which(held).items()):
+        return False
     if change.get("created"):
         if held.calendar_event_id:
             # A hold was added to it since: deleting the night would leave the
             # hold on his calendar with nothing to remove it, so it stays.
             return False
+        from core import attribution
+
         planned_nights_sync.deleted(held.id)
+        attribution.note(db, attribution.forget, "night", held.id)
         db.delete(held)
     else:
         held.restaurant_id = change.get("restaurant_id")

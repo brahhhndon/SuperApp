@@ -84,7 +84,7 @@ class MeetsPeople(FakeNotion):
         super().__init__(*a, **k)
         self.meta = {}
 
-    def query(self, source, filter=None):
+    def query(self, source, filter=None, archived=False):
         for page in super().query(source, filter):
             page.update(self.meta.get(page["id"], {}))
             yield page

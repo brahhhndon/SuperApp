@@ -2026,7 +2026,7 @@ class TestPushIsPerPerson:
         monkeypatch.setattr(push, "keys", lambda: {"private_pem": "x", "public_key": "PUBLIC"})
         sent = []
 
-        def fake(subscription, payload, pem, contact, ttl):
+        def fake(subscription, payload, pem, contact, ttl, *_more):
             sent.append((subscription["endpoint"].rsplit("/", 1)[1], payload))
             return "ok"
 

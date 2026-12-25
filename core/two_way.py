@@ -28,7 +28,15 @@ or empty app database, and a Notion database rebuilt under the same title,
 look exactly the same (review 2026-12-23, 2.6), so two things stand between
 that reading and a delete: the base remembers which data source it was agreed
 with and forgets everything when that changes (`agreed_with`), and most of a
-table going missing in one pass is a fault, not a person (`wholesale`).
+table going missing in one pass is a fault, not a person (`wholesale`), unless
+new rows came in their place (`replan`).
+
+A pass takes as long as its Notion calls do, and the app goes on being used. So
+each row is read again right before it is merged, and committed before the next
+call: an edit made meanwhile is merged like any other, not overwritten.
+
+An App id is used once. `top_id` remembers the highest one a kind ever had, for
+the tables whose own numbering would hand a deleted row's id to the next one.
 
 Nothing here talks to Notion; callers do, and write the base only after both
 sides hold the merged values.
@@ -86,6 +94,24 @@ def wholesale(missing: int, agreed: int) -> bool:
     by hand since the last pass (minutes ago): three or more, and over half.
     The caller then puts them back from the side that has them, with a note."""
     return missing >= WHOLESALE_MIN and missing * 2 > agreed
+
+
+def replan(new: int, lost: int) -> bool:
+    """Whether a wholesale loss in Notion is a person starting over: the same
+    pass brings new rows, at least half as many as went. An emptied or restored
+    database brings none, and one stray row does not decide for a whole table."""
+    return new > 0 and new * 2 >= lost
+
+
+def originals(rows: Iterable[Tuple[Any, str]]) -> Dict[Any, str]:
+    """App id → the page that is that row, from `(App id, page id)` oldest first.
+    Notion's Duplicate copies the App id, so a later page with the same one is a
+    new row of its own, never an edit of the first."""
+    out: Dict[Any, str] = {}
+    for key, page in rows:
+        if key not in (None, ""):
+            out.setdefault(key, page)
+    return out
 
 
 def replaced(base: Optional[Dict[str, Any]], push: Dict[str, Any], notion: Dict[str, Any]) -> List[str]:
@@ -221,6 +247,25 @@ def known(section: str, kind: str) -> int:
         try:
             return conn.execute("SELECT COUNT(*) FROM base WHERE section = ? AND kind = ?",
                                 (section, kind)).fetchone()[0]
+        finally:
+            conn.close()
+
+
+def top_id(section: str, kind: str, *ids: Any) -> int:
+    """The highest App id this kind ever had, raised to `ids` first. Never
+    lowered: an id whose row and page are both long gone is still not free."""
+    given = max([int(i) for i in ids if i], default=0)
+    with _lock:
+        conn = _connect()
+        try:
+            row = conn.execute("SELECT fields FROM base WHERE section = ? AND kind = ? AND key = 'top'",
+                               (section, kind + "@ids")).fetchone()
+            known_top = int(json.loads(row[0])) if row else 0
+            if given > known_top:
+                conn.execute("INSERT OR REPLACE INTO base (section, kind, key, fields) VALUES (?,?,'top',?)",
+                             (section, kind + "@ids", json.dumps(given)))
+                conn.commit()
+            return max(given, known_top)
         finally:
             conn.close()
 

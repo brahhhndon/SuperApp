@@ -190,11 +190,34 @@ class TestSending:
         assert push._push(SUB, "{}", pem, "mailto:me@example.com", 60) == "ok"
         # VAPID: signed for the push service's origin, with the contact.
         assert seen["headers"]["Authorization"].startswith("vapid t=")
-        assert seen["ttl"] == 60
+        assert seen["ttl"] == 60 and "Urgency" not in seen["headers"]
+        assert push._push(SUB, "{}", pem, "mailto:me@example.com", 60, True) == "ok"
+        assert seen["headers"]["Urgency"] == "high"
         seen["code"] = 410
         assert push._push(SUB, "{}", pem, "mailto:me@example.com", 60) == "gone"
         seen["code"] = 403
         assert push._push(SUB, "{}", pem, "mailto:me@example.com", 60) == "failed"
+
+
+class TestAnAlertAboutOneMoment:
+    """An iPhone shortcut sounds an alarm when one of these arrives, so a late one is dropped (Dec 25)."""
+
+    @pytest.mark.parametrize("kind,longest", [("release-t15", 15 * 60), ("release-t2", 5 * 60), ("timer", 15 * 60)])
+    def test_it_is_urgent_and_kept_minutes_not_hours(self, monkeypatch, kind, longest):
+        push.subscribe(SUB)
+        calls = []
+        monkeypatch.setattr(push, "_push", lambda *a: calls.append(a) or "ok")
+        assert push.send("x", "y", kind=kind)["sent"] == 1
+        ttl, urgent = calls[0][4:]
+        assert ttl == longest and urgent is True
+
+    @pytest.mark.parametrize("kind", [None, "brief", "trip", "needs-bills"])
+    def test_the_rest_are_kept_as_before(self, monkeypatch, kind):
+        push.subscribe(SUB)
+        calls = []
+        monkeypatch.setattr(push, "_push", lambda *a: calls.append(a) or "ok")
+        assert push.send("x", "y", kind=kind)["sent"] == 1
+        assert calls[0][4:] == (push.TTL, False)
 
 
 class TestPreferences:
@@ -332,7 +355,7 @@ class TestWhoseThePhoneIs:
     @pytest.fixture
     def both(self, monkeypatch):
         sent = []
-        monkeypatch.setattr(push, "_push", lambda sub, payload, pem, contact, ttl: sent.append(sub["endpoint"][-4:]) or "ok")
+        monkeypatch.setattr(push, "_push", lambda sub, *a: sent.append(sub["endpoint"][-4:]) or "ok")
         push.subscribe(SUB, label="his")                                   # no person: the owner's
         push.subscribe(self.HERS, label="hers", person="partner")
         return sent

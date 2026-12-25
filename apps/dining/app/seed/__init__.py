@@ -102,11 +102,11 @@ def seed_settings(db: Session) -> int:
     return added
 
 
-def seed_all(db: Session) -> Dict[str, int]:
+def seed_all(db: Session, restaurants: bool = True) -> Dict[str, int]:
     counts = {
-        "restaurants": seed_restaurants(db),
+        "restaurants": seed_restaurants(db) if restaurants else 0,
         "calendar_blocks": seed_calendar_blocks(db),
-        "scans": seed_scans(db),
+        "scans": seed_scans(db) if restaurants else 0,
         "settings": seed_settings(db),
     }
     if any(counts.values()):

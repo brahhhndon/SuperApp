@@ -30,6 +30,7 @@ from app.routers import (
 )
 from app.routers import settings as settings_router
 from app.seed import seed_all
+from core import two_way
 
 logging.basicConfig(
     level=logging.INFO,
@@ -49,7 +50,10 @@ async def lifespan(_app: FastAPI):
     if settings.seed_on_startup:
         db = SessionLocal()
         try:
-            seed_all(db)
+            # An empty list that has synced with Notion before is a lost database, not a first
+            # boot: the next pass brings the owner's restaurants back, and the demo ones would
+            # go to Notion among them (Recipe Box has the same guard).
+            seed_all(db, restaurants=two_way.known("dining", "restaurants") == 0)
         finally:
             db.close()
 

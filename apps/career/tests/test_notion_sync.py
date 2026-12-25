@@ -61,7 +61,7 @@ class FakeClient:
         self.updated = []
         self.trashed = []
 
-    def query(self, source, filter=None):
+    def query(self, source, filter=None, archived=False):
         for pid, props in list(self.pages.get(source, {}).items()):
             if filter:
                 if (props.get("App id") or {}).get("number") != filter["number"]["equals"]:
@@ -465,7 +465,7 @@ class Workspace(FakeClient):
         self.made["{:08x}-0000-4000-8000-000000000000".format(n)] = "2026-12-01T{:02d}:{:02d}:00.000Z".format(n // 60, n % 60)
         return "{:08x}-0000-4000-8000-000000000000".format(n)
 
-    def query(self, source, filter=None):
+    def query(self, source, filter=None, archived=False):
         for n, page in enumerate(super().query(source, filter)):
             if source in self.fail_query and n == 1:
                 raise NotionError("Notion answered 503", 503)      # after the first row: a read that stops half way
@@ -752,7 +752,7 @@ class TestAReadThatDidNotFinish:
         skipped = career.find("Achievements", "Beta 2")
         real = Workspace.query
 
-        def query(self, source, filter=None):
+        def query(self, source, filter=None, archived=False):
             return (p for p in real(self, source, filter) if filter or p["id"] != skipped)
 
         monkeypatch.setattr(Workspace, "query", query)
@@ -821,7 +821,7 @@ class TestAnImportThatFails:
     def test_a_renamed_app_id_column_stops_the_pass_before_it_writes(self, career, monkeypatch):
         real = Workspace.query
 
-        def renamed(self, source, filter=None):
+        def renamed(self, source, filter=None, archived=False):
             for page in real(self, source, filter):
                 props = dict(page["properties"])
                 if source == "ds-Roles":
@@ -875,7 +875,7 @@ class TestTheRest:
         # Notion's row has something to bring in, so the pass has a reason to write this one.
         career.pages["ds-Achievements"][career.find("Achievements", "Beta 1")]["As of"] = {"type": "rich_text", "rich_text": _rt("2026-01-02")}
 
-        def query(self, source, filter=None):
+        def query(self, source, filter=None, archived=False):
             rows = list(real(self, source, filter))
             if source == "ds-Talks" and not filter and edits:
                 import threading                           # another request, on its own thread
@@ -896,3 +896,25 @@ class TestTheRest:
         monkeypatch.setenv("CAREER_NOTION_SYNC_ENABLED", "true")
         run(career)
         assert "Edited while paused." in career.texts("Achievements") and "Edited while paused." in ids()
+
+
+def test_an_archived_page_is_not_a_deleted_one(store, monkeypatch):
+    """Notion leaves archived rows out of a query unless asked (review, Dec 24 2026)."""
+    role = repo.add_role({"company": "Northwind", "title": "Architect", "started_on": "2026-01"})
+    fake = FakeClient()
+    notion_sync.sync(notion_hub.Hub(fake))
+    real, asked = fake.query, []
+
+    def put_away(source, filter=None, archived=False):
+        asked.append(archived)
+        for page in real(source, filter):
+            yield dict(page, is_archived=True)
+
+    monkeypatch.setattr(fake, "query", put_away)
+    counts = notion_sync.sync(notion_hub.Hub(fake))
+    assert all(asked) and (counts["deleted"], counts["exported"], counts["imported"]) == (0, 0, 0)
+    conn = career_db.connect()
+    try:
+        assert [r[0] for r in conn.execute("SELECT id FROM roles")] == [role]
+    finally:
+        conn.close()

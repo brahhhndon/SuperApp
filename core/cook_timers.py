@@ -32,7 +32,7 @@ log = logging.getLogger(__name__)
 
 MAX_SECONDS = 12 * 3600           # the longest a step names (CookMode.jsx timerFor)
 MAX_RUNNING = 20
-LATE_GRACE = 15 * 60              # a timer more than this overdue on restart is dropped, not sent
+LATE_GRACE = 15 * 60              # a timer more than this overdue is dropped, not sent: on restart, or by the push service
 ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 _armed: Dict[str, threading.Timer] = {}
@@ -59,7 +59,9 @@ class TimerError(ValueError):
 def _send(timer: Dict[str, Any]) -> Dict[str, Any]:
     from core import push
 
-    return push.send("Timer done", timer["name"], url=timer.get("url") or "/kitchen",
+    # Counted from the timer's end, so one sent late after a restart isn't also kept the full grace.
+    left = int(timer["ends_at"] + LATE_GRACE - time.time())
+    return push.send("Timer done", timer["name"], url=timer.get("url") or "/kitchen", ttl=max(1, min(left, LATE_GRACE)),
                      tag="timer-" + timer["id"], kind="timer",
                      once="timer:{}:{}".format(timer["id"], int(timer["ends_at"])))
 

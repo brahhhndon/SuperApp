@@ -146,6 +146,7 @@ Before each PATCH the worker re-reads the page. (As built, "the base" is per edi
 
 - Web Push on the iPhone works only in the installed app; permission must come from a tap. Use Declarative Web Push (`web_push: 8030`, `notification.title`, `navigate`, optional top-level `app_badge`, beside `web_push` since Safari 26, WebKit bug 293457); it does not depend on the service worker running, which gets a declarative message only with `mutable: true`. No action buttons or images on iOS: every push is one tap to the right screen.
 - macOS Dock app: Declarative Web Push from Safari 18.5; pushes are silent by default, so release alarms set `silent: false`; badge permission must be granted inside the Dock app.
+- An alert about one moment (`MOMENT_TTL` in `core/push.py`) goes out as `Urgency: high` and expires at the push service in minutes: 15 for the early release push and a cook timer, 5 for the last call. Everything else is kept 6 hours. An iPhone shortcut may sound an alarm on "Timer done" and "Be on the page now", so don't change those words.
 - Badge counts Now items only.
 - Budget: one routine push a day (the brief); urgent pushes only for releases (T−15, T−2), cook-timer ends and trip days (T−3, T−0); everything else batched into the brief or the inbox.
 

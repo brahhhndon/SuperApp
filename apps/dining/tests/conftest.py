@@ -9,6 +9,7 @@ import tempfile
 
 _TMP = tempfile.mkdtemp(prefix="date-night-tests-")
 os.environ["DB_PATH"] = os.path.join(_TMP, "test.db")
+os.environ["SCHEDULES_DB_PATH"] = os.path.join(_TMP, "schedules.db")
 os.environ["TOKEN_PATH"] = os.path.join(_TMP, "token.json")
 os.environ["APP_TIMEZONE"] = "America/New_York"
 os.environ["SEED_ON_STARTUP"] = "true"
@@ -104,6 +105,17 @@ def _isolated_search_cache(tmp_path, monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def _own_sync_memory(tmp_path, monkeypatch):
+    """What the sync last agreed with Notion (notion-base.db, beside the schedules
+    file) and the Needs-you notes, per test. Without it they were kept in ./data,
+    where a row of one test was "agreed" for the next one's reused id."""
+    from core import two_way
+
+    monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
+    monkeypatch.setattr(two_way, "_deleted", {})
+
+
+@pytest.fixture(autouse=True)
 def _no_alarm_sync_timers(monkeypatch):
     """A change to a night reconciles his calendar's alarms five seconds later
     on a timer thread (drop_alarms.after_change). In a test that thread would
@@ -114,19 +126,26 @@ def _no_alarm_sync_timers(monkeypatch):
     monkeypatch.setattr(drop_alarms, "after_change", lambda: None)
 
 
-# The network guard (tests/support/no_network.py), loaded by path: `tests` also names other packages.
-def _network_guard():
+# tests/support, loaded by path: `tests` also names other packages.
+def _support(module):
     import importlib.util
     import pathlib
     import sys
 
-    name = "superapp_no_network"
+    name = "superapp_" + module
     if name not in sys.modules:
-        path = pathlib.Path(__file__).resolve().parents[3] / "tests" / "support" / "no_network.py"
+        path = pathlib.Path(__file__).resolve().parents[3] / "tests" / "support" / (module + ".py")
         spec = importlib.util.spec_from_file_location(name, path)
         sys.modules[name] = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(sys.modules[name])
     return sys.modules[name]
+
+
+def _network_guard():
+    return _support("no_network")
+
+
+_support("fake_notion")     # as `superapp_fake_notion`, for the sync's tests
 
 
 no_real_network = _network_guard().no_real_network
