@@ -1,8 +1,14 @@
 # NYC Today
 
+> **Part of SuperApp now.** It runs inside the one app (`server/main.py`), with its screens in `web/src/sections/city/`.
+> The parts below on running and deploying it on its own are kept as history: use the
+> [setup](../../docs/guide/setup.md) and [development](../../docs/guide/development.md) guides instead. How events are found,
+> placed, merged and ranked is still as described.
+
 Finds what's actually happening in a New York neighborhood on a given day, by
-reading ten public event sources directly. No API key is required — the keyless
-path is pure HTTP against public endpoints and costs nothing to run.
+reading ten public event sources directly, which need no API key (Ticketmaster's is
+optional). It also reads The Skint and neighborhood blogs, which are prose, so those two
+need a model key.
 
 A typical Saturday returns ~110 events, about 78% of them with a working link
 and half with a photo.
@@ -52,15 +58,15 @@ title, so the remaining acts are surfaced as a line-up too — "Sara Landry" gai
 
 ## Boroughs
 
-**Brooklyn is the only borough switched on today.** The other four are wired
-through the same plumbing but have no neighborhood list yet, so the picker
+**Brooklyn is the only borough switched on today.** The other four have their
+neighborhoods and only need `ENABLED_BOROUGHS`; until then the picker
 shows them as *soon* and the API rejects them explicitly rather than quietly
 returning something else.
 
 Everything borough-specific — zip codes, park-ID prefixes, open-data names,
 Eventbrite slugs, Dice URL tokens, Meetup localities, subreddits — lives in the
-`BOROUGHS` table in `city.py`. Switching one on means filling in its
-`neighborhoods` and setting `ENABLED_BOROUGHS`; no fetcher needs to change.
+`BOROUGHS` table in `city.py`. Switching one on means setting
+`ENABLED_BOROUGHS`.
 
 ```bash
 ENABLED_BOROUGHS=brooklyn,queens
@@ -82,6 +88,8 @@ ENABLED_BOROUGHS=brooklyn,queens
 | Songkick | Paginated listing + JSON-LD | Its date filters don't work; pagination does. |
 | Meetup | JSON-LD with date range | Low yield — its borough search returns mostly other boroughs. |
 | Ticketmaster | Optional free API key | Barclays Center and other major venues. |
+| The Skint | Page read by a model | Daily roundup. Needs a model key. |
+| Neighborhood blogs | Pages read by a model | The registry in `city.py`. Needs a model key. |
 
 **On Dice.fm:** their `/api/` paths are `Disallow` in robots.txt for every
 agent, so those are not used. The sitemaps that robots.txt explicitly advertises

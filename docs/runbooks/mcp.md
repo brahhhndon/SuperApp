@@ -64,9 +64,8 @@ Plain HTTP is fine here: Tailscale carries it inside WireGuard.
 
 Those connect from Anthropic's servers, through the Cloudflare tunnel, and
 Access has no way to log them in: a connector there needs OAuth, or a
-Cloudflare service token, which the gate does not accept yet (its JWT carries
-no email; `core/access.py` refuses `token-without-email`). Both are open; the
-same service-token change would also let the "Send to SuperApp" Shortcut in.
+Cloudflare service token, which the gate accepts only for `GET /api/widgets`
+(`core/access.py` `SERVICE_TOKEN_PATHS`). Both are open; letting one in here would also let the "Send to SuperApp" Shortcut in.
 
 ## Protocol notes
 

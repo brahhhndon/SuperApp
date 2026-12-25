@@ -23,7 +23,7 @@ If a spec and this file disagree, this file wins. If two specs disagree, stop an
 | `web/` | The frontend: Vite, React 19, React Router. `web/src/shared/` is the shell, tokens and shared components; `web/src/sections/<id>/` one folder per section |
 | `server/main.py` | The one FastAPI app; mounts every section under `/api/<section>` |
 | `core/` | Shared Python: access gate, Notion client and hub, LLM layer and budget, scheduler, backups, push, availability (live checks) |
-| `apps/<section>/` | Each section's backend: `dining` (Date Night), `kitchen` (Recipe Box), `city` (NYC Today), `career`, `trip` |
+| `apps/<section>/` | Each section's backend: `dining` (Date Night), `kitchen` (Recipe Box), `city` (NYC Today), `career`, `trip`, `money` (never in Notion) |
 | `scripts/` | `check-all.sh` (every suite), `verify-deploy.sh`, env and model probes |
 | `docs/` | This kit's product, design and architecture docs, specs, phases; `ENGINEERING-NOTES.md` |
 
@@ -62,9 +62,9 @@ If a spec and this file disagree, this file wins. If two specs disagree, stop an
 
 ## Done means
 
-- `bash scripts/check-all.sh` passes (every Python suite and both JS suites, one exit code), and `bash scripts/check-all.sh --image-python` before touching requirements or anything FastAPI-shaped. Once phase 1.1 adds them, `npm --prefix web run check` as well.
+- `bash scripts/check-all.sh` passes (every Python suite and both JS suites, one exit code), and `bash scripts/check-all.sh --image-python` before touching requirements or anything FastAPI-shaped. `npm --prefix web run check` as well.
 - Gate commits on the suite's real exit code, never on `… | tail`.
-- `npm --prefix web run shots -- --grep <route>` passes for every route you touched (once phase 1.7 adds it). Open the diff images and describe what changed in your summary.
+- `npm --prefix web run shots -- --grep <route>` passes for every route you touched. Open the diff images and describe what changed in your summary.
 - You never run `--update-snapshots` on your own. If a visual change is intended, say so and propose a separate commit that only updates baselines; the owner approves it.
 - For anything on the phone, say what to check on the device, since the simulator can't confirm Home Screen behavior.
 - Read CI after every push (`gh run list --commit <full sha>`, the full SHA). Red on main is a finding.

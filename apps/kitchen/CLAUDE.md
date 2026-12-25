@@ -5,7 +5,7 @@ Self-hosted recipe box for two cooks, one kitchen. Originally a Claude-artifact 
 ## Stack
 
 - Server: FastAPI + SQLAlchemy, part of the merged app at `server/main.py`. Migrations are numbered `.sql` files in `migrations/`, tracked in `schema_migrations` by bare filename, run automatically on boot. The Express server they came from has been deleted.
-- Frontend: the kitchen section of `web/`, built once with the other two and served by the merged app. The standalone client under `client/` has been deleted; `lib/format.js` survives it, imported through vite's `@kitchen-lib` alias.
+- Frontend: the kitchen section of `web/`, built once with the other sections and served by the merged app. The standalone client under `client/` has been deleted; `lib/format.js` survives it, imported through vite's `@kitchen-lib` alias.
 - Single container, single SQLite file at `DB_PATH` (bind-mounted on the host for backups).
 
 ## Data model
@@ -30,7 +30,7 @@ Any new or AI-generated recipe should pass `validateRecipe()` before being treat
 - Never assume a pre-cooked grain: if a dish uses rice, farro, quinoa, or couscous, list it as a dry measure and include the step that cooks it.
 - Every listed ingredient must appear somewhere in the instructions.
 - List dry measures for baking; the leavening check is acid-aware — molasses/buttermilk/brown sugar/yogurt/sour cream/cocoa/vinegar/lemon juice/carrot/banana are legitimate reasons for more baking soda than usual.
-- One ingredient per line. A section header like `Sauce:` or `Dough:` must be its own line, followed by one ingredient per line — never crammed onto the header's line as a comma list. `computeCoverage()` (`web/src/sections/kitchen/utils.js`, used by `.../components/MakeSomethingTab.jsx`) and `lib/validate.js`'s ingredient cross-reference filter out header lines: the first two any line that is only a label (`isHeading` in `lib/matcher.js`), `validate.js` by a `/^(dough|filling|syrup|sauce|frosting|for rolling|glaze)\s*:/i` match, where a crammed header line silently drops every ingredient on it from validation (this happened for real — 8 recipes including Chocolate babka, fixed in `apps/kitchen/migrations/002_fix_crammed_ingredient_headers.sql`).
+- One ingredient per line. A section header like `Sauce:` or `Dough:` must be its own line, followed by one ingredient per line — never crammed onto the header's line as a comma list. `computeCoverage()` (`web/src/sections/kitchen/utils.js`, used by the cards, the week and the detail sheet) and `lib/validate.js`'s ingredient cross-reference filter out header lines: the first two any line that is only a label (`isHeading` in `lib/matcher.js`), `validate.js` by a `/^(dough|filling|syrup|sauce|frosting|for rolling|glaze)\s*:/i` match, where a crammed header line silently drops every ingredient on it from validation (this happened for real — 8 recipes including Chocolate babka, fixed in `apps/kitchen/migrations/002_fix_crammed_ingredient_headers.sql`).
 
 `validateRecipe()` and the ingredient matcher (`lib/matcher.js`) have a documented false-positive history (see `MIGRATION-PLAN.md` §3 and `tests/validate.test.js` / `tests/matcher.test.js`). Changing either without running the existing test suite is how old bugs come back. The matcher compares whole words since Dec 24 2026 (buttermilk is not butter, fish sauce is not soy sauce); its word tables are in `kitchen/matcher.py`, and `pytests/corpus.json` holds the JavaScript copy to the same answers.
 

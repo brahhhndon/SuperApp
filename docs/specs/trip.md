@@ -26,7 +26,7 @@ Trip is a mode of Today while a trip is active (see `navigation-and-objects.md`)
 
 **Offline pack (T−3 checklist)**
 - Download the area in Apple Maps (gives offline transit directions).
-- The app pre-caches the trip, bookings, places and a PMTiles map extract; shows "Ready offline" when done. Tickets are not in the pack (2026-12-24): the card names the stops whose tickets need a connection, and says "Ready, except tickets".
+- The app pre-caches the trip, bookings, places and a map tiles (not built); shows "Ready offline" when done. Tickets are not in the pack (2026-12-24): the card names the stops whose tickets need a connection, and says "Ready, except tickets".
 
 ## Desktop
 

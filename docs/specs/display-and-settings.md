@@ -1,5 +1,7 @@
 # Display menu and settings
 
+**As built** (`web/src/shared/DisplayMenu.jsx`): Text size, Spacing, Page width, Single-key shortcuts, Alerts on this device, Gmail, Section colors and Speed. Theme is its own button in the top bar (in More on a phone). Spacing starts Roomy everywhere. The brief's time is on `/schedules` (07:30), evening starts at 17:30 for everyone, and the alert choices are Trip days, Table releases, New shows, Needs you and quiet hours. The table below is the original plan.
+
 All settings live in one Display menu in the top bar (phone and desktop). They're stored per device in local storage (wrapped in try/catch, with defaults when unavailable), except push preferences, which the server needs and stores per subscription. No other settings screens.
 
 | Setting | Options | Default | Notes |

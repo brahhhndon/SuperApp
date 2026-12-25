@@ -11,7 +11,7 @@
 It does the jobs of a restaurant-alert app, a recipe manager, an events newsletter, a trip planner and a budgeting app, and because it's one app, each part knows what the others know.<br>
 Self-hosted. Never books, buys or moves money. Anything AI wrote waits for your tap.
 
-[![Tests](https://img.shields.io/github/actions/workflow/status/brahhhndon/SuperApp/ci.yml?branch=main&label=tests&logo=githubactions&logoColor=white)](https://github.com/brahhhndon/SuperApp/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Installable on iPhone and Mac](https://img.shields.io/badge/installs%20on-iPhone%20%C2%B7%20Mac%20%C2%B7%20any%20browser-5a0fc8?logo=pwa&logoColor=white) ![One Docker container](https://img.shields.io/badge/runs%20as-one%20Docker%20container-2496ed?logo=docker&logoColor=white)
+[![Tests](https://img.shields.io/github/actions/workflow/status/brahhhndon/SuperApp/ci.yml?branch=main&label=tests&logo=githubactions&logoColor=white)](https://github.com/brahhhndon/SuperApp/actions/workflows/ci.yml) [![License: MIT](https://img.shields.io/badge/license-MIT-blue)](LICENSE) ![Installable on iPhone and Mac](https://img.shields.io/badge/installs%20on-iPhone%20%C2%B7%20Mac%20%C2%B7%20any%20browser-5a0fc8?logo=pwa&logoColor=white) ![Docker Compose](https://img.shields.io/badge/runs%20on-Docker%20Compose-2496ed?logo=docker&logoColor=white)
 
 [Why use it](#why-use-it) · [A day with it](#a-day-with-it) · [Tour](#a-tour) · [You stay in charge](#you-stay-in-charge) · [Is it for you?](#is-it-for-you) · [Try it](#try-it) · [Guides](#read-more)
 
@@ -64,7 +64,7 @@ Planning an ordinary week means checking a calendar, three booking sites, a reci
 <div align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/phones-dark.jpg">
-  <img src="docs/images/readme/phones-light.jpg" alt="Four iPhone screens: Today, Date Night's month of evenings, Recipe Box's recipe cards, and Money's safe-to-spend card" width="900">
+  <img src="docs/images/readme/phones-light.jpg" alt="Four iPhone screens with the bottom tab bar: Today, Date Night's month of evenings, Recipe Box's recipe cards, and Money's safe-to-spend card" width="900">
 </picture>
 <br>
 <sub>Built for the phone first: a bottom tab bar in thumb reach, glass chrome, and big touch targets.</sub>
@@ -76,11 +76,11 @@ Planning an ordinary week means checking a calendar, three booking sites, a reci
 
 ### Today
 
-One date across every section: the night out or the meal at home, saved events and trip stops, with a one-line summary of the evening on top. A week strip moves between days, and **Quick peek** opens any item without leaving the page.
+One date across every section: the night out or the meal at home, saved events and trip stops, with a one-line summary of the evening on top. It changes with the time of day: a short brief in the morning, a wrap-up in the evening. A week strip moves between days, and **Quick peek** opens any item without leaving the page.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/today-dark.jpg">
-  <img src="docs/images/readme/today-light.jpg" alt="Today on a desktop: tonight's recipe with Start cooking, the evening's timeline, and At a glance tiles for each section" width="820">
+  <img src="docs/images/readme/today-light.jpg" alt="Today on a desktop: tonight's recipe with Start cooking, the evening wrap-up, and At a glance tiles for each section" width="820">
 </picture>
 
 ### Date Night
@@ -112,7 +112,7 @@ What's actually happening in your corner of New York today, gathered from a doze
 
 ### Money
 
-A full personal-finance hub that only ever reads: safe to spend until payday, spending by category, recurring bills and subscriptions, a 90-day forecast, net worth and investments. A purchase you mark private stays private, even from a partner.
+A full personal-finance hub that only ever reads: safe to spend until payday, spending by category, recurring bills and subscriptions, a 90-day forecast, goals, net worth, investments and a tax-year summary. **Ask Money** answers plain questions about it. A purchase you mark private stays private, even from a partner.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/money-dark.jpg">
@@ -123,11 +123,11 @@ A full personal-finance hub that only ever reads: safe to spend until payday, sp
 <summary><b>Trip</b> and <b>Career</b></summary>
 <br>
 
-**Trip.** A trip planned in Notion, checked here: what still needs booking and by when, whether each place is open when you plan to be there, the weather, and the next stop with a leave-by time.
+**Trip.** A trip planned in Notion, checked here: what still needs booking and by when, whether each place is open when you plan to be there, the weather, and the next stop with a leave-by time. When a booking's email changes a time or cancels it, the plan follows.
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/images/readme/trip-dark.jpg">
-  <img src="docs/images/readme/trip-light.jpg" alt="Trip: a day-by-day plan for a city break with the forecast and the first stop" width="820">
+  <img src="docs/images/readme/trip-light.jpg" alt="Trip: one day of a city break, with the forecast, its bookings and the walk between stops" width="820">
 </picture>
 
 **Career.** One record of what you actually did. It helps tailor a résumé to a job by choosing from your confirmed achievements, and it never invents a claim.
@@ -209,7 +209,7 @@ flowchart LR
   gate["Identity check<br/>(Cloudflare Access, or Tailscale)"]
   devices -->|HTTPS| gate
 
-  subgraph box["One Docker container"]
+  subgraph box["The app's Docker container"]
     ui["React web app<br/>(static files)"]
     api["FastAPI server<br/>/api/(section)"]
     jobs["Scheduler<br/>(syncs, alarms, backups)"]
@@ -221,6 +221,8 @@ flowchart LR
   gate --> ui
   gate --> api
 
+  embed["Embedding model<br/>(its own small container)"]
+  api -->|"search by meaning"| embed
   api <-->|"mirror + edits"| notion["Notion"]
   api -->|"one-way events"| gcal["Google Calendar"]
   api -->|"read-only"| banks["Plaid, Coinbase, Finnhub"]
@@ -263,7 +265,7 @@ More in [docs/guide/overview.md](docs/guide/overview.md).
 | [Overview](docs/guide/overview.md) | How the pieces fit: data flow, Notion sync, offline, AI, security |
 | [Sections](docs/guide/sections.md) | A tour of each section and the shared features |
 | [Money](docs/guide/money.md) | The finance hub, its data sources, and its privacy model |
-| [Self-hosting](docs/guide/setup.md) | Requirements, every `.env` key by name, Docker, tunnels, backups |
+| [Self-hosting](docs/guide/setup.md) | Requirements, the `.env` keys that matter by name, Docker, tunnels, backups |
 | [Development](docs/guide/development.md) | Running it locally, tests, git hooks, CI |
 | [FAQ](docs/guide/faq.md) | Common questions |
 

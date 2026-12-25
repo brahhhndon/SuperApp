@@ -7,10 +7,10 @@ Quality is enforced by tests and hooks, not by reminders. CLAUDE.md is context; 
 | Measure | Budget | Measured by | Enforced in |
 | --- | --- | --- | --- |
 | Today ready on launch | Shell painted ≤ 400 ms; Today from the local copy ≤ 1 s warm, ≤ 2 s cold | `performance.mark('today-ready')` from navigation start, per device | `/vitals` screen |
-| LCP | Lab ≤ 2.0 s (mobile preset); field target 1.2 s on repeat opens (Google's "good" is 2.5 s) | web-vitals; Lighthouse CI | CI fails above 3.0 s in the lab for now (docs/overnight-notes.md: why, and what gets it back to 2.0) |
+| LCP | Lab ≤ 2.0 s (mobile preset); field target 1.2 s on repeat opens (Google's "good" is 2.5 s) | web-vitals; Lighthouse CI | CI fails above 3.0 s in the lab for now |
 | INP | Target ≤ 100 ms; never above 200 ms at p75 | web-vitals (Safari reports it since 26.2) | `/vitals` alert |
 | CLS | ≤ 0.1 field, ≤ 0.02 lab | Chromium only (Safari can't report it) | Playwright, Lighthouse CI |
-| JavaScript | Today entry ≤ 150 KB brotli; each route ≤ 250 KB; each lazy chunk ≤ 100 KB; CSS ≤ 35 KB | size-limit | Pre-push and CI |
+| JavaScript | Today entry ≤ 150 KB brotli; each route ≤ 250 KB; each lazy chunk ≤ 100 KB; CSS ≤ 35 KB | size-limit | Pre-push |
 | Spinners | Shown only after 150–300 ms, then visible ≥ 300–500 ms | Unit test on `<Pending>` | Vitest |
 | Motion | ≤ 200 ms feedback, ≤ 300 ms sheets and routes, 0 on keyboard, palette and menus | Token test, lint, Playwright `getAnimations()` | Pre-commit and CI |
 | Contrast | WCAG 4.5:1 (3:1 large) hard gate; APCA Lc 75 body / Lc 60 large reported | Matrix test over every text × surface × section × theme × density | Pre-commit and CI |
@@ -20,15 +20,14 @@ Quality is enforced by tests and hooks, not by reminders. CLAUDE.md is context; 
 | axe | 0 violations at `wcag2a`, `wcag2aa`, `wcag21aa`, `wcag22aa` | `@axe-core/playwright` on every route and state | CI |
 | Visual drift | 0 unapproved pixel differences | Playwright `toHaveScreenshot` | CI; baselines updated only in their own approved commit |
 
-## Scripts to add in phase 1
+## Scripts (`web/package.json`)
 
 | Script | Runs |
 | --- | --- |
-| `check:fast` | `tsc --noEmit`, stylelint, eslint, Vitest design-rule and unit tests. Used by the Stop hook; keep it under about 30 seconds. Until `.claude/hooks/STRICT` exists, lint only files changed against main |
-| `check` | `check:fast`, then `vite build` (demo seed), then size-limit |
-| `shots` | Playwright visual, axe and layout tests (accepts `--grep`) in the pinned Playwright Docker image |
-| `e2e` | Playwright flows: keyboard-only journeys, single-pointer board moves, reduced motion |
-| `lhci` | Lighthouse CI on Today, Date Night, Trip, Recipe |
+| `check:fast` | eslint, stylelint, Vitest design-rule and unit tests. Used by the Stop hook; keep it under about 30 seconds. |
+| `check` | `check:fast`, then `vite build`, then size-limit |
+| `shots` | Every Playwright test: screenshots, axe, layout and flows (accepts `--grep`). Screenshots are compared only in the pinned Docker image: `scripts/unraid-playwright.sh` |
+| `lhci` | Lighthouse CI on Today, Date Night, Trip, Recipe Box, NYC Today |
 | `palette` | Regenerates `palette.css` from the generator |
 
 ## Layers
@@ -54,7 +53,7 @@ Quality is enforced by tests and hooks, not by reminders. CLAUDE.md is context; 
    - Flows: Cmd K → navigate → act → Undo; open and close a sheet with focus returned; board moves without dragging; reduced-motion run.
    - Baselines generated only in `mcr.microsoft.com/playwright:v<same version>-noble`, never on the Mac.
 5. **`/__states` route:** every shared component in empty, sparse, dense, error, loading and offline states, snapshotted like a page.
-6. **Lighthouse CI (against the demo-seed build):** accessibility = 1, performance ≥ 0.95, best practices ≥ 0.95, LCP ≤ 2000 ms, TBT ≤ 150 ms, CLS ≤ 0.02, script size budgets. CI gates TBT at 200 ms and performance at 0.90 (2026-10-25; docs/overnight-notes.md), LCP at 3.0 s. (Lighthouse 12 has no PWA category or budgets file.) Each page is run five times and judged on its best run (lhci's default aggregation). Three was too few for total blocking time on GitHub's shared runners: the same page's best of three moved by about 50 ms between runs with no code change (/city 108, 158, 109 ms; /dining 120, 114, 171 ms on 2026-10-22), so a 150 ms gate failed at random. The budget itself is unchanged. `@lhci/cli` 0.15.1 pins Lighthouse 12.6.1 while Lighthouse itself is at 13.5.0 (checked 2026-10-22); accept that for now, and add no PWA-category assertion.
+6. **Lighthouse CI (against the demo-seed build):** accessibility = 1, performance ≥ 0.95, best practices ≥ 0.95, LCP ≤ 2000 ms, TBT ≤ 150 ms, CLS ≤ 0.02, script size budgets. CI gates TBT at 200 ms and performance at 0.90 (2026-10-25), LCP at 3.0 s. (Lighthouse 12 has no PWA category or budgets file.) Each page is run five times and judged on its best run (lhci's default aggregation). Three was too few for total blocking time on GitHub's shared runners: the same page's best of three moved by about 50 ms between runs with no code change (/city 108, 158, 109 ms; /dining 120, 114, 171 ms on 2026-10-22), so a 150 ms gate failed at random. The budget itself is unchanged. `@lhci/cli` 0.15.1 pins Lighthouse 12.6.1 while Lighthouse itself is at 13.5.0 (checked 2026-10-22); accept that for now, and add no PWA-category assertion.
 7. **By hand, before each demo and monthly:** VoiceOver on the installed iPhone app and on the Mac; largest text size; Reduce Motion; Increase Contrast; Low Power Mode; 1x hairlines and small type on the Mac Mini; airplane mode on the phone.
 
 ## Enforcement points (phase 1.9)

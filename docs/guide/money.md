@@ -13,10 +13,14 @@ Money has five tabs.
 ### Overview
 
 - **Safe to spend.** What is left in checking once everything due before your next paycheck is out, minus a cushion you choose. Every line of the sum is shown, so you can check it by hand: checking balance, bills and transfers due before payday, card statements due less what you've already paid, and (optionally) money set aside for yearly bills. It also finds the lowest day before payday, so "you'll be $310 short on the 9th" shows up before it happens.
+- **Left to spend this month.** Money coming in, less the bills still to come, what you've spent and what your targets still hold back.
 - **Pace.** This month's spending against your usual month (the average of the three before), scaled to today's date, as a line.
 - **Net worth.** Every account added up, with a line over time. Open it to see any day's cash, investments and debts, for everything or split by whose accounts they are.
 - **Investments.** The largest holdings at a glance. Open it for the full portfolio (see below).
-- **Cards and accounts.** Each card opens a sheet with its balance against its limit, statement, due date, minimum payment, APR, interest paid this year and every past statement. Each account opens its balance history.
+- **Cards and accounts.** Each card opens a sheet with its balance against its limit, statement, due date, minimum payment, APR, interest paid this year and last, and every past statement. Each account opens its balance history.
+- **Goals.** An amount and a date, funded by an account or by what you add.
+- **Debts.** What you owe, with a payoff planner.
+- **90-day forecast.** Projects checking day by day from bills, paychecks, card payments and your usual everyday spending. It warns when a bank hasn't answered lately, since a stale balance makes every day wrong.
 
 ### Activity
 
@@ -32,9 +36,10 @@ Every purchase, newest first, with search, filters (category, account, tag, priv
 ### Spending
 
 - **By category,** with optional subcategories (Bills by type: rent, utilities, internet, phone, insurance and so on).
-- **Targets and rollover.** Give a category a monthly target; what's left (or overspent) can carry into next month.
+- **Targets and rollover.** Give a category a monthly target; what's left (or overspent) can carry into next month. A target is the household's: what either of you spends counts.
 - **Charts.** A category's last twelve months, top shops, the month day by day as a calendar, and a "where it went" flow chart from income to categories to what you kept.
 - **Every number opens what makes it up.** Tap a category, a shop or a month and you get the purchases behind it.
+- **Who paid.** Split a category by who paid, and set work expenses aside.
 - **Insights.** Cash flow by month, a month in review written from the numbers (no model), and trip costs (matched by date from the Trip section or dates you type in).
 
 ### Recurring
@@ -46,7 +51,7 @@ Money runs its own detector over every account rather than relying on a bank's o
 - One shop can have several streams (a monthly membership among ordinary orders from the same store). You can mark any purchase "this repeats" yourself.
 - It handles a bill **paid in parts** (rent sent as two transfers because of app limits).
 - **Coming in** lists paychecks and other income on a rhythm.
-- A **bills calendar** shows what's due when, and a **90-day forecast** projects checking day by day from bills, paychecks, card payments and your usual everyday spending. It warns when a bank hasn't answered lately, since a stale balance makes every day wrong.
+- A **bills calendar** shows what's due when.
 
 Your answers ("not a subscription", "I cancelled it") are kept across runs.
 
@@ -54,6 +59,8 @@ Your answers ("not a subscription", "I cancelled it") are kept across runs.
 
 Connections and their health, accounts and whose they are, shop rules and name rules, renamed shops, tags, private shops, Face ID, and the switches that decide what Claude may see.
 
+- **Connecting a bank again** carries on where it left off: your history, categories, notes, tags and privacy stay, and nothing comes in twice. When Money can't tell whether it's the same bank or the same purchase, it asks.
+- **A joint account you've both linked** counts once.
 - **Rules say what they do.** Each rule reads "Every purchase from it goes to Groceries as it arrives · 23 sorted by it", with its conditions. Change its category, **Apply to earlier** (what it would move now, listed to untick), or **Stop**; each has Undo. Stopping a private shop's rule keeps the shop private: only its category goes.
 - **Stop keeping a shop private.** Under Private purchases › Always-private shops (or Your changes › Private), once Face ID has named them, each shop has **Stop keeping private…**. You choose whether its purchases that were private only because of the shop show it again (on unless you turn it off); purchases you made private one at a time stay private. Its next purchases arrive ordinary. Undo keeps it private again. The same is offered on a private purchase's sheet when its shop is what made it private.
 
@@ -65,21 +72,22 @@ From the Investments card on Overview:
 - **Day change** for each holding and in total.
 - **Income** by month: dividends and crypto rewards.
 - **Gains:** unrealized, and realized gains estimated from the activity Money has seen (first in, first out where it can, otherwise average cost, otherwise "unknown" and counted as such, never $0). Your broker's tax forms are the record; this is an estimate.
+- **Tax lots and tax year:** short- and long-term sales, possible wash sales, dividends and interest, with a CSV. Retirement accounts are left out. Another estimate: go by your 1099s.
 - **Benchmark:** your portfolio against the S&P 500, both indexed to 100 from the first day there's data for both.
 - **One holding's detail:** what you paid, when you bought and sold, how far up or down it is.
 
 ### AI helpers
 
 - **Sorting.** Every new purchase gets a kind (spending, income, transfer between your own accounts, card payment, saving, refund) and a category. The category comes from the first of these that answers: your rules, what you chose for that shop before, a matching Date Night plan, your bank's category when it's confident, and finally Claude's guess. A guess is marked as one until you accept it. An optional setting accepts guesses you've left alone for 14 days, as one batch you can undo. A purchase you changed by hand is never re-sorted.
-- **Ask Money.** Ask a question in plain words ("what did we spend on eating out since the summer?"). Claude answers from read-only tools in a fixed shape: a sentence, a few figures, a short list. The answer is shown, labeled as Claude's, and never saved.
+- **Ask Money.** Ask a question in plain words ("what did we spend on eating out since the summer?"). Claude answers from read-only tools in a fixed shape: a sentence, a few figures, a short list. It can also read your balances, Safe to spend, debts, investments and goals. A figure can open the purchases behind it, and money terms have a "?" that explains them. The answer is shown, labeled as Claude's, and never saved.
 - **Subscription check.** Once a month Claude looks over your recurring payments and suggests what might be worth cancelling. Its findings are suggestions in Needs you, nothing more.
 
 ### Ties to the rest of the app
 
 - A restaurant charge is linked to the Date Night plan it belongs to, so Date Night can show what a night cost and what a place usually costs.
-- A night marked as a **surprise** in Date Night has its charge made private as it lands.
+- A night marked as a **surprise** in Date Night has its charges made private, including a deposit or ticket paid ahead.
 - A trip's dates come from the Trip section, so Money can say what each trip cost.
-- Home shows safe to spend; Needs you shows what Money wants from you (a new subscription to confirm, a price rise, a card due, a double charge).
+- Today shows safe to spend; Needs you shows what Money wants from you (a new subscription to confirm, a price rise, a card due, a double charge).
 
 ### Turn on notifications
 
@@ -119,7 +127,7 @@ This is enforced in one place on the server (a "privacy gate" that every answer 
 
 Every account belongs to **you**, **your partner** or **both** (joint). That choice changes what happens with its data:
 
-- **Your partner's own accounts** can be shown in Money (net worth, a shared-costs view), but their purchases are never sent to Claude, and in Needs you they're described by account rather than by shop. Their card's due date isn't yours to pay, so it raises no reminder. Safe to spend only counts checking that is yours or joint.
+- **Your partner's own accounts** can be shown in Money (net worth, a shared-costs view), but their purchases are never sent to Claude for you, and in Needs you they're described by account rather than by shop. Their card's due date isn't yours to pay, so it raises no reminder. Safe to spend only counts checking that is yours or joint.
 - **Joint accounts** are not sent to Claude unless you turn on "Let Claude see joint accounts" in Settings (off by default).
 - **A shared-costs view** works out what one of you owes the other for shared bills like rent, and what's been settled. It's a calculation; nothing moves money.
 
@@ -127,8 +135,9 @@ Every account belongs to **you**, **your partner** or **both** (joint). That cho
 
 Claude never reads Money's database directly. It can only call a small set of read-only tools that run on your server and return just what a question needs. By construction:
 
-- **Never** a private purchase, a purchase from your partner's own account, or (unless you allow it) a joint one.
-- **Never** an account number, mask, bank name or balance. Accounts are described only by role ("card", "checking").
+- **Never** a private purchase, the other person's own accounts, or (unless you allow it) joint ones. When your partner asks, Claude sees theirs and never yours.
+- **Never** an account's number, its last digits, its name or the bank's. Accounts are described only by role ("card", "checking").
+- **Balances, debts, investments and goals** only for accounts Claude may see. A total that would include any other account isn't sent at all.
 - **Never** your notes, tags, split-line notes, or the names you've given shops. Claude sees the bank's own description, and only when a question needs shop names; otherwise it gets totals by category.
 - **Never writes.** The tools are read-only queries. Ask Money's answers are shown and not stored; the subscription check only suggests.
 - **Paid tier only.** Money's data never goes to a free model, and every call is logged with what it cost.

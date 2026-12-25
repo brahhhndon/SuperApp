@@ -9,7 +9,7 @@ slices; this page says what each one does and what you must do and not do.
 
 | Slice | What | State |
 |---|---|---|
-| 1. Identity and policy | Who is asking is decided once per request (`owner` or `partner`); a partner is held to a default-deny allow-list (`core/access.py` `PARTNER_RULES`); `/api/me`; her own profile for accents, saved searches and sent layouts (`core/prefs.py`). | this PR |
+| 1. Identity and policy | Who is asking is decided once per request (`owner` or `partner`); a partner is held to a default-deny allow-list (`core/access.py` `PARTNER_RULES`); `/api/me`; her own profile for accents, saved searches and sent layouts (`core/prefs.py`). | built |
 | 2. Money | **Built (PR 2).** She sees **all** Money accounts, balances, spending and activity, including every account and connection he added; she can connect her own (owned by `partner`) and disconnect or relink only a connection she made. A private purchase is "A private purchase" and its amount to her. Private, Renamed, Merged, Always-private, Your changes, Heads-up, Face ID, Ask Money and the audit, the Coinbase key, a sync of every bank and the export are closed to her; so are the owner switch, cushion, payday, and editing his goals and trips. See "Money for her" below. | built |
 | 3. Today and Date Night's nights | **Built (PR 3).** Surprise nights are "Busy" to her and cannot be overwritten, changed or removed by her; Today, the day, the brief, search and Needs-you without Career, his private notes or his Money signals; the mirror's reads without Career; push per person. See "Today and Date Night for her" below. | built |
 | 4. Web | **Built (PR 4).** The sections she can't open leave the dock, sidebar, palette, search and routes (a typed `/career` says "Career isn’t available" and loads nothing); a surprise night draws as "Busy"; Money's labels read from her side; Money Settings hides what is his; **every browser-storage key is namespaced by person**. See "The web for her" below. | built |
@@ -171,13 +171,11 @@ his alone), and never the icon's count of his Needs-you items. She reads and cha
 removes only her own, cannot take over an address that is his, and her alert screen is her phones without the owner's
 contact. A cook timer (`kind: timer`) reaches both phones, since the kitchen is shared.
 
-**Wiring the attribution seam once #181 and #182 are both merged** (PR #181 adds `core/attribution.py` with
-`current_person()` returning `me`): replace its body with `return "partner" if access.is_partner() else "me"`
-(`from core import access`; `owner` is `me`, as `core/prefs.py` and Money already map it). Nothing else changes: the
-routers already call it. A write-back that runs on a thread of its own must read the person before the thread starts
-and wrap its body in `attribution.as_person(person)` (the contextvar `access.viewer()` is copied into FastAPI's thread
-pool for a route but not into a thread a route starts). Where that matters for her: the Notion write-backs after her
-planned night (`planned_nights_sync.after_change`) and her star (`notion_sync.after_change`).
+**Who did it** (`core/attribution.py`): `current_person()` answers `partner` or `me` from `core.access`. A write-back that
+runs on a thread of its own must read the person before the thread starts and wrap its body in
+`attribution.as_person(person)`: the contextvar is copied into FastAPI's thread pool for a route, not into a thread a route
+starts. For her that matters in the Notion write-backs after a planned night (`planned_nights_sync.after_change`) and a
+star (`notion_sync.after_change`).
 
 ## Her profile: what follows her and what stays on a device
 

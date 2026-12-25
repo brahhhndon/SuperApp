@@ -6,7 +6,7 @@ Keep the identity (dark-first, tonal, one accent per section) and make it precis
 
 ### Generator
 
-Each section is one OKLCH hue. A script (`scripts/palette.mjs` or similar) generates, for each section × theme (dark, light, and a high-contrast variant kept available but not shipped in the Display menu), a 12-step scale plus alpha variants, and writes `src/styles/palette.css`. Nothing else hand-picks colors.
+Each section is one OKLCH hue. A script (`web/scripts/palette.mjs`) generates, for each section × theme (dark, light, and a high-contrast variant kept available but not shipped in the Display menu), a 12-step scale plus alpha variants, and writes `web/src/shared/palette.css`. Nothing else hand-picks colors.
 
 Starting hues, from today's accents:
 
@@ -98,7 +98,7 @@ Rules:
 ## 3. Space, size, layout
 
 - Keep the existing spacing ladder (2, 4, 6, 8, 10, 12, 16, 24, 32, 48…) and the density setting (roomy, compact).
-- Size classes from four thresholds, defined once in `src/styles/media.css` and mirrored in `BREAKPOINTS`:
+- Size classes from four thresholds, defined once in `web/src/shared/media.css` and mirrored in `BREAKPOINTS`:
 
 ```css
 @custom-media --medium   (width >= 600px);
@@ -172,15 +172,15 @@ Rules: transform and opacity only; things enter from where they came from; gestu
 | `Sheet` | Base UI Drawer. Snap points, swipe to dismiss, visible Close, adds a history entry, never stacks (a new object replaces the content, with an in-sheet back chevron). `modal={false}` for the map. Keyboard provider when it contains fields |
 | `ListDetail` | ≥ `--large`: detail in a side panel. Smaller: short read-mostly detail in a Sheet, long or editable detail as a pushed page with Back. Selection in the URL; when widening with nothing selected, select the first or last-touched item |
 | `Pending` | Shows after 200ms, then stays at least 400ms. For AI work (`variant="ai"`): nothing for the first second, then named steps ("Reading menu… Matching Notion…") |
-| `Toast` | Base UI Toast with `role="status"`; Undo for 8 seconds on every user edit |
+| `Toast` | (Not one shared component yet: each section draws its own.) Base UI Toast with `role="status"`; Undo for 8 seconds on every user edit |
 | `Fold` | A card that folds to its heading, remembered per device (`folds.js`, one map keyed `<section>:<card>`). The heading is the button; `aside` sits beside it; `summary` is the one line a folded card still shows. Every card in every section folds except Home's (2026-10-28) |
 | Button (`button.css`) | The app's only button: `.btn` (a quiet pill), `.btn-primary`, `.btn-accent`, `.btn-ghost`, `.btn-danger`; `aria-pressed="true"` shows filled. 44px under a finger, as tall as its text with a mouse. Sections set layout only |
 | `Banner` | Connection and session state ("Updated 2 h ago", "Sign in again"). Never modal |
 | `StatusPill` | Word plus color plus optional icon; never color alone |
-| `Countdown` | Reads `useNow()`; tiers: "Fri 10:00 ET · 1d 14h", "10:00 · 2h 14m", ticking mm:ss in the last hour; absolute time beside relative; `role="timer"`, announces at thresholds |
-| Object row, card, detail | One set per object type, used in every section. Detail ends with "Appears in" (up to about seven labeled links) |
+| `Countdown` | (Not built.) Reads `useNow()`; tiers: "Fri 10:00 ET · 1d 14h", "10:00 · 2h 14m", ticking mm:ss in the last hour; absolute time beside relative; `role="timer"`, announces at thresholds |
+| Object row, card, detail | (Not built.) One set per object type, used in every section. Detail ends with "Appears in" (up to about seven labeled links) |
 | `Palette` | Base UI Combobox; recents when empty; groups Go to, Find (by object type, scope all), Do; shortcuts shown inline |
-| `AIBlock` | Wraps any model output: dimmer ink, a small "AI" label, "Context used" chip, source chips |
+| `AIBlock` | (Not built.) Wraps any model output: dimmer ink, a small "AI" label, "Context used" chip, source chips |
 | `/__states` page | Every shared component in empty, sparse, dense, error, loading and offline states; snapshotted |
 
 ## 7. Native feel (P0 items; the full list is in `docs/research/uiux-plan.md`, "Native feel checklist", updated for §5 Liquid Glass on scrolled chrome, sidebar, Live Pill, Handoff toast, and Command Palette)
@@ -209,5 +209,5 @@ From `docs/research/2026-10-22-verification.md`; additions to the list above.
 
 ## 8. Icons and illustration
 
-- One icon set (lucide-react, tree-shaken), 1.5px stroke at 20px. Selected dock and sidebar items: 2px stroke plus the accent color plus the label in medium weight (lucide has no filled variants).
+- One icon set (`web/src/shared/Icon.jsx`), 1.5px stroke at 20px. Selected dock and sidebar items: 2px stroke plus the accent color plus the label in medium weight.
 - Home Screen icon: a simple glyph on a solid fill (iOS tints web-app icons automatically; dark and tinted variants aren't available to web apps).
