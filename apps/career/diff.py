@@ -96,6 +96,36 @@ _NUMBER = re.compile(
     re.I)
 
 
+# How a line that wrapped goes on: mid-sentence, with a small letter or a figure.
+# A capital is left alone, because the next heading or job title starts with one.
+_GOES_ON = re.compile(r"^[a-z0-9$€£(&+]")
+# A line wraps near the page's width. Shorter than this, it ended there.
+_WRAPS_AT = 40
+
+
+def _unwrapped(text: str) -> List[str]:
+    """The lines of a document, with a bullet a PDF broke over several lines put
+    back together. Read a line at a time, half a claim conflicts with the whole
+    one in the record (its figure is on the other line), and Replace then wrote
+    the half over it.
+
+    Only a bulleted line is continued, and only by the very next line when that
+    has no bullet of its own and is not a date range or a contact line.
+    """
+    out: List[str] = []
+    wrapped = False                     # the last line of `out` is a bullet that may go on
+    for raw in (text or "").splitlines():
+        line = raw.strip()
+        if (wrapped and _GOES_ON.match(line) and not _BULLET.match(line)
+                and not _CONTACT.search(line) and not _DATE_LINE.match(line)):
+            out[-1] += " " + line
+        else:
+            out.append(line)
+            wrapped = bool(_BULLET.match(line))
+        wrapped = wrapped and len(line) >= _WRAPS_AT and line[-1] not in ".!?"
+    return out
+
+
 def _words(text: str) -> List[str]:
     return re.findall(r"[a-z0-9][a-z0-9'&/+-]*", (text or "").lower())
 
@@ -166,13 +196,13 @@ def claims(text: str) -> List[str]:
     """The candidate claims in a pasted résumé.
 
     Line-based, because that is what a résumé is and what survives a copy out
-    of a PDF. Everything dropped here is dropped for a stated reason — a
+    of a PDF, once a bullet the page wrapped is one line again. Everything dropped here is dropped for a stated reason — a
     heading, a contact block, a date range — rather than by a length rule
     alone, so a terse real bullet is not silently lost.
     """
     out: List[str] = []
     seen = set()
-    for raw in (text or "").splitlines():
+    for raw in _unwrapped(text):
         line = _BULLET.sub("", raw).strip()
         line = re.sub(r"\s+", " ", line)
         if len(line) < MIN_CLAIM_CHARS or len(_words(line)) < MIN_CLAIM_WORDS:

@@ -1691,6 +1691,20 @@ Rules learned writing it:
   a recorded id is never given to another restaurant. A planned night's hold
   that Google would not remove waits in the same table, and the calendar sync
   never reads it back as a booked evening.
+- **Career: nothing is lost on a guess** (2026-12-24; `apps/career/notion_sync.py`).
+  All five databases are read before anything is written, and `Client.query`
+  refuses an answer with no list or no way on, so a read that fails half way
+  changes nothing. A role deleted in Notion goes last, after its achievements
+  followed the role their pages name now, and only when none is left under it;
+  otherwise the run says so and both stay. (Roles were read first, so merging
+  two of them deleted every achievement that had been moved, on both sides.) A
+  row is gone only when it had a page, the list lacks it and asking for its App
+  id finds none; when every row, or most, is missing nothing is deleted. A page
+  this app trashed is trashed once (`notion_tombstones.trashed_at`): seen again,
+  a person restored it, and it comes back under its old id. A duplicated row
+  is a record of its own; the oldest page is the original. An achievement's
+  Role is never sent over one its page has. Switched off, edits wait in the
+  queue. Achievement ids are never reused (migration 013).
 - **A pull must not echo.** career's sync sets a thread-local that turns
   `after_change` off while it writes what it just read; without it every
   pulled row would go straight back to Notion.

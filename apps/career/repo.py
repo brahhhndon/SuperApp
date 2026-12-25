@@ -850,7 +850,8 @@ def accept_comparison(claim_id: int, body: str,
         a new claim under that role.
       * **`replace_id`** — the line said the same thing with a different figure,
         and the older document is the one that is right. It overwrites the body
-        of the claim it matched.
+        of the claim it matched, as long as that claim still says what the
+        comparison showed: one edited, or replaced, since is not overwritten.
 
     `body` is what the caller showed you, written unchanged. The comparison's
     own `text` is never edited: what the paper said is a fact about the paper.
@@ -866,15 +867,19 @@ def accept_comparison(claim_id: int, body: str,
 
     conn = db.connect()
     try:
-        if conn.execute(
-                "SELECT 1 FROM import_claims WHERE id = ?", (int(claim_id),)).fetchone() is None:
+        claim = conn.execute(
+            "SELECT matched_id, matched_body FROM import_claims WHERE id = ?", (int(claim_id),)).fetchone()
+        if claim is None:
             raise NotFound("no comparison row {}".format(claim_id))
 
         if replace_id:
-            cursor = conn.execute(
-                "UPDATE achievements SET body = ? WHERE id = ?", (body, int(replace_id)))
-            if cursor.rowcount == 0:
+            current = conn.execute("SELECT body FROM achievements WHERE id = ?", (int(replace_id),)).fetchone()
+            if current is None:
                 raise NotFound("achievement {} does not exist".format(replace_id))
+            if claim["matched_id"] == int(replace_id) and claim["matched_body"].strip() != current["body"].strip():
+                raise ValueError("the claim this matched has changed since the comparison, so nothing was replaced. "
+                                 "Compare the document again to see what it says now")
+            conn.execute("UPDATE achievements SET body = ? WHERE id = ?", (body, int(replace_id)))
             achievement_id = int(replace_id)
         else:
             if not conn.execute(

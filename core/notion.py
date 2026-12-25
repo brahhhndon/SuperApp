@@ -259,8 +259,11 @@ class Client:
         return self._call("GET", "/pages/{}".format(page_id), "the page {}".format(page_id))
 
     def query(self, data_source_id: str, filter: Optional[Dict[str, Any]] = None) -> Iterator[Dict[str, Any]]:
-        """Every live row, following the cursor to the end. `filter` is
-        Notion's own shape (developers.notion.com/reference/filter-data-source-entries)."""
+        """Every live row, following the cursor to the end, or an error: an
+        answer with no list in it, or one that says there is more without saying
+        where, is not an empty or a finished database (a sync reads a missing row
+        as deleted). `filter` is Notion's own shape
+        (developers.notion.com/reference/filter-data-source-entries)."""
         cursor: Optional[str] = None
         while True:
             body: Dict[str, Any] = {"page_size": PAGE_SIZE}
@@ -270,10 +273,13 @@ class Client:
                 body["start_cursor"] = cursor
             out = self._call("POST", "/data_sources/{}/query".format(data_source_id),
                              "the database {}".format(data_source_id), json=body)
-            for row in out.get("results") or []:
+            if not isinstance(out.get("results"), list) or (out.get("has_more") and not out.get("next_cursor")):
+                raise NotionError("Notion's answer for the database {} was incomplete, so it was not used.".format(
+                    data_source_id), 502)
+            for row in out["results"]:
                 if row.get("object") == "page" and not row.get("in_trash"):
                     yield row
-            if not out.get("has_more") or not out.get("next_cursor"):
+            if not out.get("has_more"):
                 return
             cursor = out["next_cursor"]
 

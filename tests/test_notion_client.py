@@ -160,3 +160,17 @@ class TestReplaceChildren:
         assert client(handler).replace_children("page", [{"type": "paragraph"}]) == 1
         assert order == ["PATCH", "DELETE"]
 
+
+
+class TestAQueryThatDidNotComeBackWhole:
+    """A sync reads a row that is not in the list as one deleted in Notion."""
+
+    @pytest.mark.parametrize("second", [
+        httpx.Response(200, text="<html>maintenance</html>"),
+        httpx.Response(200, json={"results": [{"object": "page", "id": "b"}], "has_more": True, "next_cursor": None}),
+    ])
+    def test_is_an_error_not_a_short_list(self, second):
+        first = httpx.Response(200, json={"results": [{"object": "page", "id": "a"}], "has_more": True, "next_cursor": "c"})
+        answers = iter([first, second])
+        with pytest.raises(notion.NotionError, match="incomplete"):
+            list(client(lambda r: next(answers)).query("ds"))
