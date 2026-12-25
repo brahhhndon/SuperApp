@@ -19,7 +19,7 @@
 # server and career; dining, city and kitchen each have their own, and
 # kitchen's is `.venv-py` rather than `.venv`.
 #
-# All five are Python 3.15.2, the image's, since 2026-11-20. They were 3.9 until then, which capped
+# All five are Python 3.15.2 since 2026-11-20 (the image is 3.15.3). They were 3.9 until then, which capped
 # FastAPI at an old release while the image ran a newer one: CI on main was red for eight pushes in
 # October 2026 while every Mac was green, for exactly that reason. `--image-python` runs the four Python
 # suites on one virtualenv holding the image's own lock, the way the Dockerfile installs it:

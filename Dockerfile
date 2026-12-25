@@ -10,7 +10,7 @@
 # Both base images are pinned by digest (Nov 20 review): a floating tag let a rebuild
 # keep whatever patch the server last pulled, or take a new one untested. Dependabot's
 # docker entry moves the tag and the digest together.
-FROM node:26.14.0-bookworm-slim@sha256:c54438ba7af5c051f986abcbd084d07111a0c442343f3c27941806a4dddcb57c AS web-build
+FROM node:26.15.1-bookworm-slim@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS web-build
 WORKDIR /build
 
 # kitchen's section imports validate.js and matcher.js from apps/kitchen/lib via
@@ -29,7 +29,7 @@ RUN cd web && npm run build
 # Six sections and their jobs share these files in one process. Built here with Debian's own options,
 # less UPDATE/DELETE LIMIT, which this form of the source cannot have. To move it: the zip on
 # https://www.sqlite.org/download.html, and check sqlite3.c against the SHA3-256 on changes.html.
-FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS sqlite-build
+FROM python:3.15.3-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS sqlite-build
 RUN apt-get update && apt-get install -y --no-install-recommends curl ca-certificates gcc libc6-dev \
  && rm -rf /var/lib/apt/lists/*
 WORKDIR /src
@@ -49,7 +49,7 @@ RUN curl -fsSL --retry 3 -o sqlite.zip https://www.sqlite.org/2026/sqlite-amalga
 
 
 # ── the server ───────────────────────────────────────────────────────────────
-FROM python:3.15.2-slim@sha256:08a4c22c92b79ec821a7ad49768480039ee5b7accac3955228e75366e30abc8e AS server
+FROM python:3.15.3-slim@sha256:0f67aa500f18586fe4e9bb124c4431661e28e5254fddab76027fc8b8fc751b8a AS server
 WORKDIR /app
 
 # gosu drops from root to PUID:PGID after the entrypoint fixes volume ownership.
