@@ -532,12 +532,14 @@ def _extract_date(raw: str) -> str:
 
 # No listing's time runs longer than this; a cap, so a broken one costs nothing.
 TIME_TEXT_MAX = 120
-_NOON_WORD = r"(?:\s*\((?:noon|midnight)\))?"
+# Single spaces only: `_clock_span` closes them up first, so a run of blanks can't
+# be split between the parts of a pattern in every possible way.
+_NOON_WORD = r"(?: ?\((?:noon|midnight)\))?"
 _SPAN_12_RE = re.compile(
-    r"(?<!\d)(\d{1,2})(?::(\d{2}))?\s*([ap])?(?:\.?m\b\.?)?" + _NOON_WORD + r"\s*(?:-|–|—|to|until|till)\s*"
-    r"(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b", re.I)
-_CLOCK_12_RE = re.compile(r"(?<!\d)(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b", re.I)
-_SPAN_24_RE = re.compile(r"\s*(\d{1,2}):(\d{2})\b(?:\s*(?:-|–|—|to)\s*(\d{1,2}):(\d{2})\b)?")
+    r"(?<!\d)(\d{1,2})(?::(\d{2}))? ?([ap])?(?:\.?m\b\.?)?" + _NOON_WORD + r" ?(?:-|–|—|to|until|till) ?"
+    r"(\d{1,2})(?::(\d{2}))? ?([ap])\.?m\b", re.I)
+_CLOCK_12_RE = re.compile(r"(?<!\d)(\d{1,2})(?::(\d{2}))? ?([ap])\.?m\b", re.I)
+_SPAN_24_RE = re.compile(r"(\d{1,2}):(\d{2})\b(?: ?(?:-|–|—|to) ?(\d{1,2}):(\d{2})\b)?")
 
 
 def _clock_span(text) -> tuple:
@@ -547,7 +549,7 @@ def _clock_span(text) -> tuple:
     Both clocks, because the sources disagree: most write "8:00pm", NYC Parks
     "20:00". In "7-9pm" the pm belongs to both, so it starts at 7pm (it was
     read as 9pm); in "11-1pm" the start is the morning."""
-    text = str(text or "")[:TIME_TEXT_MAX]
+    text = " ".join(str(text or "")[:TIME_TEXT_MAX].split())
 
     def at(hour, minute, half):
         return int(hour) % 12 * 60 + int(minute or 0) + (720 if half.lower() == "p" else 0)
