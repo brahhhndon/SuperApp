@@ -39,11 +39,19 @@ export function eventStatus(event) {
  * sort *after* everything with a real time rather than at 00:00 above it.
  */
 export function startMinutes(event) {
-  const m = /(\d{1,2})(?::(\d{2}))?\s*(AM|PM)/i.exec(event?.time || '');
+  const text = (event?.time || '').slice(0, 120);
+  const at = (hour, minute, half) =>
+    (parseInt(hour, 10) % 12) * 60 + (parseInt(minute, 10) || 0) + (/p/i.test(half) ? 720 : 0);
+  const m = /\b(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/i.exec(text);
   if (!m) return 24 * 60 + 1;
-  let h = parseInt(m[1], 10) % 12;
-  if (/pm/i.test(m[3])) h += 12;
-  return h * 60 + (parseInt(m[2], 10) || 0);
+  // "7-9pm" starts at 7pm, not 9pm: the pm belongs to both ends. "11-1pm"
+  // starts in the morning.
+  const span = /\b(\d{1,2})(?::(\d{2}))?\s*(?:-|–|—|to|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/i.exec(text);
+  if (span && span.index < m.index && parseInt(span[1], 10) <= 12) {
+    const start = at(span[1], span[2], span[5]);
+    return start > at(span[3], span[4], span[5]) ? (start + 720) % 1440 : start;
+  }
+  return at(m[1], m[2], m[3]);
 }
 
 /**

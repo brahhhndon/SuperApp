@@ -195,3 +195,13 @@ class TestWhatItRefuses:
         r = post(client, **{**AN_EVENT, "description": "x" * 100000})
         assert r.status_code == 200
         assert len(r.text) < 6000
+
+
+class TestThePublishedEnd:
+    def test_a_show_past_midnight_ends_the_next_morning(self, client):
+        p = props(post(client, **{**AN_EVENT, "time": "10:00pm – 4:00am"}).text)
+        assert (p["DTSTART"], p["DTEND"]) == ("20260913T020000Z", "20260913T080000Z")
+
+    def test_a_shared_pm_starts_in_the_evening(self, client):
+        p = props(post(client, **{**AN_EVENT, "time": "7-9pm"}).text)
+        assert (p["DTSTART"], p["DTEND"]) == ("20260912T230000Z", "20260913T010000Z")

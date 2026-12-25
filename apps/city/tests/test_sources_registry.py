@@ -511,7 +511,9 @@ class TestNoSourceClaimsTheWrongBorough:
         # "the bronx"). Naming one there is the opposite of asserting one.
         # _DONYC_AREA_BOROUGH is the same kind of thing for one vendor: Do NYC's
         # own area names ("Brooklyn", "The Bronx") mapped to borough keys.
-        VOCABULARIES = {"BOROUGHS", "_BOROUGH_NAME_HINTS", "_DONYC_AREA_BOROUGH"}
+        # _STREETS_ELSEWHERE is a street's name (Manhattan Ave, in Brooklyn).
+        VOCABULARIES = {"BOROUGHS", "_BOROUGH_NAME_HINTS", "_DONYC_AREA_BOROUGH",
+                        "_STREETS_ELSEWHERE"}
         registry = set()
         for node in tree.body:
             if isinstance(node, ast.Assign) and any(
@@ -610,7 +612,8 @@ class TestTicketmasterAsksAboutEveryBorough:
         import city
 
         source = inspect.getsource(city._fetch_ticketmaster)
-        assert '_borough_cfg(k)["label"].lower() for k in _bk_keys' in source
+        assert 'cities = [_borough_cfg(k)["label"] for k in _bk_keys]' in source
+        assert '_tm_cities = {c.lower() for c in cities}' in source
         assert 'not in ("brooklyn", "")' not in source
 
     def test_the_address_uses_the_venues_own_city(self):

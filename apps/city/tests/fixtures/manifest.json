@@ -54,7 +54,7 @@
     },
     "resident_advisor": {
       "date": "2026-11-14",
-      "events": 55,
+      "events": 60,
       "ok": true,
       "requests": 2,
       "seconds": 1.1

@@ -31,6 +31,10 @@ describe('startMinutes', () => {
     // The `% 12` is why: 12 PM must be 720, not 1440, and 12 AM must be 0.
     expect(startMinutes(at('12:00 PM'))).toBe(12 * 60);
     expect(startMinutes(at('12:00 AM'))).toBe(0);
+    expect(startMinutes(at('7-9pm'))).toBe(19 * 60);
+    expect(startMinutes(at('7:30–10:00pm'))).toBe(19 * 60 + 30);
+    expect(startMinutes(at('11-1pm'))).toBe(11 * 60);
+    expect(startMinutes(at('8:00pm – 11:00pm'))).toBe(20 * 60);
   });
 
   it('sorts anything it cannot read past the end of the day', () => {

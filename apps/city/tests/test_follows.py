@@ -8,7 +8,7 @@ nightly look is run with the sources replaced, and Lidarr with a fake HTTP
 from __future__ import annotations
 
 import asyncio
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 import httpx
 import pytest
@@ -794,3 +794,48 @@ class TestUndoPutsAFollowBack:
             coreaccess.reset_viewer(marks[0])
         assert client.post("/api/follows/restore", json={"undo": token}).status_code == 200
         assert client.post("/api/follows/restore", json={"undo": token}).status_code == 404
+
+
+class TestAnArtistsDateComingIntoTheWindow:
+    """Most concerts are announced months ahead, so a followed artist's show was
+    first seen when its date came into the window, and kept silent for good
+    (review, Dec 24)."""
+
+    def first_look(self, monkeypatch, days_on, ahead):
+        later = date.fromordinal(TODAY.toordinal() + days_on)
+        far = date.fromordinal(TODAY.toordinal() + ahead).isoformat()
+        monkeypatch.setattr(city, "harvest_for_follows", listed([show("Caribou", day=far)]))
+        return city.run_follows(today=later, days=[far])["news"]
+
+    def made_on_today(self, f):
+        conn = city._follows_conn()
+        try:
+            conn.execute("UPDATE follows SET created_at = ? WHERE id = ?",
+                         (datetime(TODAY.year, TODAY.month, TODAY.day, 12).timestamp(), f["id"]))
+            conn.commit()
+        finally:
+            conn.close()
+
+    def test_it_is_news_said_as_coming_up(self, db, monkeypatch):
+        self.made_on_today(follow("Caribou"))
+        news = self.first_look(monkeypatch, 30, 80)
+        assert [n["title"] for n in news] == ["Caribou"]
+        assert fl.phrase(news[0]).startswith("Coming up: Caribou at Brooklyn Steel")
+        title, body = fl.push_words([news[0], {**news[0], "title": "Four Tet", "event_date": "2027-03-01", "follow_name": "Four Tet"}])
+        assert title == "2 shows from who you follow" and body.startswith("Caribou at")
+
+    def test_a_date_in_the_window_when_followed_stays_its_baseline(self, db, monkeypatch):
+        self.made_on_today(follow("Caribou"))
+        assert self.first_look(monkeypatch, 30, 50) == []
+
+    def test_a_table_from_before_gains_the_column(self, db):
+        follow("Caribou")
+        conn = city._follows_conn()
+        conn.execute("ALTER TABLE follow_shows DROP COLUMN coming")
+        conn.commit()
+        conn.close()
+        conn = city._follows_conn()
+        try:
+            assert "coming" in {r["name"] for r in conn.execute("PRAGMA table_info(follow_shows)")}
+        finally:
+            conn.close()

@@ -315,3 +315,49 @@ class TestTheKeyFollowsTheScopedSources:
         before = len(calls)
         asyncio.run(app.search_events_free(other, "2026-09-12"))
         assert len(calls) > before, "{} was served Greenpoint's cached answer".format(other)
+
+
+class TestAnOutageKeepsTheLastAnswer:
+    GOOD = {"success": True, "data": {"events": [{"title": "A show"}], "summary": "Found 1"}}
+
+    def key(self):
+        return app._cache_key("greenpoint", "2026-09-12", False, app._ticketmaster_key())
+
+    def test_an_empty_refresh_does_not_replace_it(self, monkeypatch):
+        stub_sources(monkeypatch)
+        monkeypatch.setattr(app, "_fetch_local_blogs", app._fetch_skint)
+        app._cache_put(self.key(), self.GOOD)
+        age_the_cache(3600)
+        got = asyncio.run(app.search_events_free("greenpoint", "2026-09-12", _bypass_cache=True))
+        assert got["data"]["events"] == self.GOOD["data"]["events"]
+        assert got["data"]["stale_seconds"] >= 3600
+        assert app._cache_peek(self.key())[0] is self.GOOD
+
+    def test_an_empty_answer_with_a_failed_source_is_not_kept(self, monkeypatch):
+        stub_sources(monkeypatch)
+        monkeypatch.setattr(app, "_fetch_local_blogs", app._fetch_skint)
+
+        async def down(*a, **k):
+            raise RuntimeError("down")
+
+        monkeypatch.setattr(app, "_fetch_luma", down)
+        assert asyncio.run(search())["data"]["events"] == []
+        assert app._cache_peek(self.key()) == (None, None)
+
+    def test_two_identical_searches_ask_once(self, monkeypatch):
+        asked = []
+        stub_sources(monkeypatch)
+        monkeypatch.setattr(app, "_fetch_local_blogs", app._fetch_skint)
+
+        async def slow(*a, **k):
+            asked.append(1)
+            await asyncio.sleep(0.02)
+            return []
+
+        monkeypatch.setattr(app, "_fetch_luma", slow)
+
+        async def both():
+            return await asyncio.gather(search(), search())
+
+        first, second = asyncio.run(both())
+        assert first is second and asked == [1] and not app._harvests

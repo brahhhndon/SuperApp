@@ -104,7 +104,7 @@ COPY apps/dining/scripts/ ./scripts/
 COPY apps/kitchen/kitchen/ ./apps/kitchen/kitchen/
 COPY apps/kitchen/lib/ ./apps/kitchen/lib/
 COPY apps/city/city.py apps/city/access_gate.py apps/city/backups.py \
-     apps/city/sources_registry.py apps/city/notion_snapshot.py apps/city/follows.py apps/city/venue_geo.py ./apps/city/
+     apps/city/sources_registry.py apps/city/notion_snapshot.py apps/city/follows.py apps/city/page_text.py apps/city/venue_geo.py ./apps/city/
 # Named files rather than the directory, like city above, so that tests and any
 # local career.db stay out of the image. Safe to list by hand only because
 # test_every_module_the_app_imports_is_copied fails the moment a new module is

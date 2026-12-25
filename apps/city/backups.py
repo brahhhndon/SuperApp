@@ -190,21 +190,25 @@ def run_saved_today_job() -> str:
         total = sum(len(rows) for rows in picked.values())
         return "{} saved for today, but nothing is listening (NOTIFY_URL unset, no phone)".format(total)
 
-    said_out = []
+    said_out, unsent = [], ""
     for person, rows in picked.items():
         if not rows:
             continue
         title, body = _saved_today_message(rows)
         if person == "owner":
-            if not notify.send(title, body, tags="star", url="/city"):
-                raise RuntimeError("the saved-events reminder did not send: " + title)
-            said_out.append("sent: " + title)
+            # Raised once everyone has been told: his failing is not hers.
+            if notify.send(title, body, tags="star", url="/city"):
+                said_out.append("sent: " + title)
+            else:
+                unsent = title
         else:
             from core import push
 
             result = push.send(title, body, url="/city", tag="star", person="partner")
             said_out.append("partner: " + ("sent" if result.get("sent") else
                                            str(result.get("skipped") or "not sent")))
+    if unsent:
+        raise RuntimeError("; ".join(["the saved-events reminder did not send: " + unsent, *said_out]))
     return "; ".join(said_out)
 
 

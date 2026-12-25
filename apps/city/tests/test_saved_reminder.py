@@ -91,3 +91,21 @@ def test_a_day_with_only_her_saves_sends_him_nothing(saved, monkeypatch):
     monkeypatch.setattr(push, "send", lambda title, body, **kw: to_her.append(title) or {"sent": 1})
     backups.run_saved_today_job()
     assert saved == [] and to_her == ["Today: 2 things you saved"]
+
+
+def test_his_failed_send_does_not_stop_hers(saved, monkeypatch):
+    from core import push
+
+    monkeypatch.setenv("CF_ACCESS_PARTNER_EMAILS", "her@example.test")
+    hers = city.access_gate.user_key_for_email("her@example.test")
+    conn = city._saved_conn()
+    conn.execute("INSERT INTO saved_events (user_key, event_key, event_date, title, venue, time, saved_at) "
+                 "VALUES (?, 'k9', '2026-09-12', 'Her Show', 'Kings Theatre', '8:00 PM', 1)", (hers,))
+    conn.commit()
+    conn.close()
+    to_her = []
+    monkeypatch.setattr(notify, "send", lambda *a, **k: False)
+    monkeypatch.setattr(push, "send", lambda title, body, **kw: to_her.append(title) or {"sent": 1})
+    with pytest.raises(RuntimeError, match="did not send"):
+        backups.run_saved_today_job()
+    assert to_her == ["Tonight: Her Show"]
