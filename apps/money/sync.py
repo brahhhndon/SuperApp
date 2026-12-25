@@ -83,13 +83,16 @@ def sync_transactions(conn: sqlite3.Connection, login: sqlite3.Row, client: plai
         result = client.transactions_sync(token, login["cursor"])
         store.upsert_accounts(conn, login["id"], result["accounts"])
         new = store.upsert_transactions(conn, result["added"])
+        corrected = [t["transaction_id"] for t in result["modified"]]
+        shops_were = sorting.shop_keys(conn, corrected)
         store.upsert_transactions(conn, result["modified"])
         removed = store.mark_removed(conn, result["removed"])
         # Plaid corrects a transaction (a merchant name, its category) as a
         # modification. Anything only Plaid or nobody had sorted is sorted
         # again with what Plaid now says; yours, a rule's or Claude's stays.
-        again = sorting.unsort_for_resort(conn, [t["transaction_id"] for t in result["modified"]])
+        again = sorting.unsort_for_resort(conn, corrected)
         report = sorting.sort_new(conn, new + again, claude=False)
+        report["private"] += sorting.hide_corrected(conn, shops_were)
         conn.execute("UPDATE logins SET cursor=?, synced_at=?, status='ok', status_detail='' WHERE id=?",
                      (result["next_cursor"], store.now(), login["id"]))
         conn.commit()

@@ -544,6 +544,15 @@ export function recallPlan(storage = viewerStorage(), trip = getActiveTrip()) {
   }
 }
 
+/** A trip that is not there any more (trashed, or not shared now): its copies on this phone go too. */
+export function forgetTrip(storage = viewerStorage(), trip = getActiveTrip()) {
+  try {
+    for (const key of [PLAN_KEY, PLACES_KEY]) storage?.removeItem(tripKey(key, trip));
+  } catch {
+    // Nothing kept, then.
+  }
+}
+
 /**
  * What a refresh brought in, in a sentence. "Refreshed" alone cannot be told
  * apart from "nothing happened", and the point of pressing it is knowing.

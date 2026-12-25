@@ -210,6 +210,37 @@ class TestSearch:
         assert [h["title"] for h in hits] == ["Los Danzantes", "Dinner at Los Danzantes"]      # the place, then the stop
         assert all(h["subtitle"].startswith("Mexico City") for h in hits)
 
+    def test_a_private_trips_places_and_stops_are_not_in_her_search(self, world):
+        from apps.trip import db as trip_db
+        from core import access
+
+        main, _ = world
+
+        def subtitles(person):
+            token = access.set_viewer(person)
+            try:
+                hits = [h for q in ("maguey", "danzantes") for h in
+                        main.search_everything(q=q, limit=20, meaning=False)["results"].get("trip") or []]
+            finally:
+                access.reset_viewer(token)
+            return " ".join(h["subtitle"] for h in hits)
+
+        def private(on):
+            conn = trip_db.connect()
+            conn.execute("UPDATE trips SET private = ? WHERE name = 'Lisbon'", (on,))
+            conn.commit()
+            conn.close()
+
+        # Lisbon's is a bar and Mexico City's a restaurant: with one trip left, a hit does not say which it is from.
+        assert "Bars & cantinas" in subtitles(access.PARTNER)
+        private(1)
+        try:
+            assert "Bars & cantinas" in subtitles(access.OWNER)
+            hers = subtitles(access.PARTNER)
+            assert "Bars & cantinas" not in hers and "Restaurants" in hers
+        finally:
+            private(0)
+
     def test_the_limit_cuts_the_past_before_the_present(self, world):
         main, _ = world
         found = main.search_everything(q="a", limit=2, meaning=False)["results"]["trip"]

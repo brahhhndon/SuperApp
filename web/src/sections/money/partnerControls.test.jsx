@@ -11,6 +11,7 @@ import { setViewer } from '../../shared/viewer.js';
 import Activity from './Activity.jsx';
 import Goals from './Goals.jsx';
 import ShopSheet from './ShopSheet.jsx';
+import SubscriptionCheck from './SubscriptionCheck.jsx';
 import TransactionSheet from './TransactionSheet.jsx';
 import Trips from './Trips.jsx';
 import Yearly from './Yearly.jsx';
@@ -72,6 +73,27 @@ describe('a purchase’s sheet', () => {
     fireEvent.change(box, { target: { value: 'oat, no sugar' } });
     fireEvent.blur(box);
     await vi.waitFor(() => expect(money.patch).toHaveBeenCalledWith('/transactions/c1', { note: 'oat, no sugar' }));
+  });
+});
+
+describe('his private purchase, for her', () => {
+  it('is its amount and day, with nothing to press that would be refused', async () => {
+    setViewer(HER);
+    render(<MemoryRouter><TransactionSheet onClose={() => {}} onChanged={() => {}} onShowShop={() => {}} onOpenShop={() => {}}
+      tx={{ ...TX, name: 'A private purchase', merchant_name: null, merchant_key: null, private: true, category: null,
+        category_hidden: true, note: '', partner_note: '' }} /></MemoryRouter>);
+    expect(await screen.findByText('Only Robin can see what this was or change it.')).toBeTruthy();
+    expect(screen.getByText('$6.50')).toBeTruthy();
+    for (const name of [/looked over/i, /What it is/, /Your note/, /Shared with/]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+      expect(screen.queryByRole('switch', { name })).toBeNull();
+    }
+  });
+
+  it('and the monthly subscription check, his, is not asked for', async () => {
+    setViewer(HER);
+    render(<SubscriptionCheck />);
+    expect(money.get).not.toHaveBeenCalled();
   });
 });
 

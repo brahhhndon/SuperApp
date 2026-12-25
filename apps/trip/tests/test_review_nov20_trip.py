@@ -85,6 +85,28 @@ class TestAPrivateDigestKeepsItsDetailOffNtfy:
         assert out == [("Trip", "Your trip's morning message is in the app.")]
         assert "Surprise Lisbon" in pushed[0][0] and "Lucha libre" in pushed[0][1]
 
+    @pytest.mark.parametrize("fails", ["refresh", "send"])
+    def test_the_jobs_own_notice_does_not_name_a_private_trip(self, posted, fails):
+        """core/scheduler.py posts a failed job's words to ntfy, and a good run's after it (review, Dec 24)."""
+        from datetime import date
+
+        from core import notify
+
+        from apps.trip import digest
+
+        _, _, monkeypatch, trips = posted
+        monkeypatch.setattr(trips, "is_private", lambda trip_id, conn=None: True)
+        good = digest.run_digest_for(date(2026, 10, 23), named=True)
+        if fails == "refresh":
+            monkeypatch.setattr(digest, "_refresh", lambda trip: "Notion 503")
+        else:
+            monkeypatch.setattr(notify, "_push", lambda *a, **k: False)
+            monkeypatch.setattr(notify, "_post", lambda *a, **k: False)
+        with pytest.raises(digest.DigestFailed) as failed:
+            digest.run_digest_for(date(2026, 10, 23), named=True)
+        for words in (good, str(failed.value)):
+            assert "Surprise Lisbon" not in words and "Lucha" not in words and "private trip" in words
+
     def test_a_shared_trip_still_posts_the_whole_message(self, posted):
         pushed, out = self._run(False, posted)
         assert out == pushed

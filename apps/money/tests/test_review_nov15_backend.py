@@ -820,8 +820,10 @@ class TestAskMoneyBudget:
 
 
 def test_her_repeats_undo_reaches_only_a_stream_she_is_shown(client, conn, shopworld, as_partner):
-    # Joe Coffee has one private purchase among ordinary ones: its stream is off her Recurring.
+    # The stream found at Joe Coffee reads the private purchase there too: it is off her Recurring.
     _stream_row(conn, shopworld["card"], shopworld["key"], "monthly", "2026-12-01", 12.0, "Joe Coffee")
+    conn.execute("UPDATE recurring SET source = 'found'")
+    conn.commit()
     sid = conn.execute("SELECT id FROM recurring WHERE merchant_key = ?", (shopworld["key"],)).fetchone()[0]
     row = conn.execute("SELECT * FROM recurring WHERE id = ?", (sid,)).fetchone()
     before = {f: row[f] for f in recurring.UNDO_FIELDS}

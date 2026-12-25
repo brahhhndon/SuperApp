@@ -537,21 +537,18 @@ def shop_detail(conn: sqlite3.Connection, key: str, month: str, today: Optional[
                         "r.account_id FROM rules r LEFT JOIN categories c "
                         "ON c.id = r.category WHERE r.merchant_key = ?", (key,)).fetchone()
     keys = store.shop_group(conn, key) or [key]
-    if partner:
-        # A recurring stream's average and last amount are made from every charge, a private
-        # one too: a shop with a private purchase shows her no streams (her Recurring tab
-        # omits them the same way).
-        full = privacy.private_keys(conn)
-        keys = [k for k in keys if k not in full]
+    # A stream made partly of a private charge is not in her Recurring, so not here (privacy.StreamsApart).
+    apart = privacy.StreamsApart(conn)
     marks = ",".join("?" * len(keys)) or "NULL"
     # Its recurring payments, each with what you said of it (2026-11-09: a
     # shop's every decision in one place). Named as the shop is: ordinary.
     streams = [{f: r[f] for f in ("id", "name", "cadence", "kind", "answer", "status", "average", "last_amount",
                                    "variable", "next_date", "source", "together")} for r in conn.execute(
         "SELECT * FROM recurring WHERE merchant_key IN ({}) AND direction = 'out' ORDER BY id".format(marks), keys)
+        if not apart.hides(r)
         # To her, a stream made of a purchase he renamed by itself is not this shop's: that purchase
         # is left out of the sheet above, and the stream's dates and amounts would point to it.
-        if not partner or not any((c["own_name"] or "").strip() for c in recurring.charges_of(conn, r["id"]))]
+        and (not partner or not any((c["own_name"] or "").strip() for c in recurring.charges_of(conn, r["id"])))]
     # The tags on its purchases, and how many have each, to add to or take off all.
     shop_tags = [{"id": r["id"], "name": r["name"], "count": r["n"]} for r in conn.execute(
         "SELECT g.id, g.name, COUNT(DISTINCT t.id) AS n FROM transactions t JOIN transaction_tags tt "
@@ -1366,7 +1363,7 @@ def stream_detail(conn: sqlite3.Connection, stream_id: int) -> Dict[str, Any]:
     is not there (LookupError), as Recurring never lists it."""
     row = conn.execute("SELECT r.*, a.name AS account_name, a.mask AS account_mask FROM recurring r "
                        "JOIN accounts a ON a.id = r.account_id WHERE r.id = ?", (stream_id,)).fetchone()
-    stream = privacy.show_stream(row, privacy.private_keys(conn)) if row else None
+    stream = privacy.show_stream(row, privacy.StreamsApart(conn)) if row else None
     if stream is None:
         raise LookupError("no recurring payment {}".format(stream_id))
     charges = recurring.charges_of(conn, stream_id)
@@ -1384,12 +1381,12 @@ def stream_detail(conn: sqlite3.Connection, stream_id: int) -> Dict[str, Any]:
 
 
 def recurring_list(conn: sqlite3.Connection) -> Dict[str, Any]:
-    private = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     rows = conn.execute(
         "SELECT r.*, a.name AS account_name, a.mask AS account_mask FROM recurring r "
         "JOIN accounts a ON a.id = r.account_id WHERE r.direction = 'out' AND r.kind IN ('subscription', 'bill') "
         "ORDER BY CASE r.status WHEN 'ended' THEN 1 ELSE 0 END, r.next_date").fetchall()
-    items = [s for s in (privacy.show_stream(r, private) for r in rows) if s]
+    items = [s for s in (privacy.show_stream(r, apart) for r in rows) if s]
     live = [s for s in items if s["status"] != "ended" and s["answer"] not in ("not_one", "cancelled")]
 
     def monthly(s: Dict[str, Any]) -> float:
@@ -1402,21 +1399,21 @@ def recurring_list(conn: sqlite3.Connection) -> Dict[str, Any]:
             "subscriptions_monthly": round(sum(monthly(s) for s in subs), 2),
             "subscriptions_count": len(subs),
             "bills_monthly": round(sum(monthly(s) for s in bills), 2),
-            "p2p": p2p_streams(conn, private),
-            "in_parts": parts_offers(conn, private),
-            "income": income_streams(conn, private),
+            "p2p": p2p_streams(conn, apart),
+            "in_parts": parts_offers(conn, apart),
+            "income": income_streams(conn, apart),
             "bill_categories": [dict(r) for r in conn.execute(
                 "SELECT id, name, kind, parent, hidden FROM categories WHERE kind = 'bills' ORDER BY sort")]}
 
 
-def income_streams(conn: sqlite3.Connection, private: Optional[set] = None) -> List[Dict[str, Any]]:
+def income_streams(conn: sqlite3.Connection, apart: Optional[privacy.StreamsApart] = None) -> List[Dict[str, Any]]:
     """What comes in on a rhythm (roadmap N17): paychecks and the like,
     soonest first, each with its monthly share. They set payday and fed the
     forecast all along and were listed nowhere. Only income (money moved in
     from savings or a refund on a rhythm is not), never a private shop's,
     never one on an account that isn't drawn (hidden or its login removed),
     and never one on the partner's own accounts (her pay isn't his)."""
-    private = privacy.private_keys(conn) if private is None else private
+    apart = apart or privacy.StreamsApart(conn)
     per = {"weekly": 52 / 12, "biweekly": 26 / 12, "semimonthly": 2, "monthly": 1, "yearly": 1 / 12}
     rows = conn.execute(
         "SELECT r.*, a.name AS account_name, a.mask AS account_mask, a.owner AS account_owner FROM recurring r "
@@ -1426,7 +1423,7 @@ def income_streams(conn: sqlite3.Connection, private: Optional[set] = None) -> L
         " ORDER BY r.next_date").fetchall()
     out = []
     for r in rows:
-        shown = privacy.show_stream(r, private)
+        shown = privacy.show_stream(r, apart)
         if not shown:
             continue
         amount = abs(float(r["average"] if r["variable"] else r["last_amount"]))
@@ -1454,7 +1451,7 @@ def bills_calendar(conn: sqlite3.Connection, month: str, today: Optional[date] =
     leave its old day behind as late beside it."""
     today = today or date.today()
     first, last = _month_bounds(month)
-    private = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     out: List[Dict[str, Any]] = []
     rows = conn.execute(
         "SELECT r.* FROM recurring r JOIN accounts a ON a.id = r.account_id "
@@ -1462,7 +1459,7 @@ def bills_calendar(conn: sqlite3.Connection, month: str, today: Optional[date] =
         "AND a." + db.LIVE + " AND a." + db.HIS + " AND ((r.direction = 'in' AND r.kind = 'income') "
         "OR (r.direction = 'out' AND r.kind IN ('subscription', 'bill')))").fetchall()
     for r in rows:
-        if not privacy.show_stream(r, private) or r["cadence"] not in recurring.CADENCES:
+        if not privacy.show_stream(r, apart) or r["cadence"] not in recurring.CADENCES:
             continue
         kind = "income" if r["direction"] == "in" else r["kind"]
         expected = abs(float(r["average"] if r["variable"] else r["last_amount"]))
@@ -1630,14 +1627,14 @@ def with_partner(conn: sqlite3.Connection, month: str, today: Optional[date] = N
     CLAUDE.md); nothing here leaves the app."""
     today = today or date.today()
     first, last = _month_bounds(month)
-    private = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     apps = store.app_accounts(conn)
     owed = []
     for r in conn.execute(
             "SELECT r.* FROM recurring r JOIN accounts a ON a.id = r.account_id WHERE r.direction = 'out' "
             "AND r.kind = 'bill' AND r.status != 'ended' AND r.answer NOT IN ('not_one', 'cancelled') "
             "AND a.hidden = 0 AND a." + db.LIVE + " AND a." + db.HIS + " ORDER BY r.name"):
-        if not privacy.show_stream(r, private):
+        if not privacy.show_stream(r, apart):
             continue
         latest = recurring._latest(conn, r)
         if latest is None or not recurring.person(recurring._group(r), latest, apps):
@@ -1664,18 +1661,18 @@ def with_partner(conn: sqlite3.Connection, month: str, today: Optional[date] = N
                        "half": round(float(row[2]), 2) if split else None}}
 
 
-def parts_offers(conn: sqlite3.Connection, private: Optional[set] = None) -> List[Dict[str, Any]]:
+def parts_offers(conn: sqlite3.Connection, apart: Optional[privacy.StreamsApart] = None) -> List[Dict[str, Any]]:
     """Bills and subscriptions of yours that take one part of a payment made
     in parts (rent sent to the partner as $1,500 and $900), for Recurring's
     "Count as one payment" (recurring.parts_offer). Never a private shop's."""
-    private = privacy.private_keys(conn) if private is None else private
+    apart = apart or privacy.StreamsApart(conn)
     out = []
     for r in conn.execute(
             "SELECT r.* FROM recurring r JOIN accounts a ON a.id = r.account_id WHERE r.direction = 'out' "
             "AND r.kind IN ('bill', 'subscription') AND r.together = 0 AND r.status = 'established' "
             "AND r.answer NOT IN ('not_one', 'cancelled') AND a.hidden = 0 AND a." + db.LIVE +
             " ORDER BY r.next_date").fetchall():
-        if r["merchant_key"] in private:
+        if apart.hides(r):
             continue
         offer = recurring.parts_offer(conn, r)
         if offer:
@@ -1684,21 +1681,21 @@ def parts_offers(conn: sqlite3.Connection, private: Optional[set] = None) -> Lis
     return out
 
 
-def p2p_streams(conn: sqlite3.Connection, private: Optional[set] = None) -> List[Dict[str, Any]]:
+def p2p_streams(conn: sqlite3.Connection, apart: Optional[privacy.StreamsApart] = None) -> List[Dict[str, Any]]:
     """Repeating payments to a person by Zelle, Venmo or Cash App that Money
     filed as transfers (recurring.py, "Payments to a person by app"), for
     Recurring's notice: those not answered yet, and those you said aren't a
     bill (`answer` 'not_one'), so they can be put back. Only established ones
     on the owner's and joint accounts: the partner's own payments aren't his bills,
     as her checking isn't his to spend. Never a private shop's."""
-    private = privacy.private_keys(conn) if private is None else private
+    apart = apart or privacy.StreamsApart(conn)
     out = []
     for r in conn.execute(
             "SELECT r.*, a.name AS account_name, a.mask AS account_mask, a.owner AS account_owner FROM recurring r "
             "JOIN accounts a ON a.id = r.account_id WHERE r.direction = 'out' AND r.kind = 'transfer' "
             "AND r.status = 'established' AND r.answer IN ('', 'not_one') AND a.hidden = 0 AND a." + db.LIVE +
             " AND a." + db.HIS + " ORDER BY r.next_date").fetchall():
-        if r["merchant_key"] in private:
+        if apart.hides(r):
             continue
         paid = recurring.p2p_of(conn, r)
         if paid is None:
@@ -1995,7 +1992,7 @@ def overview(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str
     stand = safe.compute(conn, today)
     upcoming_until = today + timedelta(days=10)
     coming = [x for x in safe.leaving(conn, today, upcoming_until + timedelta(days=1))]
-    private = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     # Coming up is what leaves the asker's money: his for him (the partner's own subscriptions are
     # hers), and for her only what leaves her own accounts (safe.whose).
     mine = {r[0] for r in conn.execute("SELECT id FROM accounts WHERE " + safe.whose())}
@@ -2003,13 +2000,15 @@ def overview(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str
         if stream["kind"] != "subscription" or not stream["next_date"] or stream["account_id"] not in mine:
             continue
         due = date.fromisoformat(stream["next_date"])
-        if today <= due <= upcoming_until and stream["merchant_key"] not in private \
+        if today <= due <= upcoming_until and not apart.hides(stream) \
                 and not any(c.get("id") == stream["id"] for c in coming):
             coming.append({"date": due.isoformat(), "name": stream["name"], "amount": stream["last_amount"],
                            "source": "recurring", "id": stream["id"], "account": stream["account_name"]})
     coming.sort(key=lambda x: x["date"])
     new = conn.execute("SELECT COUNT(*) FROM transactions WHERE removed = 0 AND looked_at IS NULL "
-                       "AND kind IN ('spend', 'refund')").fetchone()[0]
+                       "AND kind IN ('spend', 'refund')"
+                       # A private one is not hers to look over, so for her the count never cleared.
+                       + (" AND private = 0" if access.is_partner() else "")).fetchone()[0]
     # Hers only for her, as GET /status lists them (review Nov 15, F7): his banks, his Coinbase and
     # their error text are not hers (Neon review, Nov 22).
     logins = [dict(r) for r in conn.execute(

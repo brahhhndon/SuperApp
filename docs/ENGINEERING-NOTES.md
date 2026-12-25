@@ -1103,6 +1103,15 @@ Safari does not focus a button that is tapped or clicked: it focuses the nearest
 
 `e2e/focus.spec.js` checks this in WebKit. A test in Chromium or jsdom that clicks a button does not: both focus it (`safariPress` in `opener.test.jsx` imitates Safari).
 
+## When something private stops looking private (2026-12-24)
+
+- **A shop Plaid corrects.** A purchase's shop can change after it was sorted. `sync_transactions` keeps each changed purchase's old shop key, and `sorting.hide_corrected` hides those now at a shop kept private, whatever sorted them, before Claude is asked. A heads-up is never used up by one.
+- **Shown again stays shown.** `transactions.shown_again` (Money migration 046) is set by Make it ordinary and by a "show it again" date, since `private = 0` alone cannot say so. A date does not show a purchase whose shop is kept private.
+- **Face ID.** A rule preview from a private purchase takes it. A "names containing" preview leaves private purchases out without it. A shop's name leaves the screen when the unlock ends or the app is put away (`useRelock`). Removing the last device ends every unlock.
+- **A private trip.** Its calendar events change with the switch. The digest and alert jobs name no private trip in their outcome, which reaches ntfy. A trip the server says is not there loses its copy on the phone.
+
+What the partner sees is in `docs/runbooks/partner-access.md`.
+
 ## `web/` — the merged frontend
 
 One Vite app on the current stack — React 19, Vite 8, Vitest 4, React Router 7

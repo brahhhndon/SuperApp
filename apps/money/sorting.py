@@ -269,13 +269,14 @@ def rule_preview(conn: sqlite3.Connection, key: str, category: Optional[str], co
 
 
 def name_rule_items(conn: sqlite3.Connection, pattern: str, category: Optional[str], conds: Dict[str, Any],
-                    limit: int = PREVIEW_MOST) -> Dict[str, Any]:
-    """The same for a "names containing" rule."""
+                    limit: int = PREVIEW_MOST, private: bool = True) -> Dict[str, Any]:
+    """The same for a "names containing" rule. `private=False` leaves private purchases out: one
+    listed by its label for words you typed says what shop it was, which Face ID guards."""
     pattern = clean_pattern(pattern)
     if len(pattern) < NAME_RULE_MIN:
         return {"items": [], "would_change": 0, "would_change_total": 0}
     cond, cargs = conditions_sql(conds)
-    where = _NAME_RULE_TARGETS + " AND (category IS NULL OR category != ?)" + cond
+    where = _NAME_RULE_TARGETS + " AND (category IS NULL OR category != ?)" + cond + ("" if private else _ORDINARY)
     return _preview_rows(conn, where, [pattern, category or ""] + cargs, limit)
 
 
@@ -295,23 +296,28 @@ _NAME_RULE_TARGETS = ("kind = 'spend' AND category_source != 'you' AND removed =
                       "AND instr(lower(name), lower(?)) > 0 "
                       "AND (merchant_key = '' OR merchant_key NOT IN "
                       "(SELECT merchant_key FROM rules WHERE category IS NOT NULL))")
+_ORDINARY = " AND private = 0"
 
 
-def name_rule_preview(conn: sqlite3.Connection, pattern: str, category: Optional[str]) -> Dict[str, Any]:
+def name_rule_preview(conn: sqlite3.Connection, pattern: str, category: Optional[str],
+                      private: bool = True) -> Dict[str, Any]:
     """What a name rule would do to purchases already here: how many it finds
-    and how many it would move to `category`."""
+    and how many it would move to `category` (`private`: as name_rule_items)."""
     pattern = clean_pattern(pattern)
     if len(pattern) < NAME_RULE_MIN:
         return {"matches": 0, "would_change": 0}
     found = conn.execute("SELECT COUNT(*) AS n, COALESCE(SUM(CASE WHEN category IS NULL OR category != ? "
-                         "THEN 1 ELSE 0 END), 0) AS moving FROM transactions WHERE " + _NAME_RULE_TARGETS,
+                         "THEN 1 ELSE 0 END), 0) AS moving FROM transactions WHERE " + _NAME_RULE_TARGETS
+                         + ("" if private else _ORDINARY),
                          (category or "", pattern)).fetchone()
     return {"matches": found["n"], "would_change": found["moving"]}
 
 
 def make_name_rule(conn: sqlite3.Connection, pattern: str, category: str, apply_to_past: bool = True,
-                   conditions: Optional[Dict[str, Any]] = None, only: Optional[Iterable[str]] = None) -> Tuple[int, int]:
+                   conditions: Optional[Dict[str, Any]] = None, only: Optional[Iterable[str]] = None,
+                   count_private: bool = True) -> Tuple[int, int]:
     """(rule id, purchases moved). Same words again re-points the rule.
+    Private purchases move with the rest, and are counted when `count_private`.
     `conditions` (clean_conditions) sets its amount range, account and flag,
     keeping what it had for any not given; `only` limits the purchases
     already here that move to those ids (the preview's ticks)."""
@@ -334,6 +340,7 @@ def make_name_rule(conn: sqlite3.Connection, pattern: str, category: str, apply_
         picked, pargs = _only(only)
         changed = conn.execute(
             "SELECT COUNT(*) FROM transactions WHERE " + _NAME_RULE_TARGETS + cond + picked +
+            ("" if count_private else _ORDINARY) +
             " AND (category IS NULL OR category != ?)",
             [pattern] + cargs + ([category] + pargs if only is not None else []) + [category]).fetchone()[0]
         conn.execute(
@@ -509,12 +516,14 @@ def _make_private(conn: sqlite3.Connection, tx_id: str, label: str, source: str,
         _set_category(conn, tx_id, category, "you", "From your heads-up", False)
 
 
-def apply_privacy(conn: sqlite3.Connection, row: Any) -> Optional[str]:
+def apply_privacy(conn: sqlite3.Connection, row: Any, landing: bool = True) -> Optional[str]:
     """Private from the moment it lands, when a rule, your private list or a
     heads-up says so. A refund is private when what it refunds is, or when its
-    shop is: "Catbird, -$186" would name the shop the purchase hid. Returns
+    shop is: "Catbird, -$186" would name the shop the purchase hid. Never one
+    you chose to show again. `landing`: whether it is new here; a heads-up is
+    for a purchase still to come, so it never takes one already here. Returns
     how, or None."""
-    if row["private"]:
+    if row["private"] or _get(row, "shown_again"):
         return None
     if row["amount"] < 0 and row["refund_of"]:
         original = conn.execute("SELECT private, private_label, private_until FROM transactions WHERE id = ?",
@@ -531,7 +540,7 @@ def apply_privacy(conn: sqlite3.Connection, row: Any) -> Optional[str]:
     if shop:
         _make_private(conn, row["id"], shop["label"], "shop")
         return "shop"
-    if row["amount"] <= 0:
+    if row["amount"] <= 0 or not landing:
         return None
     day = row["authorized_date"] or row["date"]
     for h in conn.execute("SELECT * FROM heads_up WHERE transaction_id IS NULL AND opens <= ? AND closes >= ? "
@@ -544,6 +553,31 @@ def apply_privacy(conn: sqlite3.Connection, row: Any) -> Optional[str]:
         conn.execute("UPDATE heads_up SET transaction_id = ? WHERE id = ?", (row["id"], h["id"]))
         return "heads_up"
     return None
+
+
+def shop_keys(conn: sqlite3.Connection, ids: Iterable[str]) -> Dict[str, str]:
+    """Each purchase's shop key as it is now, for `hide_corrected` after a correction."""
+    return {row["id"]: row["merchant_key"] for row in _rows(conn, ids)}
+
+
+def hide_corrected(conn: sqlite3.Connection, before: Dict[str, str]) -> int:
+    """Purchases whose shop Plaid has just corrected (`before`: each one's shop
+    key as it was): private when the shop it turns out to be is kept private,
+    whatever sorted it. Sorting again leaves yours, a rule's and Claude's alone,
+    and privacy was only read there, so such a one went on naming the shop.
+    Returns how many it hid."""
+    made = 0
+    for row in _rows(conn, before):
+        if row["merchant_key"] == before[row["id"]]:
+            continue
+        if apply_privacy(conn, row, landing=False):
+            made += 1
+            # Its refund, here already, names the shop too (link_plans).
+            for refund in conn.execute("SELECT * FROM transactions WHERE refund_of = ?", (row["id"],)).fetchall():
+                apply_privacy(conn, refund, landing=False)
+    if made:
+        privacy._renamed(conn)
+    return made
 
 
 def link_plans(conn: sqlite3.Connection, row: Any, only_private: bool = False) -> Optional[str]:

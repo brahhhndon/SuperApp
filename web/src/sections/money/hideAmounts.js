@@ -123,6 +123,23 @@ function mark(el) {
   }
 }
 
+// A chart's own words (an SVG's <title>, its name and its tooltip): hidden from neither by a blur or
+// aria-hidden, since the chart is named by them. So the words themselves change, and are put back.
+const CHART_WORDS = 'svg title, svg desc';
+
+function markChart(el) {
+  const words = el.textContent;
+  el.setAttribute('data-amt-words', words);
+  el.firstChild.nodeValue = scrub(words);
+}
+
+function unmarkChart(el) {
+  const words = el.getAttribute('data-amt-words');
+  // Not if the chart has other words by now.
+  if (el.firstChild && el.textContent === scrub(words)) el.firstChild.nodeValue = words;
+  el.removeAttribute('data-amt-words');
+}
+
 // A field is blurred only: its label is its own, and nothing inside it to hide from a reader.
 function markField(el) {
   if (el.hasAttribute('data-amt')) return;
@@ -148,7 +165,12 @@ export function markAll(doc = globalThis.document) {
   for (const root of roots(doc)) {
     for (const el of root.querySelectorAll('*')) {
       if (SKIP.has(el.tagName) || el.closest('[data-amt-keep]')) continue;
-      if (el.matches(AMOUNT_FIELD)
+      if (el.matches(CHART_WORDS)) {
+        if (el.childNodes.length === 1 && HAS_AMOUNT.test(el.textContent)) {
+          markChart(el);
+          n += 1;
+        }
+      } else if (el.matches(AMOUNT_FIELD)
         || (el.tagName === 'SELECT' && [...el.options].some((o) => HAS_AMOUNT.test(o.textContent)))) {
         markField(el);
         n += 1;
@@ -171,6 +193,7 @@ export function markAll(doc = globalThis.document) {
 export function unmarkAll(doc = globalThis.document) {
   if (!doc) return;
   for (const el of doc.querySelectorAll('[data-amt]')) unmark(el);
+  for (const el of doc.querySelectorAll('[data-amt-words]')) unmarkChart(el);
   for (const el of doc.querySelectorAll('[data-amt-was]')) {
     el.setAttribute('aria-label', el.getAttribute('data-amt-was'));
     el.removeAttribute('data-amt-was');

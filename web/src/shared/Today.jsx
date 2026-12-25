@@ -18,6 +18,7 @@ import {
   Brief, FeedbackLog, Handled, LeadCard, ModeChip, Shutdown, briefOpenFor, useTodayActions,
 } from './TodayBrief.jsx';
 import WeekStrip from './WeekStrip.jsx';
+import { isPartner } from './viewer.js';
 
 const TodayPeekSheet = lazy(() => import('./TodayPeekSheet.jsx'));
 
@@ -299,6 +300,7 @@ export default function Today() {
   // Its own read: a review that cannot be gathered must not hold Today up.
   const [review, setReview] = useState(null);
   useEffect(() => {
+    if (isPartner()) return undefined;               // his goals and review: refused her (core/access.py)
     let live = true;
     reviewApi.get().then((answer) => { if (live) setReview(answer); }, () => {});
     return () => { live = false; };

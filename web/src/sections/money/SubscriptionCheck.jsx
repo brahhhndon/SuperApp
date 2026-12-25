@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { money } from '../../shared/api.js';
 import Fold from '../../shared/Fold.jsx';
+import { isPartner } from '../../shared/viewer.js';
 import { monthName, namesWords, usd } from './lib.js';
 
 /**
@@ -24,6 +25,7 @@ export default function SubscriptionCheck() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    if (isPartner()) return undefined;               // the owner's own check: refused her (core/access.py)
     let live = true;
     money.get('/audit').then((d) => { if (live) setData(d); }).catch(() => {});
     return () => { live = false; };

@@ -102,6 +102,29 @@ class TestMakingAndChanging:
         creation.update(fake, out["id"], {"private": False})
         assert conn.execute("SELECT private FROM trips WHERE id = ?", (out["id"],)).fetchone()[0] == 0
 
+    def test_its_calendar_events_follow_the_switch_at_once(self, fake, conn, monkeypatch):
+        from apps.trip import calendar_sync
+        out, _ = make(fake)
+        read = []
+        monkeypatch.setattr(calendar_sync, "after_sync",
+                            lambda trip_id=None: read.append((trip_id, trips.is_private(trip_id))))
+        creation.update(fake, out["id"], {"private": True})
+        creation.update(fake, out["id"], {"private": True})          # no change, nothing to follow
+        creation.update(fake, out["id"], {"private": False})
+        assert read == [(out["id"], True), (out["id"], False)]
+
+    def test_and_a_switch_made_in_notion(self, fake, conn, monkeypatch):
+        from apps.trip import calendar_sync, discovery
+        out, _ = make(fake)
+        fake.update_page(out["id"], {"Private": {"checkbox": True}})
+        monkeypatch.setattr(discovery, "_app_wrote_since", lambda *a, **k: False)
+        monkeypatch.setattr(discovery, "_sync_window", lambda *a, **k: [])
+        read = []
+        monkeypatch.setattr(calendar_sync, "after_sync",
+                            lambda trip_id=None: read.append((trip_id, trips.is_private(trip_id))))
+        discovery.watch(client=fake, today=TODAY)
+        assert read == [(out["id"], True)]
+
     def test_a_country_must_be_two_letters_and_units_one_of_two(self):
         with pytest.raises(creation.Invalid):
             creation.validate({**REQUEST, "country": "France"})

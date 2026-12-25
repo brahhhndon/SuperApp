@@ -3466,6 +3466,57 @@ class TestDateNightAndMoney:
             conn.close()
         assert self._private(tx)[0] == 0
 
+    @pytest.mark.parametrize("ends", ["cancelled", "deleted", "replaced"])
+    def test_a_late_charge_from_a_surprise_that_is_off_is_still_private(self, tidy, client, ends):
+        """A no-show fee, or a deposit the bank was slow with, names the place he had planned."""
+        place = {"cancelled": "Dorvane", "deleted": "Elmswick", "replaced": "Quillora"}[ends]
+        day = {"cancelled": "2032-06-10", "deleted": "2032-06-11", "replaced": "2032-06-12"}[ends]
+        night = client.post("/api/dining/planned-nights", json={
+            "date": day, "custom_name": place, "surprise": True}).json()
+        self._planned_on(night["id"], "2032-05-20")
+        path = "/api/dining/planned-nights/{}".format(night["id"])
+        if ends == "deleted":
+            assert client.delete(path).status_code == 204
+        else:
+            assert client.patch(path, json={"status": "cancelled"}).status_code == 200
+        if ends == "replaced":
+            assert client.post("/api/dining/planned-nights", json={"date": day, "custom_name": "Tacos"}).json()["surprise"] is False
+        before, fee = self._charge(place, "2032-05-19", 30.0), self._charge(place, "2032-06-13", 150.0)
+        after = self._charge(place, "2032-06-20", 80.0)
+        assert (fee["private"], fee["private_label"]) == (1, "Surprise date night")
+        # Before it was planned, or once its evening is well past, dinner there is an ordinary dinner.
+        assert (before["private"], after["private"]) == (0, 0)
+        assert client.get("/api/nights/costs").status_code == 200
+
+    def test_a_surprise_that_is_off_never_hides_dinner_on_a_night_that_is_on(self, tidy, client):
+        off = client.post("/api/dining/planned-nights", json={
+            "date": "2032-07-10", "custom_name": "Harrow Lane", "surprise": True}).json()
+        self._planned_on(off["id"], "2032-06-20")
+        client.delete("/api/dining/planned-nights/{}".format(off["id"]))
+        client.post("/api/dining/planned-nights", json={"date": "2032-07-08", "custom_name": "Harrow Lane"})
+        assert self._charge("Harrow Lane", "2032-07-08", 95.0)["private"] == 0
+
+    def test_a_surprise_that_is_off_never_hides_her_own_card(self, tidy, client):
+        from apps.money import db as money_db
+        from apps.money import sorting
+
+        off = client.post("/api/dining/planned-nights", json={
+            "date": "2032-08-10", "custom_name": "Marrow Row", "surprise": True}).json()
+        self._planned_on(off["id"], "2032-07-20")
+        tx = self._charge("Marrow Row", "2032-07-19", 60.0)        # lands before it was planned: shown
+        client.delete("/api/dining/planned-nights/{}".format(off["id"]))
+        conn = money_db.connect()
+        try:
+            conn.execute("UPDATE transactions SET date = '2032-08-10', authorized_date = '2032-08-10' WHERE id = ?", (tx["id"],))
+            row = lambda: conn.execute("SELECT * FROM transactions WHERE id = ?", (tx["id"],)).fetchone()  # noqa: E731
+            conn.execute("UPDATE accounts SET owner = 'partner' WHERE id = ?", (tx["account_id"],))
+            assert sorting.link_plans(conn, row()) is None and row()["private"] == 0
+            conn.execute("UPDATE accounts SET owner = 'me' WHERE id = ?", (tx["account_id"],))
+            assert sorting.link_plans(conn, row()) == "plan" and row()["private"] == 1
+        finally:
+            conn.rollback()
+            conn.close()
+
     def test_a_surprise_saves_even_when_money_cannot_be_read(self, tidy, client, monkeypatch):
         from apps.money import sorting
 

@@ -939,6 +939,10 @@ def update(client: Client, trip_id: str, changes: Dict[str, Any], person: str = 
         trip_config.clear_cache()                                  # the plan reads the new zone and pin at once
         out = {"id": trip_id, "changed": sorted(found), "days": days}
         trips.notify_changed()                                     # a trip made private is gone from her Money at once
+        if "private" in found and bool(found["private"]) != bool(row["private"]):
+            # Its events say who may read them (calendar_sync): not left readable until the next sync.
+            from apps.trip import edits
+            edits._follow(trip_id)
         if home_callout:
             out["home_callout"] = home_callout
         return out

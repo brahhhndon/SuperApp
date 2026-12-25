@@ -270,7 +270,7 @@ def run_digest_for(today: Optional[date] = None, trip_id: Optional[str] = None, 
         # Not a failure: nobody asked for it — no ntfy topic, and no phone
         # with Trip days on.
         outcome = ("a message was due but NOTIFY_URL is not set and no phone has alerts on "
-                   "for Trip days: " + message[0])
+                   "for Trip days: " + ("a private trip's" if trips.is_private(trip) else message[0]))
     else:
         title, body = message
         if named:
@@ -291,9 +291,11 @@ def run_digest_for(today: Optional[date] = None, trip_id: Optional[str] = None, 
                             person=push.OWNER if private else None,
                             ntfy_title="Trip" if private else None,
                             ntfy_body="Your trip's morning message is in the app." if private else None)]
+        # What the job says it did goes to ntfy too when it fails, and when it works again (core/scheduler.py).
+        told = "a private trip's message" if private else title
         if not any(went):
-            raise DigestFailed("the trip digest did not send: " + title)
-        outcome = "sent: " + title
+            raise DigestFailed("the trip digest did not send: " + told)
+        outcome = "sent: " + told
     if stale:
         raise DigestFailed("{} — and the Notion sync failed: {}".format(outcome, stale))
     return outcome

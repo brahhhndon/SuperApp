@@ -14,6 +14,7 @@ account or cookies, and nothing here runs on a schedule.
 
 from datetime import date as date_type
 from datetime import datetime, timedelta
+from itertools import islice
 from typing import Dict, List, Optional, Tuple
 
 from fastapi import APIRouter, Depends, HTTPException, Query
@@ -56,10 +57,10 @@ def list_scans(
         stmt = stmt.where(Scan.date == target)
     if restaurant_id:
         stmt = stmt.where(Scan.restaurant_id == restaurant_id)
-    taken = viewer.surprise_dates(db)         # the partner's: not the scans of a surprise's evening
-    if taken:
-        stmt = stmt.where(Scan.date.notin_(taken))
-    return list(db.scalars(stmt.order_by(Scan.checked_at.desc()).limit(limit)).all())
+    hidden = viewer.hidden_scans(db)          # the partner's: not the scans of a surprise's evening
+    # Left out before the limit, so a short list never says something was.
+    rows = (s for s in db.scalars(stmt.order_by(Scan.checked_at.desc())).all() if not hidden(s))
+    return list(islice(rows, limit))
 
 
 @router.post("", response_model=ScanRead, status_code=201)
@@ -244,7 +245,7 @@ def live_check(payload: LiveCheckRequest, db: Session = Depends(get_db)) -> Live
 def delete_scan(scan_id: int, db: Session = Depends(get_db)) -> None:
     scan = db.get(Scan, scan_id)
     # A surprise's evening has no scans to the partner (`list_scans`), so none to remove.
-    if scan is not None and scan.date in viewer.surprise_dates(db):
+    if scan is not None and viewer.hidden_scans(db)(scan):
         scan = None
     if scan is None:
         raise HTTPException(status_code=404, detail="No scan with id {}".format(scan_id))
@@ -273,9 +274,9 @@ def scan_summary(db: Session = Depends(get_db)) -> List[ScanSummary]:
     """
     restaurants = {r.id: r for r in db.scalars(select(Restaurant)).all()}
     grouped: Dict[int, List[Scan]] = {}
-    taken = viewer.surprise_dates(db)
+    hidden = viewer.hidden_scans(db)
     for scan in db.scalars(select(Scan).order_by(Scan.checked_at)).all():
-        if scan.date in taken:
+        if hidden(scan):
             continue
         if scan.restaurant_id is not None:
             grouped.setdefault(scan.restaurant_id, []).append(scan)
@@ -337,9 +338,9 @@ def build_queue(payload: ScanQueueRequest, db: Session = Depends(get_db)) -> Sca
     # Memory: the most recent check for each (restaurant, night) pair, so the
     # queue never asks twice for something you just looked at.
     last_scan: Dict[Tuple[int, date_type], Scan] = {}
-    taken = viewer.surprise_dates(db)         # the partner's: not the scans of a surprise's evening
+    hidden = viewer.hidden_scans(db)          # the partner's: not the scans of a surprise's evening
     for scan in db.scalars(select(Scan)).all():
-        if scan.restaurant_id is None or scan.date in taken:
+        if scan.restaurant_id is None or hidden(scan):
             continue
         scan_counts[scan.restaurant_id] = scan_counts.get(scan.restaurant_id, 0) + 1
         key = (scan.restaurant_id, scan.date)
@@ -509,7 +510,7 @@ def preview_prime_speed(
 ) -> PrimeSpeedReport:
     """What the scan history would change, without changing anything. The partner's leaves out a
     surprise's evening, as her list of scans does."""
-    return prime_speed.recompute(db, window_days=window_days, apply=False, skip_dates=viewer.surprise_dates(db))
+    return prime_speed.recompute(db, window_days=window_days, apply=False, skip=viewer.hidden_scans(db))
 
 
 @prime_router.post("/recompute", response_model=PrimeSpeedReport)

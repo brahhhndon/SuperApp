@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { money } from '../../shared/api.js';
 import Sheet from '../../shared/Sheet.jsx';
 import Icon from '../../shared/Icon.jsx';
@@ -8,7 +8,7 @@ import { useBusy } from '../../shared/useBusy.js';
 import {
   accountLine, cadenceWords, isRenamed, partnerName, shortDate, txAmount, txBankText, txName, txShop, usd,
 } from './lib.js';
-import { faceIdMessage, useFaceId, whereWords } from './faceid.js';
+import { faceIdMessage, useFaceId, whereWords, useRelock } from './faceid.js';
 import CategoryOptions from './CategoryOptions.jsx';
 import RulePreview from './RulePreview.jsx';
 import SplitEditor from './SplitEditor.jsx';
@@ -152,6 +152,8 @@ export default function TransactionSheet({
   const [privateForm, setPrivateForm] = useState(() => (focus === 'private' && tx && !tx.private
     ? { label: '', until: '' } : null)); // { label, until } while choosing
   const [shown, setShown] = useState(null);          // the unlocked purchase
+  const relock = useCallback(() => setShown(null), []);
+  useRelock(Boolean(shown), relock);
   // "Stop keeping the shop private", open: { ordinary } (show the shop's purchases again).
   const [stopForm, setStopForm] = useState(null);
   // Whether its shop is kept private now, as the server says ({ id, kept }): only then is Stop offered.
@@ -741,7 +743,16 @@ export default function TransactionSheet({
     tx.account_name ? accountLine(tx.account_name, tx.account_mask, tx.account_owner) : '',
     tx.pending ? 'pending' : ''].filter(Boolean).join(' · ');
 
-  const content = (
+  // His private purchase, to her: an amount, a day and an account. Every control here is refused her.
+  const content = partner && tx.private ? (
+    <div className="money-stack money-tx-sheet">
+      <div className="money-tx-head">
+        <p className={`money-big${Number(tx.amount) < 0 ? ' money-in' : ''}`}>{txAmount(tx.amount)}</p>
+        <p className="money-dim"><Icon name="lock" /> Private · {where}</p>
+      </div>
+      <p className="money-dim">Only {partnerName()} can see what this was or change it.</p>
+    </div>
+  ) : (
     <div className="money-stack money-tx-sheet">
       <div className="money-tx-head">
         <p className={`money-big${Number(tx.amount) < 0 ? ' money-in' : ''}`}>{txAmount(tx.amount)}</p>

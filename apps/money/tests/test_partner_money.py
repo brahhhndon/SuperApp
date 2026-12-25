@@ -418,10 +418,11 @@ class TestWhatSheMayChange:
                                                      "private": True}).status_code == 403
         assert conn.execute("SELECT private, category FROM rules WHERE id = ?", (rule,)).fetchone()[:] == (1, "gifts")
 
-    def test_a_tag_on_a_private_purchase_is_not_hers_to_rename_or_remove(self, client, partner, conn, surprise):
+    def test_a_tag_only_a_private_purchase_has_is_no_tag_to_her(self, client, partner, conn, surprise):
         tag = conn.execute("SELECT id FROM tags WHERE name = ?", (TAG,)).fetchone()["id"]
-        assert client.patch("/api/money/tags/{}".format(tag), json={"name": "other"}).status_code == 403
-        assert client.delete("/api/money/tags/{}".format(tag)).status_code == 403
+        assert client.patch("/api/money/tags/{}".format(tag), json={"name": "other"}).status_code == 404
+        assert client.delete("/api/money/tags/{}".format(tag)).status_code == 404
+        assert client.delete("/api/money/tags/999").status_code == 404
         assert conn.execute("SELECT name FROM tags WHERE id = ?", (tag,)).fetchone()[0] == TAG
         client.put("/api/money/transactions/{}/tags".format("coffee"), json={"names": ["mine"]})
         own = conn.execute("SELECT id FROM tags WHERE name = 'mine'").fetchone()["id"]

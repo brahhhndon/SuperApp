@@ -260,13 +260,13 @@ def t_top_shops(conn, args, today):
 def recurring_for_claude(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
     """Subscriptions and bills, private shops, the partner's own accounts and (by
     default) joint ones left out, accounts by role."""
-    hidden = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     out = []
     for r in conn.execute(
             "SELECT r.*, a.role FROM recurring r JOIN accounts a ON a.id = r.account_id "
             "WHERE r.direction = 'out' AND r.kind IN ('subscription', 'bill') AND a.hidden = 0 AND a." + db.LIVE +
             " AND a." + db.claude_accounts(conn) + " ORDER BY r.status, r.name"):
-        if r["merchant_key"] in hidden:
+        if apart.hides(r):
             continue
         # The bank's words, never a name you gave the shop (names.py); for the partner, nor the bank's
         # words for one he renamed (_shop).
@@ -572,17 +572,22 @@ def _propose(job: Optional[Dict[str, Any]], proposal: Dict[str, Any]) -> Dict[st
                     "they approve it; say so in plain words."}
 
 
+def _names_private(conn: sqlite3.Connection, words: str) -> bool:
+    """privacy.names_private, for the owner. The partner is never refused by it: what she is answered
+    from holds only her own accounts' ordinary purchases, less the shops kept apart, so his private name
+    already reads as one nothing has, and a refusal at a shop where she can see her own purchases was
+    what said he had one there (review, Dec 24)."""
+    from core import access
+    return not access.is_partner() and privacy.names_private(conn, words)
+
+
 def t_propose_category(conn, args, today, job=None):
     target = _target(conn, args.get("category"))
     where, params = [_where(conn)], []
     words = str(args.get("shop") or "").strip().lower()[:60]
     narrowed = bool(words)
     if words:
-        if privacy.names_private(conn, words):
-            from core import access
-            if access.is_partner():
-                # To her, his private name reads as a name nothing has (Neon review, Nov 22, #19).
-                raise ValueError("Nothing there would move to {}".format(target["name"]))
+        if _names_private(conn, words):
             raise ValueError("No purchases Money can offer to move match that")
         clause, like = _shop_like(words)
         where.append(clause)
@@ -616,7 +621,7 @@ def t_propose_rule(conn, args, today, job=None):
     if len(words) < 3:
         raise ValueError("shop must be at least 3 letters of the shop's name")
     # The X8 rule: words that name a private shop never become a rule's, nor its offer.
-    if privacy.names_private(conn, words):
+    if _names_private(conn, words):
         raise ValueError("No shop Money can offer a rule for matches that")
     apart = privacy.shops_named_apart(conn)
     clause, like = _shop_like(words)
@@ -629,7 +634,7 @@ def t_propose_rule(conn, args, today, job=None):
     shops: Dict[str, Dict[str, Any]] = {}
     for r in found:
         key = store.shop_key(conn, r["merchant_key"])
-        if r["merchant_key"] in apart or key in apart or privacy.names_private(conn, r["shop"]):
+        if r["merchant_key"] in apart or key in apart or _names_private(conn, r["shop"]):
             continue
         shops.setdefault(key, {"first": r, "names": set()})["names"].add(r["shop"])
     if not shops:
@@ -963,7 +968,7 @@ def activity_link(conn: sqlite3.Connection, look: Any, today: date) -> Optional[
         found = conn.execute("SELECT t.merchant_key, MAX(" + _shop() + ") AS shop FROM transactions t "
                              "JOIN accounts a ON a.id = t.account_id WHERE " + " AND ".join(where) +
                              " GROUP BY t.merchant_key LIMIT 20", params).fetchall()
-        hidden = privacy.private_keys(conn)
+        hidden = privacy.shops_named_apart(conn)
         keys = {store.shop_key(conn, r["merchant_key"]): r["shop"] for r in found}
         if len(keys) != 1 or set(keys) & hidden:
             return None
@@ -1036,7 +1041,7 @@ def clean_context(conn: sqlite3.Connection, raw: Any) -> Optional[Dict[str, Any]
             "ON a.id = t.account_id WHERE {} AND t.merchant_key = ? ORDER BY t.date DESC LIMIT 1".format(_where(conn)),
             (key,)).fetchone()
         if (row is not None and key not in apart and store.shop_key(conn, key) not in apart
-                and not privacy.names_private(conn, row["shop"])):
+                and not _names_private(conn, row["shop"])):
             out["shop"] = row["shop"]
             parts.append("the shop {}".format(row["shop"]))
     if not parts:

@@ -27,7 +27,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 # inherited, so without them a pending hotel flagged for a trip fell off it.
 YOURS = ("kind", "kind_source", "category", "category_source", "category_reason", "guess",
          "looked_at", "private", "private_label", "private_until", "private_source",
-         "shared", "note", "partner_note", "own_name", "work", "work_trip_id", "refund_of")
+         "shown_again", "shared", "note", "partner_note", "own_name", "work", "work_trip_id", "refund_of")
 
 # A purchase's name as Money shows it (migration 018): its own name ("this
 # purchase only"), else its shop's (shop_names, by key), else the bank's

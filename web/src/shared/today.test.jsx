@@ -14,6 +14,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Today, { startMinutes } from './Today.jsx';
+import { setViewer } from './viewer.js';
 
 const EMPTY = { dining: { planned: null, block: null }, kitchen: { meals: [] }, city: { saved: [] }, trip: { stops: [] } };
 
@@ -402,6 +403,17 @@ describe('jumping to a date', () => {
 });
 
 describe('the weekly review and goals', () => {
+  it('is not asked for by the partner, who is refused it', async () => {
+    setViewer({ person: 'partner', known: true, ownerName: 'Robin', sections: ['today', 'dining', 'kitchen', 'city', 'trip', 'money'] });
+    try {
+      show();
+      await screen.findByText(/nothing planned/i);
+      expect(globalThis.fetch.mock.calls.some(([url]) => String(url).startsWith('/api/review'))).toBe(false);
+    } finally {
+      setViewer({ person: 'owner', known: true, ownerName: 'Robin', sections: ['today', 'dining', 'kitchen', 'city', 'trip', 'money', 'career'] });
+    }
+  });
+
   it('on a Sunday it leads with the review, and shows the goals', async () => {
     const day = globalThis.fetch;
     stub();

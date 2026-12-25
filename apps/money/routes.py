@@ -976,7 +976,7 @@ def recurring_detail(stream_id: int) -> Dict[str, Any]:
 def _shown_stream(conn: sqlite3.Connection, stream_id: int) -> None:
     """A stream Recurring lists: a private shop's is not there (404)."""
     row = conn.execute("SELECT * FROM recurring WHERE id = ?", (stream_id,)).fetchone()
-    if row is None or privacy.show_stream(row, privacy.private_keys(conn)) is None:
+    if row is None or privacy.StreamsApart(conn).hides(row):
         raise HTTPException(status_code=404, detail="no recurring payment {}".format(stream_id))
 
 
@@ -1593,11 +1593,10 @@ def batch_undo(request: Request, body: Dict[str, Any] = Body(...)) -> Dict[str, 
 # ── Tags (roadmap X7) ─────────────────────────────────────────────────────────
 
 def _tag_for_partner(conn: sqlite3.Connection, tag_id: int) -> None:
-    """She cannot rename or remove a tag that is on a private purchase: she is not shown it."""
-    if _partner() and conn.execute(
-            "SELECT 1 FROM transaction_tags tt JOIN transactions t ON t.id = tt.transaction_id "
-            "WHERE tt.tag_id = ? AND t.private = 1", (tag_id,)).fetchone():
-        raise HTTPException(status_code=403, detail="That tag is not shared with you.")
+    """A tag only private purchases have is not in her list, so it is no tag at all: the answer an id
+    nothing has gets. One on ordinary purchases too is hers to change on those (tags._rename_hers)."""
+    if _partner() and tags._only_on_private(conn, tag_id):
+        raise LookupError("no tag {}".format(tag_id))
 
 
 @api_router.get("/tags")
@@ -2061,7 +2060,9 @@ def _repeats(conn: sqlite3.Connection, row: sqlite3.Row) -> Dict[str, Any]:
     how often one like it seems to come, and each cadence's usual window in
     days. Never the shop's name: a private purchase's sheet asks too."""
     stream = recurring.belongs(conn, row)
-    others = [s for s in recurring.at_shop(conn, row) if stream is None or s["id"] != stream["id"]]
+    apart = privacy.StreamsApart(conn) if _partner() else None
+    others = [s for s in recurring.at_shop(conn, row) if (stream is None or s["id"] != stream["id"])
+              and not (apart and apart.hides(s))]
     return {"stream": {f: stream[f] for f in REPEAT_FIELDS} if stream else None,
             "others": [{f: s[f] for f in REPEAT_FIELDS} for s in others],
             "suggested": recurring.suggest_for(conn, row),
@@ -2069,10 +2070,11 @@ def _repeats(conn: sqlite3.Connection, row: sqlite3.Row) -> Dict[str, Any]:
 
 
 def _streams_hidden_from_partner(conn: sqlite3.Connection, row: Any) -> bool:
-    """Her, at a shop whose streams Recurring omits (`_shown_stream`: any shop with a private purchase,
-    H1): a stream's average and last amount are made of every charge, the private one too, so its
-    purchase sheet shows none and changes none (Neon review, Nov 22, #7)."""
-    return _partner() and bool(row["merchant_key"]) and row["merchant_key"] in privacy.private_keys(conn)
+    """Her, on a charge of a stream her Recurring omits (`privacy.StreamsApart`): its average and last
+    amount are made of every charge, the private one too, so its purchase sheet shows none and
+    changes none (Neon review, Nov 22, #7)."""
+    stream = recurring.belongs(conn, row) if _partner() else None
+    return stream is not None and privacy.StreamsApart(conn).hides(stream)
 
 
 def _repeats_for_partner(conn: sqlite3.Connection, row: Any) -> None:
@@ -2173,7 +2175,7 @@ def update_rule(rule_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str, Any
 
 
 @api_router.post("/rules/preview")
-def rule_preview(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+def rule_preview(request: Request, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
     """Before a shop's rule moves anything already here (roadmap X8): the
     purchases it would move, each as Money's screens name it (a private one
     by its label), for a preview with a tick on each. For a new rule from
@@ -2192,6 +2194,9 @@ def rule_preview(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
             key = row["merchant_key"] if row["private"] else store.shop_key(conn, row["merchant_key"])
             existing = conn.execute("SELECT * FROM rules WHERE merchant_key = ?", (key,)).fetchone()
             category = body.get("category")
+            # What it lists is the shop's other purchases, by name: the same look at where a private
+            # one was as opening it, so the same Face ID (review, Dec 24).
+            _face_id_for(conn, row, request)
         conds = sorting._settings(existing, _conditions(conn, body))
         return sorting.rule_preview(conn, key, category, conds)
 
@@ -2263,7 +2268,7 @@ def _refuse_private(conn: sqlite3.Connection, body: Dict[str, Any]) -> None:
 
 
 @api_router.post("/name-rules/preview")
-def name_rule_preview(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+def name_rule_preview(request: Request, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
     """How many purchases the words find, and how many would move, with
     those that would move (`items`, roadmap X8's preview with a tick on
     each). For new words, or a rule changed by `rule_id` (its own words and
@@ -2280,13 +2285,14 @@ def name_rule_preview(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
             pattern = existing["pattern"]
             category = body.get("category", existing["category"])
         conds = sorting._settings(existing, _conditions(conn, body))
-        out = dict(sorting.name_rule_preview(conn, pattern, category))
-        out.update(sorting.name_rule_items(conn, pattern, category, conds))
+        seen = passkeys.open_to(conn, request.headers.get(passkeys.HEADER))
+        out = dict(sorting.name_rule_preview(conn, pattern, category, private=seen))
+        out.update(sorting.name_rule_items(conn, pattern, category, conds, private=seen))
         return out
 
 
 @api_router.post("/name-rules")
-def make_name_rule(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+def make_name_rule(request: Request, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
     pattern = _pattern_from(body)
     with _conn(write=True) as conn:
         _refuse_private(conn, body)
@@ -2294,14 +2300,16 @@ def make_name_rule(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
         try:
             rule_id, changed, undo = shops.name_rule(conn, pattern, category,
                                                      apply_to_past=body.get("apply_to_past", True) is not False,
-                                                     conditions=_conditions(conn, body), only=_only_ids(body))
+                                                     conditions=_conditions(conn, body), only=_only_ids(body),
+                                                     count_private=passkeys.open_to(
+                                                         conn, request.headers.get(passkeys.HEADER)))
         except ValueError as err:
             raise HTTPException(status_code=400, detail=str(err))
     return {"ok": True, "id": rule_id, "changed": changed, "undo": undo}
 
 
 @api_router.patch("/name-rules/{rule_id}")
-def update_name_rule(rule_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+def update_name_rule(rule_id: int, request: Request, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
     with _conn(write=True) as conn:
         rule = conn.execute("SELECT * FROM name_rules WHERE id = ?", (rule_id,)).fetchone()
         if rule is None:
@@ -2309,7 +2317,9 @@ def update_name_rule(rule_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str
         category = _category_or_400(conn, body.get("category", rule["category"]))
         _, changed, undo = shops.name_rule(conn, rule["pattern"], category,
                                            apply_to_past=body.get("apply_to_past", True) is not False,
-                                           conditions=_conditions(conn, body), only=_only_ids(body))
+                                           conditions=_conditions(conn, body), only=_only_ids(body),
+                                           count_private=passkeys.open_to(
+                                               conn, request.headers.get(passkeys.HEADER)))
     return {"ok": True, "changed": changed, "undo": undo}
 
 

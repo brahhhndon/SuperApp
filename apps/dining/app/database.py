@@ -55,6 +55,14 @@ def _keep_restaurant_ids_apart(session, context, instances):
     removals.keep_ids_apart(session, context, instances)
 
 
+@event.listens_for(SessionLocal, "before_flush")
+def _keep_ended_surprises(session, _context, _instances):
+    # Whatever route or sync ends a surprise, its evening stays hidden (services/surprises.py).
+    from app.services import surprises
+
+    surprises.keep_ended(session)
+
+
 def get_db() -> Iterator[Session]:
     """FastAPI dependency."""
     db = SessionLocal()

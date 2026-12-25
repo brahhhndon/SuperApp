@@ -10,7 +10,7 @@ import { useArrangement } from '../../shared/arrange.js';
 import {
   ago, bookingOf, countdown, dayLabel, directionsUrl, eventOf, findingOf, hostOf, isPast, isStale,
   nowAndNext, openNowLabel, openOf, plainLabel, recallPlan,
-  rememberPlan, tripKey, runOutcome, runProgress, stopTarget, tripActive, tripRange, untilLabel, walkLabel,
+  forgetTrip, rememberPlan, tripKey, runOutcome, runProgress, stopTarget, tripActive, tripRange, untilLabel, walkLabel,
   worstOpen, zonedNow, changesLabel, nothingChanged, stopBookingLinks, bookedStops, clockLabel, timeLabel, twelveHour,
   linkProps, initialTab, initialDay, bookingProgress, TABS, tripTabs, deadlineLabel, TRAVEL, uberUrl, leaveBy,
   eveningBooking, rememberPlaces, recallPlaces, openNowLabel as openLabel, mapsOpenIn, setMapsOpenIn,
@@ -1497,7 +1497,16 @@ export default function TripApp() {
       }
       if (plan?.synced) rememberPlan(plan, undefined, at);
     } catch (err) {
+      // The server answered, and there is no such trip for this person: no lost signal, so no saved copy.
+      const gone = err?.status === 404 && at && !at.isDefault;
+      if (gone) forgetTrip(undefined, at);
       if (!alive.current) return;
+      if (gone) {
+        setData(null);
+        setOffline(null);
+        setError('This trip isn’t here any more.');
+        return;
+      }
       const kept = recallPlan(undefined, at);
       if (kept?.plan) {
         setData(kept.plan);

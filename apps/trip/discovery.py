@@ -321,8 +321,12 @@ def watch(client: Optional[Client] = None, today: Optional[date] = None) -> Dict
             log.warning("trip: Travel Plans answered with no trips; none is marked gone")
         conn.commit()
         if _visibility_changed:                    # Private ticked or cleared in Notion: Money's picker learns at once
+            changed = list(_visibility_changed)
             del _visibility_changed[:]
             trips.notify_changed()
+            from apps.trip import edits
+            for trip_id in changed:                # and so does its calendar, trip in the window or not
+                edits._follow(trip_id)
         out["synced"] = _sync_window(conn, client, today or date.today(), out["failed"])
         log.info("trip: %s trip(s) in Travel Plans, %s new, %s changed, %s gone, %s synced%s",
                  out["rows"], out["new"], out["changed"], out["gone"], out["synced"],

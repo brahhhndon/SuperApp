@@ -121,6 +121,24 @@ class TestTheJob:
             alerts.run_alerts_for(datetime(2026, 10, 28, 21, 16, tzinfo=ZONE))
 
 
+    @pytest.mark.parametrize("private", [True, False])
+    def test_a_private_trips_alert_is_the_owners_and_the_job_does_not_name_the_stop(self, synced, monkeypatch, private):
+        from apps.trip import trips
+
+        monkeypatch.setattr(trips, "is_private", lambda trip_id, conn=None: private)
+        push.subscribe({"endpoint": "https://web.push.apple.com/x", "keys": {"p256dh": "p", "auth": "a"}})
+        to = []
+        monkeypatch.setattr(push, "send", lambda title, body, **k: to.append((title, k.get("person"))) or {"sent": 1})
+        at = datetime(2026, 10, 28, 20, 31, tzinfo=ZONE)
+        said = alerts.run_alerts_for(at)
+        assert to == [("In an hour: Em", push.OWNER if private else None)]
+        assert ("Em" in said) is not private
+        monkeypatch.setattr(push, "send", lambda *a, **k: {"failed": 1})
+        with pytest.raises(alerts.AlertsFailed) as failed:
+            alerts.run_alerts_for(at)
+        assert ("Em" in str(failed.value)) is not private
+
+
 class TestTheDigestPushesToo:
     def test_a_phone_alone_is_enough_to_send(self, monkeypatch, tmp_path):
         monkeypatch.setattr(trip_db, "DB_PATH", str(tmp_path / "trip.db"))

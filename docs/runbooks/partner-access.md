@@ -90,8 +90,9 @@ refused to her until it is named (`server/tests/test_partner_access.py` fails on
 - No edit of hers reaches a private purchase (category, note, tags, split, repeats, a rule from it, a
   selection that includes it). A selection of hers silently leaves private ones out; `private` and `rename`
   are refused in a batch; she can undo only the kinds of change she can make.
-- A tag only private purchases carry is not in her list and not in Activity's tag totals; a tag on a private
-  purchase is not hers to rename or remove. A private rule's label and count are closed to her, **whatever the
+- A tag only private purchases carry is not in her list and not in Activity's tag totals, and is a 404 to her. One on
+  ordinary purchases too is hers to rename or remove on those, answered as if it were on no other; the private ones keep
+  it (`tags._rename_hers`, 2026-12-24: the refusal said which tags they had). A private rule's label and count are closed to her, **whatever the
   `face_id` setting says** (Face ID is a lock on his phone, never an identity check).
 - An account: she changes **Paid from** only (not owner, hidden, role).
 - Connections: `logins.owner` (migration 030) says who linked a bank. A bank she links is `partner`'s, so
@@ -136,7 +137,10 @@ calendar's months, a night's detail, `/api/day`, `/api/week-strip`, `/api/home`,
 surprise or make one (**403**: a surprise is planned from his side), or remove a calendar hold (**403**). The owner's
 own POST on a date still replaces the plan there, as it always did (the 409 is the partner's: it was not made his, since
 the screen replaces a plan on purpose). Scans of a surprise's evening are left out of her scans list, the summaries and
-the night's detail, because a check of one restaurant on that evening says which it is. A calendar block has no title
+the night's detail, because a check of one restaurant on that evening says which it is. A surprise that was moved,
+deleted or turned back into an ordinary night after being canceled leaves a row in `ended_surprises`, and the scans made
+up to then stay hidden (`viewer.hidden_scans`); a check made later is anyone's. A charge that lands after a surprise
+is called off is still private, for as long as one from a surprise that is on (`server/nights.py`). A calendar block has no title
 and no calendar names for her (a day on **his** calendar): she sees that the day is taken.
 
 **The star** is shared (CLAUDE.md): she may star a restaurant and change nothing else on it; **Closed** and everything the
@@ -283,10 +287,12 @@ test that fails without it:
   (`privacy.shops_named_apart`: the owner's `private_keys`, her `kept_private_keys`). Spending's
   shops, a category's shops and purchases, the tag route, the shop picker, her rules list and
   rule guard, and the batch bar's "open shop" all use it. Her tag and her rule edits never reach
-  his private purchase (`private = 0`), and her rule preview does not list one. Streams still
-  omit such a shop: their average and last amount are made of every charge, a private one too.
+  his private purchase (`private = 0`), and her rule preview does not list one. Streams go one
+  by one since 2026-12-24 (`privacy.StreamsApart`): her subscription at such a shop keeps its name,
+  and one with a private charge in its own figures is left out. Omitting the whole shop took her own
+  subscription off her list, which said where the purchase was. Ask Money refuses her no name.
   A shop kept private as a whole (the private list, a private rule) is still unnamed and a 404.
-  Tests: `apps/money/tests/test_partner_shop_oracle.py`.
+  Tests: `apps/money/tests/test_partner_shop_oracle.py`, `test_partner_streams_and_corrections.py`.
 - **M2** the month review's Date Nights line counts only ordinary purchases for her
   (`test_partner_date_nights.py`).
 - Her `flag=unsorted` Activity filter leaves a private purchase out (it would say "no category").
