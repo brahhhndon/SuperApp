@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { validateRecipe } from '@kitchen-lib/validate.js';
 import { fmtTime, computeCoverage, coverageWords } from '../utils.js';
 import { shortMoment } from '../../../shared/time.js';
@@ -10,10 +10,14 @@ import CookMode from './CookMode.jsx';
 import RecipeCover from './RecipeCover.jsx';
 import { otherName } from '../people.js';
 
-export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onToggleFav, onSetRating, onSetStatus, onAuditRecipe, onApplyFix, onSuggestImprovement, onFetchPhoto, onRemovePhoto, onCooking, pantry }) {
-  const [cooking, showCooking] = useState(false);
+export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onToggleFav, onSetRating, onSetStatus, onAuditRecipe, onApplyFix, onSuggestImprovement, onFetchPhoto, onRemovePhoto, onCooking, startCooking = false, pantry }) {
+  // `startCooking`: opened by Today's Start cooking. A recipe with no steps just opens.
+  const [cooking, showCooking] = useState(Boolean(startCooking && r.instructions));
   // The sheet is told, so nothing done in Cook mode closes it (kitchen's App).
   const setCooking = (on) => { showCooking(on); onCooking?.(on); };
+  // Said once, as it opens: after that setCooking says it.
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  useEffect(() => { if (cooking) onCooking?.(true); }, []);
   const [auditing, setAuditing] = useState(false);
   const [applyingFix, setApplyingFix] = useState(false);
   const [fetchingPhoto, setFetchingPhoto] = useState(false);
@@ -87,6 +91,11 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
         </div>
       )}
       <p className="sheet-sub">{r.cat}</p>
+      {/* At the top, since cooking is what most openings are for. The one by the
+          instructions stays, for when you have read down to them. */}
+      {r.instructions && (
+        <button type="button" className="btn btn-primary cook-top" onClick={() => setCooking(true)}>Cook</button>
+      )}
       <div className="favrow">
         <select
           className="status-select"

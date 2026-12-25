@@ -116,7 +116,7 @@ class TestASurpriseForHer:
         lead = tb.lead("evening", now=now("18:00"), today_items=[], drop=None, day=a_day(night=BUSY),
                        missing_today=None, tomorrow_items=[])
         assert lead["title"] == "Evening taken"
-        out = tb.shutdown(today_items=tb.items(a_day(night=BUSY), [], now("18:00")), brief={"total": 0},
+        out = tb.shutdown(minute=18 * 60, today_items=tb.items(a_day(night=BUSY), [], now("18:00")), brief={"total": 0},
                           tomorrow=a_day(night=BUSY), tomorrow_items=[], missing_tomorrow=None, list_exists=True,
                           done_at=None)
         assert out["dinner"] == {"kind": "taken", "title": "Evening taken"}
@@ -223,7 +223,7 @@ class TestTheDay:
     def test_the_shutdown_walks_its_steps(self):
         tomorrow = a_day(meals=[{"title": "Short ribs"}], saved=[{"title": "Yoga", "time": "8:00 AM"}])
         out = tb.shutdown(
-            today_items=tb.items(a_day(night={**LILIA, "status": "confirmed"}), [DROP], now("21:00")),
+            minute=23 * 60, today_items=tb.items(a_day(night={**LILIA, "status": "confirmed"}), [DROP], now("23:00")),
             brief={"total": 4, "handled_count": 3}, tomorrow=tomorrow,
             tomorrow_items=tb.items(tomorrow, [], now("21:00")),
             missing_tomorrow={"items": [{"item": "thyme", "forMeals": ["Short ribs"]}]}, list_exists=True, done_at=None)
@@ -232,8 +232,26 @@ class TestTheDay:
         assert out["first"] == {"title": "Yoga", "time": "8:00am", "href": "/city"}
         assert out["done"] is False
 
+    @pytest.mark.parametrize("clock,happened,planned", [
+        ("18:30", ["Yoga"], ["Jazz · 8:00pm", "Cooking Short ribs"]),
+        ("20:15", ["Yoga"], ["Jazz · 8:00pm", "Cooking Short ribs"]),    # under way is not over
+        ("23:30", ["Yoga", "Jazz"], ["Cooking Short ribs"]),             # nothing says dinner was cooked
+    ])
+    def test_only_a_plan_that_has_ended_has_happened(self, clock, happened, planned):
+        day = a_day(meals=[{"title": "Short ribs"}], saved=[{"title": "Yoga", "time": "8:00 AM"},
+                                                            {"title": "Jazz", "time": "8:00 PM"}])
+        at = now(clock)
+        out = tb.shutdown(minute=at.hour * 60 + at.minute, today_items=tb.items(day, [DROP], at), brief={},
+                          tomorrow=None, tomorrow_items=[], missing_tomorrow=None, list_exists=True, done_at=None)
+        assert out["happened"] == happened and out["planned"] == planned
+
+    def test_an_evening_with_everything_ahead_does_not_say_nothing_was_fixed(self):
+        out = tb.shutdown(minute=18 * 60, today_items=tb.items(a_day(night=LILIA), [], now("18:00")), brief={},
+                          tomorrow=None, tomorrow_items=[], missing_tomorrow=None, list_exists=True, done_at=None)
+        assert out["happened"] == ["Nothing yet"] and out["planned"] == ["Dinner at Lilia · 8:00pm"]
+
     def test_tomorrows_unconfirmed_table_can_be_confirmed(self):
-        out = tb.shutdown(today_items=[], brief={}, tomorrow=a_day(night={**LILIA, "date": "2026-11-15"}),
+        out = tb.shutdown(minute=21 * 60, today_items=[], brief={}, tomorrow=a_day(night={**LILIA, "date": "2026-11-15"}),
                           tomorrow_items=[], missing_tomorrow=None, list_exists=True, done_at="2026-11-15T02:00:00+00:00")
         assert out["dinner"]["can_confirm"] is True and out["dinner"]["time"] == "8:00pm"
         assert out["done"] is True

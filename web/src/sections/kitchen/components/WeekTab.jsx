@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   DndContext, PointerSensor, useDraggable, useDroppable, useSensor, useSensors,
 } from '@dnd-kit/core';
@@ -141,7 +141,11 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
     [start],
   );
 
+  // Only the newest read is drawn: an Undo pressed while the week was still being
+  // read again would otherwise be painted over by the older answer.
+  const reading = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++reading.current;
     const from = iso(days[0]);
     const to = iso(days[6]);
     let stripFailed = false;
@@ -154,6 +158,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
           return null;
         }),
       ]);
+      if (mine !== reading.current) return;
       setPlanned(meals || []);
       setList(shopping);
       setStripDays(Array.isArray(strip?.days) ? strip.days : []);
@@ -168,7 +173,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
         setStripError('');
       }
     } catch (err) {
-      toast?.(err.message || 'Could not read the week');
+      if (mine === reading.current) toast?.(err.message || 'Could not read the week');
     }
   }, [days, toast]);
 
@@ -187,16 +192,35 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
     }
   };
 
-  const unplan = async (id) => {
+  // Put back as it was: its day, recipe, servings and note. A new row, since the
+  // old one is gone (from Notion's This Week too).
+  const replan = async (meal) => {
     setBusy(true);
     try {
-      await api.unplanMeal(id);
+      await api.planMeal({
+        date: meal.date, recipeId: meal.recipeId || undefined, title: meal.title,
+        note: meal.note || undefined, servings: meal.servings ?? undefined,
+      });
       await load();
     } catch (err) {
-      toast?.(err.message || 'Could not remove that');
+      toast?.(err.message || 'Could not put that back');
     } finally {
       setBusy(false);
     }
+  };
+
+  // Off the day at once, with Undo; back on it if the server says no.
+  const unplan = async (meal) => {
+    setBusy(true);
+    setPlanned((all) => all.filter((m) => m.id !== meal.id));
+    try {
+      await api.unplanMeal(meal.id);
+      toast?.(`Removed ${meal.title}`, { label: 'Undo', run: () => replan(meal) });
+    } catch (err) {
+      toast?.(err.message || 'Could not remove that');
+    }
+    await load();
+    setBusy(false);
   };
 
   // How many it is for. The List scales the meal's ingredients by it, and
@@ -449,7 +473,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
                         onChange={(value) => setServings(meal, value)} />
                     )}
                     <button type="button" className="weekx" aria-label={`Remove ${meal.title}`}
-                            disabled={busy} onClick={() => unplan(meal.id)}>×</button>
+                            disabled={busy} onClick={() => unplan(meal)}>×</button>
                   </div>
                 ))}
 

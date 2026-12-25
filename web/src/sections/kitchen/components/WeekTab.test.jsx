@@ -40,7 +40,7 @@ function stub() {
       return { ok: true, status: 204, json: async () => null };
     }
     if (u.includes('/shopping-list')) return ok(listPayload);
-    if (u.includes('/planned')) return ok(planned);
+    if (u.includes('/planned')) return ok([...planned]);
     throw new Error('unexpected fetch: ' + u);
   });
 }
@@ -173,6 +173,36 @@ describe('servings', () => {
     } finally {
       vi.useRealTimers();
     }
+  });
+});
+
+describe('taking a dinner off a day', () => {
+  it('goes at once, and Undo puts it back as it was', async () => {
+    const user = userEvent.setup();
+    const day = new Date().toLocaleDateString('en-CA');
+    planned = [{ id: 'p1', date: day, recipeId: 'r1', title: 'Braised Short Ribs', note: 'double it', servings: 6 }];
+    const toast = vi.fn();
+    render(<WeekTab recipes={RECIPES} onOpenRecipe={vi.fn()} toast={toast} />);
+    await user.click(await screen.findByRole('button', { name: 'Remove Braised Short Ribs' }));
+    await waitFor(() => expect(toast).toHaveBeenCalledWith('Removed Braised Short Ribs', expect.objectContaining({ label: 'Undo' })));
+    expect(screen.queryByRole('button', { name: 'Remove Braised Short Ribs' })).toBeNull();
+    toast.mock.calls[0][1].run();
+    expect(await screen.findByRole('button', { name: 'Remove Braised Short Ribs' })).toBeInTheDocument();
+    expect(posted).toEqual([{ date: day, recipeId: 'r1', title: 'Braised Short Ribs', note: 'double it', servings: 6 }]);
+  });
+
+  it('comes back when the server refuses', async () => {
+    const user = userEvent.setup();
+    planned = [{ id: 'p1', date: new Date().toLocaleDateString('en-CA'), recipeId: null, title: 'Tacos' }];
+    const answer = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options) => (options?.method === 'DELETE'
+      ? { ok: false, status: 500, json: async () => ({ error: 'no' }) } : answer(url, options)));
+    const toast = vi.fn();
+    render(<WeekTab recipes={RECIPES} onOpenRecipe={vi.fn()} toast={toast} />);
+    await user.click(await screen.findByRole('button', { name: 'Remove Tacos' }));
+    await waitFor(() => expect(toast).toHaveBeenCalled());
+    expect(toast.mock.calls[0][1]).toBeUndefined();
+    expect(await screen.findByRole('button', { name: 'Remove Tacos' })).toBeInTheDocument();
   });
 });
 

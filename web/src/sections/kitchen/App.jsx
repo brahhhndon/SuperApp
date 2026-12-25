@@ -48,7 +48,7 @@ export default function App() {
   const [filters, setFilters] = useState(initialFilters);
   // The week "Open the list" came from, for the List to be built for.
   const [listWeek, setListWeek] = useState(null);
-  const [sheet, setSheet] = useState(null); // {kind:'detail'|'form'|'audit', id?}
+  const [sheet, setSheet] = useState(null); // {kind:'detail'|'form'|'audit', id?, cook?}
   // Mounted from the first opening on, so that closing still animates.
   const [sheetUsed, setSheetUsed] = useState(false);
   if (sheet && !sheetUsed) setSheetUsed(true);
@@ -92,21 +92,25 @@ export default function App() {
     closeSheet();
   };
 
-  const openDetail = (id) => { chooseTab('box'); setSheet({ kind: 'detail', id }); };
+  // Over whichever tab it was opened from, so closing it is back where you were
+  // (it moved to Box until Dec 25, which lost your place in This week).
+  const openDetail = (id) => setSheet({ kind: 'detail', id });
 
   // The tab and the open recipe live in the address (CLAUDE.md rule 7), so a
-  // link from Needs-you lands: /kitchen#week, /kitchen?open=<id>. Each link is
+  // link from Needs-you lands: /kitchen#week, /kitchen?open=<id>, and with
+  // &cook=1 (Today's Start cooking) straight in cook mode. Each link is
   // followed once — the key changes on every navigation — so closing the sheet
   // does not reopen it when the list reloads.
   const location = useLocation();
   const followed = useRef('');
   useEffect(() => {
-    const open = new URLSearchParams(location.search).get('open');
+    const asked = new URLSearchParams(location.search);
+    const open = asked.get('open');
     if (!open || !recipes || followed.current === location.key) return;
     followed.current = location.key;
     if (recipes.some((r) => r.id === open)) {
       chooseTab('box');
-      setSheet({ kind: 'detail', id: open });
+      setSheet({ kind: 'detail', id: open, cook: asked.get('cook') === '1' });
     }
   }, [location.key, location.search, recipes, chooseTab]);
   // The form keeps the recipe as it opened it (`base`): a save sends only what
@@ -425,7 +429,7 @@ export default function App() {
             {sheet?.kind === 'detail' && (() => {
               const r = recipes.find((x) => x.id === sheet.id);
               return r ? (
-                <DetailSheet recipe={r} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} />
+                <DetailSheet key={`${r.id}:${sheet.cook ? 'cook' : ''}`} recipe={r} startCooking={sheet.cook} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} />
               ) : null;
             })()}
             {sheet?.kind === 'form' && (

@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Today from './Today.jsx';
-import { briefOpenFor, briefSummary } from './TodayBrief.jsx';
+import { briefNext, briefOpenFor, briefSummary } from './TodayBrief.jsx';
 
 const today = (now = new Date()) =>
   new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -115,14 +115,16 @@ describe('the brief that ends', () => {
     expect(within(end).getByText('Dinner 8:00pm at Lilia')).toBeInTheDocument();
   });
 
-  it('after the morning it folds to its count, and opens on a tap', async () => {
+  it('after the morning it folds to its count and what is first, and opens on a tap', async () => {
     stub(answer('day', { brief: { handled_count: 1 }, lead: { kind: 'city', eyebrow: 'Next', title: 'Matinee', facts: '2:00pm · in 1 hr 30 min', action: null } }));
     show();
-    const toggle = await screen.findByRole('button', { name: 'Brief · 1 of 3 handled' });
+    const toggle = await screen.findByRole('button', { name: /^Brief · 1 of 3 handled/ });
+    expect(toggle).toHaveTextContent('Torrisi releases tables at 10:00am · 2 more');
     expect(screen.queryByText('Top of mind')).toBeNull();
     expect(screen.getByRole('region', { name: 'Next' })).toHaveTextContent('Matinee');
     await userEvent.click(toggle);
     expect(screen.getByText('Top of mind')).toBeInTheDocument();
+    expect(toggle).not.toHaveTextContent('2 more');   // open, the cards say it themselves
   });
 
   it('zero cards says nothing needs you, and still ends', async () => {
@@ -130,6 +132,11 @@ describe('the brief that ends', () => {
     show();
     expect(await screen.findByText('Nothing needs you today.')).toBeInTheDocument();
     expect(screen.getByText("That's it for today")).toBeInTheDocument();
+  });
+
+  it('names a trip tomorrow when that is all that is left', () => {
+    expect(briefNext({ top: [], ahead: [{ headline: 'Lisbon tomorrow' }] })).toBe('Lisbon tomorrow');
+    expect(briefNext({ top: [], ahead: [] })).toBeNull();
   });
 
   it('words its count', () => {
@@ -220,6 +227,16 @@ describe('the evening wrap-up', () => {
     expect(within(wrap).getByRole('link', { name: 'Yoga · 8:00am' })).toHaveAttribute('href', '/city');
     await userEvent.click(within(wrap).getByRole('button', { name: 'Done for the day' }));
     expect(sent('PUT', '/api/today/shutdown')[0].body).toEqual({ day: today(), done: true });
+  });
+
+  it('keeps a show still ahead out of what happened', async () => {
+    stub(answer('evening', { shutdown: { ...SHUTDOWN, happened: ['Brief · 2 of 3 handled'], planned: ['Jazz on the Roof · 8:00pm'] } }));
+    show();
+    const wrap = await screen.findByRole('region', { name: 'Evening wrap-up' });
+    const steps = within(wrap).getAllByRole('listitem').filter((li) => li.querySelector('.today-step-head'));
+    expect(steps[0]).toHaveTextContent('What happened today');
+    expect(steps[0]).not.toHaveTextContent('Jazz');
+    expect(steps[1]).toHaveTextContent('Also planned todayJazz on the Roof · 8:00pm');
   });
 
   it("confirms tomorrow's table in one tap", async () => {

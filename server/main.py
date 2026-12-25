@@ -1714,7 +1714,7 @@ def _today_from(day, raw: Dict[str, Any], now) -> Dict[str, Any]:
     }
     if mode["id"] in ("evening", "closed"):
         out["shutdown"] = today_brief.shutdown(
-            today_items=today_items, brief=brief, tomorrow=tomorrow, tomorrow_items=tomorrow_items,
+            minute=minute, today_items=today_items, brief=brief, tomorrow=tomorrow, tomorrow_items=tomorrow_items,
             missing_tomorrow=missing_tomorrow, list_exists=True, done_at=state["shutdown_at"])
     return {"mode": mode, "today": out}
 

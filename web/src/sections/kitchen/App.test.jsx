@@ -194,6 +194,31 @@ describe('arriving from a link', () => {
     await waitFor(() => expect(screen.queryByRole('button', { name: /close recipe/i })).toBeNull());
   });
 
+  it('goes straight to cook mode with &cook=1, and closing that leaves the recipe', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter initialEntries={['/kitchen?open=r1&cook=1']}><KitchenApp /></MemoryRouter>);
+    await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
+    expect(screen.getByText(/Step 1 of 2/)).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByText(/Step 1 of 2/)).toBeNull();
+    expect(screen.getByRole('button', { name: /close recipe/i })).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Cook' }));       // the one at the top
+    expect(screen.getByText(/Step 1 of 2/)).toBeInTheDocument();
+  });
+
+  it('a recipe opened from This week closes back to This week', async () => {
+    const user = userEvent.setup();
+    api.listPlanned.mockResolvedValue([
+      { id: 'p1', date: new Date().toLocaleDateString('en-CA'), recipeId: 'r3', title: 'Olive oil cake' },
+    ]);
+    render(<MemoryRouter initialEntries={['/kitchen#week']}><KitchenApp /></MemoryRouter>);
+    await user.click(await screen.findByRole('button', { name: 'Olive oil cake' }));
+    expect(await screen.findByRole('button', { name: /close recipe/i })).toBeInTheDocument();
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('button', { name: /close recipe/i })).toBeNull());
+    expect(screen.getByRole('button', { name: 'This week' })).toHaveAttribute('aria-current', 'page');
+  });
+
   it('opens the tab named in the hash', async () => {
     render(<MemoryRouter initialEntries={['/kitchen#week']}><KitchenApp /></MemoryRouter>);
     expect(await screen.findByRole('button', { name: 'This week' })).toHaveAttribute('aria-current', 'page');

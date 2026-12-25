@@ -51,7 +51,17 @@ describe('HeroCard', () => {
       </MemoryRouter>,
     );
     expect(screen.getByText('Miso-honey salmon')).toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Start cooking' })).toHaveAttribute('href', '/kitchen?open=r-1');
+    expect(screen.getByRole('link', { name: 'Start cooking' })).toHaveAttribute('href', '/kitchen?open=r-1&cook=1');
+  });
+
+  it('a meal that is only a name has nothing to cook from, so its button opens the week', () => {
+    render(
+      <MemoryRouter>
+        <HeroCard hero={{ kind: 'kitchen', label: 'Tonight', title: 'Leftovers', href: '/kitchen#week', section: 'kitchen' }} />
+      </MemoryRouter>,
+    );
+    expect(screen.queryByRole('link', { name: 'Start cooking' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Open this week' })).toHaveAttribute('href', '/kitchen#week');
   });
 
   it('stays hidden for quiet empty heroes', () => {
