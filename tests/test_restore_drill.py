@@ -31,6 +31,8 @@ def world(monkeypatch, tmp_path):
     for name in ("R2_ACCESS_KEY_ID", "R2_SECRET_ACCESS_KEY", "R2_ENDPOINT", "R2_BUCKET",
                  "BACKUP_ENCRYPTION_KEY", "OFFSITE_BACKUP_ENABLED"):
         monkeypatch.delenv(name, raising=False)
+    for setting, _ in restore_drill.LIVE.values():      # no live file of another test's
+        monkeypatch.setenv(setting, str(tmp_path / "absent" / setting))
     live = tmp_path / "live"
     live.mkdir()
     backups = tmp_path / "backups"

@@ -569,3 +569,71 @@ class TestChangingAScheduleWhileItRuns:
                 scheduler.reschedule("j", "crn", hour=3)
         finally:
             scheduler.shutdown()
+
+
+# ── Runs the app was down for ────────────────────────────────────────────────
+
+
+class TestMissedRuns:
+    """The host stops the container at 05:00 every night, and APScheduler keeps its jobs in memory."""
+
+    @pytest.fixture
+    def history(self, monkeypatch, tmp_path):
+        from core import schedules
+
+        monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
+        return schedules.HISTORY
+
+    @staticmethod
+    def _made_up(history, catch_up=0, enabled=True, hours_ago=1, **kwargs):
+        """Whether a job due an hour ago is run at the start."""
+        import threading
+        from datetime import datetime, timedelta
+        from zoneinfo import ZoneInfo
+
+        ran = threading.Event()
+        due = datetime.now(ZoneInfo("America/New_York")) - timedelta(hours=hours_ago)
+        scheduler = Scheduler(timezone="America/New_York")
+        scheduler.recorder = history
+        kwargs = kwargs or {"hour": due.hour, "minute": due.minute}
+        scheduler.add("money_sync", "money", ran.set, "cron", catch_up=catch_up, **kwargs).enabled = enabled
+        scheduler.start()
+        try:
+            return ran.wait(0.6)
+        finally:
+            scheduler.shutdown()
+
+    @staticmethod
+    def _ran(history, hours_ago, finished=True, ok=True):
+        from datetime import datetime, timedelta
+
+        at = datetime.now() - timedelta(hours=hours_ago)
+        run = history.started("money_sync", "money", at)
+        if finished:
+            history.finished(run, "money_sync", "money", at, at, ok, "")
+
+    def test_a_missed_run_is_made_up(self, history):
+        self._ran(history, 13)
+        assert self._made_up(history)
+
+    def test_a_run_the_stop_cut_short_is_made_up(self, history):
+        self._ran(history, 13)
+        self._ran(history, 0.99, finished=False)
+        assert self._made_up(history)
+
+    @pytest.mark.parametrize("ok", [True, False])
+    def test_one_that_finished_is_not_run_again(self, history, ok):
+        self._ran(history, 0.99, ok=ok)
+        assert not self._made_up(history)
+
+    def test_a_new_install_makes_nothing_up(self, history):
+        assert not self._made_up(history)
+
+    def test_a_paused_job_and_one_that_did_not_ask_are_left_alone(self, history):
+        self._ran(history, 13)
+        assert not self._made_up(history, enabled=False)
+        assert not self._made_up(history, catch_up=None)
+
+    def test_a_history_that_cannot_be_read_does_not_stop_the_start(self, history, monkeypatch):
+        monkeypatch.setattr(type(history), "finished_since", lambda *a: 1 / 0)
+        assert not self._made_up(history)

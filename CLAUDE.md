@@ -73,7 +73,7 @@ Hooks in `.claude/settings.json` lint every file you edit (strict: `.claude/hook
 
 ## Deploying (the owner runs it)
 
-`cd <app-dir> && git pull && docker compose up -d --build && bash scripts/verify-deploy.sh` (`<app-dir>` is the server's checkout of this repository). Push before saying "pull". `.env` changes need `docker compose up -d`, never `restart`. Give commands as one pasteable line with the `cd`.
+`cd <app-dir> && docker tag super-app:latest super-app:previous && git pull && docker compose up -d --build && bash scripts/verify-deploy.sh` (`<app-dir>` is the server's checkout of this repository). Push before saying "pull". `.env` changes need `docker compose up -d`, never `restart`. Give commands as one pasteable line with the `cd`.
 
 ## Working style
 

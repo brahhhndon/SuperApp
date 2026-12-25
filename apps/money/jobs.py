@@ -55,15 +55,15 @@ def start_scheduler():
     if want_backup:
         scheduler.add("money_backup", FEATURE, backups.run_backup_job, "cron",
                       description="nightly at {:02d}:{:02d}".format(backups.HOUR, backups.MINUTE),
-                      hour=backups.HOUR, minute=backups.MINUTE)
+                      hour=backups.HOUR, minute=backups.MINUTE, catch_up=60)
     if want_sync:
         scheduler.add("money_sync", FEATURE, sync.run_transactions_job, "cron",
                       description="new transactions at 5am, noon, 5pm and 10pm",
-                      hour=SYNC_HOURS, minute=0)
+                      hour=SYNC_HOURS, minute=0, catch_up=120)
         scheduler.add("money_daily", FEATURE, sync.run_daily_job, "cron",
                       description="card statements, holdings and balances daily at {:02d}:{:02d}".format(
                           DAILY_HOUR, DAILY_MINUTE),
-                      hour=DAILY_HOUR, minute=DAILY_MINUTE)
+                      hour=DAILY_HOUR, minute=DAILY_MINUTE, catch_up=240)
     if want_sync:
         from apps.money import batch
 

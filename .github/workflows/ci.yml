@@ -118,6 +118,11 @@ jobs:
         run: npm ci
         working-directory: apps/kitchen
 
+      # A migration on main has run on the live databases and is never edited.
+      - name: migrations on main are unchanged
+        if: ${{ github.event_name == 'pull_request' && steps.scope.outputs.docs_only != 'true' }}
+        run: bash scripts/check-migrations.sh "origin/${{ github.base_ref }}"
+
       # Every step after this one runs even if an earlier one failed, so one
       # red run shows every failure rather than the first.
       #

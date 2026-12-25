@@ -87,6 +87,7 @@ run() {
   fi
 }
 
+run schema "bash scripts/check-migrations.sh"
 if [ "$IMAGE_PYTHON" = "1" ]; then
   echo "  (Python suites on $("$IMG_PY" --version), as the image runs them)"
   run core    "\"$IMG_PY\" -m pytest tests core server apps/career apps/trip apps/money -q"

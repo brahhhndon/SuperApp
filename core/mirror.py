@@ -64,7 +64,7 @@ def connect() -> sqlite3.Connection:
     conn = sqlite3.connect(target, timeout=5)
     conn.row_factory = sqlite3.Row
     if fresh or target not in _migrated:
-        migrate.run(conn, MIGRATIONS_DIR)
+        migrate.run(conn, MIGRATIONS_DIR, copy_first=False)    # in no backup (shared_stores.EXCUSED)
         _migrated.add(target)
     return conn
 

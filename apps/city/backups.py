@@ -412,6 +412,7 @@ def start_scheduler() -> Optional[Scheduler]:
                 hour, _env_int("BACKUP_KEEP", 14)),
             hour=hour,
             minute=45,
+            catch_up=60,
         )
         # 04:45 rather than dining's 03:15 on purpose: after the merge these
         # share a process, and two SQLite snapshots plus a tar at the same

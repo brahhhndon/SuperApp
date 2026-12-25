@@ -182,6 +182,17 @@ class RunHistory:
             conn.close()
 
 
+    def finished_since(self, job_id: str, when: datetime) -> Optional[bool]:
+        """Has a run that started at `when` or later finished? None for a job that has never run."""
+        conn = _connect()
+        try:
+            newest = conn.execute("SELECT COUNT(*), MAX(CASE WHEN ended IS NOT NULL THEN started END) "
+                                  "FROM job_runs WHERE job_id = ?", (job_id,)).fetchone()
+        finally:
+            conn.close()
+        return None if not newest[0] else (newest[1] or "") >= _iso(when)
+
+
 HISTORY = RunHistory()
 
 

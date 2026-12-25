@@ -367,12 +367,16 @@ class BackupStore:
         """Delete all but the newest `keep` backups *of one target*.
 
         Per target on purpose: a nightly directory archive must not be able to
-        evict the database snapshots just by being more numerous.
+        evict the database snapshots just by being more numerous. Nothing goes
+        while the newest has lost rows the others still have.
         """
         if keep <= 0:
             return []
-        removed = []
-        for backup in self.list(target_name)[keep:]:
+        removed: List[str] = []
+        old = self.list(target_name)[keep:]
+        if old and self._lost(target_name):
+            return removed
+        for backup in old:
             try:
                 os.unlink(os.path.join(self.directory, backup.name))
                 removed.append(backup.name)
@@ -381,6 +385,15 @@ class BackupStore:
         if removed:
             log.info("pruned %s old %s backup(s)", len(removed), target_name)
         return removed
+
+    def _lost(self, target_name: str) -> bool:
+        """The newest copy lost rows the older ones have: those are the good ones (core/backup_loss.py)."""
+        from core import backup_loss
+
+        lost = backup_loss.lost(self.directory, target_name)
+        if lost:
+            log.warning("kept every old %s backup, since the newest has lost rows: %s", target_name, "; ".join(lost))
+        return bool(lost)
 
     def create_all(self) -> Dict[str, dict]:
         """Back up every target. One failure never stops the rest.

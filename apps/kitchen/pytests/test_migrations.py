@@ -185,6 +185,16 @@ class TestADatabaseThatAlreadyHasDataInIt:
             yield session
         engine.dispose()
 
+    def test_it_is_copied_before_anything_is_applied(self, aged, tmp_path, monkeypatch):
+        """core/before_update.py: undoing a deploy needs the data as it was."""
+        monkeypatch.setenv("BACKUP_DIR", str(tmp_path / "backups"))
+        migrate.run_migrations(aged)
+        (copy,) = (tmp_path / "backups" / "before-update").iterdir()
+        assert copy.name == "aged.{}.db".format(EXPECTED[-5].removesuffix(".sql"))
+        with sessionmaker(bind=create_engine("sqlite:///%s" % copy))() as session:
+            assert session.execute(text("SELECT COUNT(*) FROM recipes")).scalar() == 5
+            assert migrate.pending(session) == EXPECTED[-5:]
+
     def test_only_the_new_migration_runs(self, aged):
         applied = migrate.run_migrations(aged)
         assert applied == EXPECTED[-5:], (

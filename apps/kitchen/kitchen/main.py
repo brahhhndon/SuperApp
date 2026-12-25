@@ -162,6 +162,7 @@ async def lifespan(_app: FastAPI):
             ),
             hour=hour,
             minute=0,
+            catch_up=60,
         )
     # Recipes, This Week and Pantry, both ways with Notion (notion_sync.py).
     # Edits in the app also start a pass of their own a few seconds later.

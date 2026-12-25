@@ -86,6 +86,7 @@ def _register(scheduler: Scheduler) -> None:
             description=backup_job.describe(),
             hour=settings.backup_hour,
             minute=15,
+            catch_up=60,
         )
 
     if settings.link_check_enabled:

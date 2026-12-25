@@ -91,6 +91,22 @@ class TestSqlite:
         assert store.list("tracker") == []
 
 
+    def test_a_snapshot_that_fails_its_check_is_removed(self, tmp_path, monkeypatch):
+        """Pages that copy but don't add up: the copy finishes, integrity_check refuses it."""
+        path = tmp_path / "hurt.db"
+        conn = sqlite3.connect(str(path))
+        conn.execute("CREATE TABLE t (id INTEGER PRIMARY KEY, v TEXT)")
+        conn.execute("CREATE INDEX i ON t (v)")
+        conn.executemany("INSERT INTO t (v) VALUES (?)", [("v%d" % i,) for i in range(50)])
+        conn.execute("PRAGMA writable_schema = ON")
+        conn.execute("UPDATE sqlite_master SET sql = 'CREATE INDEX i ON t (v DESC)' WHERE name = 'i'")
+        conn.commit()
+        conn.close()
+        store = BackupStore(directory=str(tmp_path / "out"), targets=[BackupTarget("hurt", SQLITE, str(path))])
+        with pytest.raises(BackupError, match="integrity check"):
+            store.create("hurt")
+        assert os.listdir(tmp_path / "out") == []
+
     def test_a_missing_database_is_an_error_not_an_empty_backup(self, tmp_path):
         """review Nov 15 F9: connect() created the file, and the empty database it
         made passed integrity_check: a "verified" backup of nothing, every night."""

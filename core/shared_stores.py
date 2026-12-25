@@ -4,9 +4,11 @@ They sit beside `schedules.db` (/data in the container). Until 2026-12-23 no
 backup held them: only the host's 7-day tarball did, on the same array, so
 losing the server lost every kept capture and arrangement for good.
 
-03:20, right after Recipe Box (03:00) and Date Night (03:15): `notion-base`
-says what those two last agreed with Notion, and is only good beside the
-databases it was true of (docs/runbooks/restore.md).
+02:55, just before Recipe Box (03:00) and Date Night (03:15): `notion-base`
+says what those two last agreed with Notion. Taken after them it could hold an
+edit their copies lack, and a restore of both would then read the older value
+as an edit to send to Notion (docs/runbooks/restore.md). Taken before, the
+worst it can be is behind them, and the next sync settles that.
 """
 
 from __future__ import annotations

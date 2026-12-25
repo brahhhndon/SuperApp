@@ -9,8 +9,9 @@ money.db's bank tokens cannot be decrypted — was in no backup at all.
 What runs, nightly after the last local backup (city's, at 04:45):
 
   * `run_backup_check` (`backup_check`, 04:50): every target's newest backup in
-    `BACKUP_DIR` is younger than `BACKUP_MAX_AGE_HOURS` and opens cleanly
-    (`PRAGMA integrity_check`, or every member of a tarball read back). Needs
+    `BACKUP_DIR` is younger than `BACKUP_MAX_AGE_HOURS`, opens cleanly
+    (`PRAGMA integrity_check`, or every member of a tarball read back) and has
+    not lost the rows older copies have (`core/backup_loss.py`). Needs
     no keys; this is the Healthchecks `backup` check.
   * `run_offsite_job` (`offsite_backup`, 04:52): the newest *verified* backup of
     each target, plus the host `.env`, each compressed and encrypted, to
@@ -476,27 +477,51 @@ class BackupCheckFailed(RuntimeError):
     pass
 
 
-def run_backup_check(directory: Optional[str] = None,
-                     now: Optional[datetime] = None) -> str:
-    """Is every target's newest local backup recent, and does it open?"""
-    now = now or datetime.now()
+def _shortfalls(inventory: Dict[str, Dict[str, Any]], directory: Optional[str],
+                now: datetime) -> Dict[str, List[str]]:
+    """Per target, what tonight's local backups fall short of: no backup of live
+    data, one too old, or one that lost its rows. A set sent off-site with any
+    of these is not complete, and the morning check fails on them."""
+    from core import backup_loss, restore_drill
+
     max_age = _env_int("BACKUP_MAX_AGE_HOURS", 26)
-    inventory = newest_verified(directory)
     ignored = set(_ignored())
-    problems: List[str] = []
-    fine: List[str] = []
-    if not inventory:
-        raise BackupCheckFailed("no backups at all in {}".format(directory or backup_dir()))
+    found: Dict[str, List[str]] = {}
     # The targets that must have a backup: every one whose live data exists
     # (core/restore_drill.py LIVE). The inventory alone is only the names that
     # already have a file, so a target whose job never wrote one was no problem
     # to this check (review Nov 15, core F10).
-    from core import restore_drill
-
     for target in sorted(restore_drill.LIVE):
         live = restore_drill.live_path(target)
-        if target not in inventory and target not in ignored and os.path.exists(live):
-            problems.append("{}: no backup at all, while its data is at {}".format(target, live))
+        if target not in inventory and target not in ignored and live and os.path.exists(live):
+            found[target] = ["no backup at all, while its data is at {}".format(live)]
+    for target, entry in inventory.items():
+        backup = entry["backup"]
+        if target in ignored or backup is None:
+            continue
+        age = (now - backup.taken_at).total_seconds() / 3600.0
+        if age > max_age:
+            found.setdefault(target, []).append("newest good backup is {:.0f}h old ({})".format(age, backup.name))
+        lost = backup_loss.lost(directory or backup_dir(), target)
+        if lost:
+            found.setdefault(target, []).append(
+                "lost rows: {}. The older copies are kept. Restore one, or if this was meant, "
+                "run: python -m core.offsite accept {}".format("; ".join(lost), target))
+    return found
+
+
+def run_backup_check(directory: Optional[str] = None,
+                     now: Optional[datetime] = None) -> str:
+    """Is every target's newest local backup recent, does it open, and does it
+    still hold what the older ones do?"""
+    now = now or datetime.now()
+    inventory = newest_verified(directory)
+    ignored = set(_ignored())
+    if not inventory:
+        raise BackupCheckFailed("no backups at all in {}".format(directory or backup_dir()))
+    short = _shortfalls(inventory, directory, now)
+    problems = ["{}: {}".format(target, why) for target, whys in short.items() for why in whys]
+    fine: List[str] = []
     for target, entry in inventory.items():
         if target in ignored:
             continue
@@ -506,10 +531,7 @@ def run_backup_check(directory: Optional[str] = None,
         if backup is None:
             problems.append("{}: no backup opens".format(target))
             continue
-        age = (now - backup.taken_at).total_seconds() / 3600.0
-        if age > max_age:
-            problems.append("{}: newest good backup is {:.0f}h old ({})".format(target, age, backup.name))
-        elif not entry["failed"]:
+        if target not in short and not entry["failed"]:
             fine.append(target)
     if problems:
         raise BackupCheckFailed("; ".join(problems))
@@ -714,7 +736,11 @@ def run_offsite_job(config: Optional[Config] = None, client: Optional[R2Client] 
     errors: List[str] = []
     sealed: List[Tuple[str, bytes, Dict[str, Any]]] = []
 
-    for target, entry in newest_verified(directory).items():
+    inventory = newest_verified(directory)
+    # Sent all the same, but not as a complete set: a restore, and the month's copy, want the last good one.
+    errors.extend("{}: {}".format(target, why)
+                  for target, whys in _shortfalls(inventory, directory, now).items() for why in whys)
+    for target, entry in inventory.items():
         backup = entry["backup"]
         if entry["failed"]:
             errors.append("{}: skipped a newer backup that does not open".format(target))
@@ -885,6 +911,7 @@ USAGE = """usage: python -m core.offsite <command>
 
   status                      what is configured (names only, never values)
   check                       verify the local backups (the backup_check job)
+  accept TARGET               the rows TARGET lost were meant to go: stop saying so
   upload                      run the off-site upload now
   list [daily|monthly]        the sets in the bucket
   download [FOLDER] OUT_DIR   fetch and decrypt a set (default: newest daily)
@@ -914,6 +941,15 @@ def main(argv: Optional[List[str]] = None) -> int:
         return 0
     if command == "check":
         print(run_backup_check())
+        return 0
+    if command == "accept" and len(rest) == 1:
+        from core import backup_loss
+
+        try:
+            print("{}: compared from {} on".format(rest[0], backup_loss.accept(backup_dir(), rest[0])))
+        except ValueError as exc:
+            print(exc)
+            return 1
         return 0
     if command == "decrypt" and len(rest) == 2:
         with open(rest[0], "rb") as handle:

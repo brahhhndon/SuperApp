@@ -41,6 +41,31 @@ def test_every_store_that_exists_is_backed_up_checked_and_drilled(data):
     assert report["ok"] and all(t["live_rows"] == 1 for t in report["targets"].values())
 
 
+def test_the_notion_memory_is_copied_before_what_it_describes():
+    """And everything is copied before the check, which is before the upload and the host's 05:00 stop."""
+    from core import backup_jobs
+
+    def at(text, job):
+        call = text[text.index('"{}"'.format(job)):]
+        return tuple(int(re.search(r"\b{}=(\d+)".format(k), call)[1]) for k in ("hour", "minute"))
+
+    jobs = pathlib.Path(backup_jobs.__file__).read_text(encoding="utf-8")
+    assert at(jobs, "shared_backup") < (3, 0) < at(jobs, "backup_check") < at(jobs, "offsite_backup") < (5, 0)
+    from apps.money import backups as money
+    from apps.trip import backups as trip
+    assert all((b.HOUR, b.MINUTE) < at(jobs, "backup_check") for b in (money, trip))
+
+
+def test_the_number_kept_is_the_setting(data, monkeypatch):
+    make(data, "capture")
+    monkeypatch.setenv("BACKUP_KEEP", "2")
+    for _ in range(4):
+        shared_stores.run_backup_job()
+    assert len(offsite.scan()["capture"]) == 2
+    monkeypatch.setenv("BACKUP_KEEP", "many")
+    assert shared_stores.store().targets["capture"].keep == 14
+
+
 def test_a_store_not_made_yet_is_not_a_failure(data):
     assert shared_stores.run_backup_job() == "nothing to back up"
     make(data, "capture")

@@ -61,7 +61,7 @@ def start_scheduler():
     if want_backup:
         scheduler.add("trip_backup", FEATURE, backups.run_backup_job, "cron",
                       description="nightly at {:02d}:{:02d}".format(backups.HOUR, backups.MINUTE),
-                      hour=backups.HOUR, minute=backups.MINUTE)
+                      hour=backups.HOUR, minute=backups.MINUTE, catch_up=60)
     if want_digest:
         # After the night's backups and the host's 05:00 container stop, and
         # early enough that "book by today" still leaves the day to do it.
