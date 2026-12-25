@@ -24,11 +24,7 @@ import os
 import re
 from datetime import date, datetime, timezone
 from typing import Optional
-
-try:
-    from zoneinfo import ZoneInfo
-except ImportError:  # pragma: no cover - 3.9 has it; kept for a stripped image
-    ZoneInfo = None  # type: ignore[assignment,misc]
+from zoneinfo import ZoneInfo
 
 DEFAULT_ZONE = "America/New_York"
 _DAY = re.compile(r"^\d{4}-\d{2}-\d{2}$")

@@ -14,7 +14,6 @@ import logging
 import os
 import sqlite3
 import threading
-from typing import Optional
 
 from apps.career import importer
 from core import migrate

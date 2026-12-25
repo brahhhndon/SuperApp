@@ -29,7 +29,6 @@ from app.schemas import (
     DiscoveryApprove,
     DiscoveryProgress,
     DiscoveryRead,
-    DiscoveryRunResult,
     DiscoveryStatus,
 )
 from app.services import discoveries

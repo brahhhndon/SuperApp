@@ -17,7 +17,6 @@ from datetime import datetime, timedelta
 import pytest
 
 from core import availability as av
-from core import notion_hub
 
 from app.database import SessionLocal
 from app.models import Restaurant, Scan, meals_to_column

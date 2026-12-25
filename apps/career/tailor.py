@@ -29,7 +29,6 @@ Three things the model is told about but may not touch:
 
 from __future__ import annotations
 
-import json
 import logging
 from typing import Any, Dict, List, Optional, Tuple
 

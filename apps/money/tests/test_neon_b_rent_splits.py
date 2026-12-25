@@ -8,7 +8,6 @@ Each test fails on b5e9c717 and passes with its fix.
 
 from __future__ import annotations
 
-from datetime import date
 
 import pytest
 from fastapi import FastAPI

@@ -24,7 +24,7 @@ import pytest
 from sqlalchemy import event
 
 from kitchen import db as _db
-from kitchen import deps, repo
+from kitchen import repo
 
 
 @pytest.fixture
@@ -87,7 +87,7 @@ class TestItDoesNotScaleWithTheNumberOfRecipes:
                 make(s, size)
 
             seen = {"n": 0}
-            listener = lambda *a, **k: seen.__setitem__("n", seen["n"] + 1)
+            listener = lambda *a, **k: seen.__setitem__("n", seen["n"] + 1)  # noqa: B023 — called in this turn of the loop
             event.listen(engine, "before_cursor_execute", listener)
             try:
                 with Factory() as s:

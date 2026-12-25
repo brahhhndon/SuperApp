@@ -432,7 +432,7 @@ def purge_trash(session: Session, days: int = TRASH_DAYS) -> int:
     """Forget what has been in the trash longer than `days`."""
     gone = session.execute(delete(RecipeTrash).where(
         RecipeTrash.restored_at.is_(None), RecipeTrash.deleted_at < _cutoff(days)))
-    return gone.rowcount or 0
+    return gone.rowcount or 0  # ty: ignore[missing-attribute] — a DELETE's result has it
 
 
 def list_trash(session: Session, person: str) -> List[Dict[str, Any]]:

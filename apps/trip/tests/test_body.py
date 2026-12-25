@@ -5,7 +5,6 @@ Block shapes are developers.notion.com's (type-keyed, `rich_text`,
 `has_children`); the fake answers them for one page with a nested toggle.
 """
 
-import json
 
 import httpx
 import pytest

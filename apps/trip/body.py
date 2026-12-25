@@ -17,12 +17,11 @@ counted and left out, and the count is reported, so the screen can say
 
 from __future__ import annotations
 
-import json
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
 
 from apps.trip import db
-from apps.trip.notion import Client, NotionError
+from apps.trip.notion import Client
 
 MAX_DEPTH = 2            # toggles and callouts open one level; the write-ups are flat
 TEXT_BLOCKS = ("paragraph", "heading_1", "heading_2", "heading_3", "bulleted_list_item",

@@ -9,7 +9,6 @@ the last step, after the user has already granted consent.
 
 from __future__ import annotations
 
-import pytest
 
 from app.config import settings
 from app.routers.auth import _authorization_response

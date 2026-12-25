@@ -8,7 +8,6 @@ import os
 import sys
 from datetime import timedelta
 
-from sqlalchemy import select
 
 _PATH = os.path.join(
     os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "scripts", "cleanup_discoveries.py"
@@ -87,9 +86,9 @@ def test_recheck_prompt_includes_stored_fields_and_the_verdict_contract():
 
 
 def test_active_rows_excludes_dismissed_and_currently_snoozed(db):
-    active = _row(db, name="Active", normalized_name="active-rows")
-    dismissed = _row(db, name="Dismissed", normalized_name="dismissed-rows", status="dismissed")
-    snoozed = _row(
+    _row(db, name="Active", normalized_name="active-rows")
+    _row(db, name="Dismissed", normalized_name="dismissed-rows", status="dismissed")
+    _row(
         db, name="Snoozed", normalized_name="snoozed-rows",
         snoozed_until=now_local() + timedelta(days=30),
     )

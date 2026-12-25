@@ -5,7 +5,7 @@ Imports cleanly into Google Calendar and Apple Calendar. Same placeholder
 instead of a hardcoded -04:00 that would be an hour off half the year.
 """
 
-from datetime import datetime, timedelta, timezone
+from datetime import datetime, timedelta
 from typing import Iterable, Optional, Sequence
 
 from core import ics as core_ics

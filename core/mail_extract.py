@@ -63,7 +63,7 @@ class _Text(HTMLParser):
         self.parts: List[str] = []
         self._skip = 0
 
-    def handle_starttag(self, tag, _attrs):
+    def handle_starttag(self, tag, _attrs):  # ty: ignore[lost-keyword-for-regular-parameter] — called by position
         if tag in _SKIP_TEXT:
             self._skip += 1
         elif tag in ("br", "p", "div", "tr", "li", "h1", "h2", "h3", "td", "table"):

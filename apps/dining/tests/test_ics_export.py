@@ -19,7 +19,6 @@ from datetime import date, datetime, timezone
 import pytest
 
 from app.services import ics_export
-from app.services.booking_window import app_tz
 
 
 class Night:

@@ -2,7 +2,6 @@
 JSON export/import and a live preview of what the drop fields actually mean.
 """
 
-import json
 from datetime import date as date_type, datetime, timedelta
 from types import SimpleNamespace
 from typing import Any, Dict, List, Optional, Tuple

@@ -84,9 +84,9 @@ def test_with_partner_the_rent_share_against_what_went_and_the_shared_half(conn)
                  "first_date, last_date, next_date, count, status, kind, answer, together, parts) VALUES "
                  "('n:jordan lee', ?, 'out', 'Jordan Lee', 'monthly', 2500, 2500, '2026-09-01', "
                  "'2026-11-01', '2026-12-01', 3, 'established', 'bill', 'yes', 1, 2)", (venmo,))
-    ids = insert(conn, plaid_tx(venmo, 1400.0, "2026-11-01", merchant=None, name="Jordan Lee", tx_id="r1"),
-                 plaid_tx(venmo, 1100.0, "2026-11-01", merchant=None, name="Jordan Lee", tx_id="r2"),
-                 plaid_tx(card, 80.0, "2026-11-04", merchant="Trader Joe's", tx_id="g1"))
+    insert(conn, plaid_tx(venmo, 1400.0, "2026-11-01", merchant=None, name="Jordan Lee", tx_id="r1"),
+           plaid_tx(venmo, 1100.0, "2026-11-01", merchant=None, name="Jordan Lee", tx_id="r2"),
+           plaid_tx(card, 80.0, "2026-11-04", merchant="Trader Joe's", tx_id="g1"))
     # Venmo's own lines name only the person, so the key is the name as
     # Plaid gives it (review, Nov 7: a "p:" key set by hand hid that the
     # real rent was never found).

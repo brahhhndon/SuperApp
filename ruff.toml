@@ -1,0 +1,19 @@
+# Ruff: common Python mistakes (scripts/lint-python.sh runs it; the version is in requirements-lint.txt).
+#
+# Only rules that point at something likely wrong: a name that doesn't exist, an import or value nobody
+# uses, a mutable default, a closure over a loop variable, an assert on a tuple. No style rules and no
+# formatter: the code has its own layout, and reflowing it would bury its history.
+target-version = "py315"          # the image's (Dockerfile `FROM python:`)
+line-length = 120
+
+[lint]
+select = ["E9", "E711", "E712", "E713", "E714", "E721", "E722", "F", "B", "PLE", "PLW1508"]
+ignore = [
+  "B008",   # FastAPI's Depends(...) and Body(...) are written as defaults
+  "B904",   # `raise ... from`: 188 places raise an HTTPException on purpose
+  "B905",   # zip(strict=): 50 places, each worth reading before it changes
+]
+
+[lint.per-file-ignores]
+# A pytest fixture is imported, then named again as an argument.
+"**/{tests,pytests}/**" = ["F811"]

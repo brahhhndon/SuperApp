@@ -31,7 +31,7 @@ import json
 import logging
 import os
 import sqlite3
-from typing import Any, Dict, List
+from typing import Any, Dict
 
 log = logging.getLogger("career.importer")
 

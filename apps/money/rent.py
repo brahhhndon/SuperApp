@@ -40,7 +40,7 @@ from __future__ import annotations
 
 import sqlite3
 from datetime import date, timedelta
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Tuple
 
 from apps.money import db, splits, store
 
@@ -151,7 +151,7 @@ def events(conn: sqlite3.Connection, first: date, last: date) -> List[Dict[str, 
     for ei, got in claimed.items():
         e = all_events[ei]
         room = e["landlord"]
-        for gap, line in sorted(got, key=lambda g: (g[0], g[1]["date"], g[1]["id"])):
+        for _gap, line in sorted(got, key=lambda g: (g[0], g[1]["date"], g[1]["id"])):
             if line["amount"] <= room + 0.005:
                 e["lines"].append(line)
                 room -= line["amount"]

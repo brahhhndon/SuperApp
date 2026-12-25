@@ -17,7 +17,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from apps.money import db, merges, names, passkeys, recurring, sorting, splits, store, tags
+from apps.money import db, merges, passkeys, recurring, sorting, splits, store, tags
 from apps.money.routes import api_router
 from apps.money.tests.conftest import add_account, add_login, insert, plaid_tx
 

@@ -13,9 +13,9 @@ from datetime import date
 import httpx
 import pytest
 
-from apps.trip import creation, db as trip_db, discovery, notion, scope, template, trips
+from apps.trip import creation, discovery, notion, template, trips
 from apps.trip.notion import NotionError
-from apps.trip.tests.fake_notion import TRAVEL_PLANS, FakeNotion
+from apps.trip.tests.fake_notion import TRAVEL_PLANS
 from apps.trip.tests.test_trip_create import (  # noqa: F401  (the fixtures and helpers)
     REQUEST, TODAY, TestSetUpPlanning, conn, fake, make, state_of)
 from core.notion import p_date, p_title, p_text

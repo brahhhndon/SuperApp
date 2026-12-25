@@ -52,7 +52,7 @@ import os
 import re
 import time
 from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Generator, List, Optional
 
 log = logging.getLogger("core.attribution")
 
@@ -143,7 +143,7 @@ def current_via() -> str:
 
 
 @contextlib.contextmanager
-def as_person(person: Optional[str], via: Optional[str] = None) -> Iterator[None]:
+def as_person(person: Optional[str], via: Optional[str] = None) -> Generator[None]:
     """Run as `person` (a thread continuing a request, a test) and, when given, `via`."""
     tokens = [(_person, _person.set(person if person in PEOPLE else None))]
     if via in VIAS:

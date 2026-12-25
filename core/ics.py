@@ -24,7 +24,7 @@ the format.
 from __future__ import annotations
 
 from datetime import datetime, timezone
-from typing import Iterable, List, Optional, Sequence, Tuple
+from typing import Iterable, List, Sequence, Tuple
 
 # 75 octets is the cap. Content is folded at 73 so a continuation's leading
 # space and the CRLF still fit inside it.

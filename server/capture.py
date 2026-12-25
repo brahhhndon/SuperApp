@@ -41,12 +41,10 @@ Captures live in `capture.db` beside the schedules database.
 
 from __future__ import annotations
 
-import ipaddress
 import json
 import logging
 import os
 import re
-import socket
 import sqlite3
 import threading
 import time

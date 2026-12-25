@@ -27,7 +27,6 @@ the MAMATACO group from 8 down to 1.
 
 from __future__ import annotations
 
-import pytest
 
 import city as app
 

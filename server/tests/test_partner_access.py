@@ -1161,7 +1161,7 @@ class TestMoneyThroughTheGate:
         import base64
 
         from apps.money import db as money_db
-        from apps.money import sorting, store
+        from apps.money import sorting
 
         monkeypatch.setenv("MONEY_TOKEN_KEY", base64.urlsafe_b64encode(b"k" * 32).decode())
         from apps.money.tests.conftest import add_account, add_login, insert, plaid_tx
@@ -1428,7 +1428,6 @@ class TestSchedulesAreHisAlone:
                 assert "{} {}".format(method, path) in allowed_pulls, (method, path)
 
     def test_what_she_saves_never_reaches_what_the_scheduler_reads(self, gate, tmp_path):
-        import hashlib
         import sqlite3
 
         from core import schedules

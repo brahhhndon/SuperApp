@@ -50,6 +50,7 @@ import os
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence, Tuple
 from urllib.parse import parse_qsl, urlencode, urlsplit, urlunsplit
+from zoneinfo import ZoneInfo
 
 from core import push
 
@@ -65,11 +66,6 @@ URGENT = ("now", "today")
 KEEP_DAYS = 90
 # What Activity's link carries that names a shop: left off the push's link.
 DROP_PARAMS = ("shop", "shopname")
-
-try:
-    from zoneinfo import ZoneInfo
-except ImportError:                                   # pragma: no cover — 3.9+ has it
-    ZoneInfo = None  # type: ignore
 
 
 def zone():

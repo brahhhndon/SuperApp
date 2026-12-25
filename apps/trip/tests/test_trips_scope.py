@@ -254,7 +254,7 @@ class TestEachTripsPlanIsItsOwn:
         sync.run(client_for(two_trips))
         sync.run(client_for(two_trips), trip_id=B)
         conn = trip_db.connect()
-        for trip, count in ((A, 0), (B, 0)):
+        for trip in (A, B):
             assert nearby.map_places(TODAY, 600, conn=conn, trip_id=trip)["places"] == []   # no coordinates in these rows
         conn.execute("UPDATE pages SET props = ? WHERE id = 'b-p1'",
                      (json.dumps({"Name": "Time Out Market", "Location": {"lat": 38.7, "lon": -9.1}}),))

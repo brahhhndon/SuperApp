@@ -167,7 +167,7 @@ class TestASaveWritesOnlyWhatChanged:
 
 # ── Flights: #3 repeated states, #4 double tracking, #5 the ident and failures, low #2 an unsent push, #11 ──
 
-from datetime import datetime, timedelta, timezone  # noqa: E402
+from datetime import timedelta  # noqa: E402
 
 import httpx  # noqa: E402
 

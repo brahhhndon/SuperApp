@@ -16,7 +16,6 @@ import pytest
 
 import access_gate
 from core import access as core_access
-from core.access import AccessConfig
 
 pyjwt = pytest.importorskip("jwt")
 pytest.importorskip("cryptography")

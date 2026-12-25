@@ -15,7 +15,7 @@ in tests and could be reloaded at runtime; binding once at import would freeze
 whatever happened to be set when the module first loaded.
 """
 
-from typing import Callable, List, Optional, Tuple
+from typing import Callable, Optional, Tuple
 
 import httpx  # noqa: F401  (kept importable: tests patch app.services.llm_providers.httpx)
 

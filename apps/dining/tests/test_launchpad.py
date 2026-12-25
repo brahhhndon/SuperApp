@@ -6,13 +6,11 @@ only ever hand back a URL and a timestamp. See app/routers/alarms.py's
 launchpad section for why that line is where it is.
 """
 
-from datetime import timedelta
 
 import pytest
 from sqlalchemy import select
 
 from app.models import Restaurant
-from app.services.booking_window import today_local
 
 
 @pytest.fixture()

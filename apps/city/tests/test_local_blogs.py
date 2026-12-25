@@ -597,7 +597,6 @@ class TestItIsWiredIntoTheSearch:
     def test_it_is_reported_unconfigured_rather_than_silent(self, monkeypatch):
         import inspect
 
-        source = inspect.getsource(app.search_events_free)
         assert "_unconfigured.add(LOCAL_BLOGS_LABEL)" in inspect.getsource(app._harvest)
 
 

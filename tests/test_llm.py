@@ -8,7 +8,6 @@ No network: `httpx.post` is replaced per test.
 from __future__ import annotations
 
 import importlib
-import json
 import logging
 
 import pytest

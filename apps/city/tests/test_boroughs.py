@@ -19,7 +19,6 @@ none means an event with a real address that cannot be placed.
 """
 
 import asyncio
-import os
 
 import pytest
 

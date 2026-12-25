@@ -609,7 +609,6 @@ class TestOverlappingSyncs:
         place(db).partner_starred = True
         db.commit()
         events = self.fake_calendar(monkeypatch, pause=0)
-        real_commit = db.commit
 
         def refuse():
             raise RuntimeError("database is locked")

@@ -1502,8 +1502,8 @@ def bills_calendar(conn: sqlite3.Connection, month: str, today: Optional[date] =
         tol = recurring.window(r)
 
         def entry(d: date, amount: float, state: str) -> Dict[str, Any]:
-            return {"date": d.isoformat(), "kind": kind, "id": r["id"], "name": r["name"],
-                    "amount": round(amount, 2), "expected": round(expected, 2), "state": state}
+            return {"date": d.isoformat(), "kind": kind, "id": r["id"], "name": r["name"],  # noqa: B023 — called in this turn of the loop
+                    "amount": round(amount, 2), "expected": round(expected, 2), "state": state}  # noqa: B023 — called in this turn of the loop
 
         for d, amount in took:
             if first <= d <= last:

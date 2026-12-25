@@ -646,7 +646,7 @@ def run_events(run_id: int, today: date, trip_id: Optional[str] = None) -> str:
         conn.close()
 
 
-RUNNERS = {"hours": run_hours, "events": run_events}
+RUNNERS: Dict[str, Callable[..., Any]] = {"hours": run_hours, "events": run_events}
 
 
 def start(kind: str, today: Optional[date] = None, force: bool = False,

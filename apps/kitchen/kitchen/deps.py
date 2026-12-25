@@ -7,7 +7,7 @@ The engine and session factory are built once at import and rebound by
 
 from __future__ import annotations
 
-from typing import Iterator, Optional
+from typing import Generator, Optional
 
 from sqlalchemy.orm import Session
 
@@ -41,7 +41,7 @@ def engine():
     return ensure_configured()
 
 
-def get_session() -> Iterator[Session]:
+def get_session() -> Generator[Session]:
     """One session per request: committed on success, rolled back on anything.
 
     A handler that raises after a partial write must not leave half a recipe
@@ -55,7 +55,7 @@ def get_session() -> Iterator[Session]:
     """
     if _factory is None:
         configure()
-    session = _factory()
+    session = _factory()  # ty: ignore[not-callable] — configure() has just set it
     try:
         yield session
         session.commit()

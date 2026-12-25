@@ -1,6 +1,5 @@
 """The morning of a day with a saved event, one message; otherwise quiet."""
 
-import sqlite3
 from datetime import date
 
 import pytest

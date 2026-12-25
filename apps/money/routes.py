@@ -19,7 +19,7 @@ import sqlite3
 import threading
 from contextlib import contextmanager
 from datetime import date, timedelta
-from typing import Any, Dict, Iterator, List, Optional
+from typing import Any, Dict, Generator, List, Optional
 
 from fastapi import APIRouter, Body, HTTPException, Query, Request
 
@@ -35,7 +35,7 @@ ROLES = ("checking", "savings", "card", "investment", "loan", "other")
 
 
 @contextmanager
-def _conn(write: bool = False, include_work: bool = False) -> Iterator[sqlite3.Connection]:
+def _conn(write: bool = False, include_work: bool = False) -> Generator[sqlite3.Connection]:
     # `include_work`: Spending's own totals count work expenses too (work.py, db.WORK_OK).
     conn = db.connect(include_work=include_work)
     try:

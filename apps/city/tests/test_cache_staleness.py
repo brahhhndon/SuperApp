@@ -47,7 +47,6 @@ def stub_sources(monkeypatch, counter=None):
 
 def age_the_cache(seconds):
     """Push every cached entry back in time."""
-    import time
 
     with app._cache_lock:
         for key, (stored_at, payload) in list(app._cache.items()):
