@@ -664,6 +664,8 @@ def push_due_alarms(db: Session, now: Optional[datetime] = None) -> str:
     from app.models import OwnerReleasePush
     from core import notify
 
+    if not settings.alarms_enabled:
+        return "drop alarms are disabled"
     now = now or now_local()
     early_by = now + timedelta(minutes=PUSH_LEAD_MINUTES) + SLACK
     last_by = now + timedelta(minutes=LAST_CALL_MINUTES) + SLACK
@@ -761,6 +763,8 @@ def push_partner_drops(db: Session, now: Optional[datetime] = None) -> str:
     """
     from app.models import PartnerReleasePush
 
+    if not settings.alarms_enabled:
+        return "drop alarms are disabled"
     now = now or now_local()
     # A mark is needed only until its drop has passed: the table stays small.
     stale = list(db.scalars(select(PartnerReleasePush).where(

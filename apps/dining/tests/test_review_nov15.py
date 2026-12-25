@@ -313,47 +313,32 @@ def test_an_accepted_drop_time_and_an_import_go_to_notion(db, place, monkeypatch
 
 
 def test_a_partial_write_to_notion_sends_only_its_columns_and_creates_no_page(monkeypatch):
+    from app.database import SessionLocal
     from app.services import notion_sync
+    from tests.test_notion_sync import FakeClient, notion_row
 
-    seen = []
-    monkeypatch.setattr(notion_sync.notion_hub, "configured", lambda: True)
+    fake = FakeClient()
+    monkeypatch.setenv("NOTION_TOKEN", "secret_test")
+    monkeypatch.setenv("NOTION_SUPERAPP_PAGE", "4c0ffee0-1234-4abc-8def-0123456789ab")
     monkeypatch.setattr(notion_sync, "inline", True)
-    monkeypatch.setattr(notion_sync, "_write", lambda *a: seen.append(a))
-    r = Restaurant(id=5, name="ZZ", link_status="ok", meals="dinner")
-    notion_sync.after_change(r, fields=notion_sync.APP_OWNED)
-    app_id, props, partial = seen[-1]
-    assert set(props) == set(notion_sync.APP_OWNED) and partial is True
-
-    class Client:
-        made = []
-
-        def query(self, source, filter=None):
-            return []
-
-        def create_page(self, source, props):
-            self.made.append(props)
-
-    class Hub:
-        def __enter__(self):
-            return self
-
-        def __exit__(self, *a):
-            return False
-
-        def with_source(self, section, title, run):
-            return run(Client(), "src")
-
-    monkeypatch.setattr(notion_sync, "_write", REAL_WRITE)
-    monkeypatch.setattr(notion_sync.notion_hub, "Hub", Hub)
-    notion_sync._write(5, {"Link status": {}}, True)
-    assert Client.made == []
-    notion_sync._write(5, {"Name": {}})
-    assert Client.made == [{"Name": {}}]
-
-
-from app.services import notion_sync as _ns  # noqa: E402
-
-REAL_WRITE = _ns._write
+    monkeypatch.setattr(notion_sync.notion_hub, "Client", lambda: fake)
+    monkeypatch.setattr(notion_sync.notion_hub.Hub, "source", lambda self, section, title: "ds")
+    with SessionLocal() as db:
+        r = Restaurant(name="ZZ", link_status="ok", meals="dinner")
+        db.add(r)
+        db.commit()
+        try:
+            notion_sync.after_change(r, fields=notion_sync.APP_OWNED)
+            assert fake.created == [] and fake.updated == []
+            fake.pages = dict([notion_row("p1", **{"Name": "ZZ", "App id": r.id})])
+            notion_sync.after_change(r, fields=notion_sync.APP_OWNED)
+            assert set(fake.updated[-1][1]) == set(notion_sync.APP_OWNED)
+            fake.pages = {}
+            notion_sync.after_change(r)
+            assert len(fake.created) == 1
+        finally:
+            db.delete(r)
+            db.commit()
 
 
 # ── M6: his pushes without the calendar ──────────────────────────────────────

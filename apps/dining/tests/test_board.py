@@ -415,6 +415,25 @@ class TestDropModeOutcomes:
         assert out["target"]["status"] == LIVE and not out["target"]["answered"]
         assert target_of(db)["status"] == LIVE
 
+    @pytest.mark.parametrize("since", ("moved", "another night under its id"))
+    def test_undo_of_booked_leaves_a_night_that_is_no_longer_that_one(self, db, clean, at, since):
+        """Review of 2026-12-24, 2.4: Undo went by the id alone."""
+        place(db).starred = True
+        db.commit()
+        t = target_of(db)
+        night = date.fromisoformat(t["nights"][0]["date"])
+        at(datetime.fromisoformat(t["drop_at"]) + timedelta(minutes=1))
+        board_router.record_outcome(board_router.Outcome(**ref(t, outcome="booked", night=night)), db)
+        held = db.scalar(select(PlannedNight).where(PlannedNight.date == night))
+        if since == "moved":
+            held.date = night + timedelta(days=40)
+        else:
+            held.created_at = held.created_at + timedelta(hours=1)
+        db.commit()
+        board_router.record_outcome(board_router.Outcome(**ref(t, outcome=None)), db)
+        db.expire_all()
+        assert db.get(PlannedNight, held.id).status == "confirmed"
+
     def test_undo_of_booked_puts_a_planned_night_back_as_it_was(self, db, clean, at):
         night = plan(db, notes="window seat")
         t = target_of(db)

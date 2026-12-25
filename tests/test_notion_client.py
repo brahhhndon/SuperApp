@@ -120,6 +120,21 @@ class TestFiveHundreds:
         with pytest.raises(notion.NotionError):
             client(lambda r: next(answers))._call("PATCH", "/pages/p", "the page p", json={})
 
+    def test_a_page_still_in_the_trash_is_asked_for_again(self):
+        """A restored recipe: reading the page back in the trash was taken for "gone" (review Dec 24)."""
+        import json
+
+        sent = []
+        answers = iter([httpx.Response(503), httpx.Response(200, json={"id": "p", "in_trash": True}),
+                        httpx.Response(200, json={"id": "p", "in_trash": False})])
+
+        def handler(request):
+            sent.append((request.method, json.loads(request.content or b"null")))
+            return next(answers)
+
+        client(handler).update_page("p", in_trash=False)
+        assert [m for m, _ in sent] == ["PATCH", "GET", "PATCH"] and sent[0] == sent[2]
+
     def test_kinds(self):
         assert notion._kind("GET", "/pages/x") == "read"
         assert notion._kind("POST", "/data_sources/x/query") == "read"
@@ -174,3 +189,40 @@ class TestAQueryThatDidNotComeBackWhole:
         answers = iter([first, second])
         with pytest.raises(notion.NotionError, match="incomplete"):
             list(client(lambda r: next(answers)).query("ds"))
+
+
+class TestWhatIsSent:
+    def bodies(self, run):
+        import json
+
+        out = []
+
+        def handler(request):
+            out.append((request.method, json.loads(request.content or b"null")))
+            return httpx.Response(200, json={"id": "p", "results": [], "has_more": False})
+
+        run(client(handler))
+        return out
+
+    def test_a_query_asks_for_the_oldest_first_and_the_archive_only_when_told(self):
+        """Notion promises no order; the first of two pages with one App id has to be the original."""
+        oldest = [{"timestamp": "created_time", "direction": "ascending"}]
+        (_, plain), = self.bodies(lambda c: list(c.query("ds")))
+        (_, whole), = self.bodies(lambda c: list(c.query("ds", archived=True)))
+        assert plain["sorts"] == whole["sorts"] == oldest
+        assert "archive_status" not in plain and whole["archive_status"] == "all"
+
+    def test_a_long_text_goes_in_pieces_and_whole(self):
+        pieces = [p["text"]["content"] for p in notion.rich("x" * 4500)]
+        assert [len(p) for p in pieces] == [2000, 2000, 500]
+
+    def test_a_long_page_goes_a_hundred_blocks_at_a_time(self):
+        blocks = [{"n": i} for i in range(250)]
+        sent = self.bodies(lambda c: c.create_page("ds", {}, blocks))
+        assert [len(b["children"]) for _, b in sent] == [100, 100, 50]
+        assert [x for _, b in sent for x in b["children"]] == blocks
+
+    def test_appending_loses_none(self):
+        blocks = [{"n": i} for i in range(201)]
+        sent = self.bodies(lambda c: c.append_children("p", blocks))
+        assert [x for _, b in sent for x in b["children"]] == blocks

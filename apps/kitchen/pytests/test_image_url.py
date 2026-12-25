@@ -394,7 +394,7 @@ class TestNotionSyncPhotoAndCover:
 
             orig_query = fake_no_photo.query
 
-            def query_with_cover(source, filter=None):
+            def query_with_cover(source, filter=None, archived=False):
                 for p in orig_query(source, filter=filter):
                     if p["id"] == pid:
                         p["cover"] = {
@@ -459,7 +459,7 @@ class TestNotionSyncPhotoAndCover:
             pass_num = {"n": 0}
             orig_query = fake.query
 
-            def query_with_covers(source, filter=None):
+            def query_with_covers(source, filter=None, archived=False):
                 for p in orig_query(source, filter=filter):
                     if p["id"] == pid_file:
                         p["cover"] = {
@@ -571,7 +571,7 @@ class TestNotionSyncPhotoAndCover:
             )
             orig_query = fake.query
 
-            def query_with_cover(source, filter=None):
+            def query_with_cover(source, filter=None, archived=False):
                 for p in orig_query(source, filter=filter):
                     if p["id"] == pid:
                         p["cover"] = {
@@ -625,7 +625,7 @@ class TestNotionSyncPhotoAndCover:
             )
             orig_query = fake.query
 
-            def query_with_cover(source, filter=None):
+            def query_with_cover(source, filter=None, archived=False):
                 for p in orig_query(source, filter=filter):
                     if p["id"] == pid:
                         p["cover"] = {"type": "external", "external": {"url": "https://cdn.example.test/cover.jpg"}}

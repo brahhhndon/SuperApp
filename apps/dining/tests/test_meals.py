@@ -136,16 +136,16 @@ class TestNotion:
     def test_a_save_never_empties_meals_the_app_hasnt_pulled(self, monkeypatch):
         """Research fills Meals in Notion; a save before the next sync must not
         send the app's empty value over it."""
-        sent = []
-        monkeypatch.setattr(notion_sync, "inline", True)
-        monkeypatch.setenv("NOTION_TOKEN", "secret_test")
-        monkeypatch.setenv("NOTION_SUPERAPP_PAGE", "4c0ffee0-1234-4abc-8def-0123456789ab")
-        monkeypatch.setattr(notion_sync, "_write", lambda app_id, props: sent.append(props))
-        notion_sync.after_change(Restaurant(id=7, name="Unchecked", drop_minute=0))
-        notion_sync.after_change(Restaurant(id=8, name="Checked", drop_minute=0, meals=["dinner"]))
+        with SessionLocal() as db:
+            rows = [Restaurant(name="Unchecked", drop_minute=0), Restaurant(name="Checked", drop_minute=0, meals="dinner")]
+            db.add_all(rows)
+            db.commit()
+            sent = [notion_sync._now_of(r.id, None) for r in rows]
+            for r in rows:
+                db.delete(r)
+            db.commit()
         assert "Meals" not in sent[0]
         assert [o["name"] for o in sent[1]["Meals"]["multi_select"]] == ["Dinner"]
-        assert notion_hub.configured()
 
 
 @pytest.fixture

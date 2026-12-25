@@ -16,7 +16,13 @@ which Notion moves — another day, a booked time — is raised in Needs-you
 presses the button. A time typed in Notion is read as 7:30pm or 19:30.
 
 One night per date is the table's own rule. A night added or moved in Notion
-onto a date that already has one is not taken, and Needs-you says so.
+onto a date that already has one is not taken, and Needs-you says so. A page
+made with Notion's Duplicate carries the first one's App id: it is a night of
+its own, once it has a date of its own.
+
+Each night is read again right before it is merged and committed before the next
+Notion call, so an edit made in the app during a pass is kept, and no request
+waits on Notion for the database.
 
 Nights from a week ago on are synced; older ones are left alone on both sides.
 A pass runs every five minutes and a few seconds after an edit in the app.
@@ -123,11 +129,22 @@ def next_id(db: Session, also: Iterable[Optional[int]] = ()) -> int:
     except Exception:                               # noqa: BLE001 — planning a night never waits on this
         log.exception("dining: the last agreement with Notion could not be read")
         agreed = []
-    return max([db.scalar(select(func.max(PlannedNight.id))) or 0, *agreed, *(k for k in also if k)]) + 1
+    new = max([db.scalar(select(func.max(PlannedNight.id))) or 0, *agreed, *(k for k in also if k)]) + 1
+    try:
+        # And above every one ever handed out: "who added it" and a Booked's Undo go by the id too.
+        new = max(new, two_way.top_id(SECTION, "nights") + 1)
+        two_way.top_id(SECTION, "nights", new)
+    except Exception:                               # noqa: BLE001
+        log.exception("dining: the highest night id could not be read")
+    return new
 
 
-def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) -> Dict[str, Any]:
-    counts = {"pulled": 0, "pushed": 0, "imported": 0, "exported": 0, "removed": 0, "unchanged": 0}
+def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None,
+         counts: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+    """One pass, both ways. `counts` is filled as it goes, for a caller that
+    needs to know what a pass that raised had done."""
+    counts = {} if counts is None else counts
+    counts.update({"pulled": 0, "pushed": 0, "imported": 0, "exported": 0, "removed": 0, "unchanged": 0})
     today = today or date_type.today()
     cutoff = (today - timedelta(days=BACK_DAYS)).isoformat()
     names = dict(db.execute(select(Restaurant.id, Restaurant.name)).all())
@@ -136,13 +153,13 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
 
     def restaurant_pages(client, source):
         out = {}
-        flats = [flatten(page) for page in client.query(source)]
+        flats = [flatten(page) for page in client.query(source, archived=True)]
         # Without it every night would lose its restaurant.
         notion_hub.require_key(flats, RESTAURANTS)
-        for flat in flats:
-            rid = _int(flat["props"].get(KEY))
-            if rid is not None:
-                out[rid] = flat["id"]
+        # Only places the app has: a night naming another keeps its name until the place is here.
+        for rid, page in two_way.originals((_int(f["props"].get(KEY)), f["id"]) for f in flats).items():
+            if rid in names:
+                out[rid] = page
         return out
 
     pages = hub.with_source(SECTION, RESTAURANTS, restaurant_pages)
@@ -154,9 +171,36 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
         gone = {int(k) for k in two_way.deletions(SECTION, "nights")}
         nights = {n.id: n for n in db.scalars(select(PlannedNight).where(PlannedNight.date >= today - timedelta(
             days=BACK_DAYS)))}
-        taken = {n.date.isoformat(): n.id for n in db.scalars(select(PlannedNight))}
         seen, aged = set(), {}
         bot = attribution.bot_id(client)          # who made and last edited each page, as Notion says
+
+        def holder(day: str) -> Optional[int]:
+            """The night on that date, as the app has it now."""
+            return db.scalar(select(PlannedNight.id).where(PlannedNight.date == date_type.fromisoformat(day)))
+
+        def reread(n: PlannedNight) -> Optional[PlannedNight]:
+            return db.scalar(select(PlannedNight).where(PlannedNight.id == n.id).execution_options(
+                populate_existing=True))
+
+        def settled(nid: int, fields: Optional[Dict[str, Any]]) -> None:
+            """The row, then what was agreed about it (None: nothing left to agree on)."""
+            db.commit()
+            if fields is None:
+                base.drop(str(nid))
+            else:
+                base.set(str(nid), fields)
+            base.save()
+
+        def gone_from_notion(n: PlannedNight) -> None:
+            if n.calendar_event_id:
+                sync_notes.note("dining:hold:{}".format(n.id), "dining",
+                                "{}'s night was deleted in Notion; its calendar hold is still there".format(
+                                    n.display_name), "Delete the event in your calendar if the night is off.",
+                                "/dining", level="today")
+            db.delete(n)
+            attribution.note(db, attribution.forget, "night", n.id)
+            settled(n.id, None)
+            counts["removed"] += 1
 
         def theirs(props: Dict[str, Any]) -> Dict[str, Any]:
             related = [restaurant_of_page.get((p or "").replace("-", "")) for p in (props.get("Restaurant") or [])]
@@ -168,20 +212,32 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                 "date": notion_hub.date_start(props.get("Date")) or None,
                 "restaurant_id": next((r for r in related if r), None), "name": props.get("Name"),
                 "status": STATUS_NAMES.get(_STATUS_OF.get((props.get("Status") or "").casefold(), "")),
-                "time": time, "notes": props.get("Notes"), "_bad_time": bool(raw_time and time is None)}.items()}
+                "time": time, "notes": props.get("Notes"), "_bad_time": bool(raw_time and time is None),
+                "_unknown_place": bool(related) and not any(related)}.items()}
 
         def clash(night_label: str, day: str, key: str) -> None:
             sync_notes.note("dining:clash:{}".format(key), "dining",
                             "{} can't move to {}: that night is already planned".format(night_label, day),
                             "One night out per date. Change one of them in Notion or in the app.", "/dining")
 
-        found = list(client.query(source))
+        found = list(client.query(source, archived=True))
         flats = [flatten(page) for page in found]
         notion_hub.require_key(flats, TITLE)
-        there = {_int(f["props"].get(KEY)) for f in flats}
+        original = two_way.originals((_int(f["props"].get(KEY)), f["id"]) for f in flats)
+        there = set(original)
+        two_way.top_id(SECTION, "nights", *nights, *base.keys(), *there)
+        # Dates a page that is no night of the app's yet has: a night deleted in Notion and planned anew there is
+        # replaced, so it neither blocks the new one nor comes back.
+        replanned = {notion_hub.date_start(f["props"].get("Date")) for f in flats
+                     if _int(f["props"].get(KEY)) is None and not f["archived"]
+                     and (f["props"].get("Name") or f["props"].get("Restaurant"))}
         agreed = [int(k) for k in base.keys() if ((base.get(k) or {}).get("date") or "") >= cutoff]
         agreed = [k for k in agreed if k in nights or k not in gone]
         put_back = {int(k) for k in base.being_put_back()} - (gone - set(nights))
+        replaced_nights = {k for k in agreed if k in nights and k not in there
+                           and nights[k].date.isoformat() in replanned}
+        put_back -= replaced_nights
+        agreed = [k for k in agreed if k not in replaced_nights]
         for lost, where in (([k for k in agreed if k not in nights and k in there], "the app"),
                             ([k for k in agreed if k in nights and k not in there], "Notion")):
             lost = [k for k in lost if k not in put_back]
@@ -199,25 +255,40 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
             props = flat["props"]
             notion = theirs(props)
             key = _int(props.get(KEY))
+            copy = key is not None and original[key] != flat["id"]
+            if flat["archived"]:
+                if key in nights and not copy:      # put away in Notion, not deleted: neither side is changed
+                    seen.add(key)
+                    counts["unchanged"] += 1
+                continue
             if notion["date"] and notion["date"] < cutoff:
-                if key is not None:
+                if key is not None and not copy:
                     aged[key] = flat["id"]
                 continue
-            n = nights.get(key) if key is not None else None
+            n = nights.get(key) if key is not None and not copy else None
             if n is None:
-                if key is not None and base.get(str(key)) is not None and key not in put_back:
+                if key is not None and not copy and base.get(str(key)) is not None and key not in put_back:
                     client.update_page(flat["id"], in_trash=True)      # deleted in the app
-                    base.drop(str(key))
+                    settled(key, None)
                     counts["removed"] += 1
                     continue
                 if not notion["date"] or not (notion["name"] or notion["restaurant_id"]):
                     log.warning("dining: a planned night needs a date and a restaurant or name (%s)", flat["url"])
                     continue
-                if notion["date"] in taken:
+                on_that_date, was_surprise = holder(notion["date"]), False
+                if on_that_date in replaced_nights:
+                    # As a plan over a surprise's evening in the app: still a surprise until someone says not.
+                    old_night = nights.pop(on_that_date)
+                    was_surprise = bool(old_night.surprise)
+                    gone_from_notion(old_night)
+                elif on_that_date is not None:
                     clash(notion["name"] or "A night", notion["date"], "new:" + flat["id"])
                     continue
-                n = PlannedNight(id=key if key in put_back else next_id(db, there), date=date_type.fromisoformat(notion["date"]))
+                back = key in put_back and not copy
+                n = PlannedNight(id=key if back else next_id(db, there),
+                                 date=date_type.fromisoformat(notion["date"]))
                 _apply(n, {**notion, "status": notion["status"] or "Planned"}, names)
+                n.surprise = was_surprise
                 if key is not None:
                     # Notion has no Surprise column. A night the app once had keeps what it was; with no
                     # record it comes back hidden from the partner, since showing it can't be undone.
@@ -231,44 +302,52 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                                         "\"Busy\". Switch Surprise off if it isn't.", "/dining", level="today")
                 db.add(n)
                 db.flush()
-                taken[notion["date"]] = n.id
                 nights[n.id] = n
-                if key not in put_back:
+                if not back:
                     drop_alarms.unskip(db, n)
-                client.update_page(flat["id"], {KEY: p_number(n.id),
-                                                "Calendar hold": p_checkbox(False)})
-                # Kept now, the row and then the base: a later call that fails would undo the row and leave
-                # the page its id, which the next pass would read as a night the app had lost.
-                db.commit()
-                base.set(str(n.id), ours(n, names))
-                base.save()
+                db.commit()                     # before Notion's answer is waited for
+                agreed_now = ours(n, names)
+                try:
+                    client.update_page(flat["id"], {KEY: p_number(n.id),
+                                                    "Calendar hold": p_checkbox(False)})
+                except Exception:
+                    # Its page has no id of its own yet, so the next pass imports it again: this copy goes. Not one
+                    # that took a surprise's place, which would come back without anyone knowing it was one.
+                    if not back and not was_surprise:
+                        db.delete(n)
+                        db.commit()
+                    raise
+                settled(n.id, agreed_now)
                 seen.add(n.id)
-                attribution.note(db, attribution.observe, "night", n.id, page, bot, client=client)
+                attribution.note(db, attribution.observe, "night", n.id, page, bot, client=client, commit=True)
                 sync_notes.clear("dining:clash:new:" + flat["id"])
                 counts["imported"] += 1
                 continue
 
             seen.add(n.id)
-            attribution.note(db, attribution.observe, "night", n.id, page, bot, client=client)
-            mine = ours(n, names)
-            if notion["_bad_time"]:
-                notion["time"] = mine["time"]
+            attribution.note(db, attribution.observe, "night", n.id, page, bot, client=client, commit=True)
             before = base.get(str(n.id))
+            n = reread(n)
+            if n is None:
+                continue                        # removed in the app since this pass began; the next one tells Notion
+            mine = ours(n, names)
+            # What can't be read says nothing new: as last agreed, so an edit made here still goes out.
+            for unread, f in (("_bad_time", "time"), ("_unknown_place", "restaurant_id")):
+                if notion[unread]:
+                    notion[f] = (before or mine).get(f)
             pull, push, conflicts = two_way.merge(before, mine, notion, FIELDS)
             for f in ("date", "status"):
                 if f in pull and not pull[f]:
                     del pull[f]
                     push[f] = mine[f]
-            if "date" in pull and taken.get(pull["date"], n.id) != n.id:
+            if "date" in pull and holder(pull["date"]) not in (None, n.id):
                 clash(mine["name"] or "A night", pull["date"], str(n.id))
                 del pull["date"]
             else:
                 sync_notes.clear("dining:clash:{}".format(n.id))
             if pull:
                 old_day, old_time = mine["date"], mine["time"]
-                taken.pop(old_day, None)
                 _apply(n, {**mine, **pull}, names)
-                taken[n.date.isoformat()] = n.id
                 if {"date", "restaurant_id", "status"} & set(pull):
                     drop_alarms.unskip(db, n)
                 if n.calendar_event_id and ("date" in pull or "time" in pull):
@@ -293,6 +372,8 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                                 "There was no record of the last sync, so the app's was kept. Notion had: {}.".format(
                                     "; ".join("{}: {}".format(f, notion.get(f)) for f in replaced)),
                                 "/dining", level="today")
+            db.commit()                         # before Notion's answer is waited for
+            agreed_now = ours(n, names)
             want = props_of(n, names, pages)
             hold = bool(n.calendar_event_id)
             if push or bool(props.get("Calendar hold")) != hold:
@@ -302,31 +383,27 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None) ->
                 counts["unchanged"] += 1
             if not hold:
                 sync_notes.clear("dining:hold:{}".format(n.id))
-            base.set(str(n.id), ours(n, names))
+            settled(n.id, agreed_now)
 
         for nid, n in list(nights.items()):
             if nid in seen:
                 continue
+            n = reread(n)
+            if n is None:
+                continue
+            agreed_now = ours(n, names)
             if nid in aged:
                 client.update_page(aged[nid], props_of(n, names, pages))
-                base.set(str(nid), ours(n, names))
+                settled(nid, agreed_now)
                 counts["pushed"] += 1
                 continue
             if base.get(str(nid)) is not None and nid not in put_back:
-                # Deleted in Notion.
-                if n.calendar_event_id:
-                    sync_notes.note("dining:hold:{}".format(nid), "dining",
-                                    "{}'s night was deleted in Notion; its calendar hold is still there".format(
-                                        n.display_name), "Delete the event in your calendar if the night is off.",
-                                    "/dining", level="today")
-                db.delete(n)
-                base.drop(str(nid))
-                counts["removed"] += 1
+                gone_from_notion(n)
                 continue
             made = client.create_page(source, props_of(n, names, pages))
+            settled(nid, agreed_now)
             if isinstance(made, dict):
-                attribution.note(db, attribution.observe, "night", nid, made, bot, client=client)
-            base.set(str(nid), ours(n, names))
+                attribution.note(db, attribution.observe, "night", nid, made, bot, client=client, commit=True)
             counts["exported"] += 1
         for key in list(base.keys()):
             if int(key) not in nights and ((base.get(key) or {}).get("date") or "") < cutoff:
@@ -349,16 +426,21 @@ _run_lock = threading.Lock()
 
 def run_sync_job() -> str:
     from app.database import SessionLocal
+    from app.services import drop_alarms
 
     if not notion_hub.configured():
         return "Notion is not set up (NOTION_TOKEN, NOTION_SUPERAPP_PAGE), so there is nothing to sync with"
+    counts: Dict[str, Any] = {}
     with _run_lock:
         db = SessionLocal()
         try:
             with notion_hub.Hub() as hub:
-                counts = sync(db, hub)
+                sync(db, hub, counts=counts)
         finally:
             db.close()
+            # Also when the pass raised: what it had changed by then is saved.
+            if counts.get("pulled") or counts.get("imported") or counts.get("removed"):
+                drop_alarms.drops_changed()     # a night opens or closes a drop, and frees or holds an evening
     log.info("dining: %s", describe(counts))
     return describe(counts)
 
@@ -375,7 +457,9 @@ def deleted(night_id: int) -> None:
 def after_change() -> None:
     """A night planned, changed or removed in the app: a pass a few seconds
     from now. Never raises; a failure waits for the five-minute pass."""
-    if inline or not notion_hub.configured():
+    from app.config import settings
+
+    if inline or not notion_hub.configured() or not settings.dining_notion_sync_enabled:
         return
 
     def run() -> None:

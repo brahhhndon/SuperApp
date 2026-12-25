@@ -98,3 +98,24 @@ class TestTheAiLog:
 
         monkeypatch.setattr(mirror, "connect", broken)
         ai_log.record("capture", "m", "p", "r", 1, "ok")      # no raise
+
+
+class TestTooManyToHaveBeenDeletedByHand:
+    @pytest.mark.parametrize("missing,agreed,lost", ((2, 2, False), (3, 6, False), (3, 5, True), (3, 3, True)))
+    def test_wholesale(self, missing, agreed, lost):
+        assert two_way.wholesale(missing, agreed) is lost
+
+    @pytest.mark.parametrize("new,lost,anew", ((0, 4, False), (1, 4, False), (2, 4, True), (7, 7, True)))
+    def test_replan(self, new, lost, anew):
+        assert two_way.replan(new, lost) is anew
+
+
+class TestIds:
+    def test_the_first_page_with_an_id_is_the_original(self):
+        assert two_way.originals([(1, "a"), (None, "x"), (2, "b"), (1, "c"), ("", "y")]) == {1: "a", 2: "b"}
+
+    def test_the_top_id_is_never_lowered(self):
+        assert two_way.top_id("s", "k") == 0
+        assert two_way.top_id("s", "k", 4, None, 9) == 9
+        assert two_way.top_id("s", "k", 3) == 9 and two_way.top_id("s", "other") == 0
+        assert two_way.known("s", "k") == 0             # not a row anyone agreed on

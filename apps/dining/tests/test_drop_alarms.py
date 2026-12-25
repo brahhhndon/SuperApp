@@ -385,6 +385,15 @@ class TestTheSecondChannel:
         db.flush()
         return alarm
 
+    def test_nothing_is_pushed_with_drop_alarms_off(self, db, clean_alarms, monkeypatch):
+        """ALARMS_ENABLED=false stopped the calendar and left the pushes on (review of 2026-12-24)."""
+        from core import notify
+
+        monkeypatch.setattr(notify, "send", lambda *a, **kw: pytest.fail("pushed"))
+        monkeypatch.setattr(drop_alarms.settings, "alarms_enabled", False)
+        self._alarm(db, minutes_out=5)
+        assert drop_alarms.push_due_alarms(db) == drop_alarms.push_partner_drops(db) == "drop alarms are disabled"
+
     def test_it_pushes_a_drop_that_is_about_to_happen(self, db, clean_alarms, monkeypatch):
         from core import notify
 

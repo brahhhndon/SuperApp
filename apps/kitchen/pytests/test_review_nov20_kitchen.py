@@ -53,7 +53,7 @@ class EditsDuringThePass(FakeNotion):
         super().__init__()
         self.engine, self.tap = engine, None
 
-    def query(self, source, filter=None):
+    def query(self, source, filter=None, archived=False):
         pages = list(super().query(source, filter))
         if self.tap and source == "ds-Recipes":
             with Session(self.engine) as other:

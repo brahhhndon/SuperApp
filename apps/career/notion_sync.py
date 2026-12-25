@@ -256,7 +256,7 @@ def _read(hub: notion_hub.Hub, table: str, here: _Here) -> Tuple[str, List[Dict[
 
     def run(client, source):
         flats = []
-        for page in client.query(source):
+        for page in client.query(source, archived=True):
             flat = flatten(page)
             flat["created"] = page.get("created_time") or ""
             flat["values"] = TABLES[table]["local"](flat["props"])
@@ -334,6 +334,11 @@ def _pull(client, table: str, flats: List[Dict[str, Any]], here: _Here, counts: 
         if app_id in seen:
             app_id = None                    # a duplicate: a record of its own, not an edit of the original
         row = here.rows.get(app_id) if app_id is not None else None
+        if flat["archived"]:
+            # Put away in Notion, not deleted: neither side is changed.
+            if row is not None:
+                page_is(app_id, flat)
+            continue
         if not values[spec["title"]]:
             # An empty row someone pressed Enter on, unless it is a record here whose title
             # was cleared: that one is still in Notion, so it is not one deleted there (a
@@ -577,7 +582,7 @@ _worker_lock = threading.Lock()
 
 def _find_page(client, source: str, app_id: int) -> Optional[Dict[str, Any]]:
     """The page of a record: the oldest, when a duplicate still shares its App id."""
-    rows = list(client.query(source, filter={"property": "App id", "number": {"equals": app_id}}))
+    rows = list(client.query(source, filter={"property": "App id", "number": {"equals": app_id}}, archived=True))
     return min(rows, key=lambda page: page.get("created_time") or "") if rows else None
 
 

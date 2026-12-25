@@ -1748,6 +1748,20 @@ Rules learned writing it:
   is a record of its own; the oldest page is the original. An achievement's
   Role is never sent over one its page has. Switched off, edits wait in the
   queue. Achievement ids are never reused (migration 013).
+- **Date Night and Recipe Box: the same guards** (2026-12-25; shared parts in
+  `core/two_way.py`). A page made with Notion's Duplicate carries the first
+  one's App id, so queries come oldest first and the oldest page is the original
+  (`originals`). A restaurant deleted in Notion stays in the app and Needs-you
+  says so, as a recipe does; it used to be exported again within the hour. One
+  lost here comes back under its own id. Each night, meal and recipe is read
+  again right before it is merged and committed before the next Notion call, so
+  an edit made during a pass is kept and nothing waits on Notion for the write
+  lock. A restaurant edit's write takes its turn with the pass and sends the row
+  as it is then. Most of a table going missing in Notion is put back, unless the
+  same pass brings at least half as many new rows: that is a new week, not a
+  lost one (`replan`). A night's id is never used twice (`top_id`). A page in
+  Notion's archive is put away, not deleted: neither side changes. Notion's
+  archive is asked for by `archive_status` (API 2026-03-11).
 - **A pull must not echo.** career's sync sets a thread-local that turns
   `after_change` off while it writes what it just read; without it every
   pulled row would go straight back to Notion.

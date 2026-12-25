@@ -251,7 +251,12 @@ def delete_night(
         _free_evening(db, night)
     elif night.calendar_event_id:
         _drop_orphan_hold(db, night)
+    _remove(db, night)
+
+
+def _remove(db: Session, night: PlannedNight) -> None:
     planned_nights_sync.deleted(night.id)
+    attribution.note(db, attribution.forget, "night", night.id)
     db.delete(night)
     db.commit()
 
@@ -298,9 +303,7 @@ def delete_by_date(target: date_type, db: Session = Depends(get_db)) -> None:
     _not_hers(night, "Nothing planned for {}".format(target))
     if night.calendar_event_id:
         _drop_orphan_hold(db, night)
-    planned_nights_sync.deleted(night.id)
-    db.delete(night)
-    db.commit()
+    _remove(db, night)
 
 
 # ── Calendar holds ───────────────────────────────────────────────────────────

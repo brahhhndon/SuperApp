@@ -25,6 +25,18 @@ Who owns which column:
     id matches nothing here is treated the same way (the SuperApp page says
     so), unless that id was deleted in the app (`services/removals.py`): then
     its page is trashed, once, also when the delete's own write had failed.
+    A second page with the same id (Notion's Duplicate copies it) is a new
+    restaurant; one whose row was lost here comes back under its own id.
+
+**A restaurant deleted in Notion stays in the app**, with its nights, scans and
+history, and Needs-you says so: delete it here, or restore its page. The pass
+remembers which App ids have had a page (`two_way.Base`), so it is not exported
+again. Most of the list going missing at once is a lost table, not a person:
+those rows are sent again, and said.
+
+Edits and the pass take turns (`_turn`). An edit's write reads the row when it is
+sent, not when it was made, so two quick taps can't land in the wrong order, and
+the pass never pulls over a row whose write is still waiting.
 
 The first sync against an empty Notion database is the export: every local
 restaurant becomes a row. Idempotent throughout — a run interrupted halfway
@@ -42,10 +54,10 @@ import threading
 from datetime import timezone
 from typing import Any, Dict, Iterable, List, Optional
 
-from sqlalchemy import select
+from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from core import attribution, notion_hub
+from core import attribution, notion_hub, sync_notes, two_way
 from core.notion import (NotionError, flatten, p_checkbox, p_date, p_multi, p_number, p_select, p_text,
                          p_title, p_url)
 
@@ -299,6 +311,24 @@ def _settle(db: Session) -> None:
     db.commit()
 
 
+# One at a time: the hourly pass, and each edit's own write. Without it a star's write could land
+# between the pass's read and its pull, and a new place could be given a page by both.
+_turn = threading.RLock()
+
+# App id → writes made here and not sent yet. Notion's copy of those rows is the older one.
+_unsent: Dict[int, int] = {}
+_unsent_lock = threading.Lock()
+
+
+def _waiting(app_id: int, by: int) -> None:
+    with _unsent_lock:
+        left = _unsent.get(app_id, 0) + by
+        if left > 0:
+            _unsent[app_id] = left
+        else:
+            _unsent.pop(app_id, None)
+
+
 def sync(db: Session, hub: notion_hub.Hub) -> Dict[str, Any]:
     """One pass, both ways. Returns counts."""
     counts = {"pulled": 0, "imported": 0, "exported": 0, "written": 0, "unchanged": 0}
@@ -311,18 +341,49 @@ def sync(db: Session, hub: notion_hub.Hub) -> Dict[str, Any]:
         # it back for an hour, or for good if the edit's own write to Notion
         # had failed (review of 2026-11-20, L6). The next pass pulls it.
         started = now_stamp()
-        pages = list(client.query(source))
+        pages = list(client.query(source, archived=True))
         flats = [flatten(page) for page in pages]
+        notion_hub.require_key(flats, TITLE)
         locals_ = {r.id: r for r in db.scalars(select(Restaurant)).all()}
         deleted = removals.deleted_ids(db)
+        base = two_way.Base(SECTION, "restaurants")
+        base.agreed_with(source)
+        owner = two_way.originals((_int(f["props"].get("App id")), f["id"]) for f in flats)
+        had = [k for k in base.keys() if int(k) in locals_]
+        lost = [k for k in had if int(k) not in owner]
+        put_back = {k for k in base.being_put_back() if int(k) in locals_}
+        if two_way.wholesale(len(lost), len(had)):
+            put_back.update(lost)
+            sync_notes.note("dining:putback:restaurants", "dining",
+                            "{} restaurants went missing from Notion at once and were put back".format(len(lost)),
+                            "That looks like a restored or emptied database, not a deletion. To remove restaurants, "
+                            "delete them in the app.", "/dining", level="today")
+        base.put_back(put_back)
         seen = set()
         # Who made each page and who last edited it, as Notion says (read only).
         bot = attribution.bot_id(client)
+
+        def fresh_id() -> int:
+            """Above every id either side knows, so no page still to be read carries it."""
+            return max([db.scalar(select(func.max(Restaurant.id))) or 0, *owner, *deleted,
+                        *(int(k) for k in base.keys())]) + 1
+
+        def had_page(app_id: int, page_id: Optional[str]) -> None:
+            base.set(str(app_id), {"page": page_id})
+            seen.add(app_id)
+
         for page, flat in zip(pages, flats):
             app_id = _int(flat["props"].get("App id"))
-            r = locals_.get(app_id) if app_id is not None else None
+            copy = app_id is not None and owner[app_id] != flat["id"]
+            r = locals_.get(app_id) if app_id is not None and not copy else None
+            if flat["archived"]:
+                # Put away in Notion, not deleted: neither side is changed.
+                if r is not None:
+                    had_page(r.id, flat["id"])
+                    counts["unchanged"] += 1
+                continue
             values = local_of(flat)
-            record = deleted.get(app_id) if r is None else None
+            record = deleted.get(app_id) if r is None and not copy else None
             if record is not None and not removals.gone_before(record, started):
                 # Deleted in the app: its page goes too, and is not imported.
                 # Trashed already since this pass read it, by the delete's own
@@ -339,29 +400,36 @@ def sync(db: Session, hub: notion_hub.Hub) -> Dict[str, Any]:
                 if not values["name"]:
                     log.warning("dining: a Notion restaurant row has no name; left alone (%s)", flat["url"])
                     continue
-                r = Restaurant(**values)
+                if app_id is not None and not copy and db.get(Restaurant, app_id) is not None:
+                    continue                    # added here since the pass read the rows
+                # The page's own id when it is free: a place lost here (an older backup) comes back
+                # as itself, and no other page can be carrying it. Otherwise one nobody has had.
+                own = app_id is not None and not copy and app_id > 0 and app_id not in deleted
+                r = Restaurant(id=app_id if own else fresh_id(), **values)
                 db.add(r)
                 _settle(db)                     # the row's id is the App id Notion is given
-                try:
-                    client.update_page(flat["id"], {"App id": p_number(r.id)})
-                except Exception:
-                    # Its page still has no App id, so the next pass imports it again:
-                    # this copy would be a second one.
-                    db.delete(r)
-                    _settle(db)
-                    raise
+                if not own:
+                    try:
+                        client.update_page(flat["id"], {"App id": p_number(r.id)})
+                    except Exception:
+                        # Its page still has no App id, so the next pass imports it again:
+                        # this copy would be a second one.
+                        db.delete(r)
+                        _settle(db)
+                        raise
                 locals_[r.id] = r
-                seen.add(r.id)
+                had_page(r.id, flat["id"])
                 attribution.note(db, attribution.observe, "restaurant", r.id, page, bot, client=client)
                 _settle(db)
                 counts["imported"] += 1
                 continue
-            seen.add(r.id)
+            had_page(r.id, flat["id"])
             attribution.note(db, attribution.observe, "restaurant", r.id, page, bot, client=client)
             _settle(db)
             # Read now, not from the copy loaded above: an edit may land later.
             edited = db.scalar(select(Restaurant.updated_at).where(Restaurant.id == r.id))
-            current = edited is None or edited <= started
+            # An edit made before the pass, whose own write is waiting for it to end, is newer too.
+            current = (edited is None or edited <= started) and r.id not in _unsent
             pulled = current and _apply(r, values) > 0
             # The copy loaded above may be older than that edit, so it is not
             # sent either; the edit's own write and the next pass carry it.
@@ -380,20 +448,34 @@ def sync(db: Session, hub: notion_hub.Hub) -> Dict[str, Any]:
                 continue
             if db.scalar(select(Restaurant.id).where(Restaurant.id == r.id)) is None:
                 continue                        # deleted in the app while this pass ran
+            if base.get(str(r.id)) is not None and str(r.id) not in put_back:
+                # Deleted in Notion: see the module's docstring.
+                sync_notes.note("dining:gone:{}".format(r.id), "dining", "{} was deleted in Notion".format(r.name),
+                                "It is still in Date Night, with its nights and history. Delete it there, or restore "
+                                "the page from Notion's trash.", "/dining")
+                continue
             made = client.create_page(source, props_of(r))
+            had_page(r.id, made.get("id") if isinstance(made, dict) else None)
             if isinstance(made, dict):
                 attribution.note(db, attribution.observe, "restaurant", r.id, made, bot, client=client)
                 _settle(db)
             counts["exported"] += 1
         if pages:                               # an empty answer says nothing about any page
-            there = {_int(flat["props"].get("App id")) for flat in flats}
             for app_id, record in deleted.items():
-                if record.page_gone_at is None and app_id not in there:
+                if record.page_gone_at is None and app_id not in owner:
                     removals.page_gone(db, app_id)
         db.commit()
+        raised = {n["key"] for n in sync_notes.open_notes()}
+        for key in base.keys():
+            if (int(key) in seen or int(key) not in locals_) and "dining:gone:" + key in raised:
+                sync_notes.clear("dining:gone:" + key)
+            if int(key) not in locals_:
+                base.drop(key)                  # gone from both sides
+        base.save()
         return counts
 
-    return hub.with_source(SECTION, TITLE, run)
+    with _turn:
+        return hub.with_source(SECTION, TITLE, run)
 
 
 def describe(counts: Dict[str, Any]) -> str:
@@ -427,8 +509,16 @@ def run_sync_job() -> str:
 
 # ── Write-back from a request ────────────────────────────────────────────────
 
+def enabled() -> bool:
+    """Date Night's own switch (DINING_NOTION_SYNC_ENABLED), for the edits' writes as for the jobs."""
+    from app.config import settings
+
+    return settings.dining_notion_sync_enabled
+
+
 def _find_page(client, source: str, app_id: int) -> Optional[str]:
-    rows = list(client.query(source, filter={"property": "App id", "number": {"equals": app_id}}))
+    """The page of a restaurant: the oldest, while a duplicate still shares its App id."""
+    rows = list(client.query(source, filter={"property": "App id", "number": {"equals": app_id}}, archived=True))
     return rows[0]["id"] if rows else None
 
 
@@ -443,26 +533,54 @@ def _page_gone(app_id: int) -> None:
         db.close()
 
 
-def _write(app_id: int, props: Optional[Dict[str, Any]], partial: bool = False) -> None:
-    """`props` None means the restaurant was deleted. `partial` props update a
-    page that exists and never create one (the hourly sync exports a new row
-    whole)."""
+def _now_of(app_id: int, wanted: Optional[set]) -> Optional[Dict[str, Any]]:
+    """What to send of the row as it is now; None when it has been deleted since."""
+    from app.database import SessionLocal
+
+    db = SessionLocal()
     try:
-        with notion_hub.Hub() as hub:
-            def run(client, source):
-                page = _find_page(client, source, app_id)
-                if props is None:
-                    if page:
-                        client.update_page(page, in_trash=True)
-                elif page:
-                    client.update_page(page, props)
-                elif not partial:
-                    client.create_page(source, props)
-            hub.with_source(SECTION, TITLE, run)
-        if props is None:
-            _page_gone(app_id)
+        r = db.get(Restaurant, app_id)
+        if r is None:
+            return None
+        props = props_of(r)
+        if wanted is not None:
+            props = {k: v for k, v in props.items() if k in wanted}
+        if r.meals is None:
+            # Meals the app hasn't pulled yet (research fills them in Notion) must
+            # not be cleared by a save made before the next sync. So the app never
+            # empties Meals; that is done in Notion.
+            props.pop("Meals", None)
+        return props
+    finally:
+        db.close()
+
+
+def _write(app_id: int, deleted: bool, wanted: Optional[set]) -> None:
+    """One edit's write, in its turn. `wanted` columns update a page that exists
+    and never create one (the hourly sync exports a new row whole)."""
+    try:
+        with _turn:
+            try:
+                props = None if deleted else _now_of(app_id, wanted)
+                if props is None and not deleted:
+                    return                      # its delete has a write of its own
+                with notion_hub.Hub() as hub:
+                    def run(client, source):
+                        page = _find_page(client, source, app_id)
+                        if props is None:
+                            if page:
+                                client.update_page(page, in_trash=True)
+                        elif page:
+                            client.update_page(page, props)
+                        elif wanted is None:
+                            client.create_page(source, props)
+                    hub.with_source(SECTION, TITLE, run)
+                if deleted:
+                    _page_gone(app_id)
+            finally:
+                _waiting(app_id, -1)            # inside the turn: a pass that follows reads Notion as it is now
     except NotionError as exc:
-        if props is None:
+        if deleted:
             log.warning("dining: restaurant %s was deleted here, but its Notion page is still there; the hourly "
                         "sync will trash it: %s", app_id, exc)
             return
@@ -474,26 +592,17 @@ def _write(app_id: int, props: Optional[Dict[str, Any]], partial: bool = False) 
 
 def after_change(restaurant: Restaurant, deleted: bool = False,
                  fields: Optional[Iterable[str]] = None) -> None:
-    """Send one restaurant's edit to Notion. Never raises, never blocks a
-    request unless `inline` (tests).
+    """Send one restaurant's edit, already committed, to Notion. Never raises,
+    never blocks a request unless `inline` (tests).
 
     `fields` (Notion's column names) sends only those columns: a star, a tip or
     a live check must not write the app's up-to-an-hour-old copy of everything
     else over a newer Notion edit. Every edit names them (`columns_of`); only a
     new restaurant goes whole."""
-    if not notion_hub.configured() or restaurant.id is None:
+    if not notion_hub.configured() or not enabled() or restaurant.id is None:
         return
-    props = None if deleted else props_of(restaurant)
-    partial = fields is not None and props is not None
-    if partial:
-        wanted = set(fields)
-        props = {k: v for k, v in props.items() if k in wanted}
-    if props is not None and restaurant.meals is None:
-        # Meals the app hasn't pulled yet (research fills them in Notion) must
-        # not be cleared by a save made before the next sync. So the app never
-        # empties Meals; that is done in Notion.
-        props.pop("Meals", None)
-    args = (restaurant.id, props, True) if partial else (restaurant.id, props)
+    args = (restaurant.id, deleted, None if deleted or fields is None else set(fields))
+    _waiting(restaurant.id, 1)
     if inline:
         _write(*args)
         return

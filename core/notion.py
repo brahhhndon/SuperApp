@@ -208,6 +208,11 @@ class Client:
                         page = self._call("GET", path, what)
                     except NotionError:
                         page = None
+                    # Still in the trash after asking to have it out: not done yet, so ask again.
+                    # Giving up here read as "gone", and a second page was made (review 2026-12-24).
+                    if page and json and json.get("in_trash") is False:
+                        time.sleep(min(2 ** attempt, MAX_WAIT))
+                        continue
                     # A trash that was asked for and has landed is the answer, not an error: the
                     # write got through and only its reply was lost (2026-11-11 review, L5).
                     if page and json and json.get("in_trash") is True and (page.get("in_trash") or page.get("archived")):
@@ -258,15 +263,25 @@ class Client:
     def page(self, page_id: str) -> Dict[str, Any]:
         return self._call("GET", "/pages/{}".format(page_id), "the page {}".format(page_id))
 
-    def query(self, data_source_id: str, filter: Optional[Dict[str, Any]] = None) -> Iterator[Dict[str, Any]]:
-        """Every live row, following the cursor to the end, or an error: an
+    def query(self, data_source_id: str, filter: Optional[Dict[str, Any]] = None,
+              archived: bool = False) -> Iterator[Dict[str, Any]]:
+        """Every live row, oldest first, following the cursor to the end, or an error: an
         answer with no list in it, or one that says there is more without saying
         where, is not an empty or a finished database (a sync reads a missing row
         as deleted). `filter` is Notion's own shape
-        (developers.notion.com/reference/filter-data-source-entries)."""
+        (developers.notion.com/reference/filter-data-source-entries).
+
+        Oldest first because Notion promises no order without a sort, and of two
+        rows with one App id (its Duplicate copies it) the first is the original.
+        `archived` also brings the rows put in Notion's archive, which it leaves
+        out by default: a two-way sync asks for them, since a row that is only
+        archived is not a deleted one (`is_archived` on the page says which)."""
         cursor: Optional[str] = None
         while True:
-            body: Dict[str, Any] = {"page_size": PAGE_SIZE}
+            body: Dict[str, Any] = {"page_size": PAGE_SIZE,
+                                    "sorts": [{"timestamp": "created_time", "direction": "ascending"}]}
+            if archived:
+                body["archive_status"] = "all"
             if filter:
                 body["filter"] = filter
             if cursor:
@@ -449,12 +464,13 @@ def value(prop: Optional[Dict[str, Any]]) -> Any:
 
 
 def flatten(page: Dict[str, Any]) -> Dict[str, Any]:
-    """A page as `{"id", "url", "edited", "props": {name: value}}`."""
+    """A page as `{"id", "url", "edited", "archived", "props": {name: value}}`."""
     props = page.get("properties") or {}
     return {
         "id": page.get("id"),
         "url": page.get("url"),
         "edited": page.get("last_edited_time"),
+        "archived": bool(page.get("is_archived")),
         "props": {name: value(prop) for name, prop in props.items()},
     }
 
