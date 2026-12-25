@@ -36,7 +36,7 @@ def test_her_budgets_leave_out_his_private_purchase_and_private_bill(conn, home,
     secret_cat = _budgets(conn)
     out = left.compute(conn, TODAY)
     by = {b["id"]: b for b in out["budgets"]}
-    assert by[secret_cat]["spent"] == 0.0                  # the private $186 is in no category of hers
+    assert by[secret_cat]["spent"] == 999.0                # her own $999; the private $186 is in no category of hers
     assert by["entertainment"]["coming"] == 11.99          # Spotify; the private $30 is not filed here
     # Its dollars still count, category-free.
     assert out["spent"] == 456.99
@@ -47,5 +47,5 @@ def test_her_budgets_leave_out_his_private_purchase_and_private_bill(conn, home,
 def test_his_own_budgets_still_count_them(conn, home):  # noqa: F811
     secret_cat = _budgets(conn)
     by = {b["id"]: b for b in left.compute(conn, TODAY)["budgets"]}
-    assert by[secret_cat]["spent"] == 186.0
+    assert by[secret_cat]["spent"] == 186.0 + 999.0        # and what she spent in it: a budget is for both
     assert by["entertainment"]["coming"] == round(11.99 + 30, 2)

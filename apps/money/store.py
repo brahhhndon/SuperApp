@@ -523,7 +523,46 @@ def loan_row(kind: str, loan: Dict[str, Any]) -> Dict[str, Any]:
 LOAN_KINDS = ("mortgage", "student", "loan", "line_of_credit")
 
 
-def upsert_loans(conn: sqlite3.Connection, liabilities: Dict[str, Any]) -> int:
+def interest_year(paid: float, read_on: date, last_payment: Optional[str], before: Optional[float],
+                  started: bool) -> Optional[int]:
+    """Which calendar year a lender's year-to-date interest is for, or None when the reading can't say.
+
+    A lender's figure can lag: in January it may still be last year's total. So the day it was read is not
+    enough. `before` is the total kept for the year before, `started` whether this year has a reading.
+
+      1. Nothing paid, or less than last year's total: the lender has started again, so it is this year's.
+      2. Once this year has a reading, every reading after January is this year's too.
+      3. The last payment was last year: whatever has been paid was paid then, so it is last year's (its
+         final figure, often a little more than December's). A payment older than that says nothing.
+      4. Otherwise, in January, or while the figure is still exactly last year's: it could be either, so it
+         is not kept. Last year's total stays as it was, and a later reading settles it. (Lenders must
+         send Form 1098 by January 31, so a different figure after that is taken as this year's.)"""
+    year, january = read_on.year, read_on.month == 1
+    if paid <= 0 or (before is not None and paid < before) or (started and not january):
+        return year
+    paid_in = int(last_payment[:4]) if last_payment and last_payment[:4].isdigit() else None
+    if paid_in is not None and paid_in < year:
+        return paid_in if paid_in == year - 1 else None
+    if january or paid == before:
+        return None
+    return year
+
+
+def keep_interest(conn: sqlite3.Connection, loan: Dict[str, Any], today: date) -> None:
+    """A loan's `ytd_interest_paid` (mortgages and student loans; often null), kept under its year."""
+    paid = _number(loan.get("ytd_interest_paid"))
+    if paid is None:
+        return
+    kept = {r["year"]: r["paid"] for r in conn.execute(
+        "SELECT year, paid FROM loan_interest WHERE account_id = ? AND year >= ?", (loan["account_id"], today.year - 1))}
+    year = interest_year(paid, today, loan.get("last_payment_date"), kept.get(today.year - 1), today.year in kept)
+    if year is not None:
+        conn.execute("INSERT INTO loan_interest (account_id, year, paid, read_on) VALUES (?,?,?,?) "
+                     "ON CONFLICT(account_id, year) DO UPDATE SET paid=excluded.paid, read_on=excluded.read_on",
+                     (loan["account_id"], year, paid, today.isoformat()))
+
+
+def upsert_loans(conn: sqlite3.Connection, liabilities: Dict[str, Any], today: Optional[date] = None) -> int:
     """Every loan in a /liabilities/get answer, today's terms over
     yesterday's. A loan whose account isn't kept (a hidden kind Plaid sent
     without its account) is passed over rather than failing the sync."""
@@ -542,6 +581,7 @@ def upsert_loans(conn: sqlite3.Connection, liabilities: Dict[str, Any]) -> int:
                     ", ".join(cols), ",".join("?" * len(cols)),
                     ", ".join("{0}=excluded.{0}".format(c) for c in cols if c != "account_id")),
                 [row[c] for c in cols])
+            keep_interest(conn, loan, today or date.today())
             n += 1
     return n
 

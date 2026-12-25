@@ -26,10 +26,14 @@ say the sum in words and each number can be checked by hand.
     keeps what is left of it. A bill still to come in that category comes
     out of its room, not twice. A category gone over keeps nothing, and
     its overspend comes out of the shared pool, because spent counts in full.
+    A target is the household's, so what a budget has used is both people's
+    spending in it, as Spending shows (2026-12-24).
   * Every other category shares what is left: that is the flexible pool.
 
 The partner's own accounts are left out, as Safe to spend, the forecast and
 the calendar leave them: her pay and her purchases are hers. Joint ones count.
+The one place hers count is what a budget has used: that only lowers what the
+budget keeps back, and is never in Spent so far, so nothing comes off twice.
 A private purchase counts in every total and is never named. A private
 shop's bills or paychecks still to come count too, as one line with no
 dates ("Private", how many, their sum): a monthly $30 on the 25th would
@@ -108,7 +112,9 @@ def _private_line(amounts: List[float], variable: bool, **extra: Any) -> List[Di
                   "variable": variable, "private": True}, **extra)]
 
 
-def compute(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str, Any]:
+def compute(conn: sqlite3.Connection, today: Optional[date] = None, household: bool = True) -> Dict[str, Any]:
+    """The sum, line by line. `household=False` leaves the partner's own purchases out of what each
+    budget has used, for what is sent to Claude."""
     today = today or date.today()
     first = today.replace(day=1)
     last = date(today.year, today.month, calendar.monthrange(today.year, today.month)[1])
@@ -186,11 +192,14 @@ def compute(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str,
     # Kept for budgets: each target's room still unspent (with what rolled over).
     budgets: List[Dict[str, Any]] = []
     monthly = insights.MonthlySpend(conn)
+    # Spending's own totals, so a budget reads the same there and here; for the partner they hold no
+    # private purchase (views.spend_by_category), as `spent_by` above doesn't.
+    used_by = views.spend_by_category(conn, first, today) if household else spent_by
     for c in conn.execute("SELECT * FROM categories WHERE kind = 'spend' AND hidden = 0 AND parent IS NULL "
                           "AND target IS NOT NULL ORDER BY sort"):
         carry = insights.carried(c, month, monthly)
         available = float(c["target"]) + (carry or 0.0)
-        used = spent_by.get(c["id"], 0.0)
+        used = used_by.get(c["id"], 0.0)
         coming = coming_in.get(c["id"], 0.0)
         budgets.append({"id": c["id"], "name": c["name"], "available": _money(available), "spent": _money(used),
                         "coming": _money(coming), "kept": _money(max(0.0, available - used - coming))})

@@ -3,7 +3,7 @@ the interest paid this year, from what Liabilities already syncs."""
 
 from __future__ import annotations
 
-from datetime import date
+from datetime import date, timedelta
 
 from apps.money import views
 
@@ -28,10 +28,23 @@ def test_a_card_carries_its_statements_rate_and_interest_this_year(conn):
                                   "last_payment_date": None}
 
 
+def test_last_years_interest_is_still_there_in_january_past_the_24_listed(conn):
+    card = add_account(conn, add_login(conn), "amex", "credit", "credit card", current=900, name="Amex")
+    # Weekly statements: far more than the 24 the sheet lists, so the cap would cut the year.
+    days = [date(2026, 1, 5) + timedelta(weeks=i) for i in range(50)]
+    conn.executemany("INSERT INTO statements (account_id, issued, interest) VALUES (?,?,?)",
+                     [(card, d.isoformat(), 2.0) for d in days] + [(card, "2027-01-04", 1.5)])
+    conn.commit()
+    [c] = views.cards(conn, date(2027, 1, 7))
+    assert (c["interest_ytd"], c["last_year"], c["interest_last_year"]) == (1.5, 2026, 100.0)
+    assert len(c["statements"]) == 24
+
+
 def test_a_card_without_statements_says_nothing_of_them(conn):
     add_account(conn, add_login(conn), "cap", "credit", "credit card", current=50, name="Capital One")
     [c] = views.cards(conn, date(2026, 11, 7))
     assert (c["apr"], c["interest_ytd"], c["statements"]) == (None, 0, [])
+    assert c["interest_last_year"] is None
 
 
 def test_an_account_has_its_daily_balances_oldest_first(conn):

@@ -131,6 +131,15 @@ describe('tax year', () => {
     expect(screen.queryByText('Coinbase one-off rewards')).toBeNull();      // nothing that year
   });
 
+  it('names each bank’s interest, to match its 1099-INT, and what brokerages paid', async () => {
+    money.get.mockResolvedValue({ ...YEAR, income: { ...YEAR.income, interest: 419.25, total: 466.25,
+      banks: [{ name: 'Coastal', interest: 412 }, { name: 'Harbor', interest: 3 }] } });
+    render(<TaxYear />);
+    fireEvent.click(await screen.findByRole('button', { name: /Tax year 2026/ }));
+    expect(screen.getByText('Interest').nextSibling.textContent)
+      .toBe('$419.25$412.00 from Coastal$3.00 from Harbor$4.25 from brokerages');
+  });
+
   it('asks for another year and saves the CSV', async () => {
     render(<TaxYear />);
     fireEvent.click(await screen.findByRole('button', { name: /Tax year 2026/ }));

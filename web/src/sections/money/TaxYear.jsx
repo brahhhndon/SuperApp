@@ -14,8 +14,8 @@ import { dateWithYear, moveWords, saveCsv, units, usd } from './lib.js';
  * a total cost only (Plaid often gives only that), and what is missing.
  *
  * `TaxYear`, in the Investments sheet: one year's sales by short and long
- * term, possible wash sales flagged (never adjusted), dividends, interest and
- * Coinbase's rewards, and a Form 8949-style CSV. Every figure is an estimate
+ * term, possible wash sales flagged (never adjusted), dividends, interest
+ * (each bank's named, to match its 1099-INT) and Coinbase's rewards, and a Form 8949-style CSV. Every figure is an estimate
  * and the screen says to check the 1099-B. His only: the route isn't on the
  * partner's allow-list, so her screen doesn't ask.
  *
@@ -186,6 +186,8 @@ export default function TaxYear() {
   const leftWords = [count(left.sales, 'sale', 'sales'), count(left.income, 'income entry', 'income entries')]
     .filter(Boolean).join(' and ');
   const incomeRows = INCOME.filter(([k]) => inc[k]);
+  const banks = inc.banks || [];
+  const otherInterest = (inc.interest || 0) - banks.reduce((n, b) => n + b.interest, 0);
   const all = answer.all;
   const summary = [
     all.count ? `${all.count} ${all.count === 1 ? 'sale' : 'sales'}` : 'No sales',
@@ -231,7 +233,20 @@ export default function TaxYear() {
       {incomeRows.length ? (
         <dl className="money-sum">
           {incomeRows.map(([k, label]) => (
-            <div key={k}><dt>{label}</dt><dd>{usd(inc[k])}</dd></div>
+            <div key={k}>
+              <dt>{label}</dt>
+              {k === 'interest' && banks.length > 0 ? (
+                <dd className="money-sum-stack">
+                  <span>{usd(inc[k])}</span>
+                  {banks.map((b) => (
+                    <span key={b.name} className="money-dim money-small money-block">{usd(b.interest)} from {b.name}</span>
+                  ))}
+                  {Math.abs(otherInterest) > 0.004 && (
+                    <span className="money-dim money-small money-block">{usd(otherInterest)} from brokerages</span>
+                  )}
+                </dd>
+              ) : <dd>{usd(inc[k])}</dd>}
+            </div>
           ))}
         </dl>
       ) : <p className="money-dim">No dividends, interest or rewards kept for {answer.year}.</p>}
@@ -240,7 +255,7 @@ export default function TaxYear() {
       </button>
       {saved && <p className="money-dim money-small" role="status">{saved}</p>}
       <p className="money-dim money-small money-inv-note">
-        Sales are matched first in, first out over the activity kept{answer.since ? ` (since ${dateWithYear(answer.since)})` : ''}; where units go back further, their average cost before the sale, with no term. Sales go by the trade date where the brokerage gives one, else the day they posted. Your own and joint accounts. Crypto isn’t checked for wash sales. Coinbase rewards are valued when each arrived.
+        Sales are matched first in, first out over the activity kept{answer.since ? ` (since ${dateWithYear(answer.since)})` : ''}; where units go back further, their average cost before the sale, with no term. Sales go by the trade date where the brokerage gives one, else the day they posted. Your own and joint accounts. Crypto isn’t checked for wash sales. Coinbase rewards are valued when each arrived. Bank interest is each deposit the bank labels interest, by the day it posted: check it against that bank’s 1099-INT.
         {inc.unpriced > 0 ? ` ${inc.unpriced} income ${inc.unpriced === 1 ? 'entry came' : 'entries came'} without a dollar value and ${inc.unpriced === 1 ? 'isn’t' : 'aren’t'} counted.` : ''}
       </p>
     </Fold>

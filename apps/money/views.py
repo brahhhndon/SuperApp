@@ -1305,6 +1305,10 @@ def cards(conn: sqlite3.Connection, today: Optional[date] = None) -> List[Dict[s
         statements = conn.execute("SELECT * FROM statements WHERE account_id = ? ORDER BY issued DESC LIMIT 24",
                                   (a["id"],)).fetchall()
         latest = statements[0] if statements else None
+        # Interest by the year each statement was issued, over every one kept, not only the 24 listed.
+        interest = {r["year"]: round(r["paid"], 2) for r in conn.execute(
+            "SELECT substr(issued, 1, 4) AS year, COALESCE(SUM(interest), 0) AS paid FROM statements "
+            "WHERE account_id = ? GROUP BY 1", (a["id"],))}
         since = latest["issued"] if latest else (today - timedelta(days=30)).isoformat()
         spent = conn.execute("SELECT COALESCE(SUM(amount), 0) FROM transactions WHERE account_id = ? "
                              "AND date > ? AND removed = 0 AND kind IN ('spend', 'refund')",
@@ -1338,10 +1342,12 @@ def cards(conn: sqlite3.Connection, today: Optional[date] = None) -> List[Dict[s
             "paid_from_suggestion": None if a["paid_from"] or a["paid_from_name"]
             else paid_from_suggestion(conn, a["id"]),
             # The card's sheet (roadmap N12): every statement kept (24 at
-            # most), the rate, and interest paid this year.
+            # most), the rate, and interest paid this year and
+            # last (None with no statement from last year).
             "apr": latest["apr"] if latest else None,
-            "interest_ytd": round(sum(float(s["interest"] or 0) for s in statements
-                                      if (s["issued"] or "")[:4] == str(today.year)), 2),
+            "interest_ytd": interest.get(str(today.year), 0),
+            "interest_last_year": interest.get(str(today.year - 1)),
+            "last_year": today.year - 1,
             "statements": [{k: s[k] for k in ("issued", "balance", "due", "minimum", "interest", "apr",
                                               "last_payment_amount", "last_payment_date")} for s in statements],
             # Share of the limit used each day this past year, from the daily

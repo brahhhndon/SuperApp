@@ -137,6 +137,28 @@ def test_a_budget_gone_over_keeps_nothing_and_the_rest_comes_from_the_pool(conn,
     assert out["left"] == round(6900 - 2441.99 - 456.99, 2)
 
 
+def test_a_budget_has_used_what_both_people_spent_in_it(conn, home):
+    """A target is the household's (Dec 24): her $100 of groceries leaves $50 of the $400 to keep, comes off
+    nothing else, and what Spending shows for the category is what the budget shows."""
+    from apps.money import views
+    before = left.compute(conn, TODAY)
+    ids = insert(conn, plaid_tx("hers", 100, "2026-11-06", merchant="Her Grocer", primary="FOOD_AND_DRINK",
+                                detailed="FOOD_AND_DRINK_GROCERIES"))
+    sorting.sort_new(conn, ids, claude=False)
+    conn.execute("UPDATE transactions SET category = 'groceries' WHERE merchant_name = 'Her Grocer'")
+    conn.commit()
+    out = left.compute(conn, TODAY)
+    [groceries] = out["budgets"]
+    assert (groceries["spent"], groceries["kept"]) == (350.0, 50.0)
+    assert groceries["spent"] == views.spend_by_category(conn, date(2026, 11, 1), TODAY)["groceries"]
+    assert (out["spent"], out["spent_budgeted"]) == (before["spent"], 250.0)     # still his and joint only
+    assert out["left"] == round(before["left"] + 100, 2)                         # kept back less, once
+    # What is sent to Claude leaves her purchases out.
+    from apps.money import agent
+    told = agent.t_left(conn, {}, TODAY)
+    assert [b["spent"] for b in told["budgets"]] == [250.0]
+
+
 def test_a_date_already_paid_is_not_still_to_come(conn, home):
     ids = insert(conn, plaid_tx(home["chk"], 2400, "2026-11-09", merchant="Rent Co", primary="RENT_AND_UTILITIES",
                                 detailed="RENT_AND_UTILITIES_RENT"))

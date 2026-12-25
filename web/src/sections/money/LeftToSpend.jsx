@@ -14,7 +14,8 @@ import { partnerOwn, shortDate, usd } from './lib.js';
  *
  * Beside Safe to spend, not instead of it: that one is checking until
  * payday, this one is the whole month. A private purchase counts and is
- * never named; the partner's own accounts are left out, as everywhere.
+ * never named; the partner's own accounts are left out, as everywhere,
+ * except in what a budget has used: a budget is for both people.
  */
 function signed(amount) {
   return `${amount < 0 ? '−' : ''}${usd(amount, { whole: true })}`;
@@ -70,6 +71,9 @@ export function WorkedOut({ data, open, onClose }) {
       <p className="money-dim money-small">Card statements and payments aren’t bills here: the purchases on the card already count as spent. Moves between your own accounts, and what you file under Saving, aren’t spending.</p>
       {d.budgets.length > 0 && <p className="money-dim money-small">A budget gone over keeps nothing, and what’s over comes out of the pool.</p>}
       {d.partner_left_out && <p className="money-dim money-small">{partnerOwn()} own accounts are left out; joint ones count.</p>}
+      {d.partner_left_out && d.budgets.length > 0 && (
+        <p className="money-dim money-small">A budget counts both people’s spending in its category, so it can show more spent than “Spent so far” does. That only lowers what it keeps.</p>
+      )}
       <p className="money-dim money-small">Private purchases count in every total and are never named here.</p>
     </Sheet>
   );

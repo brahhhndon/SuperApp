@@ -9,7 +9,7 @@ import { Term } from './terms.jsx';
 /**
  * One card, opened from Overview's Cards (roadmap N12, Nov 7): what's owed
  * and when, how much of the limit is used, the rate and the interest paid
- * this year, and every statement the bank has shared (24 at most). The rows
+ * this year and last, and every statement the bank has shared (24 at most). The rows
  * were a dead end; everything here was already synced (`statements`, read
  * daily from Plaid's Liabilities) and never shown.
  *
@@ -63,6 +63,10 @@ export default function CardSheet({ card: c, accounts = [], onClose, onSaved }) 
             )}
             <div><dt><Term id="apr">Rate (APR)</Term></dt><dd>{rate(c.apr) || 'Not shared by the bank'}</dd></div>
             <div><dt><Term id="interest">Interest this year</Term></dt><dd>{c.interest_ytd > 0 ? usd(c.interest_ytd) : 'None'}</dd></div>
+            {/* Kept past January: last year is the one being filed. */}
+            {c.interest_last_year != null && (
+              <div><dt>Interest in {c.last_year}</dt><dd>{c.interest_last_year > 0 ? usd(c.interest_last_year) : 'None'}</dd></div>
+            )}
             {c.paid_in_full_streak > 0 && (
               <div><dt>Paid in full</dt><dd>{c.paid_in_full_streak} {c.paid_in_full_streak === 1 ? 'month' : 'months'} running</dd></div>
             )}

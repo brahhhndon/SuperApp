@@ -80,6 +80,11 @@ def debts(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str, A
         "SELECT a.*, l.institution_name FROM accounts a JOIN logins l ON l.id = a.login_id "
         "WHERE a.hidden = 0 AND a." + db.LIVE + " AND (a.role IN ('card', 'loan') OR a.id IN "
         "(SELECT account_id FROM loans)) ORDER BY a.name").fetchall()
+    interest: Dict[str, List[Dict[str, Any]]] = {}
+    for r in conn.execute("SELECT * FROM loan_interest WHERE year BETWEEN ? AND ? ORDER BY year DESC",
+                          (today.year - 1, today.year)):
+        interest.setdefault(r["account_id"], []).append(
+            {"year": r["year"], "paid": _round(r["paid"]), "read_on": r["read_on"]})
     items: List[Dict[str, Any]] = []
     partners: List[Dict[str, Any]] = []
     paid_off = 0
@@ -101,6 +106,8 @@ def debts(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str, A
             "balance": round(balance, 2), "rate": None, "rate_type": None, "rate_from": None,
             "minimum": None, "due": None, "payoff": None, "original": None, "term": None,
             "kind_name": "", "overdue": False, "limit": None, "used": None,
+            # What the lender says was paid in interest, this year and last (migration 044).
+            "interest_paid": interest.get(a["id"], []),
         }
         if loan is not None:
             item.update({

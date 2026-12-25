@@ -9,6 +9,7 @@ import json
 from datetime import date
 
 import httpx
+import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
@@ -123,6 +124,56 @@ class TestKept:
         store.upsert_loans(conn, {"mortgage": [dict(MORTGAGE, next_monthly_payment=2200, maturity_date=None)]})
         rows = conn.execute("SELECT minimum, payoff FROM loans").fetchall()
         assert [tuple(r) for r in rows] == [(2200.0, None)]
+
+    @pytest.mark.parametrize("why, january, want", [
+        # (read on, year-to-date interest, last payment), in order; then what is kept, by year.
+        ("started again", [("2027-01-04", 1790.0, "2027-01-02")], {2026: 21500.0, 2027: 1790.0}),
+        ("still December's, then started again",
+         [("2027-01-02", 21500.0, "2026-12-01"), ("2027-01-20", 1790.0, "2027-01-15")], {2026: 21500.0, 2027: 1790.0}),
+        ("a late December payment", [("2027-01-03", 23290.0, "2026-12-30")], {2026: 23290.0}),
+        ("above December's with a payment this year: can't say",
+         [("2027-01-05", 23290.0, "2027-01-02")], {2026: 21500.0}),
+        ("the lender doesn't say when it was paid", [("2027-01-05", 21500.0, None)], {2026: 21500.0}),
+        ("never started again by March", [("2027-03-05", 21500.0, "2027-03-01")], {2026: 21500.0}),
+        ("nothing paid yet", [("2027-01-05", 0, "2026-12-01")], {2026: 21500.0, 2027: 0.0}),
+        ("not shared any more", [("2027-01-05", None, "2027-01-02")], {2026: 21500.0}),
+        # An interest-only loan pays the same each year: the new year ends on last year's very figure.
+        ("the same total a year on", [("2027-02-05", 3000.0, "2027-02-01"), ("2027-12-28", 21500.0, "2027-12-01")],
+         {2026: 21500.0, 2027: 21500.0}),
+    ])
+    def test_interest_is_kept_by_the_year_it_was_paid(self, conn, why, january, want):
+        login = add_login(conn)
+        store.upsert_accounts(conn, login, ANSWER["accounts"])
+        for day, paid, last in [("2026-12-30", 21500.0, "2026-12-01")] + january:
+            store.upsert_loans(conn, {"mortgage": [dict(MORTGAGE, ytd_interest_paid=paid, last_payment_date=last)]},
+                               date.fromisoformat(day))
+        got = {r["year"]: r["paid"] for r in conn.execute("SELECT year, paid FROM loan_interest")}
+        assert got == want, why
+
+    def test_a_loan_first_read_in_january_waits_to_know_the_year(self, conn):
+        store.upsert_accounts(conn, add_login(conn), ANSWER["accounts"])
+
+        def read(day, paid, last):
+            store.upsert_loans(conn, {"student": [dict(STUDENT, ytd_interest_paid=paid, last_payment_date=last)]},
+                               date.fromisoformat(day))
+            return {r["year"]: r["paid"] for r in conn.execute("SELECT year, paid FROM loan_interest")}
+
+        assert read("2027-01-10", 900.0, "2027-01-05") == {}
+        assert read("2027-02-10", 140.0, "2027-02-05") == {2027: 140.0}
+
+    def test_last_years_interest_is_on_the_debt_in_the_new_year(self, conn):
+        login = add_login(conn, "Example Bank")
+        row = conn.execute("SELECT * FROM logins WHERE id = ?", (login,)).fetchone()
+        for day, paid, last in (("2026-12-31", 21500.0, "2026-12-01"), ("2027-01-20", 1790.0, "2027-01-15")):
+            answer = dict(ANSWER, liabilities=dict(ANSWER["liabilities"], mortgage=[
+                dict(MORTGAGE, ytd_interest_paid=paid, last_payment_date=last)]))
+            client = _plaid(lambda r, a=answer: httpx.Response(200, json=a))
+            sync._statements(conn, row, client, "access-1", date.fromisoformat(day))
+        conn.commit()
+        items = {d["id"]: d for d in debts.debts(conn, date(2027, 1, 21))["items"]}
+        assert items["home"]["interest_paid"] == [{"year": 2027, "paid": 1790.0, "read_on": "2027-01-20"},
+                                                  {"year": 2026, "paid": 21500.0, "read_on": "2026-12-31"}]
+        assert items["school"]["interest_paid"] == items["amex"]["interest_paid"] == []
 
     def test_a_loan_without_its_account_is_passed_over(self, conn):
         assert store.upsert_loans(conn, {"loan": [dict(AUTO, account_id="not-here")], "student": [{}]}) == 0
