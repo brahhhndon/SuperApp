@@ -1,0 +1,121 @@
+# ty: Python types (scripts/lint-python.sh runs it; the version is in requirements-lint.txt).
+#
+# Every rule is on for every file that ships, except the files listed at the end: they had findings when ty
+# was added (Dec 25 2026), nearly all of them "this could be None" on a loosely typed dict. A new file is
+# checked in full, and a file leaves the list once it is clean. The list is used rather than ty's own
+# baseline file, whose format is still a preview. Tests are not checked: they pass wrong types on purpose.
+
+[environment]
+python-version = "3.15"
+# Date Night, Recipe Box and NYC Today are imported by their own names (server/main.py puts them on sys.path).
+root = [".", "apps/dining", "apps/kitchen", "apps/city", "server", "tests/support"]
+
+[src]
+# apps/city/scripts patches the running app's functions to record it.
+exclude = ["**/tests/**", "**/pytests/**", "**/conftest.py", "evals/**", "apps/city/scripts/**"]
+
+[rules]
+redundant-condition = "ignore"    # `x or ""` said twice is harmless
+
+# The files that had findings on Dec 25 2026. Every other rule still applies to them.
+[[overrides]]
+include = [
+  "apps/career/notion_sync.py",
+  "apps/career/render.py",
+  "apps/career/repo.py",
+  "apps/career/routes.py",
+  "apps/career/sources.py",
+  "apps/career/tailor.py",
+  "apps/city/city.py",
+  "apps/city/follows.py",
+  "apps/city/notion_snapshot.py",
+  "apps/dining/app/jobs/scheduler.py",
+  "apps/dining/app/models.py",
+  "apps/dining/app/routers/alarms.py",
+  "apps/dining/app/routers/board.py",
+  "apps/dining/app/routers/calendar.py",
+  "apps/dining/app/routers/planned_nights.py",
+  "apps/dining/app/routers/restaurants.py",
+  "apps/dining/app/routers/scans.py",
+  "apps/dining/app/services/booking_links.py",
+  "apps/dining/app/services/booking_window.py",
+  "apps/dining/app/services/google_calendar.py",
+  "apps/dining/app/services/link_check.py",
+  "apps/dining/app/services/news_search.py",
+  "apps/dining/app/services/notion_sync.py",
+  "apps/dining/app/services/prime_speed.py",
+  "apps/dining/app/services/removals.py",
+  "apps/kitchen/kitchen/grocery.py",
+  "apps/kitchen/kitchen/notion_sync.py",
+  "apps/kitchen/kitchen/routers/ai.py",
+  "apps/kitchen/kitchen/routers/planner.py",
+  "apps/kitchen/kitchen/routers/shopping.py",
+  "apps/kitchen/kitchen/shopping.py",
+  "apps/money/agent.py",
+  "apps/money/batch.py",
+  "apps/money/coinbase.py",
+  "apps/money/goals.py",
+  "apps/money/insights.py",
+  "apps/money/portfolio.py",
+  "apps/money/privacy.py",
+  "apps/money/recurring.py",
+  "apps/money/rent.py",
+  "apps/money/routes.py",
+  "apps/money/safe.py",
+  "apps/money/shops.py",
+  "apps/money/signals.py",
+  "apps/money/splits.py",
+  "apps/money/staking.py",
+  "apps/money/store.py",
+  "apps/money/sync.py",
+  "apps/money/tags.py",
+  "apps/money/taxes.py",
+  "apps/money/views.py",
+  "apps/money/work.py",
+  "apps/trip/booking.py",
+  "apps/trip/bookings.py",
+  "apps/trip/checks.py",
+  "apps/trip/creation.py",
+  "apps/trip/digest.py",
+  "apps/trip/edits.py",
+  "apps/trip/guide.py",
+  "apps/trip/hours.py",
+  "apps/trip/plan.py",
+  "apps/trip/research.py",
+  "apps/trip/routes.py",
+  "apps/trip/transit.py",
+  "core/access.py",
+  "core/attribution.py",
+  "core/availability.py",
+  "core/llm.py",
+  "core/mail.py",
+  "core/mirror.py",
+  "core/notion.py",
+  "core/offsite.py",
+  "core/push.py",
+  "core/scheduler.py",
+  "core/schedules.py",
+  "core/vitals.py",
+  "scripts/audit-lock.py",
+  "scripts/demo-seed.py",
+  "scripts/generate-contract-fixtures.py",
+  "server/capture.py",
+  "server/home.py",
+  "server/main.py",
+  "server/mcp.py",
+  "server/money_trips.py",
+  "server/nights.py",
+  "server/sync_api.py",
+  "server/today_brief.py",
+  "server/widgets.py",
+]
+
+[overrides.rules]
+invalid-argument-type = "ignore"
+invalid-assignment = "ignore"
+invalid-explicit-return = "ignore"
+missing-union-attribute = "ignore"
+no-matching-overload = "ignore"
+not-iterable = "ignore"
+not-subscriptable = "ignore"
+unsupported-operator = "ignore"

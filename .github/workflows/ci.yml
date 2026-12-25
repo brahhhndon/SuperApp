@@ -141,6 +141,11 @@ jobs:
         if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: npm test
         working-directory: apps/kitchen
+      # Ruff and ty, pinned in requirements-lint.txt. Installed here rather than with
+      # the dev tools above, so nothing the suites run on changes.
+      - name: python · lint and types
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
+        run: pip install -r requirements-lint.txt && bash scripts/lint-python.sh
       # The four invocations check-all.sh makes. core's covers the merged app
       # (server/), career, trip and Money as well as tests/ (Money was left out
       # here while check-all.sh ran it: review Nov 15, server-deploy F4).

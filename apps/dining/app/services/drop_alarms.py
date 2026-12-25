@@ -31,7 +31,7 @@ import threading
 from dataclasses import dataclass, field
 from datetime import date as date_type
 from datetime import datetime, timedelta
-from typing import Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
@@ -351,7 +351,7 @@ def sync_alarms(db: Session, now: Optional[datetime] = None) -> AlarmSyncResult:
 # sync, so the alarm still woke him for a table he had (2026-11-15). A change
 # to a night now reconciles his calendar a few seconds later, as hers does.
 AFTER_EDIT_SECONDS = 5
-_owner_pending: Dict[str, object] = {"timer": None}
+_owner_pending: Dict[str, Any] = {"timer": None}
 _owner_pending_lock = threading.Lock()
 
 

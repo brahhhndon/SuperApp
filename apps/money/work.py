@@ -37,7 +37,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
 from core import access
 
-from apps.money import db, privacy, store
+from apps.money import privacy, store
 
 STATUSES = ("open", "submitted", "reimbursed")
 SOURCES = ("manual", "calendar", "suggested")
@@ -406,7 +406,6 @@ def remove_rule(conn: sqlite3.Connection, merchant_key: str) -> Dict[str, Any]:
 
 def rule_preview(conn: sqlite3.Connection, merchant_key: str, limit: int = 100) -> Dict[str, Any]:
     """The shop's past purchases a rule would flag, newest first, to tick."""
-    from apps.money import views
 
     rows = conn.execute(
         "SELECT t.id, t.date, t.amount, " + store.SHOP_NAME + " AS shop, t.private, t.private_label FROM transactions t "

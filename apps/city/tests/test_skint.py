@@ -287,7 +287,7 @@ class TestFetcherEndToEnd:
         from tests import replay
         for answer in ["not a list", {"nope": 1}, None]:
             events = replay.run(
-                app._fetch_skint("2026-09-03", False, extract=lambda _p, _d=None: answer))
+                app._fetch_skint("2026-09-03", False, extract=lambda _p, _d=None: answer))  # noqa: B023 — called in this turn of the loop
             assert events == []
 
     def test_an_extraction_failure_is_contained(self, replayed):

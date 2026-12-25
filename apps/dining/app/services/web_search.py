@@ -243,7 +243,7 @@ def cache() -> Optional[SearchCache]:
         try:
             _cache = SearchCache(
                 path,
-                ttl_seconds=int(os.environ.get("SEARCH_CACHE_TTL_SECONDS", 72 * 3600)),
+                ttl_seconds=int(os.environ.get("SEARCH_CACHE_TTL_SECONDS", str(72 * 3600))),
             )
             log.info("web search cache at %s", path)
         except Exception as exc:                     # noqa: BLE001 - degrade, don't fail

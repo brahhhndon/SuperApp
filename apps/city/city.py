@@ -1541,7 +1541,7 @@ async def _reddit_rss(sub: str, query: str, headers: dict) -> list:
     entries = []
     for raw in re.findall(r"<entry>(.*?)</entry>", resp.text, re.DOTALL):
         def grab(tag):
-            m = re.search(rf"<{tag}[^>]*>(.*?)</{tag}>", raw, re.DOTALL)
+            m = re.search(rf"<{tag}[^>]*>(.*?)</{tag}>", raw, re.DOTALL)  # noqa: B023 — called in this turn of the loop
             return ihtml.unescape(m.group(1)).strip() if m else ""
         link_m = re.search(r'<link[^>]*href="([^"]+)"', raw)
         entries.append({

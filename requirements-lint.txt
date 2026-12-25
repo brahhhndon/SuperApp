@@ -1,0 +1,4 @@
+# The Python checkers scripts/lint-python.sh runs. Developer tools only: the image installs
+# requirements.lock and never this file. Pinned exactly, because a new release can add findings.
+ruff==0.17.8
+ty==1.5.0

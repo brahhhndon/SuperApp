@@ -626,7 +626,7 @@ def place_live_check(place_id: str, body: dict = Body(default={})) -> dict:
     """
     _page_is_visible(place_id)
     import json
-    from datetime import date as _date, datetime as _datetime
+    from datetime import date as _date
 
     from core import availability
 

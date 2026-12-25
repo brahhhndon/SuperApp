@@ -25,14 +25,10 @@ import logging
 import re
 from datetime import date, datetime, timezone
 from typing import Any, Optional, Tuple
+from zoneinfo import ZoneInfo
 
 from apps.trip import config
 from core import clock
-
-try:
-    from zoneinfo import ZoneInfo
-except ImportError:  # pragma: no cover — 3.9+ always has it
-    ZoneInfo = None  # type: ignore
 
 log = logging.getLogger("trip.when")
 

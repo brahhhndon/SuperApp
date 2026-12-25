@@ -7,7 +7,6 @@ performance-shaped one, and exists because kitchen's `list_recipes` was 241
 queries for 40 recipes by exactly the mechanism this forbids.
 """
 
-import sqlite3
 
 import pytest
 

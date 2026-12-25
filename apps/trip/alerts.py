@@ -87,7 +87,6 @@ def due(built: Dict[str, Any], today: date, now_min: int, every: int = EVERY,
         trip_id: Optional[str] = None) -> List[Dict[str, Any]]:
     """The messages due in this run's window, each with its once-key. `trip_id` names the trip in where a message
     opens (trips.link: with two trips a phone's alert for one must not open the other)."""
-    from apps.trip import trips
 
     out: List[Dict[str, Any]] = []
     # Today's, and tomorrow's on today's clock (minus a day): a 12:10am stop's hour alert is at 11:10pm today.

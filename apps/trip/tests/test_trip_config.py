@@ -45,7 +45,7 @@ def world(tmp_path, monkeypatch):
     conn = trip_db.connect()
     cols = ", ".join(PARIS_ROW)
     conn.execute("INSERT INTO trips ({}) VALUES ({})".format(cols, ", ".join("?" * len(PARIS_ROW))), list(PARIS_ROW.values()))
-    for trip, name, start in ((MEXICO, "Mexico City", "2026-10-28"), (PARIS, "Paris", "2026-10-28")):
+    for trip, name, _start in ((MEXICO, "Mexico City", "2026-10-28"), (PARIS, "Paris", "2026-10-28")):
         conn.execute("INSERT INTO syncs (started_at, finished_at, ok, trip_name, itinerary_rows, place_rows, "
                      "missing_properties, requests, changes, trip_id) VALUES ('2026-10-27T09:00:00Z', "
                      "'2026-10-27T09:00:05Z', 1, ?, 1, 1, '[]', 1, '{}', ?)", (name, trip))

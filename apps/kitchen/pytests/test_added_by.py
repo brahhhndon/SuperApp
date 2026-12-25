@@ -8,7 +8,7 @@ import sqlite3
 
 import pytest
 
-from core import attribution, notion_hub
+from core import attribution
 
 from kitchen import notion_sync
 from test_api import a_recipe, client  # noqa: F401 — the API fixture and a valid body

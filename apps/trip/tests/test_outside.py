@@ -5,7 +5,6 @@ from them on 2026-10-18: Open-Meteo's parallel arrays with `2026-10-18T00:00`
 stamps in Mexico City time, Frankfurter's `{date, base, quote, rate}`.
 """
 
-import json
 from datetime import date
 
 import httpx

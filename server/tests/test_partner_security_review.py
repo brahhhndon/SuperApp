@@ -220,7 +220,6 @@ class TestF_DiningLeaks:
             body = partner.get("/api/dining/nights/" + NIGHT).json()
             rows = body["alarm"] + body["open_now"] + body["out"]
             mine = [r for r in rows if r["restaurant"]["id"] == evening["place"]["id"]]
-            others_live = [r for r in rows if r["verdict"].get("live") and r["restaurant"]["id"] != evening["place"]["id"]]
             assert not any(r["verdict"].get("live") for r in mine)
         finally:
             owner.delete("/api/dining/scans/{}".format(s.json()["id"]))

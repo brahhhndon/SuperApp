@@ -112,7 +112,7 @@ class TestTheJob:
         """Through the real notify and push, with only delivery replaced: the
         digest used to go to the phone twice, once from notify and once from
         push. A phone with Trip days off gets none, and that is no failure."""
-        from core import notify, push
+        from core import push
         monkeypatch.undo()                                   # the real notify, not the fixture's
         monkeypatch.setattr(digest.sync, "configured", lambda: {"ok": True})
         monkeypatch.setattr(digest.sync, "run", lambda **kw: None)

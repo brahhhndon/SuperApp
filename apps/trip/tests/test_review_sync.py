@@ -8,9 +8,7 @@ from datetime import date, datetime, timedelta, timezone
 
 import pytest
 
-from apps.trip import creation, db as trip_db, discovery, plan, sync, trips, when
-from apps.trip.notion import NotionError
-from apps.trip.tests.fake_notion import TRAVEL_PLANS
+from apps.trip import db as trip_db, discovery, plan, sync, trips, when
 from apps.trip.tests.test_trip_create import REQUEST, TODAY, fake, make  # noqa: F401  (the fixtures)
 from apps.trip.tests.test_trip_list import B, C, D, MX, add, conn, mexico  # noqa: F401  (the fixtures)
 

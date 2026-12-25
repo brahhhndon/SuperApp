@@ -331,7 +331,6 @@ class TestMoney:
         assert known["Rome"] == ("2026-01-05", "2026-01-09")
 
     def test_it_keeps_one_row_for_each(self, world, tmp_path, monkeypatch):
-        import sqlite3
 
         from apps.money import db, insights
         from server import money_trips

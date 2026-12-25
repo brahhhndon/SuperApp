@@ -86,7 +86,7 @@ class TestSqlite:
         store = BackupStore(
             str(tmp_path / "backups"), [BackupTarget("tracker", SQLITE, str(broken))]
         )
-        with pytest.raises(Exception):
+        with pytest.raises(Exception):  # noqa: B017 — any refusal will do
             store.create("tracker")
         assert store.list("tracker") == []
 

@@ -40,7 +40,7 @@ import json
 import os
 import sqlite3
 import threading
-from typing import Any, Dict, Iterable, List, Optional, Tuple
+from typing import Any, Dict, Iterable, List, Optional, Set, Tuple
 
 from core import schedules as coreschedules
 
@@ -189,7 +189,7 @@ class Base:
                 self.rows[str(key)] = self._dirty[str(key)] = row
         self.save()
 
-    def being_put_back(self) -> set:
+    def being_put_back(self) -> Set[str]:
         return {k for k, row in self.rows.items() if row.get(PUT_BACK)}
 
     def save(self) -> None:

@@ -36,6 +36,7 @@ Quality is enforced by tests and hooks, not by reminders. CLAUDE.md is context; 
 2. **Lint rules:**
    - stylelint: `declaration-property-value-disallowed-list` (`transition: /\ball\b/`, `transition-property: all`); `color-no-hex`, `color-named: never` and `function-disallowed-list` (rgb, hsl, oklch, color) outside `tokens.css`/`palette.css` via overrides; `scale-unlimited/declaration-strict-value` (plugin `stylelint-declaration-strict-value`) for colors, background, font-size, z-index, border-radius, durations; `media-feature-name-disallowed-list` for `width`, `min-width`, `max-width` (with an override for `media.css`) so `@media` widths come only from custom media.
    - eslint: `react-hooks` `recommended` (not `recommended-latest`, whose only extra rule in 7.1.1 is the experimental `void-use-memo`; changed 2026-10-22), `jsx-a11y`, `no-restricted-imports` for `cmdk`, `vaul`, `@radix-ui/*`, `react-router-dom`, and `@notionhq/client` under `src/`.
+   - Python (`scripts/lint-python.sh`, 2026-12-25): Ruff for likely mistakes, no style rules (`ruff.toml`), then ty for types (`ty.toml`). Both are pinned in `requirements-lint.txt`, run by `check-all.sh`, and never installed in the image. ty checks every shipped file in full except the ones `ty.toml` lists, which had findings when it was added: fix a file, then take it off the list.
 3. **Design-rule tests (Vitest), extending today's token tests:**
    1. Type floor: every type token ≥ 11px at the iOS default (17px root) and at the desktop root (16px); inputs ≥ 16px.
    2. Breakpoints: the custom-media file and `BREAKPOINTS` contain exactly 600, 840, 1200, 1600.
@@ -61,9 +62,9 @@ Quality is enforced by tests and hooks, not by reminders. CLAUDE.md is context; 
 | Where | What runs | Blocks |
 | --- | --- | --- |
 | Every edit (Claude Code hook) | `.claude/hooks/lint-changed.sh`, strict since `.claude/hooks/STRICT` exists | Raw colors, px font sizes, raw width queries, frame blur, the full stylelint config |
-| `git commit` | `scripts/git-hooks/pre-commit`: stylelint and eslint on staged files, Vitest related to them, the Python suites if Python is staged | Any of those failing |
+| `git commit` | `scripts/git-hooks/pre-commit`: stylelint and eslint on staged files, Vitest related to them, Ruff, ty and the Python suites if Python is staged | Any of those failing |
 | `git push` | `scripts/git-hooks/pre-push`: `check-all.sh`, `npm run check` (lint, tests, build, size budgets), Playwright layout and axe on the routes the push touches | Any of those failing |
-| CI | `.github/workflows/ci.yml` on every pull request and push to main (every suite on the image's Python, strict lint, the image) and `playwright.yml` on demand only, `gh workflow run playwright.yml --ref <branch>` (all 16 projects, Lighthouse CI) | Merging a red pull request |
+| CI | `.github/workflows/ci.yml` on every pull request and push to main (every suite on the image's Python, strict lint, Ruff and ty, the image) and `playwright.yml` on demand only, `gh workflow run playwright.yml --ref <branch>` (all 16 projects, Lighthouse CI) | Merging a red pull request |
 
 Git hooks are per clone: run `bash scripts/install-hooks.sh` once in a new clone (it sets `core.hooksPath`). They are plain shell rather than lefthook or husky because the repo's Node project lives in `web/` while git's root is one level up, which both tools handle awkwardly; nothing to install. `--no-verify` skips them and moves the failure to CI.
 

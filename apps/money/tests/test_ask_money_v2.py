@@ -13,7 +13,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from apps.money import agent, db, privacy, sorting
+from apps.money import agent, privacy, sorting
 from apps.money.routes import api_router
 from apps.money.tests.conftest import add_account, add_login, insert, plaid_tx
 from core import access

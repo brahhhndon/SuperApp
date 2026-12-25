@@ -5,7 +5,7 @@ from __future__ import annotations
 
 import pytest
 
-from apps.money import batch, shops, sorting
+from apps.money import shops, sorting
 from apps.money.tests.conftest import add_account, add_login, insert, plaid_tx
 
 

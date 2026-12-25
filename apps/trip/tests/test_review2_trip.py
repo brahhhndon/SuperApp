@@ -4,17 +4,15 @@ web/src/sections/trip/tripReview2.test.jsx)."""
 
 from __future__ import annotations
 
-import sqlite3
 from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from apps.trip import config, creation, db as trip_db, discovery, template, trips
-from apps.trip.tests.fake_notion import TRAVEL_PLANS
-from apps.trip.tests.test_review_creation import LISBON, days_source, rows_in
+from apps.trip import config, creation, discovery, trips
+from apps.trip.tests.test_review_creation import LISBON, days_source
 from apps.trip.tests.test_trip_create import (  # noqa: F401  (the fixtures and helpers)
     REQUEST, TODAY, TestSetUpPlanning, conn, fake, make, state_of)
-from core.notion import NotionError, b_paragraph, p_date, p_title
+from core.notion import NotionError, b_paragraph, p_title
 
 
 def _day_rows(fake, source):
@@ -114,7 +112,7 @@ def test_currencies_in_use_are_accepted(code):
 
 class TestAnEditEndsTheRestAfterFailedSyncs:
     def failed(self, conn, trip_id, when):
-        for i in range(discovery.FAILING_AFTER):
+        for _ in range(discovery.FAILING_AFTER):
             conn.execute("INSERT INTO syncs (trip_id, ok, started_at) VALUES (?, 0, ?)",
                          (trip_id, when.strftime("%Y-%m-%dT%H:%M:%SZ")))
         conn.commit()

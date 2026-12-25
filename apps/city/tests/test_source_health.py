@@ -234,7 +234,6 @@ class TestTheRouteKeepsAComparisonPossible:
     """`?hours=720&days=14` is a 30-day recent window in a 14-day baseline."""
 
     def _report(self, hours, days):
-        from fastapi import Request
 
         class Q:
             def __init__(self, params):

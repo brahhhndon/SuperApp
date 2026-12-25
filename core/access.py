@@ -40,7 +40,7 @@ import logging
 import os
 import re
 from dataclasses import dataclass, field
-from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Any, Callable, Dict, Generator, List, Optional, Sequence, Tuple
 
 log = logging.getLogger(__name__)
 
@@ -600,7 +600,7 @@ def reset_viewer(token: "contextvars.Token[str]") -> None:
 
 
 @contextlib.contextmanager
-def as_the_app() -> Iterator[None]:
+def as_the_app() -> Generator[None]:
     """Run as the server does when a schedule fires, not as whoever asked.
     A pull-to-refresh the partner makes starts a sync, and a sync reads and writes
     the whole of what is there: it must not read it as her (privacy.show and the

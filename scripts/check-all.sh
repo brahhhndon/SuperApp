@@ -99,6 +99,8 @@ else
   run city    "apps/city/.venv/bin/python -m pytest apps/city -q"
   run kitchen "apps/kitchen/.venv-py/bin/python -m pytest apps/kitchen -q"
 fi
+# Ruff and ty (Dec 25 2026): a few seconds, so --quick has them too, and through it the pre-commit hook.
+run lint-py "bash scripts/lint-python.sh"
 # kitchen's lib/ is JavaScript and is imported by the *frontend* —
 # `validateRecipe` and `coverLine` are called from App.jsx and
 # MakeSomethingTab.jsx, and the Dockerfile copies the directory into the image.

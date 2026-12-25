@@ -68,7 +68,7 @@ from core.notion import (NotionError, b_bullet, b_callout, b_heading, b_numbered
                          p_date, p_number, p_relation, p_select, p_text, p_title, p_url)
 
 from kitchen import cookday, deps, repo
-from kitchen.db import CookLogEntry, PantryItem, PlannedMeal, Recipe
+from kitchen.db import CookLogEntry, PlannedMeal, Recipe
 from kitchen.shape import FIELD_COLUMNS, recipe_to_row
 from kitchen.validate import validate_recipe
 

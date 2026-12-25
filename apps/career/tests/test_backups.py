@@ -10,7 +10,6 @@ It shipped without a backup job for two commits, and nothing failed, because
 nothing checked. These are what check.
 """
 
-import os
 import sqlite3
 
 import pytest

@@ -201,7 +201,7 @@ def _paths(app, renamed):
         import itertools
         for combo in itertools.product(*options) if names else [()]:
             values = iter(combo)
-            p = re.sub(r"\{([^}:]+)(:[^}]*)?\}", lambda m: str(next(values)).replace("/", "%2F"), path)
+            p = re.sub(r"\{([^}:]+)(:[^}]*)?\}", lambda m: str(next(values)).replace("/", "%2F"), path)  # noqa: B023 — called in this turn of the loop
             if access.partner_allows(method, p.split("?")[0]):
                 yield p
     # Reads that take their subject in the query.

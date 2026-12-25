@@ -2007,7 +2007,7 @@ class TestNoRouteIsUnreachable:
         seen, problems = [], []
         for path, methods, endpoint in table:
             parts = path.strip("/").split("/")
-            for ep, em, epath, eend in seen:
+            for ep, em, _epath, eend in seen:
                 if len(ep) != len(parts) or not (em & methods):
                     continue
                 if all(a == b or (a.startswith("{") and not b.startswith("{"))

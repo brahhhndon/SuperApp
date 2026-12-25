@@ -251,7 +251,7 @@ class TestHerResearchIsForTripsSheCanSee:
         routes, started = self._start(monkeypatch)
         for kind in ("hours", "events"):
             with scope.use(P), pytest.raises(HTTPException) as caught:
-                as_partner(lambda: routes.start_research(kind))
+                as_partner(lambda: routes.start_research(kind))  # noqa: B023 — called in this turn of the loop
             assert caught.value.status_code == 404
         assert started == []
 

@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from apps.trip import creation, scope, trips
+from apps.trip import creation, trips
 from apps.trip.tests.test_trip_list import TODAY, add, conn  # noqa: F401  (the fixtures and helpers of the list's tests)
 from core import access
 

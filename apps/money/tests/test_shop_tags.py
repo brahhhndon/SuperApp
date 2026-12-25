@@ -9,7 +9,6 @@ without Face ID.
 
 from __future__ import annotations
 
-import pytest
 
 from apps.money import merges, sorting, store, tags
 from apps.money.tests.conftest import insert, plaid_tx

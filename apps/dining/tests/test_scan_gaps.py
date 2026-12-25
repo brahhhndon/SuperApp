@@ -15,7 +15,6 @@ from __future__ import annotations
 
 from datetime import timedelta
 
-import pytest
 
 from app.models import Restaurant, Scan
 from app.services import prime_speed
@@ -75,7 +74,7 @@ class TestWhatCounts:
 
 class TestTheOrder:
     def test_never_checked_comes_before_nearly_there(self, db):
-        empty = a_restaurant(db, "ZZ A Empty", starred=True)
+        a_restaurant(db, "ZZ A Empty", starred=True)
         nearly = a_restaurant(db, "ZZ B Nearly", starred=True)
         scans(db, nearly, prime_speed.MIN_SAMPLES - 1)
         names = [g.restaurant_name for g in prime_speed.scan_gaps(db, limit=200)]

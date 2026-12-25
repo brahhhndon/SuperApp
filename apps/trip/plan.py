@@ -20,7 +20,7 @@ from __future__ import annotations
 
 import json
 import re
-from datetime import date, datetime
+from datetime import date
 from typing import Any, Dict, List, Optional
 
 from apps.trip import booking, db, hours, rating, reminders, research, scope, stay, template, when

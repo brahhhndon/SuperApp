@@ -19,7 +19,6 @@ from fastapi.testclient import TestClient
 from core import budget as core_budget
 from core import llm as core_llm
 
-from kitchen import db as _db
 from kitchen import deps
 
 

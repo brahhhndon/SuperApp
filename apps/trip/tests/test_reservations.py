@@ -15,7 +15,7 @@ from datetime import date
 import httpx
 import pytest
 
-from apps.trip import booking, calendar_sync, db as trip_db, notion, plan, reminders, sync
+from apps.trip import booking, calendar_sync, db as trip_db, plan, reminders, sync
 from apps.trip.tests.test_notion_sync import (
     ITIN, PLACES, TRIP_PAGE, FakeNotion, client_for, configured, page, rt, schema)  # noqa: F401
 

@@ -5,7 +5,6 @@ same array as the database is half a backup.
 """
 
 import logging
-from typing import List
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse

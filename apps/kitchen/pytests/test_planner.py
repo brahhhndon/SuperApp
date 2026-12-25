@@ -16,7 +16,6 @@ from __future__ import annotations
 import pytest
 from fastapi.testclient import TestClient
 
-from kitchen import db as _db
 from kitchen import deps
 
 

@@ -11,7 +11,6 @@ from __future__ import annotations
 from datetime import date, datetime, timezone
 from zoneinfo import ZoneInfo
 
-import pytest
 
 from server.tests.test_trip_consumers import LISBON, world  # noqa: F401  (the fixture)
 
@@ -86,7 +85,6 @@ class TestTheLinksOpenTheRightTrip:
         assert trips.link(None, "book") == "/trip#book"
 
     def test_with_one_trip_it_is_the_plain_link_the_phone_has_always_had(self, world):
-        import sqlite3
 
         from apps.trip import db, trips
 

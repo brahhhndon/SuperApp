@@ -19,7 +19,7 @@ It is also in `migrations/009_trips.sql`, and a test holds the two together.
 from __future__ import annotations
 
 import contextvars
-from typing import Iterator, Optional
+from typing import Generator, Optional
 import contextlib
 
 DEFAULT_TRIP_ID = "86ed4247-bf7f-4050-a691-ba494af2616c"
@@ -39,7 +39,7 @@ def resolve(trip_id: Optional[str] = None) -> str:
 
 
 @contextlib.contextmanager
-def use(trip_id: Optional[str]) -> Iterator[None]:
+def use(trip_id: Optional[str]) -> Generator[None]:
     """Run as a request for `trip_id` (a test, a thread continuing a request)."""
     token = _request_trip.set(trip_id or None)
     try:

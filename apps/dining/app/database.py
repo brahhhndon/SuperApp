@@ -5,7 +5,7 @@ sync job running alongside a request, which is why WAL is on.
 """
 
 import os
-from typing import Iterator
+from typing import Generator
 
 from sqlalchemy import create_engine, event
 from sqlalchemy.orm import DeclarativeBase, Session, sessionmaker
@@ -63,7 +63,7 @@ def _keep_ended_surprises(session, _context, _instances):
     surprises.keep_ended(session)
 
 
-def get_db() -> Iterator[Session]:
+def get_db() -> Generator[Session]:
     """FastAPI dependency."""
     db = SessionLocal()
     try:

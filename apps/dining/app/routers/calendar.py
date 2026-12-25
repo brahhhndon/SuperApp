@@ -37,7 +37,6 @@ from app.services.google_calendar import GoogleCalendarError
 from app.services.booking_window import (
     MONTH_NAMES,
     build_night,
-    days_between,
     fmt_short,
     js_weekday,
     now_local,

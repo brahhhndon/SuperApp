@@ -14,7 +14,7 @@ from unittest.mock import patch
 import pytest
 from sqlalchemy import select
 
-from app.models import Discovery, Restaurant
+from app.models import Discovery
 from app.services import discoveries
 from app.services.booking_window import now_local
 from app.services.news_search import Article

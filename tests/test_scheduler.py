@@ -461,7 +461,7 @@ class TestChangingAScheduleWhileItRuns:
         scheduler = self._running()
         try:
             before = scheduler.describe()[0]["kwargs"]
-            with pytest.raises(Exception):
+            with pytest.raises(Exception):  # noqa: B017 — any refusal will do
                 scheduler.reschedule("j", "cron", day_of_week="notaday")
             assert scheduler.describe()[0]["kwargs"] == before
             assert scheduler.next_run("j") is not None

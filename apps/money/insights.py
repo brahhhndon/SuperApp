@@ -451,7 +451,7 @@ def remember_trip(conn: sqlite3.Connection, force: bool = False) -> None:
             name, start, end = (found.get("name") or "Trip")[:80], found["start"][:10], found["end"][:10]
             hidden = 1 if found.get("private") else 0     # the Trip section hides it from the partner
             if same:
-                claimed.add(same["id"])
+                claimed.add(same["id"])  # noqa: B023 — called in this turn of the loop
                 conn.execute("UPDATE trips SET name = ?, start = ?, end = ?, private = ? WHERE id = ?",
                              (name, start, end, hidden, same["id"]))
             else:
@@ -490,7 +490,7 @@ def remember_trip(conn: sqlite3.Connection, force: bool = False) -> None:
                        + abs((date.fromisoformat(end) - date.fromisoformat(row["end"])).days))
                 pairs.append((gap, found["start"][:10], found.get("name") or "", index, row["id"]))
         taken: Dict[int, Any] = {}
-        for gap, _start, _name, index, row_id in sorted(pairs):
+        for _gap, _start, _name, index, row_id in sorted(pairs):
             if index not in taken and row_id not in taken.values():
                 taken[index] = row_id
         for index, found in enumerate(pending):

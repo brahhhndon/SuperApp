@@ -100,7 +100,7 @@ class TestRecipeCrud:
 
     def test_the_timeline_reads_backwards_from_serving(self, client):
         """Descending t_minus. The client renders them in the order given."""
-        created = create(
+        create(
             client,
             steps=[{"t": 5, "l": "Plate", "h": ""}, {"t": 60, "l": "Marinate", "h": "passive"}],
         )
@@ -140,7 +140,6 @@ class TestRecipeCrud:
         )
         client.delete("/api/recipes/{}".format(created["id"]))
 
-        from sqlalchemy import select
 
         with deps.engine().connect() as conn:
             for table in ("recipe_equipment", "recipe_tools", "recipe_steps", "cook_log"):

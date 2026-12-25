@@ -13,7 +13,7 @@ one-shot proposal; `recipe_audits` is history, and the two do not mix.
 from __future__ import annotations
 
 import logging
-from typing import Any, Dict
+from typing import Any, Dict, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
@@ -48,7 +48,7 @@ def _require_writable_recipe(session: Session, recipe_id: str, verb: str):
 
 @router.post("/{recipe_id}/audit")
 def audit(
-    recipe_id: str, body: Dict[str, Any] = None, session: Session = Depends(get_session, scope="function")
+    recipe_id: str, body: Optional[Dict[str, Any]] = None, session: Session = Depends(get_session, scope="function")
 ) -> Dict[str, Any]:
     """Check one saved recipe with exactly ONE provider, and append to history.
 
@@ -107,7 +107,7 @@ def audit(
 
 @router.post("/{recipe_id}/improve")
 def improve(
-    recipe_id: str, body: Dict[str, Any] = None, session: Session = Depends(get_session, scope="function")
+    recipe_id: str, body: Optional[Dict[str, Any]] = None, session: Session = Depends(get_session, scope="function")
 ) -> Dict[str, Any]:
     """A change the cook asked for, not a problem the model found."""
     row = _require_writable_recipe(session, recipe_id, "requesting an improvement")

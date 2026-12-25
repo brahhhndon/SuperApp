@@ -6,7 +6,7 @@ night you're in Springfield. None of it needs network — classify_event is pure
 and sync_calendar's only outside call is stubbed here.
 """
 
-from datetime import date, datetime, timedelta
+from datetime import date, timedelta
 
 import pytest
 from sqlalchemy import select
