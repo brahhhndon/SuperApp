@@ -141,13 +141,15 @@ class TestTheMigration:
         assert category_ids <= {r[0] for r in conn.execute("SELECT id FROM categories")}
         assert before["transactions"] == 12 and before["recurring"] >= 2 and before["holdings"] == 1
         # The columns it had, in their order (a later migration may add its
-        # own on the end: 029's paid_from and paid_from_name, 037's unshared_at, empty for every row).
-        later = ["paid_from", "paid_from_name", "unshared_at"]
+        # own on the end: 029's paid_from and paid_from_name, 037's unshared_at, 045's four, empty for every row).
+        later = ["paid_from", "paid_from_name", "unshared_at", "persistent_id", "duplicate_of", "duplicate_hid",
+                 "duplicate_settled"]
         assert [r[1] for r in conn.execute("PRAGMA table_info(accounts)")] == columns + later
         moved = {r["id"]: dict(r) for r in conn.execute("SELECT * FROM accounts")}
         for account_id, row in rows.items():
             expected = dict(row, owner="partner" if row["owner"] == OLD else row["owner"],
-                            paid_from=None, paid_from_name="", unshared_at=None)
+                            paid_from=None, paid_from_name="", unshared_at=None, persistent_id=None, duplicate_of=None,
+                            duplicate_hid=0, duplicate_settled=1)
             assert moved[account_id] == expected, account_id
         assert {i: r["owner"] for i, r in moved.items()} == {
             "amex": "me", "joint": "both", "kchk": "partner", "kcard": "partner"}

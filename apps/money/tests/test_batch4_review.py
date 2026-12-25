@@ -105,7 +105,7 @@ def test_net_worth_history_leaves_out_a_removed_logins_account(conn):
     conn.commit()
     days = views.net_worth_history(conn, None, TODAY)["days"]
     assert [(d["day"], d["total"]) for d in days] == [("2026-11-05", 5000.0)]
-    assert views.net_worth(conn)["history"] == [{"day": "2026-11-05", "total": 5000.0}]
+    assert [(d["day"], d["total"]) for d in views.net_worth(conn)["history"]] == [("2026-11-05", 5000.0)]
 
 
 # 4. Rent in parts on the calendar and the sheet

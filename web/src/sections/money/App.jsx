@@ -15,6 +15,7 @@ import Icon from '../../shared/Icon.jsx';
 import { useHideAmounts } from './hideAmounts.js';
 import Pending, { usePending } from '../../shared/Pending.jsx';
 import { resumeLink, returningFromBank } from './plaidLink.js';
+import useSameBank from './SameBank.jsx';
 
 /**
  * Money: bank accounts, cards and Robinhood, read through Plaid and kept only
@@ -62,6 +63,7 @@ export default function MoneyApp() {
   const location = useLocation();
   const navigate = useNavigate();
   const [linkNote, setLinkNote] = useState('');
+  const [sameBank, chooseBank] = useSameBank();
   const returning = returningFromBank(location.search);
   // Read at the return, with this render's address (useEffectEvent), and run once per return.
   const finishReturn = useEffectEvent(() => {
@@ -73,8 +75,8 @@ export default function MoneyApp() {
     rest.delete('oauth_state_id');
     const search = rest.toString();
     navigate({ search: search ? `?${search}` : '', hash: location.hash }, { replace: true });
-    resumeLink({ href, onDone: () => setVersion((v) => v + 1) })
-      .then((done) => { if (done) setLinkNote('Connected'); })
+    resumeLink({ href, onChoose: chooseBank, onDone: () => setVersion((v) => v + 1) })
+      .then((done) => { if (done) setLinkNote(typeof done === 'string' ? done : 'Connected'); })
       .catch((err) => setLinkNote(err.message || 'Could not finish connecting the bank.'));
   });
   // Once per return: the address is cleaned at once, so this runs again only on another.
@@ -106,7 +108,7 @@ export default function MoneyApp() {
   const connected = status.connected ?? Boolean(status.logins?.length);
   const note = linkNote && <p className="money-dim" role="status">{linkNote}</p>;
   if (!connected) {
-    return <>{note}<Connect status={status} onConnected={() => setVersion((v) => v + 1)} /></>;
+    return <>{note}{sameBank}<Connect status={status} onConnected={() => setVersion((v) => v + 1)} /></>;
   }
 
   // The newest sync of any login: what every figure below is as of.
@@ -114,6 +116,7 @@ export default function MoneyApp() {
     ?? (status.logins || []).map((l) => l.synced_at).filter(Boolean).sort().at(-1);
   return (
     <div className="money-page">
+      {sameBank}
       <PullToRefresh onRefresh={refresh} />
       <header className="money-head">
         <h1 className="money-title">Money</h1>

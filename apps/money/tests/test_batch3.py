@@ -23,7 +23,8 @@ def test_net_worth_each_day_carries_a_missed_reading_forward(conn):
     got = views.net_worth_history(conn, today=date(2026, 11, 7))["days"]
     assert [d["day"] for d in got] == ["2026-11-01", "2026-11-02", "2026-11-03"]
     assert got[1] == {"day": "2026-11-02", "cash": 1600.0, "invested": 0.0, "owed": 200.0, "total": 1400.0,
-                      "me": 900.0, "partner": 0.0, "both": 500.0}
+                      "me": 900.0, "partner": 0.0, "both": 500.0, "added": 0,
+                      "new": {"total": 0.0, "me": 0.0, "partner": 0.0, "both": 0.0}}
     assert got[2]["total"] == 1300.0 and got[2]["owed"] == 300.0
     assert [d["day"] for d in views.net_worth_history(conn, days=5, today=date(2026, 11, 7))["days"]] == \
         ["2026-11-02", "2026-11-03"]

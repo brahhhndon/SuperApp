@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { money } from '../../shared/api.js';
 import { openLink } from './plaidLink.js';
+import useSameBank from './SameBank.jsx';
+import Reconnected from './Reconnected.jsx';
 import CoinbaseKey from './CoinbaseKey.jsx';
 import CategoryOptions from './CategoryOptions.jsx';
 import RulesList from './RulesList.jsx';
@@ -214,7 +216,7 @@ export default function Settings({ onChanged }) {
         hers ? { devices: [] } : money.get('/face-id', { keep: false }),
         money.get('/rules').catch(() => ({ items: [] })),
       ]);
-      setData({ settings, accounts: overview.accounts, logins: status.logins, ready: Boolean(status.plaid?.ready && status.vault?.ready), vault: Boolean(status.vault?.ready), categories: cats.items, headsUp: headsUp.items, shops, faceId, rules: rules?.items || [], nameRules: rules?.names || [] });
+      setData({ settings, accounts: overview.accounts, logins: status.logins, ending: status.ending || [], ready: Boolean(status.plaid?.ready && status.vault?.ready), vault: Boolean(status.vault?.ready), categories: cats.items, headsUp: headsUp.items, shops, faceId, rules: rules?.items || [], nameRules: rules?.names || [] });
       setError('');
     } catch (err) {
       setError(err.message || 'Could not read the settings.');
@@ -226,8 +228,8 @@ export default function Settings({ onChanged }) {
     setError('');
     setSaid('');
     try {
-      await fn();
-      setSaid(words);
+      const done = await fn();
+      setSaid(typeof words === 'function' ? words(done) : words);
       await load();
       onChanged?.();
       return true;
@@ -242,6 +244,7 @@ export default function Settings({ onChanged }) {
   // second tap would open a second one. Closing it says nothing; a failure
   // always says something.
   const [connecting, setConnecting] = useState('');
+  const [sameBank, chooseBank] = useSameBank();
   // The Coinbase form: 'new', or the id of a connection whose key to replace.
   const [coinbaseFor, setCoinbaseFor] = useState(null);
   const coinbaseDone = async () => {
@@ -256,8 +259,9 @@ export default function Settings({ onChanged }) {
     setError('');
     setSaid('');
     try {
-      if (await openLink({ kind })) {
-        setSaid('Connected. The first two years of history take a few minutes to arrive.');
+      const done = await openLink({ kind, onChoose: chooseBank });
+      if (done) {
+        setSaid(typeof done === 'string' ? done : 'Connected. The first two years of history take a few minutes to arrive.');
         await load();
         onChanged?.();
       }
@@ -488,6 +492,17 @@ export default function Settings({ onChanged }) {
               <span className="money-row-main">
                 <span className="money-row-name">{a.name}{a.mask ? ` ••${a.mask}` : ''}</span>
                 <span className="money-row-sub">{a.institution_name}{ownerLabel(a.owner) ? ` · ${ownerLabel(a.owner)}` : ''}</span>
+                {/* One account two people linked counts once (relink.py): his to say. */}
+                {a.counted_once && <span className="money-row-sub">Linked twice, counted once</span>}
+                {a.may_be && <span className="money-row-sub money-warn-text">May be {a.may_be.name} at {a.may_be.institution_name}, linked by both of you: everything on it counts twice.</span>}
+                {!partner && (a.may_be || a.counted_once) && (
+                  <span className="money-actions">
+                    {a.may_be && (
+                      <button type="button" className="btn" onClick={() => act(() => money.patch(`/accounts/${encodeURIComponent(a.id)}`, { same_account: true }), `${a.name}: counted once`)}>Count it once</button>
+                    )}
+                    <button type="button" className="btn" onClick={() => act(() => money.patch(`/accounts/${encodeURIComponent(a.id)}`, { same_account: false }), `${a.name}: a separate account`)}>It is a separate account</button>
+                  </span>
+                )}
               </span>
               <span className="money-actions">
                 {!partner && (
@@ -511,7 +526,7 @@ export default function Settings({ onChanged }) {
                       {ROLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
                     </select>
                     <label className="money-switch">
-                      <input type="checkbox" role="switch" checked={!a.hidden}
+                      <input type="checkbox" role="switch" checked={!a.hidden} disabled={a.counted_once}
                         onChange={(e) => act(() => money.patch(`/accounts/${encodeURIComponent(a.id)}`, { hidden: !e.target.checked }), `${a.name}: saved`)} />
                       <span>Shown</span>
                     </label>
@@ -616,14 +631,34 @@ export default function Settings({ onChanged }) {
                 )}
                 <button type="button" className="btn" onClick={() => {
                   const also = l.source === 'coinbase' ? ' Delete the key in Coinbase’s portal too.' : '';
-                  if (globalThis.confirm?.(`Disconnect ${l.institution_name || 'this bank'}? Its history stays; nothing new arrives.${also}`)) {
-                    act(() => money.del(`/logins/${l.id}`), 'Disconnected');
+                  if (globalThis.confirm?.(`Disconnect ${l.institution_name || 'this bank'}? Its history stays; nothing new arrives.${l.source === 'coinbase' ? '' : ' Connect it again later and it carries on.'}${also}`)) {
+                    act(() => money.del(`/logins/${l.id}`), (done) => done?.message || 'Disconnected');
                   }
                 }}>Disconnect</button>
               </span>
+              {!partner && l.health?.unsure > 0 && <Reconnected login={l} onChanged={() => { load(); onChanged?.(); }} />}
+            </li>
+          ))}
+          {/* Disconnected here, and still open (and billed) at Plaid. */}
+          {data.ending.map((e) => (
+            <li className="money-row money-row-wrap" key={`ending-${e.id}`}>
+              <span className="money-row-main">
+                <span className="money-row-name">{e.name}</span>
+                <span className="money-row-sub money-warn-text">
+                  {e.unreadable
+                    ? 'An old connection Money can no longer end: its key does not open. Plaid goes on billing it until you end it at my.plaid.com.'
+                    : 'Disconnected here. Plaid has not been told yet; Money tries again with every sync.'}
+                </span>
+              </span>
+              {!partner && e.unreadable && (
+                <span className="money-actions">
+                  <button type="button" className="btn" onClick={() => act(() => money.post(`/ending/${e.id}/done`, {}), 'Noted')}>I ended it</button>
+                </span>
+              )}
             </li>
           ))}
         </ul>
+        {sameBank}
         <div className="money-actions">
           <button type="button" className="btn" disabled={!data.ready || !!connecting} onClick={() => connect('bank')}>
             {connecting === 'bank' ? 'Opening…' : 'Connect a bank or card'}

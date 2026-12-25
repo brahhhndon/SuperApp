@@ -376,9 +376,9 @@ describe('Settings, connecting another bank', () => {
     render(<MemoryRouter><Settings /></MemoryRouter>);
     fireEvent.click(await screen.findByRole('button', { name: 'Connect a bank or card' }));
     expect(await screen.findByText(/Connected. The first two years/)).toBeTruthy();
-    expect(open).toHaveBeenCalledWith({ kind: 'bank' });
+    expect(open).toHaveBeenCalledWith(expect.objectContaining({ kind: 'bank' }));
     fireEvent.click(screen.getByRole('button', { name: 'Connect a brokerage' }));
-    await waitFor(() => expect(open).toHaveBeenCalledWith({ kind: 'investments' }));
+    await waitFor(() => expect(open).toHaveBeenCalledWith(expect.objectContaining({ kind: 'investments' })));
     open.mockRestore();
   });
 

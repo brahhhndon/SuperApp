@@ -176,13 +176,16 @@ def card_due(conn: sqlite3.Connection, today: date) -> List[Dict[str, Any]]:
         # and the bell didn't, until they read one list (Nov 7).
         if not (today - timedelta(days=CARD_LATE_DAYS) <= due <= today + timedelta(days=CARD_DUE_DAYS)):
             continue
-        left = float(c["balance"]) - safe._paid_since(conn, c["account_id"], c["issued"])
+        paid = safe._paid_since(conn, c["account_id"], c["issued"])
+        left = float(c["balance"]) - paid
         if left > 0.005:
             when = "today" if due == today else due.strftime("%a %b %-d")
             title = ("{} was due {}" if due < today else "{} is due {}").format(c["account_name"], when)
             # "I paid it" is the bell's action, which is his (her bell has no actions: core/access.py).
             out.append(_item("card-due:{}:{}".format(c["account_id"], c["issued"]), "today", title,
-                             "${:,.2f} left to pay, and no payment since the statement.".format(left), _tab("overview"),
+                             ("${:,.2f} left to pay, after ${:,.2f} since the statement.".format(left, paid) if paid > 0.005
+                              else "${:,.2f} left to pay, and no payment since the statement.".format(left)),
+                             _tab("overview"),
                              more=[] if partner else [{"label": "I paid it", "op": "money-dismiss"}]))
     return out
 

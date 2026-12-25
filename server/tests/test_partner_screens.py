@@ -139,6 +139,12 @@ REVIEWED = {
         'Names containing…, Rename the shop…, Make private… and Work expense are drawn for him only',
     ('sections/money/PickBar.jsx', 'POST', '/api/money/work/undo'):
         'Names containing…, Rename the shop…, Make private… and Work expense are drawn for him only',
+    ('sections/money/Reconnected.jsx', 'GET', '/api/money/logins/x1/matches'):
+        "Settings.jsx draws Reconnected under !partner, and her status counts none to ask about",
+    ('sections/money/Reconnected.jsx', 'POST', '/api/money/logins/x1/matches/x1'):
+        "Settings.jsx draws Reconnected under !partner",
+    ('sections/money/Settings.jsx', 'POST', '/api/money/ending/x1/done'):
+        "Settings.jsx: I ended it under !partner",
     ('sections/money/RenamedShops.jsx', 'DELETE', '/api/money/shop-names/x1'):
         'Settings draws Renamed shops for him only',
     ('sections/money/RenamedShops.jsx', 'GET', '/api/money/shop-names'):

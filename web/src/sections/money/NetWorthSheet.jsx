@@ -57,7 +57,11 @@ export default function NetWorthSheet({ open, onClose }) {
   };
   const shown = at != null && days[at] ? days[at] : last && days.at(-1);
   const first = days[0];
-  const change = first && shown ? (shown[whose] ?? 0) - (first[whose] ?? 0) : null;
+  // Less what accounts linked since the first day brought in: linking one is not a rise.
+  const later = shown ? days.slice(1, days.indexOf(shown) + 1) : [];
+  const change = first && shown
+    ? (shown[whose] ?? 0) - (first[whose] ?? 0) - later.reduce((sum, d) => sum + (d.new?.[whose] || 0), 0) : null;
+  const added = later.some((d) => Math.abs(d.new?.[whose] || 0) >= 1);
   const label = owners.find(([id]) => id === whose)?.[1] || 'In all';
   return (
     <Sheet open={open} onClose={() => { setAt(null); onClose(); }} title="Net worth" titleId="money-networth-sheet" scope="section-money">
@@ -72,7 +76,7 @@ export default function NetWorthSheet({ open, onClose }) {
             <p className="money-stat-note">
               {label} · {shortDate(shown.day)}
               {change != null && Math.abs(change) >= 1 && shown !== first
-                ? ` · ${change >= 0 ? 'up' : 'down'} ${usd(Math.abs(change), { whole: true })} since ${shortDate(first.day)}` : ''}
+                ? ` · ${change >= 0 ? 'up' : 'down'} ${usd(Math.abs(change), { whole: true })} since ${shortDate(first.day)}${added ? ', not counting accounts added' : ''}` : ''}
             </p>
           </div>
           <div className="money-chips" role="group" aria-label="How far back">

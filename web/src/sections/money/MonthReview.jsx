@@ -94,7 +94,7 @@ export function ReviewBody({ review }) {
       {r.net_worth && (
         <p className="money-dim">
           Net worth {r.net_worth.change >= 0 ? 'up' : 'down'} {usd(r.net_worth.change, { whole: true })},
-          {' '}to {usd(r.net_worth.to, { whole: true })}.
+          {' '}to {usd(r.net_worth.to, { whole: true })}{r.net_worth.added ? `, not counting ${r.net_worth.added === 1 ? 'the account' : `the ${r.net_worth.added} accounts`} added` : ''}.
         </p>
       )}
     </div>

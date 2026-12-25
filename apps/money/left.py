@@ -38,7 +38,8 @@ A private purchase counts in every total and is never named. A private
 shop's bills or paychecks still to come count too, as one line with no
 dates ("Private", how many, their sum): a monthly $30 on the 25th would
 point at the shop as surely as its name (review, Nov 8). The calendar and
-Coming up leave them out (privacy.show_stream).
+Coming up leave them out (privacy.show_stream). For the partner a shop counts
+as private by the payment, not by one purchase there (privacy.StreamsApart).
 Nothing here is sent to Claude, and nothing here moves money.
 """
 
@@ -66,11 +67,13 @@ def _drawn(conn: sqlite3.Connection) -> set:
         "SELECT id FROM accounts WHERE hidden = 0 AND " + db.LIVE + " AND " + db.HIS)}
 
 
-def _still_to_come(conn: sqlite3.Connection, stream: Any, first: date, last: date, today: date) -> List[date]:
+def _still_to_come(conn: sqlite3.Connection, stream: Any, last: date, today: date) -> List[date]:
     """A stream's dates this month that haven't happened: from its next date
     on, each date with no charge near it (within its window) that is today,
     later, or only just past and still within its window. A date long past
-    with nothing is late, not coming (the calendar says so instead)."""
+    with nothing is late, not coming (the calendar says so instead). One due at
+    the end of last month and still within its window is still to come: it will
+    be this month's when it posts, as Safe to spend has it."""
     paid = recurring.payments(stream, recurring.charges_of(conn, stream["id"]))
     tol = recurring.window(stream)
     if stream["next_date"]:
@@ -80,9 +83,8 @@ def _still_to_come(conn: sqlite3.Connection, stream: Any, first: date, last: dat
                             recurring.stream_day(stream))
     out = []
     while d <= last:
-        if d >= first and recurring.paid_on(stream, paid, d) is None:
-            if d >= today or (today - d).days <= tol:
-                out.append(d)
+        if (d >= today or (today - d).days <= tol) and recurring.paid_on(stream, paid, d) is None:
+            out.append(d)
         d = recurring._next(d, stream["cadence"], recurring.stream_day(stream))
     return out
 
@@ -120,7 +122,7 @@ def compute(conn: sqlite3.Connection, today: Optional[date] = None, household: b
     last = date(today.year, today.month, calendar.monthrange(today.year, today.month)[1])
     month = first.strftime("%Y-%m")
     days_left = (last - today).days + 1
-    private = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     # For the partner a private purchase or a private shop's bill is in no category (as Spending
     # leaves them out of hers, views.spend_by_category): a budget's spent less its Spending total, or
     # its coming, would be the amount. Their dollars still count, in spent and the "Private" line.
@@ -140,8 +142,9 @@ def compute(conn: sqlite3.Connection, today: Optional[date] = None, household: b
         if s["kind"] != "income" or s["account_id"] not in drawn or not _counts(s):
             continue
         amount = abs(float(s["average"] if s["variable"] else s["last_amount"]))
-        for d in _still_to_come(conn, s, first, last, today):
-            if s["merchant_key"] in private:
+        hidden = apart.hides(s)
+        for d in _still_to_come(conn, s, last, today):
+            if hidden:
                 hidden_in.append(amount)
                 hidden_in_variable = hidden_in_variable or bool(s["variable"])
                 continue
@@ -160,10 +163,10 @@ def compute(conn: sqlite3.Connection, today: Optional[date] = None, household: b
     for s in recurring.active(conn, "out"):
         if s["kind"] not in ("bill", "subscription") or s["account_id"] not in drawn or not _counts(s):
             continue
-        dates = _still_to_come(conn, s, first, last, today)
+        dates = _still_to_come(conn, s, last, today)
         if not dates:
             continue
-        hidden = s["merchant_key"] in private
+        hidden = apart.hides(s)
         amount = abs(float(s["average"] if s["variable"] else s["last_amount"]))
         top = _top_of(conn, s["id"], parents)
         for d in dates:

@@ -585,6 +585,9 @@ REFUSED_TO_THE_PARTNER = [
     ("POST", "/api/money/transactions/1/name"), ("POST", "/api/money/transactions/1/name/undo"),
     ("POST", "/api/money/audit"), ("GET", "/api/money/audit"),
     ("POST", "/api/money/coinbase"), ("POST", "/api/money/activity/export"),
+    # What a bank connected again sent that may be here already, and a connection he ends at Plaid himself.
+    ("GET", "/api/money/logins/1/matches"), ("POST", "/api/money/logins/1/matches/1"),
+    ("POST", "/api/money/ending/1/done"),
     # What costs the owner or writes to his accounts.
     ("GET", "/api/city/backups"), ("POST", "/api/city/backups"), ("GET", "/api/city/access-shadow"),
     ("GET", "/api/city/health/sources"), ("GET", "/api/trip/calendar"), ("POST", "/api/trip/calendar"),

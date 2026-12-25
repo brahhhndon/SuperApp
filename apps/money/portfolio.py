@@ -402,7 +402,10 @@ def portfolio_index(conn: sqlite3.Connection) -> List[Tuple[str, float]]:
     """The portfolio's return, chained day to day from 100 on its first
     reading. Each account's change since its own reading before, over the
     holdings in both: a holding bought or sold in between is in neither
-    side that day, so a deposit or a sale is never read as a gain or loss."""
+    side that day, so a deposit or a sale is never read as a gain or loss.
+    An account not read that day is still part of the portfolio: it counts at
+    its last value with no change, and its whole move lands on the day it is
+    read again. Without it a small account's day was the whole portfolio's."""
     rows = conn.execute(
         "SELECT h.account_id, h.security_id, h.day, h.quantity, h.price, h.value FROM holdings h "
         "JOIN accounts a ON a.id = h.account_id JOIN logins l ON l.id = a.login_id "
@@ -435,6 +438,15 @@ def portfolio_index(conn: sqlite3.Connection) -> List[Tuple[str, float]]:
             g = gains.setdefault(day, [0.0, 0.0])
             g[0] += change
             g[1] += base
+    for by_day in readings.values():
+        ordered = sorted(by_day)
+        at, worth = 0, 0.0
+        for day in sorted(days):
+            while at < len(ordered) and ordered[at] <= day:
+                worth = sum(float(h.get("quantity") or 0) * (_price(h) or 0) for h in by_day[ordered[at]].values())
+                at += 1
+            if at and day not in by_day:
+                gains.setdefault(day, [0.0, 0.0])[1] += worth
     index, out = 100.0, []
     for day in sorted(days):
         g = gains.get(day)

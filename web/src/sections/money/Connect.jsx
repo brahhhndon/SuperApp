@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { openLink } from './plaidLink.js';
+import useSameBank from './SameBank.jsx';
 
 /**
  * Before any bank is connected: what Money will do, what is still needed on the
@@ -11,6 +12,7 @@ import { openLink } from './plaidLink.js';
 export default function Connect({ status, onConnected }) {
   const [busy, setBusy] = useState('');
   const [note, setNote] = useState('');
+  const [sameBank, chooseBank] = useSameBank();
   const plaidReady = status.plaid?.ready;
   const vaultReady = status.vault?.ready;
   const ready = plaidReady && vaultReady;
@@ -19,8 +21,8 @@ export default function Connect({ status, onConnected }) {
     setBusy(kind);
     setNote('');
     try {
-      const done = await openLink({ kind, onDone: onConnected });
-      if (done) setNote('Connected. The first two years of history take a few minutes to arrive.');
+      const done = await openLink({ kind, onDone: onConnected, onChoose: chooseBank });
+      if (done) setNote(typeof done === 'string' ? done : 'Connected. The first two years of history take a few minutes to arrive.');
     } catch (err) {
       setNote(err.message || 'Could not connect.');
     } finally {
@@ -67,6 +69,7 @@ export default function Connect({ status, onConnected }) {
         </button>
       </div>
       {note && <p className="money-dim" role="status">{note}</p>}
+      {sameBank}
     </div>
   );
 }

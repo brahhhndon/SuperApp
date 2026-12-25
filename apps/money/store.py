@@ -28,6 +28,9 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 YOURS = ("kind", "kind_source", "category", "category_source", "category_reason", "guess",
          "looked_at", "private", "private_label", "private_until", "private_source",
          "shown_again", "shared", "note", "partner_note", "own_name", "work", "work_trip_id", "refund_of")
+# What only sorting guessed about a pending charge, not carried to the posted one (inherit).
+CHOSEN = ("you", "rule", "plan")
+SORTED = ("category", "category_source", "category_reason", "guess")
 
 # A purchase's name as Money shows it (migration 018): its own name ("this
 # purchase only"), else its shop's (shop_names, by key), else the bank's
@@ -267,6 +270,10 @@ def upsert_accounts(conn: sqlite3.Connection, login_id: int, accounts: Iterable[
              b.get("current"), b.get("available"), b.get("limit"),
              b.get("iso_currency_code") or "USD",
              role_for(a.get("type") or "", a.get("subtype") or ""), stamp))
+        if a.get("persistent_account_id"):
+            # The account's own id at the few banks where Plaid has one: the same after a new sign-in (relink.py).
+            conn.execute("UPDATE accounts SET persistent_id = ? WHERE id = ?",
+                         (a["persistent_account_id"], a["account_id"]))
         if owner != "me" and not known:
             conn.execute("UPDATE accounts SET owner = ? WHERE id = ?", (owner, a["account_id"]))
         n += 1
@@ -346,12 +353,14 @@ def upsert_transactions(conn: sqlite3.Connection, txs: Iterable[Dict[str, Any]])
     new: List[str] = []
     stamp = now()
     plaids = _plaids(conn)
+    # One set aside as a copy (relink.py) stays aside whatever the bank corrects on it.
+    back = "copy" if any(r[1] == "copy" for r in conn.execute("PRAGMA table_info(transactions)")) else "0"
     for tx in txs:
         row = _row(tx)
         exists = conn.execute("SELECT 1 FROM transactions WHERE id = ?", (row["id"],)).fetchone()
         if exists:
             sets = ", ".join("{}=?".format(k) for k in plaids if k != "id")
-            conn.execute("UPDATE transactions SET {}, removed=0, updated_at=? WHERE id=?".format(sets),
+            conn.execute("UPDATE transactions SET {}, removed={}, updated_at=? WHERE id=?".format(sets, back),
                          [row[k] for k in plaids if k != "id"] + [stamp, row["id"]])
             # A split purchase's lines keep their shares of a changed amount.
             from apps.money import splits
@@ -384,17 +393,54 @@ def inherit(conn: sqlite3.Connection, posted_id: str, pending_id: str) -> bool:
                        (pending_id,)).fetchone()
     if old is None:
         return False
-    conn.execute("UPDATE transactions SET {} WHERE id = ?".format(
-        ", ".join("{}=?".format(k) for k in yours)), [old[k] for k in yours] + [posted_id])
-    conn.execute("UPDATE transactions SET removed = 1 WHERE id = ?", (pending_id,))
     from apps.money import splits, tags
 
+    # A category nobody chose is not a decision: the posted charge often has the shop's real name and the
+    # bank's surer label, so it is sorted from those (review, Dec 24). One you looked over or split is yours.
+    if old["category_source"] not in CHOSEN and old["looked_at"] is None and not splits.is_split(conn, pending_id):
+        yours = [k for k in yours if k not in SORTED]
+    conn.execute("UPDATE transactions SET {} WHERE id = ?".format(
+        ", ".join("{}=?".format(k) for k in yours)), [old[k] for k in yours] + [posted_id])
+    conn.execute("UPDATE transactions SET removed = 1{} WHERE id = ?".format(", copy = 0" if "copy" in have else ""),
+                 (pending_id,))
     splits.carry(conn, pending_id, posted_id)
     tags.carry(conn, pending_id, posted_id)
     # Anything that pointed at the pending charge now points at the posted one.
     conn.execute("UPDATE heads_up SET transaction_id = ? WHERE transaction_id = ?", (posted_id, pending_id))
     conn.execute("UPDATE transactions SET refund_of = ? WHERE refund_of = ?", (posted_id, pending_id))
+    if "paired_with" in have:
+        conn.execute("UPDATE transactions SET paired_with = (SELECT paired_with FROM transactions WHERE id = ?) "
+                     "WHERE id = ?", (pending_id, posted_id))
+        conn.execute("UPDATE transactions SET paired_with = ? WHERE paired_with = ?", (posted_id, pending_id))
     return True
+
+
+def inherit_unlinked(conn: sqlite3.Connection, new: Iterable[str], removed: Iterable[str]) -> int:
+    """Some banks take a pending charge back and post it without saying it is the same one, and what you
+    decided about it was lost, a private one's shop named (review, Dec 24). A charge posted in the same
+    answer that took one back, at the same shop on the same account, is that one when it can be no
+    other: the same amount, or for a private one a little more (a tip)."""
+    gone = [r for r in (conn.execute("SELECT * FROM transactions WHERE id = ? AND pending = 1", (i,)).fetchone()
+                        for i in removed) if r is not None and conn.execute(
+        "SELECT 1 FROM transactions WHERE pending_transaction_id = ?", (r["id"],)).fetchone() is None]
+    posted = [r for r in (conn.execute("SELECT * FROM transactions WHERE id = ?", (i,)).fetchone() for i in new)
+              if r is not None and not r["pending"] and not r["pending_transaction_id"]] if gone else []
+
+    def same(p: Any, t: Any) -> bool:
+        if p["account_id"] != t["account_id"] or not (p["name"] == t["name"] or (
+                p["merchant_key"] and p["merchant_key"] == t["merchant_key"])):
+            return False
+        if not 0 <= (date.fromisoformat(t["date"]) - date.fromisoformat(p["date"])).days <= 10:
+            return False
+        return abs(p["amount"] - t["amount"]) < 0.005 or (
+            bool(p["private"]) and 0 < p["amount"] < t["amount"] <= 1.5 * p["amount"])
+
+    n = 0
+    for p in gone:
+        likes = [t for t in posted if same(p, t)]
+        if len(likes) == 1 and sum(same(q, likes[0]) for q in gone) == 1:
+            n += inherit(conn, likes[0]["id"], p["id"])
+    return n
 
 
 def rekey_p2p(conn: sqlite3.Connection) -> int:
@@ -448,7 +494,7 @@ def _carry_keys(conn: sqlite3.Connection, moved: Dict[str, set]) -> None:
 def mark_removed(conn: sqlite3.Connection, removed: Iterable[Dict[str, Any]]) -> int:
     n = 0
     for r in removed:
-        n += conn.execute("UPDATE transactions SET removed = 1, updated_at = ? WHERE id = ?",
+        n += conn.execute("UPDATE transactions SET removed = 1, copy = 0, updated_at = ? WHERE id = ?",
                           (now(), r.get("transaction_id"))).rowcount
     return n
 
@@ -655,6 +701,26 @@ def upsert_activity(conn: sqlite3.Connection, activity: Iterable[Dict[str, Any]]
              a.get("name") or "", a.get("type") or "", a.get("subtype") or "", a.get("quantity"),
              a.get("amount"), a.get("price"), a.get("fees"), _traded_on(a)))
         n += 1
+    return n
+
+
+def drop_canceled_activity(conn: sqlite3.Connection, activity: List[Dict[str, Any]], start: str, end: str) -> int:
+    """After every page of `activity` between two days was read: what is here in those days and no longer in
+    the answer was canceled at the brokerage (or came under an earlier sign-in's ids), and left a sale that
+    never happened. Per account, from the first day the answer has for it, so a brokerage that goes back
+    less far than what is kept, or an account it left out, loses nothing."""
+    ids: Dict[str, set] = {}
+    first: Dict[str, str] = {}
+    for a in activity:
+        account, day = a["account_id"], a.get("date") or ""
+        ids.setdefault(account, set()).add(a["investment_transaction_id"])
+        first[account] = min(first.get(account, day), day)
+    n = 0
+    for account, kept in ids.items():
+        gone = [r[0] for r in conn.execute("SELECT id FROM investment_activity WHERE account_id = ? AND date BETWEEN ? AND ?",
+                                           (account, max(start, first[account]), end)) if r[0] not in kept]
+        conn.executemany("DELETE FROM investment_activity WHERE id = ?", [(i,) for i in gone])
+        n += len(gone)
     return n
 
 
