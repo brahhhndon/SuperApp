@@ -249,3 +249,23 @@ class TestAConflictDoesNotCryWolf:
         this. Measured, not chosen: 0.42 is two claims about different work."""
         assert diff.CONFLICT > 0.42
         assert diff.RELATED < diff.CONFLICT < diff.PRESENT
+
+
+class TestABulletThePageWrapped:
+    """A PDF gives back lines, not bullets. Half a claim conflicted with the
+    whole one in the record, and Replace wrote the half over it."""
+
+    def test_is_one_claim_and_agrees_with_the_record(self):
+        text = ("• Closed 1.2 million in expansion revenue\n"
+                "from three named accounts.\n"
+                "• Grew the alliance pipeline by a total of\n"
+                "28% across four partner ecosystems.\n")
+        rows = diff.compare(text, RECORD)
+        assert sorted((r["matched_id"], r["verdict"]) for r in rows) == [(1, "present"), (3, "present")]
+        assert "Closed 1.2 million in expansion revenue from three named accounts." in [r["text"] for r in rows]
+
+    def test_what_follows_a_bullet_is_not_pulled_into_it(self):
+        bullet = "Grew the alliance pipeline 28% across four partner ecosystems"
+        for after in ("Senior Manager, Northwind Partner Programs", "2019 – 2021", "alex@example.com", "",
+                      "• closed a renewal"):
+            assert diff.claims("• {}\n{}".format(bullet, after))[0] == bullet

@@ -254,3 +254,57 @@ class TestASentDateIsRangeCheckedLikeEveryOtherDate:
     def test_the_target_reference_survived(self, db):
         with pytest.raises(sqlite3.IntegrityError):
             db.execute("INSERT INTO documents (content, target_key) VALUES ('{}', 'nope')")
+
+
+class TestAchievementIdsAreNotReused:
+    """013 rebuilds the table the record is in, so what it held is checked row by row."""
+
+    @pytest.fixture
+    def rebuilt(self, tmp_path):
+        import os
+        import shutil
+        before = tmp_path / "before"
+        before.mkdir()
+        for name in sorted(os.listdir(MIGRATIONS)):
+            if name < "013":
+                shutil.copy(os.path.join(MIGRATIONS, name), str(before / name))
+        conn = sqlite3.connect(str(tmp_path / "career.db"))
+        conn.execute("PRAGMA foreign_keys = ON")
+        migrate.run(conn, str(before))
+        conn.executescript("""
+            INSERT INTO roles (id, company, title, started_on) VALUES (1, 'X', 'Y', '2021-01');
+            INSERT INTO achievements (id, role_id, body, confidence, sensitivity, as_of, archived, sort, origin)
+              VALUES (3, 1, 'One.', 'remembered', 'internal', '2021-05-06', 1, 4, 'typed'), (5, 1, 'Two.', 'documented', 'public', '', 0, 0, 'answered');
+            INSERT INTO achievement_targets SELECT 3, key, 7 FROM targets LIMIT 1;
+            INSERT INTO documents (id, content) VALUES (1, '{}');
+            INSERT INTO document_achievements (document_id, achievement_id, position) VALUES (1, 9, 0);
+            INSERT INTO notion_tombstones (table_name, app_id) VALUES ('achievements', 8), ('talks', 2), ('talks', 4);
+            INSERT INTO notion_pending (table_name, row_id) VALUES ('talks', 4);
+        """)
+        rows = conn.execute("SELECT * FROM achievements ORDER BY id").fetchall()
+        assert migrate.run(conn, MIGRATIONS)[0] == "013_ids_and_restores.sql"
+        yield conn, rows
+        conn.close()
+
+    def test_every_row_its_tags_and_its_index_came_through(self, rebuilt):
+        conn, rows = rebuilt
+        assert conn.execute("SELECT * FROM achievements ORDER BY id").fetchall() == rows
+        assert conn.execute("SELECT achievement_id, weight FROM achievement_targets").fetchall() == [(3, 7)]
+        assert "achievements_by_role" in {row[1] for row in conn.execute("PRAGMA index_list(achievements)")}
+
+    def test_the_next_id_is_above_every_one_ever_named(self, rebuilt):
+        conn, _ = rebuilt
+        assert conn.execute("INSERT INTO achievements (role_id, body) VALUES (1, 'Three.')").lastrowid == 10
+
+    def test_the_checks_and_the_cascade_came_through(self, rebuilt):
+        conn, _ = rebuilt
+        for column, value in (("confidence", "sure"), ("sensitivity", "secret"), ("as_of", "2021-13-01"), ("archived", 2)):
+            assert rejects(conn, "UPDATE achievements SET {} = ? WHERE id = 3".format(column), (value,))
+        assert rejects(conn, "INSERT INTO achievements (role_id, body) VALUES (99, 'x')")
+        conn.execute("DELETE FROM roles")
+        assert conn.execute("SELECT COUNT(*) FROM achievement_targets").fetchone()[0] == 0
+
+    def test_a_delete_that_had_reached_notion_is_marked_so(self, rebuilt):
+        conn, _ = rebuilt
+        assert conn.execute("SELECT table_name, app_id, trashed_at != '' FROM notion_tombstones ORDER BY 1, 2").fetchall() \
+            == [("achievements", 8, 1), ("talks", 2, 1), ("talks", 4, 0)]

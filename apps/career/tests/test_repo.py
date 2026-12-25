@@ -518,3 +518,36 @@ class TestReordering:
         dead = repo.add_talk({"title": "Archived", "archived": 1})
         repo.reorder_talks([dead, live])
         assert [t["title"] for t in repo.profile()["talks"]] == ["Live", "Archived"]
+
+
+class TestAnIdIsNeverGivenOutTwice:
+    """Delete the newest achievement, add one elsewhere: it took the dead one's
+    id, and everything that remembers a bare id pointed at it (Dec 24)."""
+
+    def test_a_saved_resume_does_not_come_to_cite_a_later_claim(self, seeded):
+        old = seeded["achievement"]
+        document = repo.save_document({"bullets": [{"achievement_id": old, "text": "Owns it."}]}, {}, [])
+        repo.drop_achievement(old)
+        new = repo.add_achievement(seeded["role"], {"body": "Something else."})
+        assert new != old
+        assert repo.documents_citing(new) == [] and [d["id"] for d in repo.documents_citing(old)] == [document]
+
+
+class TestReplacingWhatAComparisonMatched:
+    def _claim(self, seeded):
+        run = repo.save_comparison("2019", "x", [{
+            "text": "Owns it, 35%.", "verdict": "conflict", "matched_id": seeded["achievement"],
+            "matched_body": "Owns the alliance portfolio.", "score": 80}])
+        return repo.read_import(run)["claims"][0]["id"]
+
+    def test_a_claim_edited_since_is_not_overwritten(self, seeded):
+        claim = self._claim(seeded)
+        repo.edit_achievement(seeded["achievement"], {"body": "Owns the alliance portfolio, 40% up."})
+        with pytest.raises(ValueError, match="changed since the comparison"):
+            repo.accept_comparison(claim, "Owns it, 35%.", replace_id=seeded["achievement"])
+        assert repo.profile()["roles"][0]["achievements"][0]["body"] == "Owns the alliance portfolio, 40% up."
+        assert repo.stats()["to_review"] == 1
+
+    def test_one_that_still_says_it_is_replaced(self, seeded):
+        repo.accept_comparison(self._claim(seeded), "Owns it, 35%.", replace_id=seeded["achievement"])
+        assert repo.profile()["roles"][0]["achievements"][0]["body"] == "Owns it, 35%."
