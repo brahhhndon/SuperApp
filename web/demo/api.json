@@ -1645,8 +1645,10 @@
       "title": "Land at MEX, taxi to Roma Norte"
      },
      "happened": [
-      "Brief · 0 of 2 handled",
-      "Jazz on the Roof",
+      "Brief · 0 of 2 handled"
+     ],
+     "planned": [
+      "Jazz on the Roof · 8:00pm",
       "Cooking Miso-honey salmon with soba"
      ]
     }

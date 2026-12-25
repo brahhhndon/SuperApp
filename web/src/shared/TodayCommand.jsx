@@ -50,6 +50,19 @@ const HERO_CTA = {
   needs: 'Review now',
 };
 
+/**
+ * Where the hero's button goes, and what it says. A planned recipe's opens cook
+ * mode itself (`cook=1`, read by the Recipe Box), since that is what the button
+ * says; the server's own address stays the recipe, which the widget and Quick
+ * peek use too. A meal that is only a name has no steps, so it opens the week.
+ */
+function heroAction(hero) {
+  if (hero.kind !== 'kitchen') return { to: hero.href, cta: HERO_CTA[hero.kind] || 'Open' };
+  return /[?&]open=/.test(hero.href || '')
+    ? { to: `${hero.href}&cook=1`, cta: HERO_CTA.kitchen }
+    : { to: hero.href, cta: 'Open this week' };
+}
+
 const PEEK_KINDS = new Set(['kitchen', 'dining', 'trip', 'city']);
 
 /**
@@ -60,7 +73,7 @@ const PEEK_KINDS = new Set(['kitchen', 'dining', 'trip', 'city']);
 export function HeroCard({ hero, now, onTap, onPeek }) {
   if (!hero || hero.quiet) return null;
   const soon = hero.starts_at && now != null ? untilStart(hero.starts_at, now) : hero.soon;
-  const cta = HERO_CTA[hero.kind] || 'Open';
+  const { to, cta } = heroAction(hero);
   const canPeek = Boolean(onPeek && PEEK_KINDS.has(hero.kind));
   return (
     <section
@@ -93,7 +106,7 @@ export function HeroCard({ hero, now, onTap, onPeek }) {
               </button>
             )}
             {hero.href && (
-              <Link to={hero.href} onClick={onTap} className="btn btn-primary today-hero-cta">
+              <Link to={to} onClick={onTap} className="btn btn-primary today-hero-cta">
                 {cta}
               </Link>
             )}

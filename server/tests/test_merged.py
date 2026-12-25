@@ -700,7 +700,7 @@ class TestTodayBrief:
             evening = self.day(client, "18:00")
             assert evening["mode"]["id"] == "evening"
             assert evening["today"]["lead"]["title"] == "Dinner at Mode Test Bistro"
-            assert evening["today"]["shutdown"]["happened"][-1] == "Dinner at Mode Test Bistro"
+            assert evening["today"]["shutdown"]["planned"] == ["Dinner at Mode Test Bistro"]   # no time: not said to be over
 
             assert client.put("/api/today/shutdown", json={"day": self.DAY, "done": True}).json()["shutdown_at"]
             closed = self.day(client, "21:00")

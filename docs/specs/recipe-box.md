@@ -6,6 +6,8 @@ The benchmark is Crouton (Apple Design Award 2024, Interaction): each ingredient
 
 ## Cook mode, phone
 
+Opened by Cook at the top of a recipe, by the button beside its instructions, or by Today's Start cooking (`/kitchen?open=<id>&cook=1`).
+
 1. **Gather** screen first: cookware and ingredients to check off.
 2. One step per screen at 20–22px. Ingredients mentioned in the step are tinted chips showing the scaled amount; tapping one shows its full line; used ones strike through.
 3. Times written in steps ("bake 25 minutes") become tap-to-start **named** timers ("Bread crust", not "Timer 2"), each with +1 min and pause. Running timers live in the accessory slot above the dock on every screen. Each timer's end is scheduled on the server as a push, so it fires with the phone locked.
@@ -19,7 +21,7 @@ Three columns: ingredients · current step large · timers. Space and Shift-Spac
 
 ## Week
 
-Seven day rows and a Queue drawer of recipes you mean to cook; drag a recipe from the Queue onto a day (long-press on the phone; "Add to day…" as the tap alternative). Cooked recipes fade. Each day's dinner is a Plan.
+Seven day rows and a Queue drawer of recipes you mean to cook; drag a recipe from the Queue onto a day (long-press on the phone; "Add to day…" as the tap alternative). Cooked recipes fade. Each day's dinner is a Plan. Taking one off a day has an Undo, and a recipe opened here closes back to here.
 
 ## List
 

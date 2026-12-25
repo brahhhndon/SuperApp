@@ -458,13 +458,21 @@ def lead(mode: str, *, now: datetime, today_items: List[Dict[str, Any]], drop: O
     return None
 
 
-def shutdown(*, today_items: List[Dict[str, Any]], brief: Dict[str, Any], tomorrow: Optional[Dict[str, Any]],
+def shutdown(*, minute: int, today_items: List[Dict[str, Any]], brief: Dict[str, Any], tomorrow: Optional[Dict[str, Any]],
              tomorrow_items: List[Dict[str, Any]], missing_tomorrow: Optional[Dict[str, Any]],
              list_exists: bool, done_at: Optional[str]) -> Dict[str, Any]:
     """The Evening card (today.md "Shutdown"): what happened today → confirm
     tomorrow's dinner and the missing ingredients → tomorrow's first item →
-    "Done for the day"."""
-    happened = [i["title"] for i in today_items if i["kind"] != "release"]
+    "Done for the day".
+
+    Only a plan whose time has ended has happened. One still ahead or under
+    way, or with no time (a dinner to cook), is `planned`: the app can't say
+    it happened, and dropping it would hide it."""
+    plans = [i for i in today_items if i["kind"] != "release"]
+    over = [i.get("end") is not None and i["end"] <= minute for i in plans]
+    happened = [i["title"] for i, done in zip(plans, over) if done]
+    planned = [_join(i["title"], clock_minutes(i["start"]) if i.get("start") is not None else "")
+               for i, done in zip(plans, over) if not done]
     if brief.get("total"):
         happened.insert(0, "Brief · {} of {} handled".format(brief.get("handled_count") or 0, brief["total"]))
 
@@ -487,6 +495,7 @@ def shutdown(*, today_items: List[Dict[str, Any]], brief: Dict[str, Any], tomorr
                       # meal's ingredients are on it already; there is no separate list to send them to.
                       "list": "on" if list_exists else "none", "href": "/kitchen#week"}
     first = first_item(tomorrow_items)
-    return {"happened": happened or ["Nothing was fixed today"], "dinner": dinner,
+    return {"happened": happened or ["Nothing yet" if planned else "Nothing was fixed today"],
+            "planned": planned, "dinner": dinner,
             "first": {"title": first["title"], "time": first["time"], "href": first["href"]} if first else None,
             "done": bool(done_at), "done_at": done_at}

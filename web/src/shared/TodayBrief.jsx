@@ -36,6 +36,13 @@ export function briefSummary(brief) {
   return `Brief · ${handled} of ${total} handled`;
 }
 
+/** What the folded brief still holds: its first card by name and how many more, or null. */
+export function briefNext(brief) {
+  const cards = [...(brief?.top || []), ...(brief?.ahead || [])];
+  if (!cards.length) return null;
+  return `${cards[0].headline}${cards.length > 1 ? ` · ${cards.length - 1} more` : ''}`;
+}
+
 export function ModeChip({ mode, onChoose }) {
   const [open, setOpen] = useState(false);
   const box = useRef(null);
@@ -148,10 +155,14 @@ export function EndCard({ end }) {
 export function Brief({ brief, end, open, onToggle, onAct, busy }) {
   if (!brief) return null;
   const cards = [...(brief.top || []), ...(brief.ahead || [])];
+  // Folded after the morning, it still names what is waiting: a count alone hid
+  // "Lisbon tomorrow" behind "0 of 2 handled".
+  const next = open ? null : briefNext(brief);
   return (
     <section className="today-brief" aria-label="Brief">
       <button type="button" className="today-brief-toggle" aria-expanded={open} onClick={onToggle}>
-        {briefSummary(brief)}
+        <span>{briefSummary(brief)}</span>
+        {next && <span className="today-brief-next">{next}</span>}
       </button>
       {open && (
         <>
@@ -198,6 +209,12 @@ export function Shutdown({ shutdown, onConfirmDinner, onDone, busy }) {
           <p className="today-step-head">What happened today</p>
           <ul>{shutdown.happened.map((line) => <li key={line}>{line}</li>)}</ul>
         </li>
+        {shutdown.planned?.length > 0 && (
+          <li>
+            <p className="today-step-head">Also planned today</p>
+            <ul>{shutdown.planned.map((line) => <li key={line}>{line}</li>)}</ul>
+          </li>
+        )}
         <li>
           <p className="today-step-head">Tomorrow's dinner</p>
           {!dinner && <p>Nothing planned yet. <Link to="/kitchen#week">Plan a meal</Link> or <Link to="/dining">book a night out</Link>.</p>}
