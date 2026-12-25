@@ -12,10 +12,11 @@ from datetime import datetime
 
 import pytest
 
-from core import notion_hub
+from core import attribution, notion_hub, sync_notes, two_way
 
 from app.database import SessionLocal, create_all
 from app.models import Restaurant
+from app.seed import seed_all
 from app.services import notion_sync
 
 
@@ -60,14 +61,18 @@ class FakeClient:
         self.created = []
         self.updated = []
         self.trashed = []
+        self.archived = set()
 
-    def query(self, source, filter=None):
+    def query(self, source, filter=None, archived=False):
         for pid, props in list(self.pages.items()):
             if filter:
                 want = filter["number"]["equals"]
                 if (props.get("App id") or {}).get("number") != want:
                     continue
-            yield {"object": "page", "id": pid, "url": "u", "last_edited_time": "t", "properties": props}
+            # Notion sends every column on every row, empty or not.
+            props = {"App id": {"type": "number", "number": None}, **props}
+            yield {"object": "page", "id": pid, "url": "u", "last_edited_time": "t", "properties": props,
+                   "is_archived": pid in self.archived}
 
     def create_page(self, source, properties, children=None):
         pid = "page-{}".format(len(self.pages) + 1)
@@ -100,6 +105,10 @@ def db(monkeypatch):
     finally:
         session.rollback()
         session.query(Restaurant).delete()
+        conn = session.connection().connection
+        attribution.ensure(conn)
+        for table in ("entry_attribution", "entry_edits"):      # the next module's rows get these ids again
+            conn.execute("DELETE FROM {} WHERE kind = 'restaurant'".format(table))
         session.commit()
         session.close()
 
@@ -293,7 +302,7 @@ class TestAnEditDuringThePass:
                                            "Link checked": {"start": "2026-10-18T06:40:00.000+00:00"}})
 
         class EditMidPass(FakeClient):
-            def query(self, source, filter=None):
+            def query(self, source, filter=None, archived=False):
                 pages = list(super().query(source, filter))     # Notion answered: the snapshot is taken
                 other = SessionLocal()          # then a request, on its own session, saves a tip
                 row = other.get(Restaurant, rid)
@@ -394,6 +403,7 @@ class TestWriteBack:
         notion_sync.after_change(r)
         assert fake.created and fake.created[0]["App id"]["number"] == r.id
         r.tip = "New tip"
+        db.commit()                             # as every caller does; the write reads the row as it is then
         notion_sync.after_change(r)
         assert fake.updated[-1][1]["Tip"]["rich_text"][0]["text"]["content"] == "New tip"
         notion_sync.after_change(r, deleted=True)
@@ -477,3 +487,156 @@ class TestAnEditSendsOnlyWhatItChanged:
             "restaurant_id": 1, "observations": 0, "verdict": "", "message": ""})
         client.post("/api/drop-checks/{}/accept".format(notion.restaurant.id))
         assert set(notion.updated[0][1]) == {"Flag note"}
+
+
+def notes():
+    return {n["key"]: n for n in sync_notes.open_notes()}
+
+
+class TestWhatNotionCannotDoToTheList:
+    """Review of 2026-12-24, 2.1 and 2.2: Duplicate, a deleted page, a lost list, the archive."""
+
+    def run(self, db, fake):
+        db.expire_all()
+        return notion_sync.sync(db, notion_hub.Hub(fake))
+
+    def names(self, db):
+        return {r.id: r.name for r in db.query(Restaurant)}
+
+    def test_a_duplicated_page_is_a_new_restaurant(self, db):
+        r = a_restaurant(db)
+        fake = FakeClient()
+        self.run(db, fake)
+        fake.pages["copy"] = {**fake.pages["page-1"], "Name": {"type": "title", "title": _rt("Torrisi")}}
+        assert self.run(db, fake)["imported"] == 1
+        (new,) = set(self.names(db)) - {r.id}
+        assert self.names(db) == {r.id: "Raoul's", new: "Torrisi"}
+        assert fake.pages["copy"]["App id"]["number"] == new and fake.pages["page-1"]["App id"]["number"] == r.id
+        again = self.run(db, fake)
+        assert (again["pulled"], again["imported"], again["exported"]) == (0, 0, 0)
+
+    def test_a_restaurant_deleted_in_notion_stays_and_is_said_not_sent_again(self, db):
+        r = a_restaurant(db)
+        a_restaurant(db, name="Torrisi")
+        fake = FakeClient()
+        self.run(db, fake)
+        page = fake.pages.pop("page-1")
+        for _ in range(2):
+            assert self.run(db, fake)["exported"] == 0
+        assert len(self.names(db)) == 2 and len(fake.pages) == 1
+        assert notes()["dining:gone:{}".format(r.id)]["title"] == "Raoul's was deleted in Notion"
+        fake.pages["page-1"] = page                 # restored there
+        self.run(db, fake)
+        assert notes() == {}
+
+    def test_most_of_the_list_gone_from_notion_is_put_back(self, db):
+        for i in range(4):
+            a_restaurant(db, name="Place {}".format(i))
+        fake = FakeClient()
+        self.run(db, fake)
+        fake.pages.clear()
+        assert self.run(db, fake)["exported"] == 4
+        assert list(notes()) == ["dining:putback:restaurants"] and self.run(db, fake)["unchanged"] == 4
+
+    def test_a_restaurant_lost_here_comes_back_under_its_own_id(self, db):
+        """An older backup: nights and scans still point at the id, and another page may carry the next one."""
+        rows = [a_restaurant(db, name="Place {}".format(i)) for i in range(3)]
+        ids = {r.id: r.name for r in rows}
+        fake = FakeClient()
+        self.run(db, fake)
+        fake.pages["typed"] = notion_row("typed", **{"Name": "Typed in Notion"})[1]
+        fake.pages = {"typed": fake.pages.pop("typed"), **fake.pages}
+        db.query(Restaurant).delete()
+        db.commit()
+        db.expunge_all()
+        self.run(db, fake)
+        now = self.names(db)
+        assert {k: now.get(k) for k in ids} == ids
+        assert [v for k, v in now.items() if k > max(ids)] == ["Typed in Notion"]
+
+    def test_an_archived_page_is_left_alone_on_both_sides(self, db):
+        r = a_restaurant(db)
+        fake = FakeClient()
+        self.run(db, fake)
+        fake.archived.add("page-1")
+        fake.pages["page-1"].update(notion_row("x", **{"Tip": "Changed before it was put away"})[1])
+        fake.updated.clear()
+        assert self.run(db, fake) == {"pulled": 0, "imported": 0, "exported": 0, "written": 0, "unchanged": 1}
+        assert db.get(Restaurant, r.id).tip == "Bar seats at 5." and fake.updated == [] and notes() == {}
+
+    def test_an_empty_list_that_synced_before_is_not_seeded(self, db):
+        a_restaurant(db)
+        self.run(db, FakeClient())
+        assert two_way.known("dining", "restaurants") == 1
+        db.query(Restaurant).delete()
+        db.commit()
+        assert seed_all(db, restaurants=False)["restaurants"] == 0 and db.query(Restaurant).count() == 0
+
+
+class TestEditsAndThePassTakeTurns:
+    @pytest.fixture(autouse=True)
+    def _on(self, monkeypatch):
+        monkeypatch.setenv("NOTION_TOKEN", "secret_test")
+        monkeypatch.setenv("NOTION_SUPERAPP_PAGE", "4c0ffee0-1234-4abc-8def-0123456789ab")
+
+    def test_a_row_whose_write_is_waiting_is_not_pulled(self, db):
+        r = a_restaurant(db)
+        fake = FakeClient()
+        notion_sync.sync(db, notion_hub.Hub(fake))
+        fake.pages["page-1"].update(notion_row("x", **{"Tip": "Notion's older tip"})[1])
+        notion_sync._waiting(r.id, 1)
+        try:
+            assert notion_sync.sync(db, notion_hub.Hub(fake))["pulled"] == 0
+        finally:
+            notion_sync._waiting(r.id, -1)
+        assert notion_sync.sync(db, notion_hub.Hub(fake))["pulled"] == 1 and notion_sync._unsent == {}
+
+    def test_two_quick_edits_both_send_the_row_as_it_is(self, db, monkeypatch):
+        """The threads run in any order; the one that lands last must not carry the first edit's value."""
+        import threading
+
+        r = a_restaurant(db)
+        fake = FakeClient()
+        notion_sync.sync(db, notion_hub.Hub(fake))
+        monkeypatch.setattr(notion_hub, "Client", lambda: fake)
+        before = set(threading.enumerate())
+        with notion_sync._turn:                     # a pass is running
+            for tip in ("First", "Second"):
+                r.tip = tip
+                db.commit()
+                notion_sync.after_change(r, fields=("Tip",))
+            fake.updated.clear()
+            writes = [t for t in threading.enumerate() if t not in before]
+            assert len(writes) == 2 and fake.updated == []
+        for t in writes:
+            t.join(10)
+        assert [p["Tip"]["rich_text"][0]["text"]["content"] for _, p in fake.updated] == ["Second", "Second"]
+        assert notion_sync._unsent == {}
+
+    def test_the_sections_switch_stops_the_writes_too(self, db, monkeypatch):
+        from app.config import settings
+
+        monkeypatch.setattr(notion_sync, "inline", True)
+        monkeypatch.setattr(settings, "dining_notion_sync_enabled", False)
+        fake = FakeClient()
+        monkeypatch.setattr(notion_hub, "Client", lambda: fake)
+        notion_sync.after_change(a_restaurant(db))
+        assert fake.created == [] and notion_sync._unsent == {}
+
+    @pytest.mark.parametrize("fails", (False, True))
+    def test_the_drops_follow_a_pass_that_changed_the_list(self, db, monkeypatch, fails):
+        from app.services import drop_alarms
+
+        calls = []
+        monkeypatch.setattr(drop_alarms, "drops_changed", lambda: calls.append(1))
+        fake = FakeClient([notion_row("page-9", **{"Name": "Borgo"})])
+        if fails:
+            a_restaurant(db)
+            monkeypatch.setattr(fake, "create_page", lambda *a, **k: 1 / 0)
+        monkeypatch.setattr(notion_hub, "Client", lambda: fake)
+        if fails:
+            with pytest.raises(ZeroDivisionError):
+                notion_sync.run_sync_job()
+        else:
+            notion_sync.run_sync_job()
+        assert calls == [1] and db.query(Restaurant).filter_by(name="Borgo").count() == 1

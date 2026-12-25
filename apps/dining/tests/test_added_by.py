@@ -97,7 +97,7 @@ class NotionClient(FakeClient):
         super().__init__(rows)
         self.meta = meta or {}
 
-    def query(self, source, filter=None):
+    def query(self, source, filter=None, archived=False):
         for page in super().query(source, filter):
             page.update(self.meta.get(page["id"], {}))
             yield page
@@ -122,6 +122,7 @@ def db(monkeypatch):
     session.query(Restaurant).delete()
     session.commit()
     attribution.ensure(session.connection().connection)
+    session.execute(attribution_tables_cleared())           # rows made through the client, under ids used again here
     session.commit()
     try:
         yield session

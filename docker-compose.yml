@@ -224,18 +224,19 @@ services:
       # ── Notion as the backend for the other four sections ─────────────────
       # The SuperApp page in Notion holds one child page per section and the
       # databases under each (core/notion_hub.py). They are found by title
-      # under this page, so this is the only id; it defaults to the page made
-      # on 2026-10-19 and is here only to point at a copy. The same
+      # under this page, so this is the only id, and there is no default:
+      # without it the hub stands down as it does without a token. The same
       # NOTION_TOKEN as the trip's — share the SuperApp page with that
       # integration (••• → Connections) and every child inherits it.
       NOTION_SUPERAPP_PAGE: "${NOTION_SUPERAPP_PAGE:-}"
       # Date Night: the restaurant list, with Notion as the record — an edit
       # here goes there as it is made; hourly, what was typed there comes back.
+      # Planned nights too, every five minutes.
       DINING_NOTION_SYNC_ENABLED: "${DINING_NOTION_SYNC_ENABLED:-true}"
       # Career: the five record databases, the same way, hourly.
       CAREER_NOTION_SYNC_ENABLED: "${CAREER_NOTION_SYNC_ENABLED:-true}"
-      # Recipe Box: a nightly copy of every recipe into Notion, with the
-      # ingredients and steps as the page. Notion shows; the app is the record.
+      # Recipe Box: recipes, the week and the pantry, both ways, every five
+      # minutes and after an edit. The name is from when it was a nightly copy.
       KITCHEN_NOTION_SNAPSHOT_ENABLED: "${KITCHEN_NOTION_SNAPSHOT_ENABLED:-true}"
       # NYC Today: a nightly copy of the events you starred.
       CITY_NOTION_SNAPSHOT_ENABLED: "${CITY_NOTION_SNAPSHOT_ENABLED:-true}"
@@ -539,6 +540,13 @@ services:
       # Calendar — which is otherwise the only way an alarm reaches you, and a
       # channel this app cannot see the health of. Needs NOTIFY_URL.
       DROP_PUSH_ENABLED: "${DROP_PUSH_ENABLED:-true}"
+
+      # Drop alarms themselves: the "Books open" events on the calendar and the
+      # pushes above. How far ahead they are written, and how long before the
+      # drop the calendar reminds.
+      ALARMS_ENABLED: "${ALARMS_ENABLED:-true}"
+      ALARM_HORIZON_DAYS: "${ALARM_HORIZON_DAYS:-21}"
+      ALARM_REMINDER_MINUTES: "${ALARM_REMINDER_MINUTES:-10}"
 
       # ── Seeding ──────────────────────────────────────────────────────────
       # Only ever fills an *empty* database. Safe to leave on.

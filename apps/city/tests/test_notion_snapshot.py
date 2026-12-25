@@ -17,7 +17,7 @@ class FakeClient:
         self.created = []
         self.trashed = []
 
-    def query(self, source, filter=None):
+    def query(self, source, filter=None, archived=False):
         for pid, props in self.pages.items():
             yield {"object": "page", "id": pid, "url": "u", "last_edited_time": "t", "properties": props}
 

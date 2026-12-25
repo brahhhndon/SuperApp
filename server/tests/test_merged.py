@@ -1604,7 +1604,9 @@ class TestEverySettingIsADecision:
         import re
 
         root = pathlib.Path(__file__).resolve().parents[2]
-        source = (root / "apps" / "dining" / "app" / "jobs" / "scheduler.py").read_text()
+        jobs = root / "apps" / "dining" / "app" / "jobs"
+        # calendar_sync_job.py decides the same way whether the alarms are kept at all.
+        source = "".join((jobs / name).read_text() for name in ("scheduler.py", "calendar_sync_job.py"))
         gating = {name.upper() for name in re.findall(r"settings\.([a-z_][a-z0-9_]*)", source)}
         assert gating, "found no settings reads — did the call style change?"
 
@@ -3541,8 +3543,15 @@ class TestDateNightAndMoney:
         assert costs()[str(old["id"])]["amount"] == 175.0
         client.delete("/api/dining/planned-nights/{}".format(old["id"]))
         new = client.post("/api/dining/planned-nights", json={"date": "2032-07-01", "custom_name": "Llama Inn"}).json()
-        assert new["id"] == old["id"], "SQLite gave the id out again, which is what this is about"
-        assert str(new["id"]) not in costs()
+        assert new["id"] > old["id"] and str(new["id"]) not in costs()
+        # Ids were given out again until 2026-12-25, and a link made then is still there: the cost must not follow it.
+        from app.database import SessionLocal
+        from app.models import PlannedNight
+
+        with SessionLocal() as db:
+            db.get(PlannedNight, new["id"]).id = old["id"]
+            db.commit()
+        assert str(old["id"]) not in costs()
 
     def test_an_ordinary_night_says_what_it_cost_and_what_the_place_usually_costs(self, client):
         place = client.post("/api/dining/restaurants", json={"name": "Via Carota"})

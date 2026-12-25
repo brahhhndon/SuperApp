@@ -1031,14 +1031,14 @@ def undo(capture_id: str) -> Dict[str, Any]:
     if section == "dining" and action in ("created", "appended"):
         from app.database import SessionLocal
         from app.models import Restaurant
-        from app.services import notion_sync
+        from app.services import notion_sync, removals
 
         db = SessionLocal()
         try:
             r = db.get(Restaurant, done["id"])
             if r is not None:
                 if action == "created":
-                    db.delete(r)
+                    removals.forget_restaurant(db, r)
                     db.commit()
                     notion_sync.after_change(r, deleted=True)
                 else:

@@ -97,8 +97,8 @@ Notion is where restaurants, planned nights, recipes, saved events, the career r
 | `NOTION_SUPERAPP_PAGE` | The id or link of your own top-level SuperApp page. **Required**: there is no default. Under it, the app finds child pages and databases by title: Date Night → Restaurants; Recipe Box → Recipes; NYC Today → Saved events; Career → Roles, Achievements, Talks, Education, Exclusions. Connect the integration to this page (••• → Connections) and the children inherit it |
 | `TRIP_NOTION_ITINERARY`, `TRIP_NOTION_PLACES` | The trip's Itinerary and Places databases (an id or a link). Optional `TRIP_NOTION_DAYS`, `TRIP_NOTION_MUERTOS`, `TRIP_NOTION_CRAWLS`, `TRIP_NOTION_CRAWL_STOPS` point at extra guide databases if they aren't found by title |
 | `MIRROR_SYNC_ENABLED` | The Notion mirror's polling (off unless `true`; [`docs/runbooks/mirror.md`](../runbooks/mirror.md)) |
-| `DINING_NOTION_SYNC_ENABLED`, `CAREER_NOTION_SYNC_ENABLED` | Two-way sync for Date Night and Career |
-| `KITCHEN_NOTION_SNAPSHOT_ENABLED`, `CITY_NOTION_SNAPSHOT_ENABLED` | A nightly copy of recipes and saved events into Notion, for browsing there |
+| `DINING_NOTION_SYNC_ENABLED`, `CAREER_NOTION_SYNC_ENABLED`, `KITCHEN_NOTION_SNAPSHOT_ENABLED` | Two-way sync for Date Night, Career and Recipe Box (recipes, the week and the pantry; "snapshot" is an old name) |
+| `CITY_NOTION_SNAPSHOT_ENABLED` | A nightly copy of saved events into Notion, for browsing there |
 
 Optional: Notion can notify the app within a minute of an edit instead of waiting for the five-minute poll. It needs one public path, guarded by a signature check. The steps are in [`docs/runbooks/notion-webhook.md`](../runbooks/notion-webhook.md).
 
