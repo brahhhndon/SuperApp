@@ -42,6 +42,12 @@ export function MenuList({ result, rate, symbol = 'MX$', quote = 'US$', lang }) 
       <p className="trip-ai-note">
         <Chip tone="quiet">AI</Chip> Read by {result.model}. Check prices on the menu before you order.
       </p>
+      {result.partial && (
+        <p className="trip-ai-note">
+          <Chip tone="warning">Not all of it</Chip> This menu is longer than one reading holds. For the rest, take a
+          photo of that part.
+        </p>
+      )}
       {bySection(result.items).map((group, g) => (
         <div key={g}>
           {group.section && <h3 className="trip-menu-section">{group.section}</h3>}

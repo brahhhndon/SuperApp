@@ -53,15 +53,44 @@ def _norm(text: str) -> str:
     return re.sub(r"\s+", " ", (text or "").replace("\\$", "$")).strip().casefold()
 
 
+_CLOCK = r"(\d{1,2})(?::(\d{2}))?"
+_HALF = r"\s*([ap])\.?\s?m\b\.?"
+_TIME = re.compile(_CLOCK + _HALF, re.I)
+# "6-8pm": the 6 is pm too.
+_FROM = re.compile(_CLOCK + r"(?=\s*(?:-|–|to)\s*" + _CLOCK + _HALF + ")", re.I)
+_NUMBER = re.compile(r"\d+(?:[.,:]\d+)*")
+
+
+def _times(text: str) -> set:
+    """Every time written with am or pm, as (hour, minutes, "a" or "p")."""
+    out = {(int(h), int(m or 0), half.lower()) for h, m, half in _TIME.findall(text)}
+    for h, m, _, _, half in _FROM.findall(text):
+        out.add((int(h), int(m or 0), half.lower()))
+    return out
+
+
+def _numbers(text: str) -> set:
+    return {re.sub(r":00$", "", n.replace(",", "")) for n in _NUMBER.findall(text)}
+
+
+def supported(line: str, words: str) -> bool:
+    """Whether every time and number in the line is in the words it rests on. A citation proves the words are the
+    note's, not that the line says the same thing: "by 6pm" could cite a sentence that says 8pm."""
+    return _times(line) <= _times(words) and _numbers(line) <= _numbers(words)
+
+
 def checked(segments: List[Dict[str, Any]]) -> Optional[Dict[str, str]]:
     """The model's line and the note's words it cites, or None when it cites
-    nothing (or says nothing)."""
+    nothing (or says nothing), gives a time or number they don't, or is too
+    long to show whole: cut, "by 6:30pm" can read "by 6"."""
     line = " ".join("".join(seg.get("text") or "" for seg in segments).split()).strip(' "')
     cited = [" ".join(str(c.get("cited_text") or "").split()) for seg in segments for c in seg.get("citations") or []]
     cited = [c for c in cited if c]
     if not line or not cited:
         return None
-    return {"line": line[:MAX_LINE], "quote": cited[0]}
+    if len(line) >= MAX_LINE or not supported(line, " ".join(cited)):
+        return None
+    return {"line": line, "quote": cited[0]}
 
 
 def _hash(text: str) -> str:
@@ -94,7 +123,9 @@ def get(page_id: str, config: Optional[llm.LLMConfig] = None,
     conn = db.connect()
     try:
         kept = conn.execute("SELECT line, quote, model FROM gists WHERE text_hash = ?", (key,)).fetchone()
-        if kept is not None:
+        # One kept before Dec 25 may have been cut at MAX_LINE, or hold a time the note doesn't: read again.
+        if kept is not None and (kept["line"] is None or (
+                len(kept["line"]) < MAX_LINE and supported(kept["line"], note))):
             return {"line": kept["line"], "quote": kept["quote"], "model": kept["model"], "cached": True}
         try:
             model, segments = llm.call_personal_cited(

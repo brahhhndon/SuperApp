@@ -90,7 +90,7 @@ def audit(
         log.error("POST /api/recipes/%s/audit (%s) failed: %s", recipe_id, provider, exc)
         raise HTTPException(status_code=502, detail={"error": str(exc)})
 
-    verdict = result.get("critique") or {"provider": provider, "ok": True, "note": "", "fix": None}
+    verdict = result["critique"]
     repo.record_audit(
         session, recipe_id, verdict["provider"], verdict["ok"], verdict.get("note") or ""
     )
@@ -122,6 +122,7 @@ def improve(
     prompt = prompts.improvement_prompt(
         {
             "title": row.title,
+            "servings": row.servings,
             "ingredients": row.ingredients,
             "instructions": row.instructions,
         },
@@ -155,12 +156,10 @@ def improve(
         )
         raise HTTPException(status_code=502, detail={"error": str(exc)})
 
-    fix = items[0] if items else None
-    if (
-        not isinstance(fix, dict)
-        or not isinstance(fix.get("ingredients"), str)
-        or not isinstance(fix.get("instructions"), str)
-    ):
+    fix = items[0] if items and isinstance(items[0], dict) else {}
+    fix = {"ingredients": prompts.as_lines(fix.get("ingredients")),
+           "instructions": prompts.as_lines(fix.get("instructions"))}
+    if not fix["ingredients"] or not fix["instructions"]:
         raise HTTPException(
             status_code=502, detail={"error": "Improvement response shape mismatch"}
         )

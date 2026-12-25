@@ -705,7 +705,10 @@ def _cached_answers(conn: sqlite3.Connection, rows: List[Any]) -> List[Any]:
     left = []
     for row in rows:
         key = row["merchant_key"]
-        cached = conn.execute("SELECT category FROM ai_answers WHERE merchant_key = ?", (key,)).fetchone() if key else None
+        # An answer naming a category hidden since is asked again.
+        cached = conn.execute(
+            "SELECT category FROM ai_answers WHERE merchant_key = ? AND (category IS NULL OR category IN "
+            "(SELECT id FROM categories WHERE hidden = 0))", (key,)).fetchone() if key else None
         if cached and cached["category"]:
             _guess(conn, row["id"], cached["category"])
         elif not cached:
@@ -800,7 +803,17 @@ def may_ask_claude(conn: sqlite3.Connection, row: Any) -> bool:
     return bool(row["merchant_key"])
 
 
+SHOP_WORDS = 80
+
+
+def _shop_words(name: Any) -> str:
+    """A shop's name as one short line of a prompt: the bank's words are whatever the shop sent it."""
+    return " ".join(str(name or "").split())[:SHOP_WORDS]
+
+
 def prompt_for(conn: sqlite3.Connection, rows: List[Any]) -> str:
+    from core import llm
+
     cats = conn.execute("SELECT c.id, c.name, p.name AS parent_name FROM categories c "
                         "LEFT JOIN categories p ON p.id = c.parent WHERE c.hidden = 0 "
                         "ORDER BY COALESCE(p.sort, c.sort), c.parent IS NOT NULL, c.sort").fetchall()
@@ -815,6 +828,7 @@ def prompt_for(conn: sqlite3.Connection, rows: List[Any]) -> str:
         "Sort each purchase into one category. Answer with a JSON array only, one object per "
         "purchase: {\"i\": <number>, \"category\": \"<category id>\"}, or \"category\": null when "
         "you cannot tell.",
+        llm.data_only("a shop's name"),
         "",
         "Categories (id: name):",
     ]
@@ -830,11 +844,11 @@ def prompt_for(conn: sqlite3.Connection, rows: List[Any]) -> str:
     examples = [p for p in past if p["shop"] and p["merchant_key"] not in hidden]
     if examples:
         lines += ["", "How this person has sorted shops before:"]
-        lines += ["  {} -> {}".format(p["shop"], p["category"]) for p in examples]
+        lines += ["  {} -> {}".format(_shop_words(p["shop"]), p["category"]) for p in examples]
     lines += ["", "Purchases:"]
     for i, row in enumerate(rows):
         lines.append("  {}. {} | ${:.2f} | {} | bank's group: {}".format(
-            i, row["merchant_name"] or row["name"], row["amount"], row["date"],
+            i, _shop_words(row["merchant_name"] or row["name"]), row["amount"], row["date"],
             categories.describe(row["pfc_detailed"] or "") or "none"))
     return "\n".join(lines)
 
@@ -854,7 +868,8 @@ def ask_claude(conn: sqlite3.Connection, rows: List[Any],
         return 0
     if call is None:
         call = _default_call
-    valid = {r["id"] for r in conn.execute("SELECT id FROM categories")}
+    # Only what the prompt lists: a category you hid is no longer a place to put things.
+    valid = {r["id"] for r in conn.execute("SELECT id FROM categories WHERE hidden = 0")}
     sorted_count = 0
     for start in range(0, len(unique), CLAUDE_BATCH):
         batch = unique[start:start + CLAUDE_BATCH]

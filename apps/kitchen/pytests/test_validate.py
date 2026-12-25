@@ -230,3 +230,11 @@ class TestStructure:
             instructions="1. Cook the chicken thighs in a skillet.",
         )
         assert {i["sev"] for i in issues} <= {"error", "warn", "ok"}
+
+
+@pytest.mark.parametrize("ingredients, fires", [
+    ("1 lb ground turkey", True), ("4 pork chops\n2 chicken thighs", True), ("1 cup chicken broth", False),
+    ("2 cups cooked shredded chicken", False), ("1 rotisserie chicken", False), ("4 slices turkey bacon", False)])
+def test_poultry_is_found_in_the_ingredients_whatever_protein_says(ingredients, fires):
+    issues = validate_recipe({**BASE, "ingredients": ingredients, "instructions": "1. Cook it all until done."})
+    assert any("165" in i["msg"] for i in issues) is fires

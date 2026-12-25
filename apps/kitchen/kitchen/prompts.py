@@ -39,8 +39,18 @@ def _joined(values: Optional[Sequence[str]]) -> str:
     return ", ".join(values or [])
 
 
+# The recipes already in the box, so none is suggested again. It was 1,400 characters (900 for components), which left
+# the end of a long box out. Room for about 110 titles; whole ones, so none is half a name.
+TITLES_CHARS = 4000
+
+
+def _titles(values: Optional[Sequence[str]]) -> str:
+    out = "; ".join(values or [])
+    return out if len(out) <= TITLES_CHARS else out[:TITLES_CHARS].rpartition("; ")[0]
+
+
 def ideas_prompt(body: Dict[str, Any]) -> str:
-    existing = "; ".join(body.get("existingTitles") or [])
+    existing = _titles(body.get("existingTitles"))
     focus = body.get("focus")
     focus_line = "Center these specifically on using: {}.".format(focus) if focus else ""
     shopping_line = (
@@ -65,14 +75,12 @@ Rules: state 165°F for poultry and 125-130°F for salmon; every listed ingredie
         equipment=EQUIPMENT_LINE,
         focus_line=focus_line,
         shopping_line=shopping_line,
-        # 1400 characters, matching the JavaScript. A longer list crowds out the
-        # instructions that follow it.
-        existing=existing[:1400],
+        existing=existing,
     )
 
 
 def components_prompt(body: Dict[str, Any]) -> str:
-    existing = "; ".join(body.get("existingTitles") or [])
+    existing = _titles(body.get("existingTitles"))
     focus = body.get("focus")
     focus_line = (
         "Center these specifically on using: {}.".format(focus)
@@ -98,7 +106,7 @@ Rules: every listed ingredient must appear in the instructions; name any equipme
         equipment=EQUIPMENT_LINE,
         focus_line=focus_line,
         shopping_line=shopping_line,
-        existing=existing[:900],
+        existing=existing,
     )
 
 
@@ -126,6 +134,23 @@ Respond with ONLY a JSON array, the same length and order as the input, no markd
     )
 
 
+def as_lines(value: Any) -> str:
+    """A model's list of ingredients or steps as the recipe keeps one: a line each. Some answer the "one per line"
+    fields with a JSON list, and some of those with an object a line ({"amount": "1 cup", "item": "rice"})."""
+    if isinstance(value, dict):
+        value = " ".join(str(v).strip() for v in value.values() if isinstance(v, (str, int, float)))
+    if isinstance(value, list):
+        return "\n".join(line for line in (as_lines(v) for v in value) if line)
+    return value.strip() if isinstance(value, str) else ""
+
+
+def _verdict(value: Any) -> Optional[bool]:
+    """A reviewer's `ok`, or None when it isn't one. "false" in quotes is still a no."""
+    if isinstance(value, str):
+        value = {"true": True, "false": False}.get(value.strip().lower())
+    return value if isinstance(value, bool) else None
+
+
 def improvement_prompt(recipe: Dict[str, Any], request: str) -> str:
     """A change the cook asked for, not a problem the model found.
 
@@ -136,7 +161,7 @@ def improvement_prompt(recipe: Dict[str, Any], request: str) -> str:
     return """Here is a recipe:
 
 Title: {title}
-Ingredients:
+{servings}Ingredients:
 {ingredients}
 
 Instructions:
@@ -148,6 +173,8 @@ Rewrite the ingredients and instructions to incorporate that change, keeping eve
 
 Respond with ONLY a JSON array containing exactly one object, no markdown fences, no preamble: [{{"ingredients": "the FULL updated ingredients list, one per line, same format as the input", "instructions": "the FULL updated numbered instructions, same format as the input"}}].""".format(
         title=recipe.get("title"),
+        # "Make it for six" can't be scaled from a list that doesn't say how many it feeds.
+        servings="Servings: {}\n".format(recipe["servings"]) if recipe.get("servings") else "",
         ingredients=recipe.get("ingredients"),
         instructions=recipe.get("instructions"),
         request=request,
@@ -183,24 +210,21 @@ def critique_once(
 
     out = []
     for item, verdict in zip(items, verdicts):
-        if not isinstance(verdict, dict) or not isinstance(verdict.get("ok"), bool):
-            out.append(dict(item))
-            continue
-        fix = verdict.get("fix")
-        usable_fix = (
-            not verdict["ok"]
-            and isinstance(fix, dict)
-            and isinstance(fix.get("ingredients"), str)
-            and isinstance(fix.get("instructions"), str)
-        )
+        ok = _verdict(verdict.get("ok")) if isinstance(verdict, dict) else None
+        if ok is None:
+            # Not a pass: this is the food-safety check, and an answer with no verdict was shown as "Confirmed".
+            raise ProviderError("The reviewer's answer didn't say whether the recipe is right")
+        note = verdict.get("note")
+        fix = verdict.get("fix") if isinstance(verdict.get("fix"), dict) else {}
+        ingredients, instructions = as_lines(fix.get("ingredients")), as_lines(fix.get("instructions"))
         merged = dict(item)
         merged["critique"] = {
             "provider": provider,
-            "ok": verdict["ok"],
-            "note": verdict.get("note") or "",
+            "ok": ok,
+            "note": note.strip() if isinstance(note, str) else "",
             "fix": (
-                {"ingredients": fix["ingredients"], "instructions": fix["instructions"]}
-                if usable_fix
+                {"ingredients": ingredients, "instructions": instructions}
+                if not ok and ingredients and instructions
                 else None
             ),
         }

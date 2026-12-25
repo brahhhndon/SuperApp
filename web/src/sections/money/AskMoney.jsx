@@ -49,10 +49,13 @@ const purchases = (n) => (n === 1 ? '1 purchase' : `${n.toLocaleString('en-US')}
 function PurchasesLink({ activity, label, onLeave }) {
   if (!activity) return null;
   return (
-    <Link className="money-answer-link" to={{ search: toSearch({ ...EMPTY, ...activity }), hash: '#activity' }}
-      onClick={onLeave} aria-label={`See the purchases behind ${label}`}>
-      See the purchases
-    </Link>
+    <>
+      <Link className="money-answer-link" to={{ search: toSearch({ ...EMPTY, ...activity }), hash: '#activity' }}
+        onClick={onLeave} aria-label={`See the purchases behind ${label}`}>
+        See the purchases
+      </Link>
+      {activity.differs && <span className="money-dim money-small"> That list adds up to a different total.</span>}
+    </>
   );
 }
 
@@ -85,6 +88,9 @@ export function AnswerView({ answer, onLeave }) {
             </li>
           ))}
         </ul>
+      )}
+      {answer.worked_out?.length > 0 && (
+        <p className="money-dim">Worked out by Claude, not read from Money: {answer.worked_out.join(', ')}.</p>
       )}
       {answer.caveat && <p className="money-dim">{answer.caveat}</p>}
     </div>
@@ -235,7 +241,7 @@ export function Proposal({ proposal }) {
       <p className="money-dim money-small">
         {p.kind === 'rule'
           ? `Later purchases too. ${p.count ? `${purchases(p.count)} Claude found would move.` : 'None here would move.'}`
-          : `${usd(p.total)} in all.`}
+          : `${usd(p.total)} in all.${p.by_hand ? ` You sorted ${p.by_hand} of these yourself.` : ''}`}
         {p.reason ? ` ${p.reason}` : ''}
       </p>
       {state.step === 'offer' && (

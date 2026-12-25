@@ -46,7 +46,7 @@ Opus 5 or a Fable model and be under-counted (second review Nov 20, #4).
 
 from __future__ import annotations
 
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 # (input, output, cache-read multiplier) per million tokens.
 _Price = Tuple[float, float, float]
@@ -139,6 +139,18 @@ def cost(label: str, tokens_in: int = 0, tokens_out: int = 0, cache_read: int = 
     return round(dollars, 6)
 
 
+def attempts(usage: Dict[str, Any]) -> List[Dict[str, Any]]:
+    """Each attempt of a request that took more than one, from `usage.iterations`, else [].
+
+    When a refusal is re-run on another model, the top-level counts are only the attempt that answered, and a
+    decline partway through its answer is billed too (Anthropic's server-side fallback pricing page, read
+    Dec 25). A declined attempt reports its tokens whether or not it is billed, so the sum can be a little
+    high: right for a cap."""
+    tries = usage.get("iterations")
+    tries = [t for t in tries if isinstance(t, dict) and "input_tokens" in t] if isinstance(tries, list) else []
+    return tries if len(tries) > 1 else []
+
+
 def cost_of_response(data: Any, fallback_model: str = "") -> float:
     """Dollars for one Anthropic response body, from its own `model` (which
     names the fallback model when a refusal was re-run) and `usage`."""
@@ -148,6 +160,9 @@ def cost_of_response(data: Any, fallback_model: str = "") -> float:
     if not isinstance(usage, dict) or not ("input_tokens" in usage or "output_tokens" in usage):
         return 0.0
     model = str(data.get("model") or fallback_model or "")
+    tries = attempts(usage)
+    if tries:
+        return round(sum(cost_of_response({"model": t.get("model") or model, "usage": t}) for t in tries), 6)
     read = usage.get("cache_read_input_tokens") or 0
     write = usage.get("cache_creation_input_tokens") or 0
     detail = usage.get("cache_creation")

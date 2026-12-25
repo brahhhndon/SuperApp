@@ -6,7 +6,7 @@
 import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { AnswerView, EXAMPLES } from './AskMoney.jsx';
+import { AnswerView, EXAMPLES, Proposal } from './AskMoney.jsx';
 import { fromSearch } from './activityFilters.js';
 
 afterEach(cleanup);
@@ -50,6 +50,21 @@ describe('the purchases behind a number', () => {
     const link = screen.getByRole('link', { name: 'See the purchases behind Uniqlo' });
     expect(link.getAttribute('href')).toBe('/money?show=spending&shop=uniqlo&shopname=Uniqlo#activity');
     expect(screen.queryByRole('link', { name: /behind Rent/ })).toBeNull();
+  });
+});
+
+describe('a number to be careful with', () => {
+  it('says which numbers Claude worked out, and when a list comes to another total', () => {
+    draw({ summary: 'S.', worked_out: ['A year'], rows: [], figures: [
+      { label: 'A year', amount: 1680, activity: { ...NOVEMBER, differs: true } }] });
+    expect(screen.getByText('Worked out by Claude, not read from Money: A year.')).toBeTruthy();
+    expect(screen.getByText('That list adds up to a different total.')).toBeTruthy();
+    expect(screen.getByRole('link').getAttribute('href')).not.toMatch(/differs/);
+  });
+
+  it('says how many a proposal moves that you sorted yourself', () => {
+    render(<Proposal proposal={{ id: 'p1', kind: 'category', title: 'Move 3 purchases to Gifts', total: 30, by_hand: 2, ids: ['a'] }} />);
+    expect(screen.getByText(/\$30.00 in all. You sorted 2 of these yourself./)).toBeTruthy();
   });
 });
 

@@ -210,6 +210,13 @@ class TestExtraction:
     somebody else already wrote them down about you.
     """
 
+    def test_a_field_that_is_not_words_is_skipped_not_a_crash(self, monkeypatch):
+        good = "Rebuilt a stalled Globex relationship into joint field pitches."
+        stub(monkeypatch, [{"text": ["a", "list"], "quote": "x"}, {"text": 7},
+                           {"text": good, "role_id": 1, "quote": ["not", "words"]}])
+        facts = writer.extract(REVIEW, ROLES)["facts"]
+        assert [(f["text"], f["quote"]) for f in facts] == [(good, "")]
+
     def test_facts_come_back_attributed(self, monkeypatch):
         stub(monkeypatch, [
             {"text": "Rebuilt a stalled Globex relationship into joint field pitches.",

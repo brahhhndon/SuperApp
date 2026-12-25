@@ -89,7 +89,9 @@ PAGE_SIZE = 50
 MAX_PAGES = 4
 RETRY_DAYS = 14
 RAW_MAX_CHARS = 300_000
-MODEL_MAX_TOKENS = 800
+# The longest answer asked for: 20 items at about 35 tokens each (every one its own key/value pair) and the rest of
+# an order. At 800, a 15-item order was cut off, then asked again 11 more times for the same cut.
+MODEL_MAX_TOKENS = 2000
 ACCOUNT_ID = "owner"
 # Bound into each sealed token, so a blob copied from another table will not open here.
 AAD = b"gmail:owner"
@@ -625,7 +627,8 @@ def _model_ask() -> Optional[Callable[[str], list]]:
         # Extraction: structured output, thinking off (no thinking room on top).
         _, reply = llm.call_personal(prompt, MODEL_MAX_TOKENS, config,
                                      within_budget=lambda key: budget.within_budget(key, feature=FEATURE),
-                                     feature=FEATURE, schema=mail_extract.MODEL_SCHEMA, thinking=False)
+                                     feature=FEATURE, schema=mail_extract.MODEL_SCHEMA, thinking=False,
+                                     whole=True)
         return reply
 
     return ask
@@ -642,12 +645,13 @@ def ingest(message: Dict[str, Any], ask: Optional[Callable[[str], list]] = None,
     """Read one message, store what was found, and hand it to the handlers.
 
     `reread`: the stored row, when this is a reparse of its kept body (`reparse`)."""
-    from core.llm import ClaudeRefusal, ProviderError, SpendCapReached
+    from core.llm import AnswerCutOff, ClaudeRefusal, ProviderError, SpendCapReached
 
     received = message.get("received")
     before = reread or item(message["id"])
     attempts = int((before or {}).get("read_attempts") or 0)
     unread = False
+    cut = False
     try:
         source, found = mail_extract.extract(message.get("sender", ""), message.get("subject", ""),
                                              message.get("html", ""), message.get("text", ""),
@@ -657,6 +661,11 @@ def ingest(message: Dict[str, Any], ask: Optional[Callable[[str], list]] = None,
         attempts += 1
         source, found = "", []
         error = "Claude declined to read it ({}); not tried again".format(str(exc)[:200])
+    except AnswerCutOff as exc:                       # too long for its room: final, asking again is cut there too
+        attempts += 1
+        found = mail_extract.checked_reply(exc.items)
+        source, cut = ("model" if found else ""), bool(found)
+        error = "" if found else "{}; not tried again".format(str(exc)[:200])
     except SpendCapReached as exc:                    # the daily dollar cap: the model was never asked
         # Not a try (review Nov 20, M2). The cap lifts at local midnight, and the 12
         # tries every 15 minutes are 3 hours, so counting it failed a message for
@@ -696,6 +705,8 @@ def ingest(message: Dict[str, Any], ask: Optional[Callable[[str], list]] = None,
         status, result = "nothing", ""
     elif source == "model":
         status, result = "draft", "read by the model: confirm before anything changes"
+        if cut:
+            result = "read by the model, and there may be more in the email than this: " + result.split(": ", 1)[1]
     else:
         # Markup or a sender's wording is applied at once only from a known booking sender that Gmail
         # authenticated; a From line alone is anyone's to write. (A reparse has no headers, so it drafts.)

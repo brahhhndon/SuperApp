@@ -336,3 +336,37 @@ class TestThinkingOffPerModel:
     def test_off_is_left_out_above_high(self, sent):
         llm.call_claude("p", 300, KEY, model="claude-haiku-5-5", effort="xhigh", thinking=False)
         assert "thinking" not in sent[0]["json"]
+
+
+class TestCutOffAnswers:
+    """A part is never shown as the whole (review Dec 24)."""
+
+    def test_ask_moneys_prose_cut_mid_sentence_is_not_an_answer(self, sent):
+        sent.replies[:] = [claude_reply("You spent about $1,2", stop_reason="max_tokens")]
+        with pytest.raises(llm.ProviderError, match="cut off"):
+            llm.call_claude_tools("s", "q", [], lambda n, a: {}, "answer", KEY)
+        sent.replies[:] = [claude_reply("You spent $1,200.")]
+        assert llm.call_claude_tools("s", "q", [], lambda n, a: {}, "answer", KEY) == {"summary": "You spent $1,200."}
+
+    def test_whole_raises_with_what_was_finished(self, sent):
+        sent.replies[:] = [claude_reply('{"items": [{"a": "x"}, {"a": "y', stop_reason="max_tokens")]
+        with pytest.raises(llm.AnswerCutOff) as caught:
+            llm.call_personal("p", 100, KEY, schema=ITEM, whole=True)
+        assert caught.value.items == [{"a": "x"}] and len(sent) == 1
+        sent.replies[:] = [claude_reply('{"items": [{"a": "x', stop_reason="max_tokens")]
+        with pytest.raises(llm.AnswerCutOff) as caught:
+            llm.call_personal("p", 100, KEY, schema=ITEM, whole=True)
+        assert caught.value.items == []
+
+    def test_a_long_answer_is_waited_for(self, monkeypatch):
+        waits = []
+
+        def post(url, headers=None, json=None, timeout=None):
+            waits.append(timeout)
+            return FakeResponse(claude_reply("[]"))
+
+        monkeypatch.setattr(llm.httpx, "post", post)
+        llm.call_claude("p", 300, KEY, model=llm.PERSONAL_MODEL, thinking=False)
+        llm.call_claude("p", 4000, KEY, model=llm.PERSONAL_MODEL, thinking=False)
+        llm.call_claude("p", 60_000, KEY, model=llm.PERSONAL_MODEL, thinking=False)
+        assert waits[0] == llm.REQUEST_TIMEOUT < waits[1] < waits[2] == llm.AGENT_TIMEOUT

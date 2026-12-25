@@ -19,7 +19,8 @@ function summary(found) {
   const f = found?.fields || {};
   const what = f.restaurant || f.name || f.merchant || f.flight_number || f.order_number || '';
   const when = f.date || f.check_in || f.departs || '';
-  return [KIND_LABEL[found?.kind] || 'Item', what, when].filter(Boolean).join(' · ');
+  const off = f.status === 'cancelled' ? 'Canceled' : '';
+  return [KIND_LABEL[found?.kind] || 'Item', what, when, off].filter(Boolean).join(' · ');
 }
 
 export default function MailSettings() {

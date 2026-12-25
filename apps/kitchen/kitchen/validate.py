@@ -151,6 +151,16 @@ def _leavening_number(line: str) -> Optional[float]:
 # ── The validator ────────────────────────────────────────────────────────────
 
 
+_POULTRY = re.compile(r"\b(chicken|turkey)\b", re.I)
+_NOT_RAW = re.compile(r"\b(broth|stock|bouillon|soup|fat|seasoning|cooked|rotisserie|leftover|cans?|canned|deli|smoked|bacon|vegan|vegetarian|meatless|plant-based)\b", re.I)
+
+
+def raw_poultry(ingredients: str) -> bool:
+    """Whether a line of the ingredients is chicken or turkey to cook, whatever Protein says: a recipe filed as
+    "n/a" or Pork went unchecked. Not broth, nor what is bought cooked."""
+    return any(_POULTRY.search(line) and not _NOT_RAW.search(line) for line in ingredients.split("\n"))
+
+
 def validate_recipe(recipe: Dict[str, Any]) -> List[Dict[str, str]]:
     """Deterministic checks that run on every save. Returns issues, most
     severe first only insofar as the checks happen to run in that order —
@@ -196,7 +206,7 @@ def validate_recipe(recipe: Dict[str, Any]) -> List[Dict[str, str]]:
 
     # ── food safety ──
     protein = (recipe.get("protein") or "").lower()
-    if protein in ("chicken", "turkey") and not is_sous_vide and not re.search(r"165", steps):
+    if (protein in ("chicken", "turkey") or raw_poultry(ings)) and not is_sous_vide and not re.search(r"165", steps):
         add("error", "Poultry recipe never states a 165°F doneness check.")
     if protein == "salmon" and not is_sous_vide and not re.search(r"1[23]\d\s*°?F", steps):
         add("warn", "No internal temp given for salmon (125-130°F moist, 145°F firm).")

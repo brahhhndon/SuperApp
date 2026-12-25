@@ -539,6 +539,44 @@ class TestTheModel:
         assert mail.apply_draft("m1")["status"] == "applied"
         assert seen[0].confirmed is True and seen[0].fields["restaurant"] == "Via Carota"
 
+    def _cut(self, monkeypatch, items):
+        from core import llm
+
+        monkeypatch.setenv("ANTHROPIC_API_KEY", "sk-test")
+        calls = []
+
+        def cut(*a, **k):
+            calls.append(1)
+            raise llm.AnswerCutOff(items)
+
+        monkeypatch.setattr(llm, "call_claude", cut)
+        return calls
+
+    def test_an_answer_cut_off_is_not_asked_for_again(self, google, monkeypatch):
+        """The same request is cut at the same place: it was sent up to 12 times (review Dec 24)."""
+        calls = self._cut(monkeypatch, [])
+        connect(google)
+        google.add("m1", html="<p>Thanks for your order</p>", sender="shop@example.com")
+        mail.run_once()
+        mail.run_once()
+        assert len(calls) == 1 and rows()[0]["status"] == "failed" and "cut off" in rows()[0]["result"]
+
+    def test_what_was_finished_before_the_cut_is_a_draft_that_says_so(self, google, monkeypatch):
+        calls = self._cut(monkeypatch, [{"kind": "reservation",
+                                         "fields": {"restaurant": "Via Carota", "date": "2026-11-30"}}])
+        connect(google)
+        google.add("m1", html="<p>Your bookings</p>", sender="host@viacarota.example")
+        mail.run_once()
+        mail.run_once()
+        assert len(calls) == 1 and rows()[0]["status"] == "draft" and "may be more" in rows()[0]["result"]
+
+    @pytest.mark.parametrize("word", ["canceled", "Cancelled", "CANCELED"])
+    def test_a_cancellation_reads_the_same_however_it_is_spelled(self, word):
+        found = mail.mail_extract.from_model("a@b.com", "s", "t", None, lambda prompt: [
+            {"kind": "reservation", "fields": {"restaurant": "Lilia", "date": "2026-11-30", "status": word}},
+            {"kind": "lodging", "fields": {"name": "Hotel", "status": word}}])
+        assert [f["status"] for _, f in found] == ["cancelled", "cancelled"]
+
     def test_the_model_answers_in_its_schema_with_thinking_off(self, google, monkeypatch):
         """AI model review, Nov 19, items 7 and 8: extraction is structured output,
         and Haiku's thinking (and its 2,048-token room) is off for it."""
@@ -555,7 +593,7 @@ class TestTheModel:
         connect(google)
         google.add("m1", html="<p>We look forward to seeing you</p>", sender="host@viacarota.example")
         mail.run_once()
-        assert seen == [{"schema": mail.mail_extract.MODEL_SCHEMA, "thinking": False,
+        assert seen == [{"schema": mail.mail_extract.MODEL_SCHEMA, "thinking": False, "whole": True,
                          "max_tokens": mail.MODEL_MAX_TOKENS}]
 
     def test_every_model_call_is_in_ai_log(self, google, monkeypatch):

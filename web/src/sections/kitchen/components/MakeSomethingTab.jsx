@@ -45,7 +45,7 @@ function matchRecipes(recipes, pantry) {
 function CritiqueBadge({ critique, onApplyFix }) {
   if (!critique) return null;
   return critique.ok ? (
-    <div className="havelist" style={{ marginTop: 4 }}>✓ Confirmed by {providerLabel(critique.provider)}</div>
+    <div className="havelist" style={{ marginTop: 4 }}>✓ Confirmed by {providerLabel(critique.provider)}{critique.note ? `: ${critique.note}` : ''}</div>
   ) : (
     <div className="needlist" style={{ marginTop: 4 }}>
       ⚠ {providerLabel(critique.provider)} flagged: {critique.note}

@@ -2177,7 +2177,7 @@ class TestOneDay:
         monkeypatch.setenv("GEMINI_API_KEY", "g")
         monkeypatch.setattr(llm, "call_gemini_vision",
                             lambda prompt, image, mime, max_tokens, config, feature="vision": ("gemini-3.8-flash", [
-                                {"original": "Tlayuda", "english": "Large crisp tortilla, Oaxacan", "price": 140}]))
+                                {"original": "Tlayuda", "english": "Large crisp tortilla, Oaxacan", "price": 140}], False))
         ok = client.post("/api/trip/menu", files={"photo": ("menu.jpg", b"\xff\xd8\xffjpeg", "image/jpeg")})
         assert ok.status_code == 200, ok.text
         assert ok.json()["items"][0]["price"] == 140.0

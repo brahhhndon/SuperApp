@@ -97,10 +97,11 @@ class TestGenerate:
     def test_ideas_reports_which_provider_answered(self, client, model):
         """Not which was asked for. The client needs the real one so Validate
         can pick a different one."""
-        model.response = [{"title": "Kale Salad"}]
+        salad = {"title": "Kale Salad", "ingredients": "1 bunch kale", "instructions": "1. Toss the kale."}
+        model.response = [salad]
         body = client.post("/api/generate/ideas", json={"onHand": ["kale"]}).json()
         assert body["provider"] in core_llm.FREE_PROVIDERS
-        assert body["items"] == [{"title": "Kale Salad"}]
+        assert body["items"] == [salad]
 
     def test_the_prompt_carries_what_is_on_hand(self, client, model):
         model.response = []
@@ -439,3 +440,54 @@ class TestImprove:
 
     def test_improving_a_missing_recipe_is_a_404(self, client, model):
         assert client.post("/api/recipes/nope/improve", json={"request": "x"}).status_code == 404
+
+
+class TestAnswersInTheWrongShape:
+    """Free models bend the shape asked for, each its own way (review Dec 24)."""
+
+    GOOD = {"title": "Salad", "ingredients": "1 kale", "instructions": "1. Toss."}
+
+    def _ideas(self, client, model, *items):
+        model.response = list(items)
+        return client.post("/api/generate/ideas", json={"onHand": ["kale"]})
+
+    def test_lists_and_words_become_what_a_recipe_holds(self, client, model):
+        item = self._ideas(client, model, {
+            "title": "Rice bowl", "ingredients": ["1 cup rice", {"amount": "2", "item": "eggs"}],
+            "instructions": ["Cook the rice.", "Fry the eggs."], "equipment": "Stovetop, Oven", "tools": ["pan", None],
+            "prepTime": "10 minutes", "cookTime": "1 hr 20 min", "passiveTime": "1.5 hours", "servings": "4-6"}
+        ).json()["items"][0]
+        assert item["ingredients"] == "1 cup rice\n2 eggs"
+        assert item["instructions"] == "1. Cook the rice.\n2. Fry the eggs."
+        assert item["equipment"] == ["Stovetop", "Oven"] and item["tools"] == ["pan"]
+        assert (item["prepTime"], item["cookTime"], item["passiveTime"], item["servings"]) == (10, 80, 90, 4)
+
+    def test_one_that_is_not_a_recipe_is_dropped_and_none_left_is_an_error(self, client, model):
+        body = self._ideas(client, model, "words", {"title": "No steps", "ingredients": "x"}, self.GOOD).json()
+        assert body["items"] == [self.GOOD]
+        assert self._ideas(client, model, {"title": "No steps"}).status_code == 502
+
+    def _validate(self, client, model, verdict):
+        model.response = [verdict]
+        return client.post("/api/generate/validate", json={"recipe": self.GOOD, "provider": "groq"})
+
+    def test_no_verdict_is_not_a_pass(self, client, model):
+        for verdict in ({"note": "looks fine"}, {"ok": "maybe"}, {"ok": None}, "ok"):
+            assert self._validate(client, model, verdict).status_code == 502
+        body = self._validate(client, model, {"ok": "false", "note": "Raw chicken"}).json()
+        assert body["ok"] is False and body["note"] == "Raw chicken"
+        assert self._validate(client, model, {"ok": "true"}).json()["ok"] is True
+
+    def test_an_improvement_knows_how_many_it_feeds(self):
+        from kitchen import prompts
+
+        assert "Servings: 4\n" in prompts.improvement_prompt({"title": "T", "servings": 4}, "make it for six")
+        assert "Servings" not in prompts.improvement_prompt({"title": "T"}, "less salt")
+
+    def test_the_whole_box_is_named_so_none_is_suggested_again(self):
+        from kitchen import prompts
+
+        titles = ["Recipe number {}".format(n) for n in range(100)]
+        assert "Recipe number 99" in prompts.ideas_prompt({"existingTitles": titles})
+        assert "Recipe number 99" in prompts.components_prompt({"existingTitles": titles})
+        assert prompts._titles(titles * 5).endswith(tuple(titles)) and len(prompts._titles(titles * 5)) <= 4000

@@ -37,7 +37,7 @@ def test_a_photo_that_is_not_one_is_refused_before_any_call(monkeypatch):
 def test_a_read_returns_the_rows_and_which_model(monkeypatch):
     monkeypatch.setattr(llm, "call_gemini_vision",
                         lambda prompt, image, mime, max_tokens, config, feature="vision": ("gemini-3.8-flash",
-                                                                        [{"original": "Sopa de lima", "price": 120}]))
+                                                                        [{"original": "Sopa de lima", "price": 120}], False))
     out = menu.read(b"\xff\xd8jpeg", "image/jpeg", llm.LLMConfig(gemini_api_key="g"))
     assert out["model"] == "gemini-3.8-flash"
     assert out["items"][0]["original"] == "Sopa de lima" and out["items"][0]["price"] == 120.0
@@ -49,3 +49,11 @@ def test_a_model_failure_says_so(monkeypatch):
     monkeypatch.setattr(llm, "call_gemini_vision", down)
     with pytest.raises(menu.MenuError, match="could not be read just now"):
         menu.read(b"\xff\xd8jpeg", "image/jpeg", llm.LLMConfig(gemini_api_key="g"))
+
+
+@pytest.mark.parametrize("count, cut, partial", [(2, False, False), (2, True, True), (menu.MAX_ITEMS + 1, False, True)])
+def test_a_list_that_stops_partway_says_so(monkeypatch, count, cut, partial):
+    monkeypatch.setattr(llm, "call_gemini_vision",
+                        lambda *a, **k: ("m", [{"original": "Dish {}".format(n)} for n in range(count)], cut))
+    out = menu.read(b"\xff\xd8jpeg", "image/jpeg", llm.LLMConfig(gemini_api_key="g"))
+    assert out["partial"] is partial and len(out["items"]) == min(count, menu.MAX_ITEMS)
