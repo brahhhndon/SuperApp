@@ -290,18 +290,22 @@ def t_recurring(conn, args, today):
 
 
 def t_trips(conn, args, today):
-    out = []
+    """What each trip cost, by the day bought, as the trip's own screen counts it (insights._trip_cost): a
+    dinner on the last night posts days after the trip."""
     from apps.money import insights
 
+    out = []
     for trip in conn.execute("SELECT * FROM trips WHERE " + insights.visible() + " ORDER BY start DESC LIMIT 20"):
         r = conn.execute(
             "SELECT COALESCE(SUM(t.amount), 0) AS spent, COUNT(DISTINCT t.id) AS n FROM {} t "
-            "JOIN accounts a ON a.id = t.account_id WHERE {} AND {} AND t.date BETWEEN ? AND ?".format(
-                splits.LINES, _where(conn), SPEND),
+            "JOIN accounts a ON a.id = t.account_id WHERE {} AND {} "
+            "AND COALESCE(t.authorized_date, t.date) BETWEEN ? AND ?".format(splits.LINES, _where(conn), SPEND),
             (trip["start"], trip["end"])).fetchone()
         out.append({"name": trip["name"], "start": trip["start"], "end": trip["end"],
                     "spent_during": _money(r["spent"]), "purchases_during": r["n"]})
-    return {"trips": out, "note": "Spent between the trip's first and last day; travel booked before it isn't here."}
+    return {"trips": out, "note": "What was bought between the trip's first and last day, by the day bought: a list of "
+                                  "purchases goes by the day each posted, so the two can differ at the edges. "
+                                  "Travel booked before the trip isn't here."}
 
 
 # ── Balances and plans: only the accounts Claude may see ────────────────────
@@ -476,6 +480,8 @@ def t_debts(conn, args, today):
 
 
 def t_investments(conn, args, today):
+    from apps.money import views
+
     rows = [a for a in _seen_accounts(conn) if a["role"] == "investment"]
     labels = _labels(_seen_accounts(conn))
     holdings = []
@@ -485,7 +491,7 @@ def t_investments(conn, args, today):
                 "WHERE h.account_id = ? AND h.day = (SELECT MAX(day) FROM holdings WHERE account_id = ?)",
                 (a["id"], a["id"])):
             value = float(h["value"] or 0)
-            cost = float(h["cost_basis"]) if h["cost_basis"] is not None else None
+            cost = views._known_cost(dict(h))      # a cost of 0 is a missing one, as Investments has it
             holdings.append({"account": labels[a["id"]], "name": h["name"], "ticker": h["ticker"], "type": h["type"],
                              "quantity": h["quantity"], "value": _money(value), "as_of": h["day"],
                              "cost_basis": _money(cost) if cost is not None else None,
@@ -493,7 +499,7 @@ def t_investments(conn, args, today):
     holdings.sort(key=lambda h: -h["value"])
     return {"holdings": holdings[:40], "more": len(holdings) > 40,
             "total_value": _money(sum(h["value"] for h in holdings)),
-            "note": "Gain is value less cost basis (unrealized), where the account shares a cost basis. "
+            "note": "Gain is value less cost basis (unrealized), null where the cost isn't known. "
                     "Explain; don't recommend buying or selling."}
 
 
