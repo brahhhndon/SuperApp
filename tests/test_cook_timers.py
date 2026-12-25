@@ -46,6 +46,17 @@ def test_the_push_is_a_timer_alert_said_once(monkeypatch):
     assert kw["kind"] == "timer" and kw["once"] == "timer:t2:2000000000" and kw["url"] == "/kitchen"
 
 
+@pytest.mark.parametrize("ago,kept", [(0, 900), (600, 300), (5000, 1)])
+def test_a_late_timer_is_kept_only_to_the_end_of_its_grace(monkeypatch, ago, kept):
+    from core import push
+
+    calls = []
+    monkeypatch.setattr(cook_timers.time, "time", lambda: 2_000_000_000.0 + ago)
+    monkeypatch.setattr(push, "send", lambda *a, **kw: calls.append(kw) or {"sent": 1})
+    cook_timers._send({"id": "t9", "name": "Rice", "ends_at": 2_000_000_000.0})
+    assert calls[0]["ttl"] == kept
+
+
 def test_a_real_thread_fires_on_time(monkeypatch):
     fired = []
     done = threading.Event()

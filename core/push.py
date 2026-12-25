@@ -59,6 +59,13 @@ log = logging.getLogger("core.push")
 HERE = os.path.dirname(os.path.abspath(__file__))
 DEFAULT_DB_PATH = os.path.join(os.path.dirname(HERE), "data", "push.db")
 TTL = 6 * 60 * 60                 # a missed alert is stale after this; not a day later
+# How long the push service keeps an alert about one moment for a phone it can't
+# reach, in seconds. An iPhone shortcut can sound an alarm when one arrives, so
+# one kept six hours rang for a release or a timer long over (Dec 25 2026). The
+# early release push is worthless once books open; the last call a few minutes
+# after; a timer after the same grace a restart gives it (core/cook_timers.py,
+# which counts it from the timer's end).
+MOMENT_TTL = {"release-t15": 15 * 60, "release-t2": 5 * 60, "timer": 15 * 60}
 _lock = threading.Lock()
 
 # What a phone can switch off, its choices and the default (display-and-settings.md).
@@ -413,11 +420,13 @@ def _already(conn, key: str) -> bool:
 
 
 def send(title: str, body: str, *, url: str = "/", tag: Optional[str] = None,
-         once: Optional[str] = None, ttl: int = TTL, endpoint: Optional[str] = None,
+         once: Optional[str] = None, ttl: Optional[int] = None, endpoint: Optional[str] = None,
          kind: Optional[str] = None, person: Optional[str] = None) -> Dict[str, Any]:
     """One message to every phone it is meant for (or to `endpoint` alone). Never raises.
 
-    `kind` (one of KINDS) leaves out the phones that switched it off.
+    `kind` (one of KINDS) leaves out the phones that switched it off. A kind
+    in MOMENT_TTL is asked for at once (`Urgency: high`) and is dropped, not
+    delivered late; `ttl` (seconds) is that kind's, or TTL, unless given.
 
     Whose phones: the owner's always; the partner's only for a kind in
     PARTNER_KINDS. A message with no kind is the owner's alone, whoever's phone
@@ -433,6 +442,8 @@ def send(title: str, body: str, *, url: str = "/", tag: Optional[str] = None,
     sub = contact()
     if not sub:
         return {"skipped": "push is not configured: no contact for the push service"}
+    if ttl is None:
+        ttl = MOMENT_TTL.get(kind or "", TTL)
     try:
         return _send(sub, title, body, url=url, tag=tag, once=once, ttl=ttl, endpoint=endpoint,
                      kind=kind, person=person)
@@ -500,7 +511,8 @@ def _send(sub: str, title: str, body: str, *, url: str, tag: Optional[str], once
         # The icon's count is the owner's Needs-you count: never put on her phone.
         payload = message(title, body, url=url, tag=tag, origin=row["origin"],
                           badge=None if row["person"] == PARTNER else badge)
-        outcome = _push(json.loads(row["body"]), payload, pair["private_pem"], sub, ttl)
+        outcome = _push(json.loads(row["body"]), payload, pair["private_pem"], sub, ttl,
+                        kind in MOMENT_TTL)
         result[{"ok": "sent", "gone": "gone"}.get(outcome, "failed")] += 1
         outcomes.append((row["endpoint"], outcome))
     conn = _connect()
@@ -572,7 +584,8 @@ def message(title: str, body: str, *, url: str = "/", tag: Optional[str] = None,
     return json.dumps({"web_push": 8030, "notification": notification, **flat})
 
 
-def _push(subscription: Dict[str, Any], payload: str, private_pem: str, sub: str, ttl: int) -> str:
+def _push(subscription: Dict[str, Any], payload: str, private_pem: str, sub: str, ttl: int,
+          urgent: bool = False) -> str:
     """One delivery: "ok", "gone" (404/410 — the phone unsubscribed), or "failed"."""
     try:
         from py_vapid import Vapid
@@ -589,6 +602,8 @@ def _push(subscription: Dict[str, Any], payload: str, private_pem: str, sub: str
         claims = {"sub": sub, "aud": "{}://{}".format(parts.scheme, parts.netloc),
                   "exp": int(time.time()) + 12 * 3600}
         headers = Vapid.from_pem(private_pem.encode("ascii")).sign(claims)
+        if urgent:
+            headers["Urgency"] = "high"
         webpush(subscription_info=subscription, data=payload, headers=headers, ttl=ttl, timeout=10)
         return "ok"
     except WebPushException as exc:
