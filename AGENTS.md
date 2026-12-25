@@ -38,7 +38,7 @@ deploys it) live in `.agents/local.md` and `CLAUDE.local.md`, which are gitignor
 
 ## Testing
 
-- The image runs Python 3.15.2 and SQLite 3.53.4. Test with `<main-checkout>/.venv-image/bin/python`, which
+- The image runs Python 3.15.3 and SQLite 3.53.4. Test with `<main-checkout>/.venv-image/bin/python`, which
   matches the image. Read the `Dockerfile` for the real versions rather than assuming.
 - New SQL must run on the image's SQLite, which can reject SQL another version accepts.
 - Run single test files while you work; leave whole-suite runs to the hooks and `check-all.sh`.

@@ -18,7 +18,7 @@ ROOT = pathlib.Path(__file__).resolve().parents[1]
 RANGE_FILES = ["requirements.txt", "apps/dining/requirements.txt", "apps/kitchen/requirements.txt",
                "apps/city/requirements.txt", "apps/career/requirements.txt"]
 # What the lock is resolved for: the image (Dockerfile `FROM python:3.15-slim`).
-IMAGE_ENV = {"python_version": "3.15", "python_full_version": "3.15.2", "sys_platform": "linux",
+IMAGE_ENV = {"python_version": "3.15", "python_full_version": "3.15.3", "sys_platform": "linux",
              "platform_system": "Linux", "platform_machine": "x86_64", "os_name": "posix",
              "implementation_name": "cpython", "platform_python_implementation": "CPython"}
 
