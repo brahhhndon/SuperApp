@@ -31,6 +31,18 @@ describe('validateRecipe — must-fire controls', () => {
     expect(issues.some((i) => i.sev === 'error' && /165/.test(i.msg))).toBe(true);
   });
 
+  it.each([['n/a', '1 lb ground turkey'], ['Pork', '4 pork chops\n2 chicken thighs']])(
+    'poultry in the ingredients with no 165°F check is an error, whatever Protein says (%s)', (protein, ingredients) => {
+      const issues = issuesOf({ protein, ingredients, instructions: '1. Cook the turkey, chicken and pork chops until done.' });
+      expect(issues.some((i) => i.sev === 'error' && /165/.test(i.msg))).toBe(true);
+    });
+
+  it.each(['1 cup chicken broth', '2 cups cooked shredded chicken', '1 rotisserie chicken', '4 slices turkey bacon', '1 can chickpeas'])(
+    'what is not raw poultry needs no 165°F check: %s', (ingredients) => {
+      const issues = issuesOf({ ingredients, instructions: '1. Stir in the chicken broth, turkey bacon and chickpeas.' });
+      expect(issues.some((i) => /165/.test(i.msg))).toBe(false);
+    });
+
   it('a 2-hour marinate with passiveTime 0 is an error', () => {
     const issues = issuesOf({
       protein: 'Beef',

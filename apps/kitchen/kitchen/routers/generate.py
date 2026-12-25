@@ -10,7 +10,8 @@ the cook clicks Validate.
 from __future__ import annotations
 
 import logging
-from typing import Any, Callable, Dict
+import re
+from typing import Any, Callable, Dict, List
 
 from fastapi import APIRouter, HTTPException
 
@@ -28,6 +29,61 @@ MAX_TOKENS = 2500
 # ideas get `medium`, components (a list from a dish already chosen) `low`.
 # core.llm.call_model adds thinking room on top of MAX_TOKENS.
 CLAUDE_EFFORT = {"ideas": "medium", "components": "low"}
+
+
+_WORDS = ("title", "cuisine", "protein", "difficulty", "why", "uses", "keeps", "pairs")
+_LISTS = ("equipment", "tools")
+_MINUTES = ("prepTime", "cookTime", "passiveTime")
+
+
+def _number(value: Any, minutes: bool = False) -> int:
+    """A count or a time as a number: 30, "30", "30 minutes" and, for a time, "1.5 hours" or "1 hr 20 min"."""
+    if isinstance(value, bool):
+        return 0
+    if isinstance(value, (int, float)):
+        return max(0, round(value)) if value == value and abs(value) < 100_000 else 0
+    if not isinstance(value, str):
+        return 0
+    hours = re.search(r"(\d+(?:\.\d+)?)\s*(?:hours?|hrs?|h)\b", value, re.I) if minutes else None
+    rest = value[hours.end():] if hours else value
+    found = re.search(r"\d+(?:\.\d+)?", rest)
+    return round((float(hours.group(1)) * 60 if hours else 0) + (float(found.group()) if found else 0))
+
+
+def usable(items: Any) -> List[Dict[str, Any]]:
+    """The model's suggestions in the shape the screen and a saved recipe expect. The free models each bend it their
+    own way (a list for "one per line", "30 minutes" for a number, "Oven" for a list), and a list of ingredients
+    stopped the whole tab. One without a title, ingredients or steps is dropped."""
+    out: List[Dict[str, Any]] = []
+    for raw in items if isinstance(items, list) else []:
+        if not isinstance(raw, dict):
+            continue
+        item = dict(raw)
+        for key in _WORDS:
+            if key in item:
+                value = item[key]
+                item[key] = ", ".join(str(v) for v in value) if isinstance(value, list) else \
+                    str(value).strip() if isinstance(value, (str, int, float)) else ""
+        for key in _LISTS:
+            if key in item:
+                value = item[key]
+                value = value if isinstance(value, list) else re.split(r"\s*,\s*", value) if isinstance(value, str) else []
+                item[key] = [v.strip() for v in value if isinstance(v, str) and v.strip()]
+        for key in _MINUTES:
+            if key in item:
+                item[key] = _number(item[key], minutes=True)
+        if "servings" in item:
+            item["servings"] = _number(item["servings"])
+        steps = item.get("instructions")
+        item["ingredients"], item["instructions"] = prompts.as_lines(item.get("ingredients")), prompts.as_lines(steps)
+        if isinstance(steps, list) and not re.match(r"\d", item["instructions"]):
+            item["instructions"] = "\n".join(
+                "{}. {}".format(n, line) for n, line in enumerate(item["instructions"].split("\n"), 1))
+        if item.get("title") and item["ingredients"] and item["instructions"]:
+            out.append(item)
+    if not out:
+        raise _llm.ProviderError("The answer had no whole recipe in it")
+    return out
 
 
 def _generate(label: str, body: Dict[str, Any], prompt_fn: Callable) -> Dict[str, Any]:
@@ -51,7 +107,7 @@ def _generate_logged(label: str, body: Dict[str, Any], prompt_fn: Callable) -> D
         try:
             items = _llm.call_model(prompt, MAX_TOKENS, "claude", config,
                                     effort=CLAUDE_EFFORT.get(label, "low"))
-            return {"provider": "claude", "items": items}
+            return {"provider": "claude", "items": usable(items)}
         except Exception as exc:
             log.error("POST /api/generate/%s (claude) failed: %s", label, exc)
             raise HTTPException(status_code=502, detail={"error": str(exc)})
@@ -60,7 +116,7 @@ def _generate_logged(label: str, body: Dict[str, Any], prompt_fn: Callable) -> D
         provider, items = _llm.call_free_provider(
             prompt, MAX_TOKENS, config, providers.within_budget
         )
-        return {"provider": provider, "items": items}
+        return {"provider": provider, "items": usable(items)}
     except Exception as exc:
         log.error("POST /api/generate/%s (free) failed: %s", label, exc)
         raise HTTPException(status_code=502, detail={"error": str(exc)})
@@ -136,4 +192,4 @@ def validate(body: Dict[str, Any]) -> Dict[str, Any]:
         log.error("POST /api/generate/validate (%s) failed: %s", checker, exc)
         raise HTTPException(status_code=502, detail={"error": str(exc)})
 
-    return validated[0].get("critique") or {"provider": checker, "ok": True, "note": ""}
+    return validated[0]["critique"]

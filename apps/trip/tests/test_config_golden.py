@@ -67,7 +67,7 @@ def _texts() -> dict:
 
     def vision(prompt, image, mime, max_tokens, config, feature=None):
         seen.append(prompt)
-        return "test", []
+        return "test", [], False
 
     real_vision = menu.llm.call_gemini_vision
     menu.llm.call_gemini_vision = vision

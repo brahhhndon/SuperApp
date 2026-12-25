@@ -460,7 +460,7 @@ class TestPromptsAndSearches:
 
     def test_the_menu_is_read_with_the_trips_prompt(self, world, monkeypatch):
         seen = []
-        monkeypatch.setattr(menu.llm, "call_gemini_vision", lambda prompt, *a, **k: seen.append(prompt) or ("m", []))
+        monkeypatch.setattr(menu.llm, "call_gemini_vision", lambda prompt, *a, **k: seen.append(prompt) or ("m", [], False))
         menu.read(b"\xff\xd8\xff", "image/jpeg", config=object(), trip_id=PARIS)
         assert "menu in Paris." in seen[0]
 

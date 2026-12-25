@@ -318,3 +318,42 @@ def test_a_dated_snapshot_id_is_priced_as_its_model_not_as_opus():
     assert pricing.cost("claude:claude-sonnet-5-5@20261015", 0, 1_000_000) == 10.0
     # A model the table does not know is still priced as the dearest.
     assert pricing.cost("claude-haiku-6", 0, 1_000_000) == 50.0
+
+
+# ── Every attempt, and one that never answered (review Dec 24) ────────────────
+
+
+def test_a_refusal_rerun_on_another_model_costs_both_attempts():
+    first = {"type": "message", "model": "claude-opus-5-5", "input_tokens": 1000, "output_tokens": 2000}
+    second = {"type": "fallback_message", "model": "claude-sonnet-5-5", "input_tokens": 1500, "output_tokens": 300}
+    data = {"model": "claude-sonnet-5-5",
+            "usage": {"input_tokens": 1500, "output_tokens": 300, "iterations": [first, second]}}
+    assert pricing.cost_of_response(data) == pytest.approx(
+        pricing.cost("claude-opus-5-5", 1000, 2000) + pricing.cost("claude-sonnet-5-5", 1500, 300))
+    counts = llm.usage_of(data)
+    assert (counts.tokens_in, counts.tokens_out) == (2500, 2300)
+    # One attempt is the request itself, counted once.
+    data["usage"]["iterations"] = [second]
+    assert llm.usage_of(data).tokens_in == 1500
+    assert pricing.cost_of_response(data) == pytest.approx(pricing.cost("claude-sonnet-5-5", 1500, 300))
+
+
+def test_a_request_that_timed_out_counts_toward_the_cap(monkeypatch):
+    def slow(*a, **k):
+        raise llm.httpx.ReadTimeout("slow")
+
+    monkeypatch.setattr(llm.httpx, "post", slow)
+    with pytest.raises(llm.ProviderError, match="did not answer"):
+        llm.call_personal("p" * 4000, 1000, llm.LLMConfig(anthropic_api_key="k"), thinking=False)
+    row = ai_log.recent(1)[0]
+    assert row["outcome"] == "error" and row["cost_usd"] >= pricing.cost(llm.PERSONAL_MODEL, 1000, 1000)
+
+
+def test_a_request_that_never_left_costs_nothing(monkeypatch):
+    def refused(*a, **k):
+        raise llm.httpx.ConnectError("no route")
+
+    monkeypatch.setattr(llm.httpx, "post", refused)
+    with pytest.raises(llm.ProviderError):
+        llm.call_personal("p", 1000, llm.LLMConfig(anthropic_api_key="k"))
+    assert not ai_log.recent(1)[0]["cost_usd"]

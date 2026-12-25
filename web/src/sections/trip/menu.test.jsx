@@ -6,7 +6,7 @@
 import { render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import MenuCard, { bySection } from './MenuCard.jsx';
+import MenuCard, { MenuList, bySection } from './MenuCard.jsx';
 import { FxContext } from './money.js';
 
 const READ = { model: 'gemini-3.8-flash', read_at: '2026-10-25T20:00:00Z', items: [
@@ -42,6 +42,13 @@ describe('reading a menu', () => {
     expect(within(menu).getByText('MX$520 · ≈US$26.00')).toBeInTheDocument();
     expect(within(menu).getByText('market price')).toBeInTheDocument();
     expect(within(menu).getByRole('heading', { name: 'Del mar' })).toBeInTheDocument();
+  });
+
+  it('says when the list is not all of the menu', () => {
+    const { rerender } = render(<MenuList result={{ ...READ, partial: true }} />);
+    expect(screen.getByText('Not all of it')).toBeInTheDocument();
+    rerender(<MenuList result={{ ...READ, partial: false }} />);
+    expect(screen.queryByText('Not all of it')).toBeNull();
   });
 
   it('says why when it cannot read one', async () => {

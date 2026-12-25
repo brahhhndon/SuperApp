@@ -1,15 +1,17 @@
 """Ask Money: Opus 5.5 at effort low against Sonnet 5.5 at medium, by cost per
 correct answer (AI model review, Nov 19 2026, item 9).
 
-Twenty question shapes (evals/ask_money_questions.json) are asked of each
+Twenty-three question shapes (evals/ask_money_questions.json) are asked of each
 model through Ask Money's own tool loop, against a database this script seeds
 with made-up purchases in a temporary folder. No real account, purchase or
 name is sent anywhere, and the app's own Money database and ai_log are not
-touched. Each expected figure is what Ask Money's tool returns for the
-question on that database; an answer is correct when one of its figures (or a
-number in its summary or rows) is within 50 cents of it.
+touched. Each expected figure (`key`) is added up from PURCHASES below, never
+by Ask Money's own tools: a tool that leaves something out must not mark its
+own answer right. An answer is correct when its headline is within 50 cents of
+the figure: its first figure, or a number in its summary. A right number
+further down, under a wrong headline, is a wrong answer.
 
-It makes live calls (about 40 questions, each a loop of up to 8 requests) and
+It makes live calls (about 46 questions, each a loop of up to 8 requests) and
 costs roughly a dollar or two. That spend is not in the app's ai_log (this run
 logs to a temporary mirror), so the daily dollar cap neither sees nor stops
 it: run it on a day the cap has a couple of dollars of room. It needs
@@ -18,7 +20,7 @@ ANTHROPIC_API_KEY, so run it on the server, from the checkout, as the app's user
     cd <app-dir> && tar -c evals/ask_money.py evals/ask_money_questions.json | docker exec -i -u 99:100 super-app sh -c 'rm -rf /tmp/ask-eval && mkdir -p /tmp/ask-eval && tar -x -C /tmp/ask-eval && python /tmp/ask-eval/evals/ask_money.py'
 
 Prints one line per question per model, then for each model: correct out of
-20, dollars spent (from the usage each response reported, at list prices) and
+23, dollars spent (from the usage each response reported, at list prices) and
 dollars per correct answer. Keep whichever answers correctly more cheaply;
 MONEY_AGENT_MODEL in .env picks it. `--models` takes other pairs, e.g.
 `--models claude-sonnet-5-5:low,claude-sonnet-5-5:medium`.
@@ -100,6 +102,15 @@ PURCHASES: List[Tuple[str, float, str, str, str, str]] = [
     ("card", 412.00, "2026-10-23", "Hotel Condesa", TRAVEL, "TRAVEL_LODGING"),
     ("card", 58.30, "2026-10-25", "Contramar", FOOD, "FOOD_AND_DRINK_RESTAURANT"),
     ("card", 22.10, "2026-10-28", "Uber", TRANSPORT, "TRANSPORTATION_TAXIS_AND_RIDE_SHARES"),
+    # More purchases than one lookup lists (50): the answer has to come from the total.
+    *[("card", 2.90, "2026-{:02d}-{:02d}".format(m, d), "MTA", TRANSPORT, "TRANSPORTATION_PUBLIC_TRANSIT")
+      for m in (7, 8) for d in range(1, 32)],
+]
+
+# (name, ticker, value, cost). A cost of 0 is how some brokerages say they don't know it.
+HOLDINGS: List[Tuple[str, str, float, float]] = [
+    ("Apple", "AAPL", 2000.0, 1500.0),
+    ("Fidelity Index Fund", "FXAIX", 3400.0, 0.0),
 ]
 
 
@@ -118,7 +129,14 @@ def seed(today: date) -> None:
             {"account_id": "card", "name": "Card", "official_name": None, "mask": "1111", "type": "credit",
              "subtype": "credit card", "balances": {"current": 900.0, **balances}},
             {"account_id": "checking", "name": "Checking", "official_name": None, "mask": "2222",
-             "type": "depository", "subtype": "checking", "balances": {"current": 8000.0, **balances}}])
+             "type": "depository", "subtype": "checking", "balances": {"current": 8000.0, **balances}},
+            {"account_id": "brokerage", "name": "Brokerage", "official_name": None, "mask": "3333",
+             "type": "investment", "subtype": "brokerage", "balances": {"current": 5400.0, **balances}}])
+        store.upsert_securities(conn, [{"security_id": ticker, "name": name, "ticker_symbol": ticker, "type": "equity"}
+                                       for name, ticker, _, _ in HOLDINGS])
+        store.upsert_holdings(conn, today.isoformat(), [
+            {"account_id": "brokerage", "security_id": ticker, "quantity": 10, "institution_price": value / 10,
+             "institution_value": value, "cost_basis": cost} for _, ticker, value, cost in HOLDINGS])
         ids = store.upsert_transactions(conn, [_tx(i, *p) for i, p in enumerate(PURCHASES)])
         sorting.sort_new(conn, ids, claude=False)
         conn.execute("INSERT INTO trips (name, start, end, source, owner) VALUES (?,?,?,?,?)",
@@ -130,6 +148,33 @@ def seed(today: date) -> None:
 
 
 # ── The answer key ───────────────────────────────────────────────────────────
+
+def seeded(key: Dict[str, Any]) -> float:
+    """The right figure, from PURCHASES and HOLDINGS alone. A key says which rows (`from`, `to`, `shops`, `groups`: the
+    start of a bank label; bills and income only when a group names them) and what to do with them (`do`)."""
+    if "minus" in key:
+        first, second = key["minus"]
+        return round(seeded(first) - seeded(second), 2)
+    if key.get("do") == "gain":
+        return round(sum(value - cost for _, _, value, cost in HOLDINGS if cost), 2)
+    groups = tuple(key.get("groups") or ())
+    rows = [p for p in PURCHASES
+            if key.get("from", "") <= p[2] <= key.get("to", "9999")
+            and (p[5].startswith(groups) if groups else p[4] not in (RENT, INCOME))
+            and (not key.get("shops") or p[3] in key["shops"])]
+    amounts = [p[1] for p in rows]
+    do = key.get("do", "sum")
+    if do == "count":
+        return float(len(amounts))
+    if do == "largest":
+        return max(amounts)
+    if do == "top_shop":
+        shops: Dict[str, float] = {}
+        for p in rows:
+            shops[p[3]] = shops.get(p[3], 0.0) + p[1]
+        return round(max(shops.values()), 2)
+    return round(abs(sum(amounts)), 2)
+
 
 def pick(value: Any, path: List[Any]) -> Any:
     """Follow `path` into a tool's result: a key, an index, {"field": "words"}
@@ -147,6 +192,7 @@ def pick(value: Any, path: List[Any]) -> Any:
 
 
 def expected(conn: Any, spec: Dict[str, Any], today: date) -> float:
+    """What Ask Money's tools say, for the test that they agree with `seeded`."""
     from apps.money import agent
 
     if "minus" in spec:
@@ -162,9 +208,9 @@ _NUMBER = re.compile(r"-?\$?\d[\d,]*(?:\.\d+)?")
 
 
 def numbers_in(answer: Dict[str, Any]) -> List[float]:
-    found = [f.get("amount") for f in answer.get("figures") or []]
-    found += [r.get("amount") for r in answer.get("rows") or []]
-    text = " ".join([answer.get("summary") or ""] + [str(r.get("detail") or "") for r in answer.get("rows") or []])
+    """The headline's numbers: the first figure, and any in the summary."""
+    found = [f.get("amount") for f in (answer.get("figures") or [])[:1]]
+    text = answer.get("summary") or ""
     found += [m.group(0).replace("$", "").replace(",", "") for m in _NUMBER.finditer(text)]
     out = []
     for x in found:
@@ -214,18 +260,14 @@ def live_call(model: str, effort: str) -> Callable:
 def run(models: List[Tuple[str, str]], call_for: Callable[[str, str], Callable] = live_call,
         only: Optional[int] = None, out=print) -> Dict[str, Dict[str, Any]]:
     """Seed, ask every question of every model, and return each model's score."""
-    from apps.money import agent, db
+    from apps.money import agent
     from core import llm
 
     spec = json.loads(QUESTIONS.read_text())
     today = date.fromisoformat(spec["today"])
     questions = spec["questions"][:only] if only else spec["questions"]
     seed(today)
-    conn = db.connect()
-    try:
-        keys = [expected(conn, q["expect"], today) for q in questions]
-    finally:
-        conn.close()
+    keys = [seeded(q["key"]) for q in questions]
 
     results: Dict[str, Dict[str, Any]] = {}
     real_request = llm._claude_request

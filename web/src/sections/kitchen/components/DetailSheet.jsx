@@ -245,7 +245,7 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
           audits.map((a, idx) => (
             <div className={`vcheck v-${a.ok ? 'ok' : 'error'}`} key={idx}>
               <span className={`vbadge vb-${a.ok ? 'ok' : 'error'}`}>{a.ok ? 'pass' : 'flagged'}</span>
-              {providerLabel(a.provider)} · {shortMoment(a.auditedAt)}{!a.ok && a.note ? ` — ${a.note}` : ''}
+              {providerLabel(a.provider)} · {shortMoment(a.auditedAt)}{a.note ? ` — ${a.note}` : ''}
             </div>
           ))
         ) : (

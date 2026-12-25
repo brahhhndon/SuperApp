@@ -290,7 +290,9 @@ def extract(
     for item in reply:
         if not isinstance(item, dict):
             continue
-        text = (item.get("text") or "").strip().lstrip("-•").strip()
+        text = item.get("text")
+        # A pasted-PDF reply has no schema behind it, so a field can be a list or a number.
+        text = text.strip().lstrip("-•").strip() if isinstance(text, str) else ""
         if not text:
             continue
 
@@ -299,7 +301,8 @@ def extract(
             rejected.append({"text": text, "reason": reason})
             continue
 
-        quote = (item.get("quote") or "").strip()
+        quote = item.get("quote")
+        quote = quote.strip() if isinstance(quote, str) else ""
         # A quote that is not in the document is the same failure as an
         # invented number, one layer up: it means the citation is decoration.
         # The fact is kept — it survived the fact checks — but the claim that

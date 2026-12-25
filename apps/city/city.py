@@ -2565,6 +2565,12 @@ def _hint_key(neighborhood: str, boroughs: list) -> list:
     return []
 
 
+# The most of a post a prompt carries. A skint roundup is about 11,000 characters of text; one feed answering with a
+# whole archive would be paid for, and crowd out what is asked.
+POST_CHARS = 24_000
+POST_TITLE_CHARS = 300
+
+
 def _skint_prompt(post: dict, valid_dates: set) -> str:
     """The extraction prompt.
 
@@ -2601,10 +2607,11 @@ def _skint_prompt(post: dict, valid_dates: set) -> str:
         "Only these dates are being searched: {days}. Include events outside "
         "that set anyway — they will be filtered — but do not move an event's "
         "date to fit it.\n\n"
-        "POST TITLE: {post_title}\n\n{body}"
+        "{data}\n\nPOST TITLE: {post_title}\n\n{body}"
     ).format(
+        data=corellm.data_only("the post"),
         first=post["first"].isoformat(), last=post["last"].isoformat(),
-        days=days, post_title=post["title"], body=post["text"],
+        days=days, post_title=post["title"][:POST_TITLE_CHARS], body=post["text"][:POST_CHARS],
     )
 
 
@@ -3098,9 +3105,9 @@ def _blog_prompt(post: dict, source, valid_dates: set) -> str:
         "Only these dates are being searched: {days}. Include events outside "
         "that set anyway — they will be filtered — but do not move an event's "
         "date to fit it.\n\n"
-        "POST TITLE: {title}\n\n{body}"
-    ).format(where=where, published=post["published"].isoformat(),
-             days=days, title=post["title"], body=post["text"])
+        "{data}\n\nPOST TITLE: {title}\n\n{body}"
+    ).format(data=corellm.data_only("the post"), where=where, published=post["published"].isoformat(),
+             days=days, title=post["title"][:POST_TITLE_CHARS], body=post["text"][:POST_CHARS])
 
 
 def _norm_blog_event(raw, post: dict, source) -> Optional[dict]:

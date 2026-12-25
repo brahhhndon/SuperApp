@@ -101,3 +101,31 @@ def test_a_failure_is_not_remembered(trip, monkeypatch):
 def test_an_unknown_page_is_not_found(trip):
     with pytest.raises(KeyError):
         gist.get("nope")
+
+
+@pytest.mark.parametrize("line, quote, stands", [
+    ("Be there by 6pm", "Doors open at 8pm", False),
+    ("Be there by 6:00 PM", "Be there by 6pm.", True),
+    ("Open until 8pm", "Open 6-8pm daily", True),
+    ("Be there at 6am", "Open 6-8pm daily", False),
+    ("Tickets are 1200 pesos", "Tickets: 1,200 pesos", True),
+    ("Tickets are 200 pesos", "Tickets: 1,200 pesos", False),
+])
+def test_a_time_or_number_must_be_in_the_words_it_cites(line, quote, stands):
+    assert bool(gist.checked(cited(line, quote))) is stands
+
+
+def test_a_line_too_long_to_show_whole_is_not_cut():
+    assert gist.checked(cited("Walk up to the Ángel " * 6 + "by 6:30pm", "Walk up by 6:30pm")) is None
+
+
+def test_a_wrong_line_kept_from_before_is_read_again(trip, monkeypatch):
+    trip("stop-1", PROCESION)
+    conn = trip_db.connect()
+    conn.execute("INSERT INTO gists (text_hash, line, quote, model, made_at) VALUES (?, 'Be there by 7pm', 'x', 'm', 'x')",
+                 (gist._hash(PROCESION),))
+    conn.commit()
+    conn.close()
+    monkeypatch.setattr(llm, "call_personal_cited", lambda *a, **k: ("m", cited("Be at the Ángel by 6pm", "by 6pm.")))
+    assert gist.get("stop-1")["line"] == "Be at the Ángel by 6pm"
+    assert gist.get("stop-1")["cached"] is True

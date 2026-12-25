@@ -70,6 +70,14 @@ describe('Gmail in the Display menu', () => {
     await waitFor(() => expect(asked()).toContain('POST /api/mail/items/m1/apply'));
   });
 
+  it('says a draft is a cancellation', async () => {
+    replies.status = { state: 'connected', enabled: true, message: 'Connected.', counts: { draft: 1 } };
+    replies.items = [{ id: 'm1', found: [{ kind: 'reservation',
+      fields: { restaurant: 'Via Carota', date: '2026-11-30', status: 'cancelled' } }] }];
+    render(<MailSettings />);
+    expect(await screen.findByText('Table · Via Carota · 2026-11-30 · Canceled')).toBeInTheDocument();
+  });
+
   it('names the sender of a draft held back because Gmail could not vouch for it', async () => {
     replies.status = { state: 'connected', enabled: true, message: 'Connected.', counts: { draft: 1 } };
     replies.items = [{ id: 'm2', sender: 'notify@resy.com', source: 'jsonld',

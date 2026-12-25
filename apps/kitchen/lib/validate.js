@@ -50,6 +50,15 @@ export function ovenTemps(text) {
   return out;
 }
 
+const POULTRY = /\b(chicken|turkey)\b/i;
+const NOT_RAW = /\b(broth|stock|bouillon|soup|fat|seasoning|cooked|rotisserie|leftover|cans?|canned|deli|smoked|bacon|vegan|vegetarian|meatless|plant-based)\b/i;
+
+/** Whether a line of the ingredients is chicken or turkey to cook, whatever Protein says: a recipe filed as "n/a" or
+    Pork went unchecked. Not broth, nor what is bought cooked. */
+export function rawPoultry(ings) {
+  return ings.split('\n').some((line) => POULTRY.test(line) && !NOT_RAW.test(line));
+}
+
 export function validateRecipe(r) {
   const issues = [];
   const add = (sev, msg) => issues.push({ sev, msg });
@@ -80,7 +89,7 @@ export function validateRecipe(r) {
   // --- food safety ---
   const prot = (r.protein || '').toLowerCase();
   const isSousVide = (r.equipment || []).includes('Sous Vide');
-  if ((prot === 'chicken' || prot === 'turkey') && !isSousVide && !/165/.test(steps)) {
+  if ((prot === 'chicken' || prot === 'turkey' || rawPoultry(ings)) && !isSousVide && !/165/.test(steps)) {
     add('error', 'Poultry recipe never states a 165°F doneness check.');
   }
   if (prot === 'salmon' && !isSousVide && !/1[23]\d\s*°?F/.test(steps)) {

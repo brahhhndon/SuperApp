@@ -196,8 +196,8 @@ class TestRequests:
 
     def test_vision_sends_the_image_inline_with_the_key_in_a_header(self, config, capture):
         calls = capture({"candidates": [{"content": {"parts": [{"text": '[{"original": "x"}]'}]}}]})
-        model, reply = llm.call_gemini_vision("read it", b"img", "image/jpeg", 100, config)
-        assert (model, reply) == (llm.VISION_MODEL, [{"original": "x"}])
+        model, reply, cut = llm.call_gemini_vision("read it", b"img", "image/jpeg", 100, config)
+        assert (model, reply, cut) == (llm.VISION_MODEL, [{"original": "x"}], False)
         part = calls[0]["json"]["contents"][0]["parts"][0]["inline_data"]
         assert part == {"mime_type": "image/jpeg", "data": "aW1n"}
         assert calls[0]["headers"]["x-goog-api-key"] == "gem-key" and "gem-key" not in calls[0]["url"]
@@ -213,7 +213,7 @@ class TestRequests:
             return FakeResponse({"candidates": [{"content": {"parts": [{"text": "[]"}]}}]})
 
         monkeypatch.setattr(llm.httpx, "post", post)
-        model, _ = llm.call_gemini_vision("p", b"i", "image/png", 10, config)
+        model, _, _ = llm.call_gemini_vision("p", b"i", "image/png", 10, config)
         assert model == llm.GEMINI_MODEL and len(seen) == 2
 
     def test_embeddings_one_content_per_text_batched_with_the_key_in_a_header(self, config, monkeypatch):
@@ -1886,3 +1886,50 @@ class TestChunkedContent:
         monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: R())
         out = llm._call_openai_compatible("Mistral", "https://x", "k", "m", "p", 10)
         assert out == ["the answer"]
+
+
+class TestTheMenusModels:
+    """Reading a photo: the next model when one can't, and an answer that was cut says so (review Dec 24)."""
+
+    def _post(self, monkeypatch, *answers):
+        queue, asked = list(answers), []
+
+        def post(url, headers=None, json=None, timeout=None):
+            asked.append(json["generationConfig"])
+            answer = queue.pop(0)
+            if isinstance(answer, Exception):
+                raise answer
+            return answer
+
+        monkeypatch.setattr(llm.httpx, "post", post)
+        return asked
+
+    def _read(self):
+        return llm.call_gemini_vision("p", b"i", "image/png", 500, LLMConfig(gemini_api_key="g"))
+
+    @pytest.mark.parametrize("first", [
+        llm.httpx.ReadTimeout("slow"), FakeResponse({"error": {"message": "high demand"}}, 503),
+        FakeResponse({"error": {"message": "thinkingLevel is not supported"}}, 400),
+        FakeResponse({"candidates": [{"finishReason": "MAX_TOKENS"}]}), FakeResponse(gemini_shape("I can't read it"))])
+    def test_the_next_model_is_asked(self, monkeypatch, first):
+        asked = self._post(monkeypatch, first, FakeResponse(gemini_shape('[{"original": "Tacos"}]')))
+        assert self._read() == (llm.GEMINI_MODEL, [{"original": "Tacos"}], False)
+        assert len(asked) == 2
+
+    def test_a_refused_key_is_not_tried_twice(self, monkeypatch):
+        asked = self._post(monkeypatch, FakeResponse({"error": {"message": "bad key"}}, 403))
+        with pytest.raises(llm.ProviderError, match="bad key"):
+            self._read()
+        assert len(asked) == 1
+
+    def test_a_list_cut_short_says_so(self, monkeypatch):
+        cut = gemini_shape('[{"original": "Tacos"}, {"original": "So')
+        cut["candidates"][0]["finishReason"] = "MAX_TOKENS"
+        self._post(monkeypatch, FakeResponse(cut))
+        assert self._read() == (llm.VISION_MODEL, [{"original": "Tacos"}], True)
+
+    def test_little_thinking_is_asked_only_of_a_model_that_takes_it(self, monkeypatch):
+        asked = self._post(monkeypatch, FakeResponse(gemini_shape("[]")))
+        self._read()
+        assert asked[0] == {"maxOutputTokens": 500, "thinkingConfig": {"thinkingLevel": "LOW"}}
+        assert llm._thinks_low("gemini-2.5-flash") == {}

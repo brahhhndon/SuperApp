@@ -31,7 +31,7 @@ from core import llm
 MAX_BYTES = 8 * 1024 * 1024
 MAX_ITEMS = 80
 MAX_PRICE = 100_000_000      # a dish is 150,000 in dong and more in rupiah: past this it is not a price
-MAX_TOKENS = 4096
+MAX_TOKENS = 12000           # about 80 dishes at 70 tokens each, twice over; the model thinks in the same room
 TYPES = {"image/jpeg", "image/png", "image/webp", "image/heic", "image/heif"}
 
 # {city} and {currency_word} are filled by `prompt()`. Not `str.format`: the JSON in it is full of braces.
@@ -107,8 +107,6 @@ def tidy(reply: list) -> List[Dict[str, Any]]:
             "section": _text(row.get("section"), 80),
             "ask": _text(row.get("ask"), 120),
         })
-        if len(out) >= MAX_ITEMS:
-            break
     return out
 
 
@@ -130,12 +128,15 @@ def read(image: bytes, mime: str, config: Optional[llm.LLMConfig] = None,
     if within_budget is not None and not within_budget("gemini"):
         raise MenuOverBudget("the hour's AI budget is spent: try the menu again in a little while")
     try:
-        model, reply = llm.call_gemini_vision(prompt(trip_config.get(trip_id)), image, mime, MAX_TOKENS,
-                                              config or llm.LLMConfig.from_env(), feature="menu")
+        model, reply, cut = llm.call_gemini_vision(prompt(trip_config.get(trip_id)), image, mime, MAX_TOKENS,
+                                                   config or llm.LLMConfig.from_env(), feature="menu")
     except llm.ProviderError as exc:
         raise MenuError("the menu could not be read just now: {}".format(exc)) from exc
+    items = tidy(reply)
     return {
-        "items": tidy(reply),
+        "items": items[:MAX_ITEMS],
+        # A list that stops partway looks like the whole menu, so the card says when it isn't.
+        "partial": cut or len(items) > MAX_ITEMS,
         "model": model,
         "read_at": datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ"),
     }

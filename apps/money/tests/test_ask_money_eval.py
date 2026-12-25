@@ -1,8 +1,8 @@
 """evals/ask_money.py, the Opus-against-Sonnet eval for Ask Money (AI model
 review, Nov 19, item 9). The eval makes live calls and is run by hand; here it
 runs with stand-in models, so the instrument itself is known to work: the seed
-gives every question a real figure, the answer key is read from the tools, and
-the grader tells a right answer from a wrong one."""
+gives every question a real figure, the answer key is added up from the seeded
+purchases and the tools agree with it, and the grader tells a right answer from a wrong one."""
 
 from __future__ import annotations
 
@@ -52,24 +52,27 @@ def _stand_in(ev, offset=0.0):
     return call_for
 
 
-def test_there_are_twenty_questions_each_with_a_real_figure(ev):
+def test_every_question_has_a_real_figure_and_the_tools_agree_with_it(ev):
     spec = _questions(ev)
-    assert len(spec["questions"]) == 20
+    assert len(spec["questions"]) == 23
     today = date.fromisoformat(spec["today"])
     ev.seed(today)
     conn = db.connect()
     try:
-        keys = [ev.expected(conn, q["expect"], today) for q in spec["questions"]]
+        tools = [ev.expected(conn, q["expect"], today) for q in spec["questions"]]
     finally:
         conn.close()
+    keys = [ev.seeded(q["key"]) for q in spec["questions"]]
+    assert [(q["q"], k) for q, k in zip(spec["questions"], keys)] == \
+        [(q["q"], pytest.approx(t)) for q, t in zip(spec["questions"], tools)]
     assert all(k != 0 for k in keys), list(zip(keys, [q["q"] for q in spec["questions"]]))
     assert len(set(keys)) >= 17, "the seed should tell most questions apart"
 
 
-def test_a_model_that_reads_the_tools_scores_all_twenty(ev):
+def test_a_model_that_reads_the_tools_scores_them_all(ev):
     lines = []
     out = ev.run([("stand-in", "low")], call_for=_stand_in(ev), out=lines.append)
-    assert out["stand-in:low"]["correct"] == 20, "\n".join(lines)
+    assert out["stand-in:low"]["correct"] == 23, "\n".join(lines)
 
 
 def test_a_model_that_is_off_by_ten_dollars_scores_none(ev):
@@ -81,6 +84,12 @@ def test_numbers_are_read_from_figures_and_words(ev):
     answer = {"summary": "You spent $1,299.00 at the Apple Store.", "figures": [], "rows": []}
     assert ev.correct(answer, 1299.0) and not ev.correct(answer, 1300.0)
     assert ev.correct({"summary": "", "figures": [{"amount": 411.7}]}, 411.89)
+
+
+def test_a_right_number_under_a_wrong_headline_is_wrong(ev):
+    answer = {"summary": "You spent $9,999.00.", "figures": [{"label": "Spent", "amount": 9999}],
+              "rows": [{"label": "Uber", "amount": 412.10, "detail": "412.10"}]}
+    assert not ev.correct(answer, 412.10)
 
 
 def test_dollars_come_from_the_apps_own_price_table(ev, monkeypatch):
