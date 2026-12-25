@@ -83,7 +83,7 @@ export function returningFromBank(search = globalThis.location?.search || '') {
   return new URLSearchParams(search).has('oauth_state_id');
 }
 
-function run(Plaid, { token, kind, loginId, onDone, receivedRedirectUri }) {
+function run(Plaid, { token, kind, loginId, onDone, onChoose, receivedRedirectUri }) {
   return new Promise((resolve, reject) => {
     const handler = Plaid.create({
       token,
@@ -91,18 +91,29 @@ function run(Plaid, { token, kind, loginId, onDone, receivedRedirectUri }) {
       onSuccess: async (publicToken, metadata) => {
         forget();
         try {
+          let said = '';
           if (!loginId) {
-            await money.post('/link/exchange', {
+            const signIn = {
               public_token: publicToken,
               kind,
               institution: metadata?.institution || {},
-              // Names and last fours only, so the server can tell a bank already connected (Plaid's
-              // advice against duplicate Items).
-              accounts: (metadata?.accounts || []).map((a) => ({ name: a.name, mask: a.mask })),
-            });
+              // What Plaid's window says of each account, so the server can tell a bank already
+              // connected, or one connected before, before it makes a second connection.
+              accounts: (metadata?.accounts || []).map((a) => ({ id: a.id, name: a.name, mask: a.mask, type: a.type, subtype: a.subtype })),
+            };
+            let got = await money.post('/link/exchange', signIn);
+            if (got?.ask) {
+              const choice = await onChoose?.(got.ask);
+              if (choice == null) {
+                resolve(false);
+                return;
+              }
+              got = await money.post('/link/exchange', { ...signIn, choice });
+            }
+            said = got?.message || '';
           }
           await onDone?.();
-          resolve(true);
+          resolve(said || true);
         } catch (err) {
           reject(err);
         } finally {
@@ -125,16 +136,18 @@ function run(Plaid, { token, kind, loginId, onDone, receivedRedirectUri }) {
  * `loginId` signs an existing one in again (Plaid's update mode), and with
  * `chooseAccounts` lets the person tick accounts it doesn't share yet or
  * untick ones it does (#24: Schwab's brokerage accounts, on the same login).
- * `onDone` runs after the server has what it needs.
+ * `onDone` runs after the server has what it needs. `onChoose` answers when the
+ * server can't tell which bank it is (SameBank.jsx). Resolves to what the
+ * server says of the connection, or true.
  */
-export async function openLink({ kind = 'bank', loginId = null, chooseAccounts = false, onDone } = {}) {
+export async function openLink({ kind = 'bank', loginId = null, chooseAccounts = false, onDone, onChoose } = {}) {
   const ask = loginId ? { login_id: loginId, ...(chooseAccounts ? { choose_accounts: true } : {}) } : { kind };
   const [{ link_token: token }, Plaid] = await Promise.all([
     money.post('/link/token', ask),
     loadPlaid(),
   ]);
   remember({ token, kind, loginId, chooseAccounts });
-  return run(Plaid, { token, kind, loginId, onDone });
+  return run(Plaid, { token, kind, loginId, onDone, onChoose });
 }
 
 /**
@@ -144,7 +157,7 @@ export async function openLink({ kind = 'bank', loginId = null, chooseAccounts =
  * Resolves true when connected, false when the window was closed, and null when
  * the address is not a return; refuses when this device kept nothing to finish.
  */
-export async function resumeLink({ href = globalThis.location?.href || '', onDone } = {}) {
+export async function resumeLink({ href = globalThis.location?.href || '', onDone, onChoose } = {}) {
   if (!returningFromBank(new URL(href, 'http://x').search)) return null;
   const entry = remembered();
   if (!entry) {
@@ -157,6 +170,7 @@ export async function resumeLink({ href = globalThis.location?.href || '', onDon
     kind: entry.kind || 'bank',
     loginId: entry.loginId || null,
     receivedRedirectUri: href,
+    onChoose,
     onDone: async () => {
       if (entry.loginId) {
         await money.post(`/logins/${entry.loginId}/reconnected`, entry.chooseAccounts ? { choose_accounts: true } : {});

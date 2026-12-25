@@ -18,7 +18,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from core import access
 
-from apps.money import db, insights, merges, privacy, recurring, rent, safe, splits, store, tags
+from apps.money import db, insights, merges, privacy, recurring, relink, rent, safe, splits, store, tags
 from apps.money import shops as shop_actions
 
 TX_SELECT = (
@@ -1112,7 +1112,25 @@ def accounts(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
         "FROM accounts a JOIN logins l ON l.id = a.login_id WHERE l.status != 'removed' "
         "ORDER BY CASE a.role WHEN 'checking' THEN 0 WHEN 'savings' THEN 1 WHEN 'card' THEN 2 "
         "WHEN 'investment' THEN 3 ELSE 4 END, a.name").fetchall()
-    return [dict(r) for r in rows]
+    suggested = {} if access.is_partner() else relink.suggested(conn)
+    out = [account_row(r) for r in rows]
+    if not access.is_partner():
+        # Looks linked by both people, from before that was noticed (relink.py): his to decide.
+        for a in out:
+            if a["id"] in suggested:
+                a["may_be"] = {"name": suggested[a["id"]]["name"], "institution_name": suggested[a["id"]]["institution_name"]}
+    return out
+
+
+# Kept for matching accounts (migration 045), and no screen's business.
+_ACCOUNT_KEEPS = ("persistent_id", "duplicate_hid", "duplicate_settled", "duplicate_of")
+
+
+def account_row(row: Any) -> Dict[str, Any]:
+    """An account as a screen reads it. `counted_once`: a copy of one linked elsewhere, in no total."""
+    out = {k: row[k] for k in row.keys() if k not in _ACCOUNT_KEEPS}
+    out["counted_once"] = _has(row, "duplicate_of")
+    return out
 
 
 def account_balances(conn: sqlite3.Connection, account_id: str, days: int = 365,
@@ -1181,8 +1199,10 @@ def login_health(conn: sqlite3.Connection, login: Any) -> Dict[str, Any]:
     shares = list(SHARES["coinbase" if login["source"] == "coinbase" else login["kind"]])
     if login["kind"] == "bank" and invests:
         shares.append("holdings")
+    # Connected again (relink.py): purchases it sent that only the owner can say are ones already here.
+    unsure = conn.execute("SELECT COUNT(*) FROM relink_held WHERE login_id = ?", (login["id"],)).fetchone()[0]
     return {"accounts": roles, "count": count, "shares": shares, "runs": runs, "skipped": skipped,
-            "oldest_balance": oldest, "warning": warning}
+            "oldest_balance": oldest, "warning": warning, "unsure": 0 if access.is_partner() else unsure}
 
 
 def net_worth(conn: sqlite3.Connection) -> Dict[str, Any]:
@@ -1198,14 +1218,11 @@ def net_worth(conn: sqlite3.Connection) -> Dict[str, Any]:
             continue
         sign = -1 if r["role"] in ("card", "loan") else 1
         by_owner[r["owner"]] += sign * float(r["current"] or 0)
-    history = conn.execute(
-        "SELECT b.day, SUM(CASE WHEN a.role IN ('card', 'loan') THEN -b.current ELSE b.current END) AS total "
-        "FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.hidden = 0 AND a." + db.LIVE +
-        " GROUP BY b.day ORDER BY b.day").fetchall()
+    history = net_worth_history(conn)["days"]
     return {"cash": round(cash, 2), "owed": round(owed, 2), "invested": round(invested, 2),
             "total": round(cash + invested - owed, 2),
             "by_owner": {o: round(v, 2) for o, v in by_owner.items()},
-            "history": [{"day": h["day"], "total": round(h["total"] or 0, 2)} for h in history]}
+            "history": [{k: h[k] for k in ("day", "total", "new", "added")} for h in history]}
 
 
 NET_ROLES = ("checking", "savings", "card", "loan", "investment")
@@ -1216,7 +1233,10 @@ def net_worth_history(conn: sqlite3.Connection, days: Optional[int] = None,
     """Net worth each day (roadmap N16): cash, invested, owed and the total,
     and the total by whose it is. Each account's last reading carries
     forward to the days it wasn't read, so a sync that skipped a day isn't a
-    dip. `days` keeps only the last so many (all when None)."""
+    dip. `days` keeps only the last so many (all when None).
+
+    `new` is what accounts read for the first time that day brought in, in all and by whose, and `added`
+    how many: linking a bank is not getting richer, so a change over some days leaves it out (worth_change)."""
     today = today or date.today()
     # Only accounts still drawn: a removed login's account (one since
     # reconnected under a new id) would count twice.
@@ -1229,8 +1249,16 @@ def net_worth_history(conn: sqlite3.Connection, days: Optional[int] = None,
     i = 0
     days_seen = sorted({r["day"] for r in rows if r["account_id"] in roles})
     for day in days_seen:
+        new = {"total": 0.0, **{o: 0.0 for o in db.OWNERS}}
+        added = 0
         while i < len(rows) and rows[i]["day"] <= day:
             if rows[i]["account_id"] in roles:
+                if rows[i]["account_id"] not in latest:
+                    role, owner = roles[rows[i]["account_id"]]
+                    first = float(rows[i]["current"] or 0) * (-1 if role in ("card", "loan") else 1)
+                    new["total"] += first
+                    new[owner or "me"] += first
+                    added += 1
                 latest[rows[i]["account_id"]] = float(rows[i]["current"] or 0)
             i += 1
         cash = invested = owed = 0.0
@@ -1247,11 +1275,18 @@ def net_worth_history(conn: sqlite3.Connection, days: Optional[int] = None,
                     cash += value
                 owners[owner or "me"] += value
         out.append({"day": day, "cash": round(cash, 2), "invested": round(invested, 2), "owed": round(owed, 2),
-                    "total": round(cash + invested - owed, 2), **{o: round(v, 2) for o, v in owners.items()}})
+                    "total": round(cash + invested - owed, 2), **{o: round(v, 2) for o, v in owners.items()},
+                    "new": {k: round(v, 2) for k, v in new.items()}, "added": added})
     if days is not None:
         since = (today - timedelta(days=days)).isoformat()
         out = [d for d in out if d["day"] >= since]
     return {"days": out, "owners": list(db.OWNERS)}
+
+
+def worth_change(days: List[Dict[str, Any]]) -> float:
+    """What net worth did over some of `net_worth_history`'s days, less what accounts added since the
+    first of them brought in."""
+    return round(days[-1]["total"] - days[0]["total"] - sum(d["new"]["total"] for d in days[1:]), 2)
 
 
 PAYING_ROLES = ("checking", "savings", "investment", "other")

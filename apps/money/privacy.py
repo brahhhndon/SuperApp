@@ -172,6 +172,8 @@ def show(row: Any) -> Dict[str, Any]:
     out = _as_dict(row)
     out["private"] = bool(out.get("private"))
     out.pop("shown_again", None)               # says it was private once
+    for key in ("copy", "paired_with"):         # how the bank's rows were matched: no screen's business
+        out.pop(key, None)
     partner = _partner()
     if not out["private"]:
         if partner:

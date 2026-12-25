@@ -13,6 +13,7 @@ from __future__ import annotations
 import csv
 import io
 import json
+import logging
 import math
 import sqlite3
 import threading
@@ -25,7 +26,7 @@ from fastapi import APIRouter, Body, HTTPException, Query, Request
 from core import access, cooldown
 
 from apps.money import (work, agent, batch, changes, coinbase, db, debts, goals, insights, left, merges, names, passkeys,
-                        plaid, portfolio, privacy, recurring, safe, shops, signals, sorting, splits, staking, store,
+                        plaid, portfolio, privacy, recurring, relink, safe, shops, signals, sorting, splits, staking, store,
                         sync, tags, taxes, vault, views, who)
 
 api_router = APIRouter()
@@ -142,6 +143,7 @@ def status() -> Dict[str, Any]:
         partner = db.partner_name(conn)
     # Whether any bank is connected at all, and the newest sync of any: the first-run page and
     # the header's "Updated" read these, since her `logins` lists only her own (review Nov 15).
+        ending = relink.ending(conn, _partner())
     connected = bool(logins)
     synced = max((l["synced_at"] for l in logins if l.get("synced_at")), default=None)
     if access.is_partner():
@@ -151,10 +153,10 @@ def status() -> Dict[str, Any]:
         return {"plaid": {"ready": not problem, "problem": None, "env": None},
                 "vault": {"ready": vault.configured()},
                 "logins": [l for l in logins if (l.get("owner") or "me") == "partner"],
-                "last_run": None, "partner_name": partner, "connected": connected, "synced_at": synced}
+                "ending": ending, "last_run": None, "partner_name": partner, "connected": connected, "synced_at": synced}
     return {"plaid": {"ready": not problem, "problem": problem, "env": plaid.Config.from_env().env},
             "vault": {"ready": vault.configured()},
-            "logins": logins, "last_run": dict(last) if last else None, "partner_name": partner,
+            "logins": logins, "ending": ending, "last_run": dict(last) if last else None, "partner_name": partner,
             "connected": connected, "synced_at": synced}
 
 
@@ -224,30 +226,49 @@ def _first_sync() -> None:
         logging.getLogger("money.routes").exception("money: first sync failed")
 
 
-def _same_bank_again(conn: sqlite3.Connection, institution: Any, accounts: Any, owner: str, item_id: str) -> bool:
-    """Whether Link's answer is a bank this person already has a live connection to: the same
-    institution and an account of the same name and last four (Plaid's advice for spotting a
-    duplicate Item, from Link's onSuccess metadata). A different sign-in at the same bank, with
-    other accounts, is a connection of its own."""
-    if not isinstance(institution, dict) or not isinstance(accounts, list):
-        return False
-    ins = institution.get("institution_id") or institution.get("id")
-    if not ins:
-        return False
-    shared = {(str(a.get("name") or "").strip().lower(), str(a.get("mask") or "")) for a in accounts
-              if isinstance(a, dict) and a.get("mask")}
-    if not shared:
-        return False
-    rows = conn.execute(
-        "SELECT a.name, a.official_name, a.mask FROM accounts a JOIN logins l ON l.id = a.login_id "
-        "WHERE l.status != 'removed' AND l.institution_id = ? AND COALESCE(l.owner, 'me') = ? AND l.item_id != ?",
-        (str(ins), owner, item_id)).fetchall()
-    have = {(str(r[k] or "").strip().lower(), str(r["mask"] or "")) for r in rows for k in ("name", "official_name")}
-    return bool(shared & have)
+def _already_connected(conn: sqlite3.Connection, login: Any, client: plaid.Client) -> HTTPException:
+    """A second sign-in to a bank that is connected and working. At some banks it signs the first one out
+    (plaid.com/docs/link/oauth/), so the first is asked (/item/get, free): when it is, it says so now and
+    Settings offers "Sign in again", rather than at the next scheduled sync."""
+    signed_out = False
+    try:
+        item = client.item(vault.open_(login["token"], login["item_id"]))
+        signed_out = (item.get("error") or {}).get("error_code") in plaid.RECONNECT_CODES
+    except plaid.PlaidError as exc:
+        signed_out = exc.needs_reconnect
+    except vault.VaultError:
+        pass
+    if signed_out:
+        conn.execute("UPDATE logins SET status = 'reconnect', status_detail = ? WHERE id = ? AND status != 'removed'",
+                     ("{} needs you to sign in again".format(login["institution_name"] or "This bank"), login["id"]))
+        conn.commit()
+        return HTTPException(status_code=409, detail="That bank is already connected, and signing in a second time "
+                             "signed the first one out. Press Sign in again on it in Settings.")
+    return HTTPException(status_code=409, detail="That bank is already connected, so nothing was added. If it stops "
+                                                 "updating, use Sign in again on it in Settings.")
+
+
+NOT_ENDED = {
+    "ended": "",
+    "later": " Plaid could not be told to end the new connection, so Money keeps trying with every sync.",
+    "unreadable": " End the new connection yourself at " + relink.PORTAL + ".",
+}
+
+
+def _undo_link(client: plaid.Client, item_id: str) -> str:
+    """End a sign-in that could not be stored. What to add to the message: nothing when it is gone."""
+    with _conn() as conn:
+        return NOT_ENDED[relink.end(conn, client, item_id)]
 
 
 @api_router.post("/link/exchange")
 def link_exchange(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+    """Store the bank Plaid's window has just signed in to. One connected before carries on where it was
+    (relink.py). When Money can't tell, the answer is `ask` and nothing is connected: the same request with
+    `choice` (one of its connections, or "new") says which.
+
+    A sign-in Plaid has handed over is written down before anything else, and ended at Plaid if it can't
+    be stored: one nobody recorded would be billed and out of reach."""
     public_token = (body.get("public_token") or "").strip()
     if not public_token:
         raise HTTPException(status_code=400, detail="public_token is required")
@@ -256,37 +277,125 @@ def link_exchange(body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
     kind = body.get("kind") or "bank"
     if kind not in plaid.LINK_PRODUCTS:
         raise HTTPException(status_code=400, detail="kind must be bank or investments")
-    institution = body.get("institution") or {}
+    institution = body.get("institution") if isinstance(body.get("institution"), dict) else {}
+    shared = body.get("accounts") if isinstance(body.get("accounts"), list) else []
+    choice = body.get("choice")
     client = _plaid()
-    got = _plaid_call(client.exchange, public_token)
     # Whose connection it is: hers when she linked it, so its accounts are hers
     # (store.upsert_accounts) and she may disconnect it; his otherwise.
     owner = "partner" if _partner() else "me"
-    with _conn(write=True) as conn:
-        if _same_bank_again(conn, institution, body.get("accounts"), owner, got["item_id"]):
-            # A second connection to a bank already connected (review, Nov 15, F27): Plaid gives it new
-            # account and transaction ids, so every purchase would be in twice. The new one is removed
-            # at Plaid at once; Reconnect is the way to sign in to that bank again.
-            try:
-                client.remove(got["access_token"])
-            except plaid.PlaidError:
-                pass
-            raise HTTPException(status_code=409, detail="That bank is already connected. To sign in to it "
-                                                        "again, use Reconnect on it in Settings.")
-        taken = conn.execute("SELECT owner FROM logins WHERE item_id = ?", (got["item_id"],)).fetchone()
-        if taken is not None and owner == "partner" and (taken["owner"] or "me") != "partner":
-            # The same sign-in as one of his: it would replace his token with hers.
-            raise HTTPException(status_code=403, detail="That connection is not yours to change.")
-        conn.execute(
-            "INSERT INTO logins (item_id, institution_id, institution_name, kind, token, owner) VALUES (?,?,?,?,?,?) "
-            "ON CONFLICT(item_id) DO UPDATE SET token=excluded.token, status='ok', status_detail=''",
-            (got["item_id"], institution.get("institution_id") or institution.get("id") or "",
-             institution.get("name") or "", kind, vault.seal(got["access_token"], got["item_id"]), owner))
-        login_id = conn.execute("SELECT id FROM logins WHERE item_id = ?", (got["item_id"],)).fetchone()[0]
+    with _conn() as conn:
+        # Before the exchange, as Plaid advises for a duplicate: until then there is nothing to end.
+        first = relink.plan(conn, institution, shared, owner, choice=choice)
+        if first.action == "live":
+            raise _already_connected(conn, first.login, client)
+        if first.action == "refuse":
+            raise HTTPException(status_code=409, detail=first.message)
+        if first.action == "ask":
+            return {"ok": False, "ask": {"message": first.message, "options": first.options}}
+    got = _plaid_call(client.exchange, public_token)
+    item_id = got["item_id"]
+    with _conn() as conn:
+        taken = conn.execute("SELECT * FROM logins WHERE item_id = ?", (item_id,)).fetchone()
+        if taken is not None:
+            # The same sign-in sent twice, not a new one: there is nothing to end, only its token to keep.
+            if owner == "partner" and (taken["owner"] or "me") != "partner":
+                # One of his: it would replace his token with hers.
+                raise HTTPException(status_code=403, detail="That connection is not yours to change.")
+            conn.execute("UPDATE logins SET token = ?, status = 'ok', status_detail = '' WHERE id = ?",
+                         (vault.seal(got["access_token"], item_id), taken["id"]))
+            relink.stored(conn, item_id)
+            conn.commit()
+            return {"ok": True, "login_id": taken["id"]}
+    try:
+        with _conn() as conn:
+            relink.record(conn, got, institution, owner)
+    except Exception:                              # noqa: BLE001 — whatever it was, the sign-in must not be left live
+        try:
+            client.remove(got["access_token"])
+            after = ""
+        except plaid.PlaidError:
+            after = " Plaid could not be told to end the new connection either, and Money has no record of it: " \
+                    "end it yourself at " + relink.PORTAL + "."
+        raise HTTPException(status_code=500, detail="Money could not save the connection, so nothing was connected."
+                                                    + after)
+    try:
+        login_id, answer, said = _store_link(client, got, institution, shared, kind, owner, choice)
+    except HTTPException as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc.detail) + _undo_link(client, item_id))
+    except plaid.PlaidError as exc:
+        raise HTTPException(status_code=502, detail="Plaid said: {}. Nothing was connected; try again.{}".format(
+            exc, _undo_link(client, item_id)))
+    except Exception:                              # noqa: BLE001 — said, and the sign-in ended, whatever it was
+        logging.getLogger("money.routes").exception("money: a new connection could not be stored")
+        raise HTTPException(status_code=500, detail="Money could not save the connection, so nothing was connected "
+                            "and your history is as it was." + _undo_link(client, item_id))
+    if answer is not None:
+        return answer
     # Two years of history takes a while to arrive; the first pull runs in the
     # background and the schedule carries on from there.
     threading.Thread(target=_first_sync, name="money-first-sync", daemon=True).start()
-    return {"ok": True, "login_id": login_id}
+    return {"ok": True, "login_id": login_id, **said}
+
+
+def _store_link(client: plaid.Client, got: Dict[str, str], institution: Dict[str, Any], shared: List[Any],
+                kind: str, owner: str, choice: Any) -> Any:
+    """(the connection's id, None, what to say), or (None, the question, {}). All of it or none, in one
+    transaction."""
+    item_id = got["item_id"]
+    with _conn() as conn:
+        if relink.at_this_bank(conn, institution, owner, item_id):
+            # The accounts themselves: Link's list leaves out a bank's own lasting ids. Read before the
+            # write below, so nothing waits on Plaid with the database held.
+            shared = client.accounts(got["access_token"]) or shared
+    with _conn(write=True) as conn:
+        conn.execute("BEGIN IMMEDIATE")
+        found = relink.plan(conn, institution, shared, owner, item_id, choice)
+        if found.action == "live":
+            conn.rollback()
+            raise _already_connected(conn, found.login, client)
+        if found.action == "refuse":
+            raise HTTPException(status_code=409, detail=found.message)
+        if found.action == "ask":
+            # Kept as it is, unread, for the answer; ended at Plaid if none comes (relink.LINKING_MINUTES).
+            return None, {"ok": False, "ask": {"message": found.message, "options": found.options}}, {}
+        if found.action == "adopt":
+            said = "Connected again. Its history, and what you did with it, carry on."
+            if found.login["investments"]:
+                said += " To bring its holdings again, use Choose accounts on it."
+            return relink.adopt(conn, found, got, institution, kind, shared), None, {"message": said}
+        login_id = conn.execute(
+            "INSERT INTO logins (item_id, institution_id, institution_name, kind, token, owner) VALUES (?,?,?,?,?,?)",
+            (item_id, institution.get("institution_id") or institution.get("id") or "",
+             institution.get("name") or "", kind, vault.seal(got["access_token"], item_id), owner)).lastrowid
+        relink.stored(conn, item_id)
+        return login_id, None, {}
+
+
+@api_router.get("/logins/{login_id}/matches")
+def relink_questions(login_id: int) -> Dict[str, Any]:
+    """After a bank is connected again: purchases it sent that may be ones already here. The owner's."""
+    with _conn() as conn:
+        return {"items": relink.questions(conn, login_id)}
+
+
+@api_router.post("/logins/{login_id}/matches/{held_id}")
+def relink_answer(login_id: int, held_id: int, body: Dict[str, Any] = Body(...)) -> Dict[str, Any]:
+    if not isinstance(body.get("same"), bool):
+        raise HTTPException(status_code=400, detail="same must be true or false")
+    with _conn(write=True) as conn:
+        relink.answer(conn, login_id, held_id, body["same"])
+        return {"items": relink.questions(conn, login_id)}
+
+
+@api_router.post("/ending/{ending_id}/done")
+def ended_by_hand(ending_id: int) -> Dict[str, Any]:
+    """The owner ended an old connection at Plaid himself: Money couldn't, and can't tell that he has."""
+    with _conn(write=True) as conn:
+        if conn.execute("DELETE FROM plaid_ending WHERE id = ? AND why = 'ended' AND unreadable = 1",
+                        (ending_id,)).rowcount == 0:
+            raise HTTPException(status_code=404, detail="no connection {} to end".format(ending_id))
+    return {"ok": True}
 
 
 # ── Ask Money and the subscription audit (agent.py) ─────────────────────────
@@ -390,7 +499,9 @@ def reconnected(login_id: int, body: Dict[str, Any] = Body(default={})) -> Dict[
 
 @api_router.delete("/logins/{login_id}")
 def remove_login(login_id: int) -> Dict[str, Any]:
-    """Disconnects the bank at Plaid and stops syncing. Its history stays."""
+    """Disconnects the bank at Plaid and stops syncing. Its history stays. `plaid`: whether Plaid has ended
+    it ('ended'), will be asked again with every sync ('later'), or can only be told by the person, since
+    the stored token won't open ('unreadable'); `message` says so. Disconnected here in any case."""
     with _conn(write=True) as conn:
         login = conn.execute("SELECT * FROM logins WHERE id = ?", (login_id,)).fetchone()
         if login is None:
@@ -399,13 +510,20 @@ def remove_login(login_id: int) -> Dict[str, Any]:
             raise HTTPException(status_code=403, detail="That connection is not yours to change.")
         # A Coinbase key can only be deleted in Coinbase's portal; dropping it
         # here means Money no longer holds it.
-        if login["source"] != "coinbase":
-            try:
-                _plaid().remove(vault.open_(login["token"], login["item_id"]))
-            except (plaid.PlaidError, vault.VaultError, HTTPException):
-                pass                               # removed here either way
-        conn.execute("UPDATE logins SET status='removed', token=X'' WHERE id=?", (login_id,))
-    return {"ok": True}
+        if login["source"] == "coinbase":
+            conn.execute("UPDATE logins SET status='removed', token=X'' WHERE id=?", (login_id,))
+            return {"ok": True}
+        try:
+            client = _plaid()
+        except HTTPException:
+            client = None
+        done = relink.disconnect(conn, client, login)
+        name = login["institution_name"] or "This bank"
+    said = {"ended": "", "later": "{} is disconnected here, but Plaid could not be told yet. Money tries again with "
+                                  "every sync.".format(name),
+            "unreadable": "{} is disconnected here, but its key no longer opens, so Money can't end it at Plaid, where "
+                          "it goes on being billed. End it yourself at {}.".format(name, relink.PORTAL)}
+    return {"ok": True, "plaid": done, "message": said[done]}
 
 
 @api_router.post("/sync")
@@ -453,6 +571,20 @@ def update_account(account_id: str, body: Dict[str, Any] = Body(...)) -> Dict[st
             raise HTTPException(status_code=400, detail="owner must be one of {}".format(", ".join(db.OWNERS)))
         sets.append("owner=?")
         args.append(owner)
+    if "same_account" in body:
+        # An account linked by both people counts once (relink.py): his to say, or to take back.
+        if not isinstance(body["same_account"], bool):
+            raise HTTPException(status_code=400, detail="same_account must be true or false")
+        with _conn(write=True) as conn:
+            if conn.execute("SELECT 1 FROM accounts WHERE id = ?", (account_id,)).fetchone() is None:
+                raise HTTPException(status_code=404, detail="no account {}".format(account_id))
+            n = relink.count_once(conn, account_id) if body["same_account"] else relink.count_apart(conn, account_id)
+        return {"ok": True, "purchases": n}
+    if body.get("hidden") is False:
+        with _conn() as conn:
+            if conn.execute("SELECT 1 FROM accounts WHERE id = ? AND duplicate_of IS NOT NULL", (account_id,)).fetchone():
+                raise HTTPException(status_code=400, detail="This account is linked twice and counted once. Say it is "
+                                                            "a separate account first.")
     if "paid_from" in body or "paid_from_name" in body:
         # Which account pays this card (migration 029): another of his
         # accounts, or a bank's name for one that isn't connected. One or the
@@ -498,7 +630,7 @@ def update_account(account_id: str, body: Dict[str, Any] = Body(...)) -> Dict[st
         if conn.execute("UPDATE accounts SET {} WHERE id=?".format(", ".join(sets)),
                         args + [account_id]).rowcount == 0:
             raise HTTPException(status_code=404, detail="no account {}".format(account_id))
-        return dict(conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone())
+        return views.account_row(conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone())
 
 
 # ── Screens ───────────────────────────────────────────────────────────────────

@@ -31,7 +31,7 @@ def test_the_lock_screen_names_nothing(conn):
     ids = insert(conn,
                  plaid_tx(card, 84.0, "2026-11-05", merchant="Blue Bottle", tx_id="d1"),
                  plaid_tx(card, 84.0, "2026-11-05", merchant="Blue Bottle", tx_id="d2"),
-                 plaid_tx(card, 39.0, "2026-11-05", merchant=None, name="LATE FEE",
+                 plaid_tx(card, 39.0, "2026-11-05", merchant=None, name="LATE FEE", tx_id="fee",
                           primary="BANK_FEES", detailed="BANK_FEES_LATE_PAYMENT"),
                  # A first purchase this large is an item, unless it is private.
                  plaid_tx(card, 900.0, "2026-11-06", merchant="Catbird", tx_id="secret",

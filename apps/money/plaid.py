@@ -237,7 +237,8 @@ class Client:
             added: List[Dict[str, Any]] = []
             modified: List[Dict[str, Any]] = []
             removed: List[Dict[str, Any]] = []
-            accounts: List[Dict[str, Any]] = []
+            # Each page lists only the accounts its own rows are on: kept across pages, the latest of each.
+            accounts: Dict[str, Dict[str, Any]] = {}
             status = ""
             page_cursor = cursor
             try:
@@ -254,7 +255,7 @@ class Client:
                     added.extend(page.get("added") or [])
                     modified.extend(page.get("modified") or [])
                     removed.extend(page.get("removed") or [])
-                    accounts = page.get("accounts") or accounts
+                    accounts.update((a.get("account_id"), a) for a in page.get("accounts") or [])
                     status = page.get("transactions_update_status") or status
                     page_cursor = page.get("next_cursor") or page_cursor
                     if on_page:
@@ -267,7 +268,7 @@ class Client:
                     continue
                 raise
             return {"added": added, "modified": modified, "removed": removed,
-                    "accounts": accounts, "next_cursor": page_cursor, "status": status}
+                    "accounts": list(accounts.values()), "next_cursor": page_cursor, "status": status}
         raise PlaidError("TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION",
                          "Plaid's data kept changing while it was being read; the next sync will try again")
 
@@ -301,6 +302,7 @@ class Client:
         out: List[Dict[str, Any]] = []
         securities: List[Dict[str, Any]] = []
         total = None
+        complete = True
         while total is None or len(out) < total:
             data = self._post("/investments/transactions/get", {
                 "access_token": access_token, "start_date": start, "end_date": end,
@@ -310,8 +312,9 @@ class Client:
             securities.extend(data.get("securities") or [])
             total = int(data.get("total_investment_transactions") or 0)
             if not page:
+                complete = len(out) >= total
                 break
-        return {"activity": out, "securities": securities}
+        return {"activity": out, "securities": securities, "complete": complete}
 
     # ── Sandbox only ──────────────────────────────────────────────────────────
 

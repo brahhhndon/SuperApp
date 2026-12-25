@@ -1112,6 +1112,16 @@ Safari does not focus a button that is tapped or clicked: it focuses the nearest
 
 What the partner sees is in `docs/runbooks/partner-access.md`.
 
+## One bank account, however many times it is connected (2026-12-24)
+
+`apps/money/relink.py`, Money migration 045.
+
+- **Connected again.** Plaid gives a new sign-in new ids, so the history used to arrive twice. Ours never change: the old login row takes the new sign-in, and Plaid's ids map to ours (`plaid_accounts`, `plaid_transactions`) in `relink.Ids`. Anything new that reads Plaid must go through it.
+- **Only what is certain is joined.** An account on Plaid's lasting id, or on number, type and name; a purchase on account, day, amount and name. A bank that may be the old one is asked about before it is connected. A purchase that may be one already here is held, counts nowhere, and is asked about in Settings.
+- **Never live and unrecorded.** A sign-in is written to `plaid_ending` as soon as Plaid hands it over, and removed in the transaction that stores the bank. Whatever is left there is ended at Plaid by the next sync. A token that won't open can only be ended by its owner, at my.plaid.com.
+- **Linked by both people.** The second account is a copy: `accounts.duplicate_of`, its purchases `removed = 1, copy = 1`. Accounts from before 045 are only suggested.
+- `python -m apps.money.relink` counts what looks doubled or misfiled and changes nothing; `--refunds` files old refunds to checking as refunds, which changes past months.
+
 ## `web/` — the merged frontend
 
 One Vite app on the current stack — React 19, Vite 8, Vitest 4, React Router 7

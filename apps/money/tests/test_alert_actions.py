@@ -77,6 +77,15 @@ def test_a_late_card_says_so_and_i_paid_it_ends_it(conn, card):
     assert _ids(conn, "card-due") == []
 
 
+def test_a_card_paid_in_part_does_not_say_nothing_was_paid(conn, card):
+    conn.execute("INSERT INTO statements (account_id, issued, balance, due) VALUES (?,?,?,?)",
+                 (card, "2026-10-10", 420.0, "2026-11-08"))
+    paid, = insert(conn, plaid_tx(card, -100.0, "2026-11-01", merchant=None, name="PAYMENT"))
+    conn.execute("UPDATE transactions SET kind = 'card_payment' WHERE id = ?", (paid,))
+    conn.commit()
+    assert _ids(conn, "card-due")[0]["detail"] == "$320.00 left to pay, after $100.00 since the statement."
+
+
 def test_a_fee_is_looked_over_and_a_double_charge_is_not_a_mistake(conn, card):
     fee, = insert(conn, plaid_tx(card, 39.0, "2026-11-05", merchant=None, name="LATE FEE",
                                  primary="BANK_FEES", detailed="BANK_FEES_LATE_PAYMENT"))

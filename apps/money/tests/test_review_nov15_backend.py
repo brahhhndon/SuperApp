@@ -610,7 +610,7 @@ class TestCoinbaseLongHistory:
 
 # ── F27: the same bank linked again ──────────────────────────────────────────
 
-def test_linking_a_bank_already_connected_is_refused_and_undone_at_plaid(client, conn, monkeypatch):
+def test_linking_a_bank_already_connected_is_refused_before_plaid_makes_a_second(client, conn, monkeypatch):
     import httpx
     from apps.money import plaid
     monkeypatch.setenv("PLAID_CLIENT_ID", "cid")
@@ -637,7 +637,8 @@ def test_linking_a_bank_already_connected_is_refused_and_undone_at_plaid(client,
             "accounts": [{"name": "Total Checking", "mask": "1234"}]}
     r = client.post("/api/money/link/exchange", json=body)
     assert r.status_code == 409, r.text
-    assert "/item/remove" in calls
+    # Refused before the exchange, so there is no second connection to end (Dec 24).
+    assert "/item/public_token/exchange" not in calls
     assert conn.execute("SELECT 1 FROM logins WHERE item_id = 'item-new'").fetchone() is None
     # Another sign-in at the same bank, with other accounts, is its own connection.
     other = dict(body, accounts=[{"name": "Business Checking", "mask": "9876"}])

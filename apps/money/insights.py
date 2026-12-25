@@ -654,15 +654,12 @@ def month_review(conn: sqlite3.Connection, month: str, today: date) -> Dict[str,
         "AND t.date BETWEEN ? AND ?" + (" AND t.private = 0" if access.is_partner() else ""),
         (NIGHT_PREFIX + "%", first.isoformat(), last.isoformat())).fetchone()
 
-    worth = conn.execute(
-        "SELECT b.day, SUM(CASE WHEN a.role IN ('card', 'loan') THEN -b.current ELSE b.current END) AS total "
-        "FROM balances b JOIN accounts a ON a.id = b.account_id WHERE a.hidden = 0 AND b.day BETWEEN ? AND ? "
-        "GROUP BY b.day ORDER BY b.day", (first.isoformat(), last.isoformat())).fetchall()
+    worth = [d for d in views.net_worth_history(conn)["days"] if first.isoformat() <= d["day"] <= last.isoformat()]
     net = None
     if len(worth) >= 2:
-        net = {"from": _money(worth[0]["total"] or 0), "to": _money(worth[-1]["total"] or 0),
+        net = {"from": _money(worth[0]["total"]), "to": _money(worth[-1]["total"]),
                "from_day": worth[0]["day"], "to_day": worth[-1]["day"],
-               "change": _money((worth[-1]["total"] or 0) - (worth[0]["total"] or 0))}
+               "change": views.worth_change(worth), "added": sum(d["added"] for d in worth[1:])}
 
     trips_in = [t for t in trips(conn)["items"] if t["start"] <= last.isoformat() and t["end"] >= first.isoformat()]
     count = conn.execute("SELECT COUNT(*) FROM transactions WHERE removed = 0 AND kind = 'spend' "

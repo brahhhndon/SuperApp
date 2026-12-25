@@ -43,6 +43,8 @@ REFUND_WINDOW_DAYS = 120
 TRANSFER_WINDOW_DAYS = 4
 CLAUDE_BATCH = 40
 HEADS_UP_LOW, HEADS_UP_HIGH = 0.5, 1.5   # "about $300" fits $150 to $450
+# A label surer than "the same amount moved elsewhere that week": what the bank calls it is what it is.
+PAY = ("INCOME_WAGES", "INCOME_SALARY")
 # LOAN_DISBURSEMENTS is v2's name for what v1 filed under TRANSFER_IN.
 TRANSFERISH = {"TRANSFER_IN", "TRANSFER_OUT", "LOAN_PAYMENTS", "LOAN_DISBURSEMENTS"}
 INCOMEISH = {"INCOME", "TRANSFER_IN", "LOAN_DISBURSEMENTS"}
@@ -84,6 +86,9 @@ def _rows(conn: sqlite3.Connection, ids: Iterable[str]) -> List[sqlite3.Row]:
 def kind_for(row: Any) -> str:
     kind, _ = categories.from_plaid(row["pfc_primary"], row["pfc_detailed"])
     amount = row["amount"]
+    if row["account_role"] == "loan" and amount < 0:
+        # The loan's side of a payment already counted where it left (pair_transfers): not a refund.
+        return "transfer"
     if row["account_role"] == "card" and amount < 0:
         # Money arriving on a card is a payment toward it or a refund.
         if kind in ("card_payment", "transfer") or (row["pfc_primary"] or "") == "LOAN_PAYMENTS":
@@ -375,15 +380,49 @@ def _set_category(conn: sqlite3.Connection, tx_id: str, category: Optional[str],
 
 
 def _refund_of(conn: sqlite3.Connection, row: Any) -> Optional[sqlite3.Row]:
+    """The purchase money back is for. The one it was tied to already, when that is still here: it posted,
+    or the bank sent it again. Else one from the same shop with that much not yet given back (a purchase
+    can be refunded in parts): the same amount first, then a private one, so a refund never names what
+    its purchase hides, then the latest."""
+    if _get(row, "refund_of"):
+        tied = conn.execute("SELECT id, category FROM transactions WHERE id = ? AND removed = 0 AND amount > 0 "
+                            "AND kind = 'spend'", (row["refund_of"],)).fetchone()
+        if tied is not None:
+            return tied
     if not row["merchant_key"]:
         return None
     since = (date.fromisoformat(row["date"]) - timedelta(days=REFUND_WINDOW_DAYS)).isoformat()
     return conn.execute(
-        "SELECT id, category FROM transactions WHERE merchant_key = ? AND amount >= ? AND amount > 0 "
-        "AND date >= ? AND date <= ? AND removed = 0 AND id != ? AND kind = 'spend' "
-        "AND id NOT IN (SELECT refund_of FROM transactions WHERE refund_of IS NOT NULL) "
-        "ORDER BY date DESC LIMIT 1",
-        (row["merchant_key"], -row["amount"] - 0.005, since, row["date"], row["id"])).fetchone()
+        "SELECT t.id, t.category FROM transactions t WHERE t.merchant_key = ? AND t.amount > 0 "
+        "AND t.date >= ? AND t.date <= ? AND t.removed = 0 AND t.id != ? AND t.kind = 'spend' "
+        "AND t.amount + (SELECT COALESCE(SUM(r.amount), 0) FROM transactions r WHERE r.refund_of = t.id "
+        "AND r.removed = 0 AND r.id != ?) >= ? "
+        "ORDER BY ABS(t.amount + ?) < 0.005 DESC, t.private DESC, t.date DESC LIMIT 1",
+        (row["merchant_key"], since, row["date"], row["id"], row["id"], -row["amount"] - 0.005,
+         row["amount"])).fetchone()
+
+
+def misfiled_refunds(conn: sqlite3.Connection) -> List[sqlite3.Row]:
+    """Money back to checking or savings filed as income before `_refund_of` read a posted, re-sent or
+    second refund: nobody chose that, the bank calls it a purchase, and a purchase here is what it is for."""
+    return [r for r in conn.execute(
+        "SELECT t.*, a.role AS account_role FROM transactions t JOIN accounts a ON a.id = t.account_id "
+        "WHERE t.kind = 'income' AND t.kind_source = 'auto' AND t.removed = 0 AND t.amount < 0 "
+        "ORDER BY t.date, t.rowid").fetchall()
+        if kind_for(r) == "income" and r["pfc_primary"] and r["pfc_primary"] not in INCOMEISH and _refund_of(conn, r)]
+
+
+def refile_refunds(conn: sqlite3.Connection) -> int:
+    """File `misfiled_refunds` as refunds: run by the owner (relink.py), never by a sync, since it changes
+    months already seen. Returns how many."""
+    n = 0
+    for row in misfiled_refunds(conn):
+        if row["category_source"] not in ("you", "rule"):
+            conn.execute("UPDATE transactions SET category = NULL, category_source = 'none', category_reason = '', "
+                         "guess = 0 WHERE id = ?", (row["id"],))
+        sort_new(conn, [row["id"]], claude=False)
+        n += conn.execute("SELECT kind FROM transactions WHERE id = ?", (row["id"],)).fetchone()[0] == "refund"
+    return n
 
 
 def _apply_name_rule(conn: sqlite3.Connection, row: Any, by_name: Any) -> None:
@@ -531,6 +570,15 @@ def apply_privacy(conn: sqlite3.Connection, row: Any, landing: bool = True) -> O
         if original and original["private"]:
             _make_private(conn, row["id"], original["private_label"], "refund", original["private_until"])
             return "refund"
+    elif row["amount"] < 0 and row["merchant_key"]:
+        # Tied to no purchase (more back than was paid): from a shop with a private one it could be for.
+        since = (date.fromisoformat(row["date"]) - timedelta(days=REFUND_WINDOW_DAYS)).isoformat()
+        like = conn.execute("SELECT private_label, private_until FROM transactions WHERE merchant_key = ? AND private = 1 "
+                            "AND amount > 0 AND removed = 0 AND date BETWEEN ? AND ? ORDER BY date DESC LIMIT 1",
+                            (row["merchant_key"], since, row["date"])).fetchone()
+        if like:
+            _make_private(conn, row["id"], like["private_label"], "refund", like["private_until"])
+            return "refund"
     key = row["merchant_key"]
     rule = _rule(conn, key)
     if rule and rule["private"]:
@@ -644,6 +692,14 @@ def link_recent(conn: sqlite3.Connection, today: date) -> int:
 
 # ── Claude ────────────────────────────────────────────────────────────────────
 
+def _guess(conn: sqlite3.Connection, tx_id: str, category: str) -> int:
+    """Claude's answer on a purchase, unless you (or a rule) sorted it while Claude was thinking."""
+    return conn.execute(
+        "UPDATE transactions SET category=?, category_source='claude', category_reason=?, guess=1, "
+        "updated_at=? WHERE id=? AND category_source IN ('plaid', 'none', 'claude') AND looked_at IS NULL "
+        "AND kind_source = 'auto' AND kind IN ('spend', 'refund')", (category, "Claude's guess", store.now(), tx_id)).rowcount
+
+
 def _cached_answers(conn: sqlite3.Connection, rows: List[Any]) -> List[Any]:
     """Apply what Claude already said about a shop; return the rows still unasked."""
     left = []
@@ -651,7 +707,7 @@ def _cached_answers(conn: sqlite3.Connection, rows: List[Any]) -> List[Any]:
         key = row["merchant_key"]
         cached = conn.execute("SELECT category FROM ai_answers WHERE merchant_key = ?", (key,)).fetchone() if key else None
         if cached and cached["category"]:
-            _set_category(conn, row["id"], cached["category"], "claude", "Claude's guess", True)
+            _guess(conn, row["id"], cached["category"])
         elif not cached:
             left.append(row)
     return left
@@ -832,8 +888,7 @@ def ask_claude(conn: sqlite3.Connection, rows: List[Any],
             if category:
                 for r in rows:
                     if r["merchant_key"] == row["merchant_key"]:
-                        _set_category(conn, r["id"], category, "claude", "Claude's guess", True)
-                        sorted_count += 1
+                        sorted_count += _guess(conn, r["id"], category)
     return sorted_count
 
 
@@ -863,24 +918,41 @@ def _default_call(prompt: str) -> Tuple[str, list]:
 
 # ── Transfers between your own accounts ───────────────────────────────────────
 
+def _surely_not_a_transfer(row: Any) -> bool:
+    """The bank is sure it is a purchase, or a paycheck."""
+    if (row["pfc_confidence"] or "") not in categories.CONFIDENT or (row["pfc_primary"] or "") in TRANSFERISH:
+        return False
+    return (row["amount"] > 0 and categories.from_plaid(row["pfc_primary"], row["pfc_detailed"])[0] == "spend") \
+        or row["pfc_detailed"] in PAY
+
+
 def pair_transfers(conn: sqlite3.Connection, ids: Iterable[str]) -> int:
     """Money leaving one of your accounts and arriving in another, same amount,
     within a few days, is a transfer (or saving, when it went into savings or
-    investments, or a card payment, when it went to a card)."""
+    investments, or a card payment, when it went to a card). Each is one half of one transfer
+    (`paired_with`), never of a second. What the bank is sure is a purchase or a paycheck is not a half,
+    and nor is a loan's payment: that is a bill, however the loan's own account shows it."""
     n = 0
     for row in _rows(conn, ids):
         if row["kind_source"] == "you":
             continue
+        if "paired_with" not in row.keys():
+            return 0              # a database from before migration 045
         day = date.fromisoformat(row["date"])
         lo = (day - timedelta(days=TRANSFER_WINDOW_DAYS)).isoformat()
         hi = (day + timedelta(days=TRANSFER_WINDOW_DAYS)).isoformat()
-        other = conn.execute(
-            "SELECT t.id, t.amount, t.pfc_primary, a.role FROM transactions t "
+        now = conn.execute("SELECT paired_with, kind_source FROM transactions WHERE id = ?", (row["id"],)).fetchone()
+        if now["kind_source"] == "you" or row["account_role"] == "loan" or _surely_not_a_transfer(row):
+            continue
+        other = next((o for o in conn.execute(
+            "SELECT t.id, t.amount, t.pfc_primary, t.pfc_detailed, t.pfc_confidence, a.role FROM transactions t "
             "JOIN accounts a ON a.id = t.account_id "
             "WHERE t.account_id != ? AND ABS(t.amount + ?) < 0.005 AND t.date BETWEEN ? AND ? "
-            "AND t.removed = 0 AND t.kind_source = 'auto' "
-            "ORDER BY ABS(julianday(t.date) - julianday(?)) LIMIT 1",
-            (row["account_id"], row["amount"], lo, hi, row["date"])).fetchone()
+            "AND t.removed = 0 AND t.kind_source = 'auto' AND a.role != 'loan' AND (t.paired_with = ? OR NOT EXISTS ("
+            "SELECT 1 FROM transactions p WHERE p.id = t.paired_with AND p.removed = 0)) "
+            "ORDER BY t.id = COALESCE(?, '') DESC, ABS(julianday(t.date) - julianday(?))",
+            (row["account_id"], row["amount"], lo, hi, row["id"], now["paired_with"], row["date"]))
+            if not _surely_not_a_transfer(o)), None)
         if other is None:
             continue
         out_role, in_role = (row["account_role"], other["role"]) if row["amount"] > 0 else (other["role"], row["account_role"])
@@ -897,11 +969,11 @@ def pair_transfers(conn: sqlite3.Connection, ids: Iterable[str]) -> int:
             kind = "saving"
         else:
             kind = "transfer"
-        for tx_id in (row["id"], other["id"]):
+        for tx_id, half in ((row["id"], other["id"]), (other["id"], row["id"])):
             conn.execute("UPDATE transactions SET kind=?, category=NULL, category_source='none', "
-                         "category_reason='', guess=0, updated_at=? WHERE id=? AND kind_source='auto' "
+                         "category_reason='', guess=0, updated_at=?, paired_with=? WHERE id=? AND kind_source='auto' "
                          "AND category_source != 'you'",
-                         (kind, store.now(), tx_id))
+                         (kind, store.now(), half, tx_id))
         n += 1
     return n
 
@@ -942,7 +1014,10 @@ def sort_new(conn: sqlite3.Connection, ids: Iterable[str], claude: bool = True,
                 else:
                     categorize(conn, row)
                 report["sorted"] += 1
-        if kind in ("spend", "refund"):
+        # Money from a shop filed as income is a refund with no purchase here to name: it names the shop too.
+        from_shop = kind == "income" and row["amount"] < 0 and bool(row["pfc_primary"]) \
+            and row["pfc_primary"] not in INCOMEISH
+        if kind in ("spend", "refund") or from_shop:
             def fresh(tx_id: str = row["id"]) -> sqlite3.Row:
                 return conn.execute("SELECT * FROM transactions WHERE id = ?", (tx_id,)).fetchone()
 

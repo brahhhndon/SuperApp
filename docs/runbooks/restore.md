@@ -17,7 +17,9 @@ works. Code: `core/backup.py` (each section's nightly snapshot),
 The first two are on the same array as the data. Only R2 is off-site, and only
 R2 holds the `.env`. That matters because the `.env` holds `MONEY_TOKEN_KEY`:
 without it the bank tokens in `money.db` can't be decrypted, and you would
-re-link all 11 bank logins.
+connect every bank again in Money, Settings. Each carries on its
+history; if Money asks which bank it is, choose the old one ("Carry on this one"), or its purchases count
+twice. The old connections can then only be ended at my.plaid.com, and bill until they are.
 
 ### What the targets are
 

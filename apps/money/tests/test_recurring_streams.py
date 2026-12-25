@@ -409,7 +409,7 @@ def test_a_private_shop_with_two_streams_is_named_nowhere(conn, client, checking
             if "{trip_id}" in route.path:
                 continue                  # a work trip's suggestions: test_privacy_and_routes walks it with a private shop
             paths.append(route.path.replace("{tx_id}", ring[-1]).replace("{security_id}", held)
-                         .replace("{account_id}", "chk"))
+                         .replace("{account_id}", "chk").replace("{login_id}", "1"))
     paths += ["/overview?today=2026-11-20", "/safe?today=2026-11-20", "/forecast?today=2026-11-20",
               "/yearly?today=2026-11-20", "/month-review?month=2026-11&today=2026-12-02",
               "/transactions/{}/repeats".format(club[-1])]

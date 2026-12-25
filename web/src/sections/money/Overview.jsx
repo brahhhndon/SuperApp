@@ -366,7 +366,10 @@ function Accounts({ data }) {
   // Days from the first point to the last, not the number of points: a
   // balance is kept only on the days a sync ran, so days can be missing.
   const span = points.length > 1 ? daysBetween(points[0].day, points.at(-1).day) : 0;
-  const change = span > 0 ? recent.at(-1) - recent[0] : null;
+  // An account linked since then is not a rise: what it brought is left out, and said.
+  const later = points.slice(1);
+  const change = span > 0 ? recent.at(-1) - recent[0] - later.reduce((sum, p) => sum + (p.new?.total || 0), 0) : null;
+  const added = later.reduce((sum, p) => sum + (p.added || 0), 0);
   const shown = (data.accounts || []).filter((a) => !a.hidden);
   const byOwner = nw.by_owner || {};
   // Yours, joint, then the other person's: from the side of whoever is looking (lib.js).
@@ -384,7 +387,7 @@ function Accounts({ data }) {
         <div>
           <p className="money-big-2">{usd(nw.total || 0, { whole: true })}</p>
           {change != null && Math.abs(change) >= 1 && (
-            <p className="money-stat-note">{change >= 0 ? 'Up' : 'Down'} {usd(Math.abs(change), { whole: true })} in {span} {span === 1 ? 'day' : 'days'}</p>
+            <p className="money-stat-note">{change >= 0 ? 'Up' : 'Down'} {usd(Math.abs(change), { whole: true })} in {span} {span === 1 ? 'day' : 'days'}{added ? `, not counting ${added} ${added === 1 ? 'account' : 'accounts'} added` : ''}</p>
           )}
           {split.length > 1 && <p className="money-stat-note">{split.join(' · ')}</p>}
         </div>

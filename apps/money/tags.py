@@ -159,6 +159,8 @@ def undo_rows(conn: sqlite3.Connection, kind: str, rows: List[Dict[str, Any]]) -
             n += sum(conn.execute("INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) "
                                   "SELECT id, ? FROM transactions WHERE id = ?", (tag_id, i)).rowcount
                      for i in r["ids"])
+            conn.executemany("INSERT OR IGNORE INTO shop_tags (merchant_key, tag_id) VALUES (?, ?)",
+                             [(key, tag_id) for key in r.get("shops") or []])
     return n
 
 
@@ -175,6 +177,8 @@ def rename(conn: sqlite3.Connection, tag_id: int, name: Any) -> Dict[str, Any]:
     if other is not None and other["id"] != row["id"]:
         conn.execute("INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) "
                      "SELECT transaction_id, ? FROM transaction_tags WHERE tag_id = ?", (other["id"], row["id"]))
+        # Shops it is put on as they come go on with the name it has now.
+        conn.execute("UPDATE OR IGNORE shop_tags SET tag_id = ? WHERE tag_id = ?", (other["id"], row["id"]))
         conn.execute("DELETE FROM tags WHERE id = ?", (row["id"],))
         return {"id": other["id"], "name": other["name"], "was": row["name"], "merged": True}
     conn.execute("UPDATE tags SET name = ? WHERE id = ?", (words, row["id"]))
@@ -241,8 +245,11 @@ def remove(conn: sqlite3.Connection, tag_id: int) -> Dict[str, Any]:
         return {"removed": row["name"], "purchases": len(ids), "undo": _record(conn, "untag", row["name"], ids)}
     ids = [r[0] for r in conn.execute("SELECT transaction_id FROM transaction_tags WHERE tag_id = ? "
                                       "ORDER BY transaction_id", (tag_id,))]
+    # The shops it goes on as they come stop with it, and Undo starts them again.
+    shops = [r[0] for r in conn.execute("SELECT merchant_key FROM shop_tags WHERE tag_id = ? ORDER BY id", (tag_id,))]
     conn.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
-    return {"removed": row["name"], "purchases": len(ids), "undo": _record(conn, "untag", row["name"], ids)}
+    return {"removed": row["name"], "purchases": len(ids),
+            "undo": _undo_record(conn, "untag", [{"tag": row["name"], "ids": ids, "shops": shops}], len(ids))}
 
 
 def carry(conn: sqlite3.Connection, pending_id: str, posted_id: str) -> None:

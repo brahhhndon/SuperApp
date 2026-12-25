@@ -127,7 +127,7 @@ def _get_paths(world):
             continue
         path = route.path.replace("{tx_id}", world["secret"]).replace("{job_id}", job["id"]) \
             .replace("{security_id}", world["security"]).replace("{account_id}", "amex") \
-            .replace("{trip_id}", str(world["trip"]))
+            .replace("{trip_id}", str(world["trip"])).replace("{login_id}", "1")
         if "{stream_id}" in path or "{shop_key}" in path:
             continue                      # test_a_private_streams_sheet_refuses, ..._shops_sheet_refuses
         assert "{" not in path, "a GET route this test cannot fill in: {}".format(route.path)
