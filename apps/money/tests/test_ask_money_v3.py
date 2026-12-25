@@ -13,7 +13,7 @@ from datetime import date
 
 import pytest
 
-from apps.money import agent, db, privacy, sorting
+from apps.money import agent, db, insights, privacy, sorting
 from apps.money.tests.conftest import add_account, add_holding, add_login, insert, plaid_tx
 from core import access
 
@@ -139,11 +139,34 @@ class TestDebtsInvestmentsGoals:
         (h,) = run(conn, "investments")["holdings"]
         assert (h["ticker"], h["value"], h["cost_basis"], h["gain"]) == ("AAPL", 2000.0, 1500.0, 500.0)
 
+    def test_a_holding_with_a_cost_of_zero_has_no_gain(self, conn, world):
+        """A transfer in arrives with a cost of 0: missing, as Investments reads it, not all profit."""
+        add_holding(conn)
+        conn.execute("UPDATE holdings SET cost_basis = 0")
+        out = run(conn, "investments")
+        (h,) = out["holdings"]
+        assert (h["value"], h["cost_basis"], h["gain"]) == (2000.0, None, None)
+        assert out["total_value"] == 2000.0
+
     def test_a_goal_on_an_unseen_account_keeps_its_amounts(self, conn, world):
         goals = {g["name"]: g for g in run(conn, "goals")["goals"]}
         assert set(goals) == {"Spring trip", "House fund"}
         assert "has" in goals["Spring trip"] and goals["Spring trip"]["funded_by"].startswith("amounts")
         assert "has" not in goals["House fund"] and "may not see" in goals["House fund"]["note"]
+
+
+def test_a_trip_counts_what_was_bought_on_it_as_the_trip_screen_does(conn, world):
+    """By the day bought: dinner on the last night posts after the trip, and a purchase from the day before
+    posts during it."""
+    conn.execute("INSERT INTO trips (name, start, end, source) VALUES ('Lake weekend', '2026-09-04', '2026-09-07', 'you')")
+    insert(conn,
+           dict(plaid_tx(world["card"], 90.0, "2026-09-09", merchant="Lake Diner"), authorized_date="2026-09-07"),
+           dict(plaid_tx(world["card"], 40.0, "2026-09-04", merchant="Uniqlo", **SHOPPING), authorized_date="2026-09-03"),
+           plaid_tx(world["card"], 10.0, "2026-09-05", merchant="Lake Market"))
+    (trip,) = run(conn, "trips")["trips"]
+    assert (trip["spent_during"], trip["purchases_during"]) == (100.0, 2)
+    (shown,) = insights.trips(conn)["items"]
+    assert (shown["during"], shown["during_count"]) == (100.0, 2)
 
 
 def look(**kw):
