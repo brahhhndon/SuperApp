@@ -140,7 +140,8 @@ class TestPostSelection:
 
 class TestNormalization:
     POST = {"title": "TUES-THURS, 9/1-3: X", "url": "https://www.theskint.com/p",
-            "first": datetime(2026, 9, 1).date(), "last": datetime(2026, 9, 3).date()}
+            "first": datetime(2026, 9, 1).date(), "last": datetime(2026, 9, 3).date(),
+            "links": ["https://barbesbrooklyn.com/event"]}
 
     def test_builds_an_event_in_city_shape(self):
         ev = app._norm_skint_event({

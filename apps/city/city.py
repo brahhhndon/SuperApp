@@ -14,6 +14,7 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 import access_gate
 import follows as followlib
+import page_text
 import venue_geo as venuegeo
 # Imported under its full name: `geo` is already a local variable inside
 # _fetch_luma (Luma's geo_address_info blob), and two different things by
@@ -529,16 +530,55 @@ def _extract_date(raw: str) -> str:
         return ""
 
 
+# No listing's time runs longer than this; a cap, so a broken one costs nothing.
+TIME_TEXT_MAX = 120
+_NOON_WORD = r"(?:\s*\((?:noon|midnight)\))?"
+_SPAN_12_RE = re.compile(
+    r"(?<!\d)(\d{1,2})(?::(\d{2}))?\s*([ap])?(?:\.?m\b\.?)?" + _NOON_WORD + r"\s*(?:-|–|—|to|until|till)\s*"
+    r"(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b", re.I)
+_CLOCK_12_RE = re.compile(r"(?<!\d)(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b", re.I)
+_SPAN_24_RE = re.compile(r"\s*(\d{1,2}):(\d{2})\b(?:\s*(?:-|–|—|to)\s*(\d{1,2}):(\d{2})\b)?")
+
+
+def _clock_span(text) -> tuple:
+    """(start, end) in minutes past midnight, each None when not stated. An end
+    past midnight is over 1440.
+
+    Both clocks, because the sources disagree: most write "8:00pm", NYC Parks
+    "20:00". In "7-9pm" the pm belongs to both, so it starts at 7pm (it was
+    read as 9pm); in "11-1pm" the start is the morning."""
+    text = str(text or "")[:TIME_TEXT_MAX]
+
+    def at(hour, minute, half):
+        return int(hour) % 12 * 60 + int(minute or 0) + (720 if half.lower() == "p" else 0)
+
+    one = _CLOCK_12_RE.search(text)
+    span = _SPAN_12_RE.search(text)
+    if span and int(span.group(1)) <= 12 and (not one or span.start() <= one.start()):
+        h1, m1, half1, h2, m2, half2 = span.groups()
+        end = at(h2, m2, half2)
+        start = at(h1, m1, half1 or half2)
+        if not half1 and start > end:
+            start = (start + 720) % 1440
+        return start, end + 1440 if end < start else (end if end > start else None)
+    if one:
+        return at(*one.groups()), None
+    # 24-hour, and anchored so it cannot match the "11" in "September 11".
+    day = _SPAN_24_RE.match(text)
+    if day and int(day.group(1)) <= 23 and int(day.group(2)) <= 59:
+        start = int(day.group(1)) * 60 + int(day.group(2))
+        if day.group(3) and int(day.group(3)) <= 23 and int(day.group(4)) <= 59:
+            end = int(day.group(3)) * 60 + int(day.group(4))
+            return start, end + 1440 if end < start else (end if end > start else None)
+        return start, None
+    return None, None
+
+
 def _classify_time(time_str: str) -> str:
-    m = re.search(r'(\d+)(?::(\d+))?\s*(AM|PM)', time_str or "", re.IGNORECASE)
-    if not m:
+    start, _end = _clock_span(time_str)
+    if start is None or not re.search(r"[ap]\.?m", (time_str or "")[:TIME_TEXT_MAX], re.I):
         return "All Day"
-    hour = int(m.group(1))
-    ampm = m.group(3).upper()
-    if ampm == "PM" and hour != 12:
-        hour += 12
-    elif ampm == "AM" and hour == 12:
-        hour = 0
+    hour = start // 60
     if hour < 14:
         return "Morning"
     elif hour < 17:
@@ -1041,8 +1081,6 @@ _ISO_DT_RE = re.compile(
     r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)?'
 )
 
-_TAG_RE = re.compile(r"<[^>]+>")
-_SCRIPT_RE = re.compile(r"<(script|style)\b.*?</\1>", re.I | re.S)
 
 
 def _strip_html(fragment: str) -> str:
@@ -1057,16 +1095,7 @@ def _strip_html(fragment: str) -> str:
     """
     if not fragment:
         return ""
-    text = _SCRIPT_RE.sub(" ", fragment)
-    # Block boundaries become spaces, or adjacent listings run together into
-    # one sentence and the model reads two events as one.
-    text = re.sub(r"</(p|div|li|tr|h[1-6]|br)\s*>", " \n", text, flags=re.I)
-    text = re.sub(r"<br\s*/?>", " \n", text, flags=re.I)
-    text = _TAG_RE.sub(" ", text)
-    text = ihtml.unescape(text)
-    text = re.sub(r"[ \t]+", " ", text)
-    text = re.sub(r"\n\s*\n+", "\n", text)
-    return text.strip()
+    return page_text.strip_html(fragment)
 
 # "TUES-THURS, 9/1-3:" and "FRI-MON, 8/28-31:" — the post's own coverage window,
 # stated in its title. Parsing this rather than asking the model which posts
@@ -1131,7 +1160,7 @@ def _skint_title_range(title: str, published: datetime):
 # A tag cut in half by a per-source truncation — "…doors at <sp" — leaves no
 # closing bracket for the tag pattern to match, so it would survive stripping
 # and show as a stray fragment.
-_DANGLING_TAG_RE = re.compile(r"<[^>]*$")
+_DANGLING_TAG_RE = re.compile(r"<[^<>]*$")
 
 
 def _showable(text) -> str:
@@ -1739,6 +1768,16 @@ _BOROUGH_NAME_HINTS = sorted(
 ) + [("new york", "manhattan")]
 
 
+# A street named after a place says nothing about where it is: 1018 Manhattan
+# Ave is in Brooklyn, and Greenpoint Ave runs into Queens.
+_NAMED_STREET_RE = re.compile(
+    r"\b(?:{}) (?:ave|avenue|av|blvd|boulevard|street|st|road|rd|parkway|pkwy|plaza|bridge|place|pl)\b".format(
+        "|".join(re.escape(name) for name, _ in _BOROUGH_NAME_HINTS)))
+# A street's own name still counts when nothing else places the address, except
+# for a street that runs through another borough too.
+_STREETS_ELSEWHERE = ("manhattan av",)
+
+
 def _borough_of(address: str = "", zip_code: str = "") -> Optional[str]:
     """Best-effort borough key for an address, or None if undetermined."""
     if zip_code and zip_code in _ZIP_TO_BOROUGH:
@@ -1749,9 +1788,13 @@ def _borough_of(address: str = "", zip_code: str = "") -> Optional[str]:
         for z in re.findall(r"\b\d{5}\b", address or ""):
             if z in _ZIP_TO_BOROUGH:
                 return _ZIP_TO_BOROUGH[z]
-        for name, key in _BOROUGH_NAME_HINTS:
-            if name in blob:
-                return key
+        bare = blob
+        for street in _STREETS_ELSEWHERE:
+            bare = bare.replace(street, " ")
+        for text in (_NAMED_STREET_RE.sub(" ", blob), bare):
+            for name, key in _BOROUGH_NAME_HINTS:
+                if name in text:
+                    return key
     return None
 
 
@@ -1837,6 +1880,17 @@ def _is_brooklyn(address: str = "", zip_code: str = "") -> bool:
 RA_AREA_NEW_YORK = 8
 RA_PAGE_SIZE = 50
 RA_MAX_PAGES = 6
+
+_BARE_STREET_RE = re.compile(
+    r"\s*\d+[\w-]*,?\s+[^,]{2,60}\b(?:st|street|ave|avenue|av|blvd|boulevard|rd|road|pl|place|"
+    r"ln|lane|dr|drive|ct|court|pkwy|parkway|ter|terrace|sq|square|broadway|bowery)\.?\s*", re.I)
+
+
+def _is_bare_street(address: str) -> bool:
+    """A number and a street and nothing else: no city, borough or zip."""
+    return bool(_BARE_STREET_RE.fullmatch(address or "") or re.fullmatch(
+        r"\s*\d+[\w-]*,?\s+(?:broadway|bowery)\s*", address or "", re.I)) and not _borough_of(address)
+
 
 async def _fetch_ra(date_str: str, is_weekend: bool = False) -> list:
     """Resident Advisor GraphQL (no auth). New York metro → filtered to Brooklyn."""
@@ -1925,7 +1979,11 @@ async def _fetch_ra(date_str: str, is_weekend: bool = False) -> list:
             if isinstance(address, dict):          # future-proof if schema flips back
                 address = address.get("default") or ""
 
-            if address and not _is_brooklyn(address):
+            # RA is asked for New York only, so a bare street ("250 W 26TH ST")
+            # is a New York room with its borough left out: kept unplaced, as
+            # Do NYC's are, unless the venue table knows it.
+            unplaced = _is_bare_street(address)
+            if address and not unplaced and not _is_brooklyn(address):
                 continue
 
             start_raw = ev.get("startTime") or ev.get("date") or ""
@@ -2002,9 +2060,11 @@ async def _fetch_ra(date_str: str, is_weekend: bool = False) -> list:
                 # Anniversary"). Not `lineup`, which the card shows as merged
                 # listings.
                 "_artists": _ra_artists(lineup_str),
+                **({"_area_unknown": True} if unplaced else {}),
             })
         except Exception as exc:
             print(f"[ra] normalize error: {exc}")
+    results = _place_unknown(results)
 
     print(f"[ra] {len(results)} {_scope_label()} events (filtered from NY metro)")
     return results
@@ -2073,8 +2133,10 @@ async def _fetch_songkick(date_str: str, is_weekend: bool = False) -> list:
         offset  = (first_d - today).days
     except Exception:
         return []
-    if offset < 0:
+    if max_d < today.isoformat():
         return []
+    # A weekend already under way starts on a page that is gone: page 1.
+    offset = max(0, offset)
 
     # Page 1 starts today; each page advances ~5 days. Bias one page early and
     # scan forward so a drifting estimate still covers the window.
@@ -2144,15 +2206,16 @@ async def _fetch_songkick(date_str: str, is_weekend: bool = False) -> list:
                 start_raw = ev.get("startDate") or ""
                 end_raw   = ev.get("endDate")   or ""
                 time_str  = ""
-                if start_raw:
+                # A date with no "T" states no time; reading it gave midnight.
+                if "T" in start_raw:
                     try:
                         dt_s = datetime.fromisoformat(start_raw[:19])
                         time_str = clock.at(dt_s)
-                        if end_raw:
+                        if "T" in end_raw:
                             dt_e = datetime.fromisoformat(end_raw[:19])
                             time_str += f" – {clock.at(dt_e)}"
                     except Exception:
-                        time_str = start_raw[11:16] if "T" in start_raw else ""
+                        time_str = start_raw[11:16]
 
                 offers    = ev.get("offers") or {}
                 if isinstance(offers, list):
@@ -2258,8 +2321,7 @@ PARKS_PER_BOROUGH = _env_int("PARKS_PER_BOROUGH", 15)
 
 
 def _parks_rss_field(item: str, tag: str) -> str:
-    m = re.search(rf"<{tag}>(?:<!\[CDATA\[)?(.*?)(?:\]\]>)?</{tag}>", item, re.DOTALL)
-    return ihtml.unescape(m.group(1)).strip() if m else ""
+    return page_text.field(item, tag)
 
 
 async def _fetch_nyc_parks_programs(date_str: str, is_weekend: bool = False) -> list:
@@ -2428,7 +2490,7 @@ def _skint_posts(xml_text: str, valid_dates: set, now: Optional[datetime] = None
     now = now or _now_utc()
     wanted = {datetime.strptime(d, "%Y-%m-%d").date() for d in valid_dates}
     posts = []
-    for item in re.findall(r"<item>(.*?)</item>", xml_text, re.DOTALL):
+    for item in page_text.feed_items(xml_text):
         title = _parks_rss_field(item, "title")
         if not title or _SKINT_SPONSORED.search(title):
             continue
@@ -2447,7 +2509,7 @@ def _skint_posts(xml_text: str, valid_dates: set, now: Optional[datetime] = None
             continue
         body = (_parks_rss_field(item, "content:encoded")
                 or _parks_rss_field(item, "description"))
-        text = _clean_description(_strip_html(body))
+        text, links = page_text.with_links(body)
         # Drop the sign-off and everything after it.
         footer = _SKINT_FOOTER.search(text)
         if footer:
@@ -2461,10 +2523,44 @@ def _skint_posts(xml_text: str, valid_dates: set, now: Optional[datetime] = None
             "title": title,
             "url": _parks_rss_field(item, "link"),
             "text": text,
+            "links": links,
             "first": first,
             "last": last,
         })
     return posts[:SKINT_MAX_POSTS]
+
+
+_LINK_MARK = re.compile(r"\s?\[link \d+\]", re.I)
+
+
+def _said(raw, key: str) -> str:
+    """One field of a model's answer as text, without the link markers it read."""
+    return _LINK_MARK.sub("", _clean_description(str(raw.get(key) or ""))).strip()
+
+
+def _post_link(raw, post: dict) -> str:
+    """The link a model chose for an event, only if the post has it, else "".
+
+    The model answers with a link's number. It used to be asked for an address
+    after every address had been taken out of what it read, so any it gave was
+    made up (Dec 24 review). An address is still taken when the post has it."""
+    links = post.get("links") or []
+    text = str(raw or "").strip()
+    if text in links:
+        return text
+    number = re.fullmatch(r"\[?(?:link\s*)?(\d{1,4})\]?", text, re.I)
+    at = int(number.group(1)) if number else 0
+    return links[at - 1] if 1 <= at <= len(links) else ""
+
+
+def _hint_key(neighborhood: str, boroughs: list) -> list:
+    """`_nb_hint` for a neighborhood a post named: looked for in each borough
+    being searched, not only the first (a Manhattan one was lost)."""
+    for borough in boroughs:
+        key = geo_nyc.resolve_neighborhood(neighborhood, borough) if neighborhood else None
+        if key:
+            return [key]
+    return []
 
 
 def _skint_prompt(post: dict, valid_dates: set) -> str:
@@ -2497,7 +2593,9 @@ def _skint_prompt(post: dict, valid_dates: set) -> str:
         "null if unstated\n"
         '  "description": one sentence describing the event, using only what '
         "the post says. Do not add detail that is not there.\n"
-        '  "url": the event link if the post gives one, else null\n\n'
+        '  "url": the number of the event\'s own link, as marked in the text '
+        'after the linked words ("[link 3]" is 3), or null if it has none. '
+        "Never write an address.\n\n"
         "Only these dates are being searched: {days}. Include events outside "
         "that set anyway — they will be filtered — but do not move an event's "
         "date to fit it.\n\n"
@@ -2512,7 +2610,7 @@ def _norm_skint_event(raw, post: dict) -> Optional[dict]:
     """One extracted object into city's event shape, or None if unusable."""
     if not isinstance(raw, dict):
         return None
-    title = _clean_description(str(raw.get("title") or "")).strip()
+    title = _said(raw, "title")
     if not title or len(title) < 3:
         return None
 
@@ -2523,16 +2621,12 @@ def _norm_skint_event(raw, post: dict) -> Optional[dict]:
         # produces a date, which means one that sometimes invents it.
         return None
 
-    price_raw = str(raw.get("price") or "").strip()
-    is_free = bool(re.search(r"\bfree\b", price_raw, re.I))
-    price = price_raw or "Unknown"
-    if is_free:
-        price = "Free"
+    price, is_free = _stated_price(raw.get("price"))
 
-    venue = _clean_description(str(raw.get("venue") or "")).strip()
-    neighborhood = _clean_description(str(raw.get("neighborhood") or "")).strip()
-    description = _clean_description(str(raw.get("description") or "")).strip()
-    time_str = _clean_description(str(raw.get("time") or "")).strip()
+    venue = _said(raw, "venue")
+    neighborhood = _said(raw, "neighborhood")
+    description = _said(raw, "description")
+    time_str = _said(raw, "time")
 
     category = _guess_category(f"{title} {description}", title)
 
@@ -2542,17 +2636,11 @@ def _norm_skint_event(raw, post: dict) -> Optional[dict]:
     # they would be invisible to every neighborhood filter. `_nb_hint` is the
     # channel for a fetcher that knows its own location; nyc-events already
     # uses it for community board numbers.
-    hint = []
-    if neighborhood:
-        key = geo_nyc.resolve_neighborhood(neighborhood, _active_boroughs()[0])
-        if key:
-            hint = [key]
+    hint = _hint_key(neighborhood, _active_boroughs())
 
-    url = str(raw.get("url") or "").strip()
-    if not url.startswith("http"):
-        # Fall back to the roundup itself: a reader can always find the item
-        # there, which is better than a dead or invented link.
-        url = post.get("url") or _SKINT_FEED
+    # Else the roundup itself: a reader can always find the item there, which
+    # is better than a dead or invented link.
+    url = _post_link(raw.get("url"), post) or post.get("url") or _SKINT_FEED
 
     return {
         "title": title,
@@ -2609,7 +2697,7 @@ async def _fetch_skint(date_str: str, is_weekend: bool = False, extract=None) ->
         print(f"[skint] error: {exc}")
         return []
 
-    posts = _skint_posts(resp.text, valid)
+    posts = await asyncio.to_thread(_skint_posts, resp.text, valid)
     if not posts:
         print("[skint] no roundup covers this date")
         return []
@@ -2763,13 +2851,6 @@ LOCAL_BLOGS_MAX_TOKENS = _env_int("LOCAL_BLOGS_MAX_TOKENS", 4000)
 # returns a stub is dropped rather than read.
 LOCAL_BLOGS_MIN_BODY = _env_int("LOCAL_BLOGS_MIN_BODY", 500)
 
-# `<item>` and `<entry>`, both with attributes. `_skint_posts` matches a bare
-# `<item>`, which is right for the one feed it reads and wrong here: the
-# registry includes an Atom source (Eater NY) and WordPress emits
-# `<item xmlns:...>` on some installs. A tightened pattern would have reported
-# those as empty feeds, which is indistinguishable from a quiet day.
-_FEED_ITEM_RE = re.compile(r"<(item|entry)\b[^>]*>(.*?)</\1>", re.DOTALL | re.IGNORECASE)
-
 # Boilerplate that reads to a model like one more listing. The skint has its own
 # footer pattern; these are the ones common to the blogs in the registry.
 _BLOG_FOOTER = re.compile(
@@ -2791,19 +2872,8 @@ _BLOG_FOOTER = re.compile(
 # article and still cleared the length gate, so it read as a successful
 # extraction of a post that happened to contain no events.
 #
-# So: strip the chrome, keep everything else, and use `<article>` only when it
-# actually holds most of the page's text.
-# `header` and `figure` are deliberately **not** in this list. Removing them cost
-# Greenpointers half its article: a "this week" newsletter keeps each linked
-# story's headline in a nested `<article><header><h2>`, so stripping headers
-# deleted 2,063 characters of the 4,033 the page actually carried — the
-# headlines, which are the content. A figcaption carries a date or a price often
-# enough to be worth the occasional stray caption.
-_CHROME_RE = re.compile(
-    r"<(nav|footer|aside|form|noscript|svg|select)\b[^>]*>.*?</\1>",
-    re.DOTALL | re.IGNORECASE)
-_ARTICLE_RE = re.compile(r"<article\b[^>]*>(.*?)</article>",
-                         re.DOTALL | re.IGNORECASE)
+# So `page_text.article` strips the chrome, keeps everything else, and uses
+# `<article>` only when it actually holds most of the page's text.
 # Below this share of the page's text, an `<article>` match is a teaser card
 # rather than the body, and the whole page is the better source — nav noise is a
 # smaller problem for the extraction than losing most of the article.
@@ -2829,7 +2899,9 @@ _LISTING_TITLE_WEAK_RE = re.compile(
 # each, measured — it is the most reliable signal that prose is a listing rather
 # than an article about one.
 _TIME_MENTION_RE = re.compile(r"\b\d{1,2}(:\d{2})?\s*(am|pm|a\.m\.|p\.m\.)\b", re.I)
-_PRICE_MENTION_RE = re.compile(r"(\bfree\b|\$\d)", re.I)
+# "$559 million" and "$2.4B" are news, not ticket prices.
+_PRICE_MENTION_RE = re.compile(
+    r"\bfree\b|\$\d[\d,.]*+(?!\s*(?:hundred|thousand|million|billion|trillion|[kmb]|mm|bn)\b)", re.I)
 
 # Mentions per thousand characters, which is the discriminator — **not** the raw
 # count. A 28,000-character artist profile picked up 3 times and 8 prices and so
@@ -2868,10 +2940,12 @@ def _blog_listing_score(title: str, text: str) -> int:
         score = 0
 
     if body:
-        mentions = (len(_TIME_MENTION_RE.findall(body))
-                    + len(_PRICE_MENTION_RE.findall(body)))
+        times = len(_TIME_MENTION_RE.findall(body))
+        mentions = times + len(_PRICE_MENTION_RE.findall(body))
         per_thousand = mentions * 1000.0 / len(body)
-        if per_thousand >= _LISTING_DENSITY_HIGH:
+        # With nothing in the title, prices alone are a story about money ("MTA
+        # banks on raising the $3 fare"): a list of events has clock times too.
+        if per_thousand >= _LISTING_DENSITY_HIGH and (score or times >= 2):
             score += 3
         elif per_thousand >= _LISTING_DENSITY_LOW:
             score += 1
@@ -2888,7 +2962,7 @@ def _blog_link(item: str) -> str:
     text = _parks_rss_field(item, "link")
     if text.startswith("http"):
         return text
-    m = re.search(r"<link\b[^>]*?href=[\"']([^\"']+)[\"']", item, re.I)
+    m = re.search(r"<link\b[^<>]{0,500}?href=[\"']([^\"']+)[\"']", item, re.I)
     return m.group(1) if m else ""
 
 
@@ -2925,26 +2999,13 @@ def _blog_body_from_feed(item: str) -> str:
     return ""
 
 
-def _blog_article_text(html: str) -> str:
-    """The prose out of a fetched article page.
-
-    Measured against the page rather than trusted: an `<article>` element is
-    used only when it carries most of the page's text, because on several of
-    these outlets it is a teaser card and preferring it silently discarded the
-    article — see the note on `_ARTICLE_RE`.
-    """
-    page = _CHROME_RE.sub(" ", html or "")
-    page_text = _strip_html(page)
-    best = ""
-    for match in _ARTICLE_RE.finditer(page):
-        chunk = _strip_html(match.group(1) or "")
-        if len(chunk) > len(best):
-            best = chunk
-    text = best if len(best) >= len(page_text) * _ARTICLE_MIN_SHARE else page_text
+def _blog_article(html: str) -> tuple:
+    """(prose, links) out of a fetched article page, less the sign-off."""
+    text, links = page_text.article(html, _ARTICLE_MIN_SHARE)
     footer = _BLOG_FOOTER.search(text)
     if footer:
         text = text[:footer.start()].rstrip()
-    return text
+    return text, links
 
 
 def _blog_posts(xml_text: str, valid_dates: set,
@@ -2968,8 +3029,7 @@ def _blog_posts(xml_text: str, valid_dates: set,
     latest = wanted[-1] + timedelta(days=1)
 
     posts = []
-    for match in _FEED_ITEM_RE.finditer(xml_text or ""):
-        item = match.group(2)
+    for item in page_text.feed_items(xml_text or ""):
         title = _parks_rss_field(item, "title")
         if not title:
             continue
@@ -2977,11 +3037,12 @@ def _blog_posts(xml_text: str, valid_dates: set,
         day = published.date()
         if not (earliest <= day <= latest):
             continue
-        text = _strip_html(_blog_body_from_feed(item))
+        text, links = page_text.with_links(_blog_body_from_feed(item))
         posts.append({
             "title": title,
             "url": _blog_link(item),
             "text": text,
+            "links": links,
             "published": day,
             # Provisional: for a page-read source this is scored from the teaser,
             # and `_fetch_local_blogs` scores it again on the full article before
@@ -3029,7 +3090,9 @@ def _blog_prompt(post: dict, source, valid_dates: set) -> str:
         "null if unstated\n"
         '  "description": one sentence describing the event, using only what '
         "the post says. Do not add detail that is not there.\n"
-        '  "url": the event link if the post gives one, else null\n\n'
+        '  "url": the number of the event\'s own link, as marked in the text '
+        'after the linked words ("[link 3]" is 3), or null if it has none. '
+        "Never write an address.\n\n"
         "Only these dates are being searched: {days}. Include events outside "
         "that set anyway — they will be filtered — but do not move an event's "
         "date to fit it.\n\n"
@@ -3042,7 +3105,7 @@ def _norm_blog_event(raw, post: dict, source) -> Optional[dict]:
     """One extracted object into city's event shape, or None if unusable."""
     if not isinstance(raw, dict):
         return None
-    title = _clean_description(str(raw.get("title") or "")).strip()
+    title = _said(raw, "title")
     if not title or len(title) < 3:
         return None
 
@@ -3053,14 +3116,12 @@ def _norm_blog_event(raw, post: dict, source) -> Optional[dict]:
         # sometimes invents it.
         return None
 
-    price_raw = str(raw.get("price") or "").strip()
-    is_free = bool(re.search(r"\bfree\b", price_raw, re.I))
-    price = "Free" if is_free else (price_raw or "Unknown")
+    price, is_free = _stated_price(raw.get("price"))
 
-    venue = _clean_description(str(raw.get("venue") or "")).strip()
-    neighborhood = _clean_description(str(raw.get("neighborhood") or "")).strip()
-    description = _clean_description(str(raw.get("description") or "")).strip()
-    time_str = _clean_description(str(raw.get("time") or "")).strip()
+    venue = _said(raw, "venue")
+    neighborhood = _said(raw, "neighborhood")
+    description = _said(raw, "description")
+    time_str = _said(raw, "time")
     category = _guess_category("{} {}".format(title, description), title)
 
     # Which outlet said so, kept inside the 200-character cap. `source` has to be
@@ -3077,18 +3138,10 @@ def _norm_blog_event(raw, post: dict, source) -> Optional[dict]:
     # "Bushwick", and with no address and no zip the central stamping has
     # nothing to work from — so the event would be invisible to every
     # neighborhood filter despite coming from that neighborhood's own paper.
-    hint = []
-    if neighborhood:
-        key = geo_nyc.resolve_neighborhood(
-            neighborhood, source.borough or _active_boroughs()[0])
-        if key:
-            hint = [key]
-    if not hint:
-        hint = list(source.neighborhoods)
+    hint = (_hint_key(neighborhood, [source.borough] if source.borough else _active_boroughs())
+            or list(source.neighborhoods))
 
-    url = str(raw.get("url") or "").strip()
-    if not url.startswith("http"):
-        url = post.get("url") or source.feed
+    url = _post_link(raw.get("url"), post) or post.get("url") or source.feed
 
     return {
         "title": title,
@@ -3185,11 +3238,12 @@ async def _fetch_on_site(url: str, site: str, *, headers: dict, timeout: float) 
 async def _blog_post_text(post: dict, source) -> str:
     """The prose for one post, from wherever this source keeps it.
 
-    `reads_from == "page"` is seven of the registry's outlets, Greenpointers
-    among them: their feeds truncate the body to a teaser, so the article has to
-    be fetched. One extra request, no extra model call.
+    Some feeds carry the whole article and some a teaser, so a short body means
+    the article page: one extra request, no extra model call. Judged by the text
+    that arrived as well as the registry, because outlets change: Bushwick Daily
+    went from whole articles to about 800 characters after it was measured.
     """
-    if source.reads_from == "feed":
+    if source.reads_from == "feed" and len(post["text"]) >= sources_registry.MIN_PROSE_CHARS:
         return post["text"]
     if not post["url"].startswith("http"):
         return post["text"]
@@ -3202,7 +3256,12 @@ async def _blog_post_text(post: dict, source) -> str:
     except Exception as exc:
         print("[blogs] {}: could not fetch {}: {}".format(source.key, post["url"], exc))
         return post["text"]
-    return _blog_article_text(text)
+    # A thread, because a page may be 2 MB and this runs on the server's loop.
+    article, links = await asyncio.to_thread(_blog_article, text)
+    if len(article) < len(post["text"]):
+        return post["text"]              # a page that says less than its feed did
+    post["links"] = links
+    return article
 
 
 def _blog_outlets(boroughs, neighborhood: str = "") -> list:
@@ -3292,7 +3351,7 @@ async def _fetch_local_blogs(date_str: str, is_weekend: bool = False,
                 print("[blogs] {}: {}".format(source.key, exc))
                 continue
 
-        posts = _blog_posts(feed_xml, valid)
+        posts = await asyncio.to_thread(_blog_posts, feed_xml, valid)
         if not posts:
             print("[blogs] {}: nothing published in the window".format(source.key))
             continue
@@ -3983,7 +4042,7 @@ _DONYC_AREA_BOROUGH = {
 # About a quarter of Do NYC's listings carry no area at all (73 of 293 on
 # 2026-11-21), and they are many of the city's main nightlife rooms: Elsewhere,
 # House of Yes, Nowadays, The Sultan Room. They are kept and placed another way
-# (`_donyc_unknown_area`, `_donyc_place_unknown`). Some of them are the site's
+# (`_donyc_unknown_area`, `_place_unknown`). Some of them are the site's
 # out-of-town listings, which carry no area either; these words in a venue's
 # name mark one, measured from the recording of 2026-11-14 (Westbury, the Tilles
 # Center, the Stone Pony, the Paramount in Huntington, Daryl's House in Pawling).
@@ -3991,7 +4050,7 @@ _DONYC_OUTSIDE_WORDS = (
     "westbury", "tilles center", "talkhouse", "stone pony", "hudson valley", "boulton center",
     "daryl s house", "at the cap", "hard rock hotel", "casino", "klein memorial",
     "long island", "new jersey", "hoboken", "jersey city", "asbury park", "huntington",
-    "port chester", "yonkers", "white plains", "montclair", "newark", "atlantic city",
+    "port chester", "bethel woods", "yonkers", "white plains", "montclair", "newark", "atlantic city",
 )
 _DONYC_OUTSIDE_VENUES = {"the paramount", "paramount"}
 _DONYC_CATEGORY_MAP = {
@@ -4053,7 +4112,7 @@ def _donyc_event(ev: dict, day: str) -> Optional[dict]:
     if unplaced:
         # Kept with no address: the pipeline leaves its borough and
         # neighborhood blank, so it shows in the day's results and drops out
-        # once a neighborhood is picked. _donyc_place_unknown may place it.
+        # once a neighborhood is picked. _place_unknown may place it.
         address = ""
     else:
         # Do NYC also lists Long Island and New Jersey (areas of their own).
@@ -4122,7 +4181,7 @@ def _donyc_unknown_area(venue: str) -> tuple:
     return (borough, False) if borough else (None, True)
 
 
-def _donyc_known_venues(names: list) -> dict:
+def _known_venues(names: list) -> dict:
     """{venue_key: row} from the venue table, for venues other sources have
     placed (a Dice or Songkick listing's own address). {} when the table is not
     there yet; never creates it."""
@@ -4138,17 +4197,18 @@ def _donyc_known_venues(names: list) -> dict:
         conn.close()
 
 
-def _donyc_place_unknown(events: list, known=None) -> list:
-    """Place the Do NYC listings that came with no area by what other sources'
-    listings said about the venue, and drop the ones that turn out to be in a
-    borough not being searched. Never raises: an unplaced listing is kept."""
+def _place_unknown(events: list, known=None) -> list:
+    """Place the listings that came with no area (Do NYC's, and Resident Advisor's
+    bare streets) by what other sources' listings said about the venue, and drop
+    the ones that turn out to be in a borough not being searched. Never raises:
+    an unplaced listing is kept."""
     unknown = [ev for ev in events if ev.get("_area_unknown")]
     if not unknown:
         return events
     try:
-        known = known if known is not None else _donyc_known_venues([ev["venue"] for ev in unknown])
+        known = known if known is not None else _known_venues([ev["venue"] for ev in unknown])
     except Exception as exc:                      # noqa: BLE001
-        print(f"[donyc] venue table unavailable: {exc}")
+        print(f"[venues] venue table unavailable: {exc}")
         known = {}
     active = _active_boroughs()
     out = []
@@ -4226,7 +4286,7 @@ async def _fetch_donyc(date_str: str, is_weekend: bool = False) -> list:
             if not events or not meta.get("has_next"):
                 break
 
-    results = _donyc_place_unknown(results)
+    results = _place_unknown(results)
     seen = set()
     deduped = []
     for ev in results:
@@ -4240,6 +4300,11 @@ async def _fetch_donyc(date_str: str, is_weekend: bool = False) -> list:
 
 
 # ── Ticketmaster ──────────────────────────────────────────────────────────────
+
+# The API's largest page, and it refuses past the thousandth event.
+TICKETMASTER_PAGE_SIZE = 200
+TICKETMASTER_MAX_PAGES = 5
+
 
 def _ticketmaster_key() -> str:
     """The server's Ticketmaster key (TICKETMASTER_API_KEY), read when asked.
@@ -4281,34 +4346,39 @@ async def _fetch_ticketmaster(tm_key: str, date_str: str, is_weekend: bool = Fal
 
     _bk_keys = _active_boroughs()
 
-    try:
-        resp = await _http.get(
-            "https://app.ticketmaster.com/discovery/v2/events.json",
-            params={
-                "apikey":        tm_key,
-                # Every active borough, not just the first. This asked for
-                # `_bk_keys[0]` alone, so enabling Manhattan changed nothing about
-                # what Ticketmaster was asked for — and the filter below then
-                # refused anything that came back from it anyway. The Discovery
-                # API accepts the parameter repeated, which httpx sends for a list.
-                "city":          [_borough_cfg(k)["label"] for k in _bk_keys],
-                "stateCode":     "NY",
-                "countryCode":   "US",
-                "startDateTime": start_dt,
-                "endDateTime":   end_dt,
-                "size":          50,
-                "sort":          "date,asc",
-            },
-            timeout=15,
-        )
-        resp.raise_for_status()
-        raw = resp.json()
-    except Exception as exc:
-        # The exception text can carry the request URL, and with it the key.
-        print(f"[ticketmaster] error: {type(exc).__name__}")
-        return []
+    # Every active borough, asked for the way a venue's own city is written:
+    # Ticketmaster files Manhattan's rooms under "New York".
+    cities = [_borough_cfg(k)["label"] for k in _bk_keys]
+    if _borough_of("New York") in _bk_keys:
+        cities.append("New York")
+    events_raw = []
+    for page in range(TICKETMASTER_MAX_PAGES):
+        try:
+            resp = await _http.get(
+                "https://app.ticketmaster.com/discovery/v2/events.json",
+                params={
+                    "apikey":        tm_key,
+                    "city":          cities,        # httpx repeats it, which the API accepts
+                    "stateCode":     "NY",
+                    "countryCode":   "US",
+                    "startDateTime": start_dt,
+                    "endDateTime":   end_dt,
+                    "size":          TICKETMASTER_PAGE_SIZE,
+                    "page":          page,
+                    "sort":          "date,asc",
+                },
+                timeout=15,
+            )
+            resp.raise_for_status()
+            raw = resp.json()
+        except Exception as exc:
+            # The exception text can carry the request URL, and with it the key.
+            print(f"[ticketmaster] page {page + 1} error: {type(exc).__name__}")
+            break                       # keep the pages already read
+        events_raw.extend(_safe_dig(raw, "_embedded", "events") or [])
+        if page + 1 >= (_safe_dig(raw, "page", "totalPages") or 1):
+            break
 
-    events_raw = _safe_dig(raw, "_embedded", "events") or []
     results    = []
     for ev in events_raw:
         try:
@@ -4329,7 +4399,7 @@ async def _fetch_ticketmaster(tm_key: str, date_str: str, is_weekend: bool = Fal
             # a Manhattan venue fell through to the address check, and with
             # Ticketmaster only ever *asked* about the first borough, Manhattan
             # events were refused twice over.
-            _tm_cities = {_borough_cfg(k)["label"].lower() for k in _bk_keys}
+            _tm_cities = {c.lower() for c in cities}
             if city_name and city_name.lower() not in _tm_cities:
                 if not _is_brooklyn(address, zip_code):
                     continue
@@ -4350,8 +4420,12 @@ async def _fetch_ticketmaster(tm_key: str, date_str: str, is_weekend: bool = Fal
             if price_ranges:
                 pr = price_ranges[0]
                 mn, mx = pr.get("min"), pr.get("max")
-                if mn is None or mn == 0:
-                    price, is_free = "Free", True
+                if not mn and not mx:
+                    # Zero is free; no figure at all is not stated.
+                    is_free = mn == 0
+                    price   = "Free" if is_free else "Unknown"
+                elif not mn:
+                    price, is_free = f"Up to ${mx:.0f}", False
                 else:
                     price   = f"${mn:.0f}" + (f"–${mx:.0f}" if mx and mx != mn else "")
                     is_free = False
@@ -4443,34 +4517,20 @@ def _completeness_score(ev: dict) -> int:
     return score
 
 
+def _keep_rank(ev: dict) -> tuple:
+    """Which of two copies of one event the card is built on. A model's reading
+    of prose never displaces a listing: its link is a roundup, not the tickets."""
+    return (ev.get("source") not in MODEL_READ_SOURCES, _completeness_score(ev))
+
+
 UNTIMED = 24 * 60 + 1
 
 
 def _start_minutes(ev: dict) -> int:
     """Minutes past midnight for the event's start, for chronological sorting.
-    Undated/all-day items sort to the end of their tier.
-
-    Both clocks, because the sources disagree. Most write "8:00 PM"; NYC Parks
-    writes "08:00" and "20:00" straight out of its feed. The twelve-hour-only
-    version returned the same sentinel for every Parks event, so they all tied
-    and a stable sort left them in whatever order the previous pass produced —
-    which meant a chronological sort over them silently did nothing at all.
-    """
-    text = ev.get("time") or ""
-    m = re.search(r"(\d{1,2})(?::(\d{2}))?\s*(AM|PM)", text, re.IGNORECASE)
-    if m:
-        hour = int(m.group(1)) % 12
-        if m.group(3).upper() == "PM":
-            hour += 12
-        return hour * 60 + int(m.group(2) or 0)
-
-    # 24-hour, and anchored so it cannot match the "11" in "September 11".
-    m = re.match(r"\s*(\d{1,2}):(\d{2})\b", text)
-    if m:
-        hour, minute = int(m.group(1)), int(m.group(2))
-        if hour <= 23 and minute <= 59:
-            return hour * 60 + minute
-    return UNTIMED
+    Undated/all-day items sort to the end of their tier."""
+    start, _end = _clock_span(ev.get("time"))
+    return UNTIMED if start is None else start
 
 
 def _sort_key(ev: dict):
@@ -4537,6 +4597,30 @@ def _explicitly_free(raw: str) -> bool:
         return False
 
 
+# An amount of money, less one that is only suggested.
+_AMOUNT_RE = re.compile(r"\$\s*(\d+(?:\.\d+)?)|\b(\d+(?:\.\d+)?)\s*(?:dollars|bucks)\b", re.I)
+_SUGGESTED_RE = re.compile(r"\b(suggested|donations?|pay what you|optional)\b", re.I)
+# Free for some people, or for some of the night.
+_FREE_FOR_SOME_RE = re.compile(
+    r"\bfree\s+(?:admission\s+|entry\s+)?(?:for|to|before|until|till|with (?:purchase|membership|a? ?ticket))\b"
+    r"(?!\s+(?:all|everyone|everybody|the public|kids and adults|attend|enter|join)\b)", re.I)
+
+
+def _stated_price(raw) -> tuple:
+    """(what the card says, whether it is free) for a price as a post wrote it.
+
+    "Free" anywhere used to make it free, so "$20 (free for members)" was."""
+    text = " ".join(_LINK_MARK.sub("", str(raw or "")[:300]).split())
+    if not text:
+        return "Unknown", False
+    amounts = [float(a or b) for a, b in _AMOUNT_RE.findall(text)]
+    costs = any(amounts) and not _SUGGESTED_RE.search(text)
+    says_free = bool(re.search(r"\bfree\b", text, re.I)) and not _FREE_FOR_SOME_RE.search(text)
+    if _explicitly_free(text) or (says_free and not costs):
+        return "Free", True
+    return text[:80], False
+
+
 _TITLE_NOISE = re.compile(
     r"\b(tickets?|presents?|live|official|tour|the|a|an|at|w/|with|feat\.?|"
     r"featuring|dj set|21\+|18\+|free|sold out)\b",
@@ -4546,7 +4630,7 @@ _TITLE_NOISE = re.compile(
 
 def _title_key(title: str) -> str:
     """Normalize a title enough that the same show from two sources collides."""
-    t = ihtml.unescape(title or "").lower()
+    t = " ".join(ihtml.unescape((title or "")[:300]).lower().split())
     t = re.split(r"\s+[@|·–—]\s+", t)[0]        # drop "… @ Venue" / "… | Venue"
     t = _TITLE_NOISE.sub(" ", t)
     t = re.sub(r"[^a-z0-9 ]", " ", t)
@@ -4582,7 +4666,7 @@ def _dedupe_events(events: list) -> list:
         incumbent = best[key]
         winner, loser = (
             (ev, incumbent)
-            if _completeness_score(ev) > _completeness_score(incumbent)
+            if _keep_rank(ev) > _keep_rank(incumbent)
             else (incumbent, ev)
         )
         # Backfill anything the winner is missing from the record it displaced.
@@ -4610,17 +4694,42 @@ def _venue_tokens(venue: str) -> set:
     return {w for w in re.findall(r"[a-z]{4,}", (venue or "").lower())}
 
 
+# Words half the city's rooms share, so sharing one is not being one place.
+_PLACE_WORDS = {w for name, _key in _BOROUGH_NAME_HINTS for w in name.split()}
+_COMMON_VENUE_WORDS = frozenset(_PLACE_WORDS | {
+    "city", "village", "east", "west", "north", "south", "upper", "lower",
+    "comedy", "music", "jazz", "dance", "theater", "theatre", "cinema", "museum", "gallery", "library",
+    "club", "hall", "room", "stage", "studio", "studios", "house", "center", "centre", "space", "lounge",
+    "cafe", "coffee", "brewery", "brewing", "restaurant", "kitchen", "hotel", "rooftop", "garden", "gardens",
+    "park", "plaza", "square", "street", "avenue", "church", "school", "store", "shop", "books", "bookstore",
+    "company", "social", "public", "with", "from", "events", "event", "venue",
+})
+
+
+def _venues_agree(a: str, b: str) -> bool:
+    """Whether two venue names share a word of their own. "Brooklyn Steel" and
+    "Brooklyn Bowl" share only a common one; a name made of nothing else
+    ("The Comedy Club") agrees when one holds all of the other."""
+    ta, tb = _venue_tokens(a), _venue_tokens(b)
+    if not ta or not tb:
+        return False
+    own_a, own_b = ta - _COMMON_VENUE_WORDS, tb - _COMMON_VENUE_WORDS
+    if own_a and own_b:
+        return bool(own_a & own_b)
+    return ta <= tb or tb <= ta
+
+
 def _places_agree(a: dict, b: dict) -> bool:
     """Whether two listings can be at one place: either names none, the
     addresses (or venue names) reduce to the same key, or the venue names
-    share a word."""
+    share a word of their own."""
     pa, pb = _place_key(a), _place_key(b)
     if not pa or not pb or pa == pb:
         return True
     sa, sb = _street_key(a.get("address")), _street_key(b.get("address"))
     if sa and sb:
         return sa == sb
-    return bool(_venue_tokens(a.get("venue")) & _venue_tokens(b.get("venue")))
+    return _venues_agree(a.get("venue"), b.get("venue"))
 
 
 def _merge_title_prefixes(events: list) -> list:
@@ -4648,12 +4757,12 @@ def _merge_title_prefixes(events: list) -> list:
 
             # Require the venues to agree before collapsing two distinct titles.
             ta, tb = _venue_tokens(ev_a.get("venue")), _venue_tokens(ev_b.get("venue"))
-            if ta and tb and not (ta & tb):
+            if ta and tb and not _venues_agree(ev_a.get("venue"), ev_b.get("venue")):
                 continue
 
             winner, loser = (
                 (ev_a, ev_b)
-                if _completeness_score(ev_a) >= _completeness_score(ev_b)
+                if _keep_rank(ev_a) >= _keep_rank(ev_b)
                 else (ev_b, ev_a)
             )
             for field in ("image_url", "url", "venue", "address", "time", "zip_code"):
@@ -4728,6 +4837,62 @@ def _place_key(ev: dict) -> str:
 _LINEUP_SHOWN = 4
 
 
+# A place named only this way is an area or nothing at all: two events "at" one
+# are not at one place.
+_VAGUE_VENUE_RE = re.compile(
+    r"^(?:see listing|tba|tbd|to be announced|various.*|multiple.*|online.*|virtual.*|location.*|secret.*|"
+    r"new york.*|{})$|\b(?:park|beach|waterfront)$".format(
+        "|".join(re.escape(name) for name, _key in _BOROUGH_NAME_HINTS)), re.I)
+_GENERIC_TITLE_WORDS = _PLACE_WORDS | set(
+    "and with for from nyc show shows night nights day party presents event events "
+    "music comedy film films movie screening class workshop tour open early late vol part series special free "
+    "january february march april may june july august september october november december "
+    "monday tuesday wednesday thursday friday saturday sunday".split())
+
+
+def _title_words(ev: dict) -> set:
+    # All of it: `_title_key` stops at the first "|" or ":", and a second
+    # listing is often named for the part after one.
+    return {w for w in re.findall(r"\w+", ihtml.unescape((ev.get("title") or "")[:300]).lower())
+            if len(w) > 2 and not w.isdigit() and w not in _GENERIC_TITLE_WORDS}
+
+
+def _one_bill(a: dict, b: dict) -> bool:
+    """Whether two listings at one named place and time, with no street address
+    to go by, are one event. Two sources wording one show differently are. One
+    source listing two is a bill when both are music (a gig's acts); otherwise
+    it is two things on at once (a cinema's eight screenings were one card)."""
+    if a.get("source") != b.get("source") or a.get("category") == b.get("category") == "Music":
+        return True
+    return bool(_title_words(a) & _title_words(b))
+
+
+def _bills(group: list) -> list:
+    """A venue-and-time group split into the events it really holds."""
+    if len(group) < 2 or any(_street_key(ev.get("address")) for ev in group):
+        return [group]
+    bills = []
+    # Each source against itself first, so another source's one listing cannot
+    # tie a cinema's whole evening together.
+    for source in dict.fromkeys(ev.get("source") for ev in group):
+        own = []
+        for ev in (e for e in group if e.get("source") == source):
+            joined = [b for b in own if any(_one_bill(ev, other) for other in b)]
+            own = [b for b in own if b not in joined] + [[e for b in joined for e in b] + [ev]]
+        if not bills:
+            bills = own
+            continue
+        alone = len(bills) == 1 and len(own) == 1
+        for bill in own:
+            words = set().union(*map(_title_words, bill))
+            home = next((b for b in bills if alone or words & set().union(*map(_title_words, b))), None)
+            if home is None:
+                bills.append(bill)
+            else:
+                home.extend(bill)
+    return bills
+
+
 def _merge_same_bill(events: list) -> list:
     """Collapse several acts on one bill into a single card.
 
@@ -4747,7 +4912,8 @@ def _merge_same_bill(events: list) -> list:
         start = _start_minutes(ev)
         # A subreddit is not a venue, and "all day" is not a start time — both
         # would group unrelated things together.
-        if not pkey or venue.lower().startswith("r/") or start > 24 * 60:
+        if (not pkey or venue.lower().startswith("r/") or start > 24 * 60
+                or (not _street_key(ev.get("address")) and _VAGUE_VENUE_RE.search(venue))):
             passthrough.append(ev)
             continue
         # Deliberately *not* keyed on category.
@@ -4765,9 +4931,8 @@ def _merge_same_bill(events: list) -> list:
         groups[key].append(ev)
 
     merged = []
-    for key in order:
-        bill = groups[key]
-        # Every group merges now, however large.
+    for bill in (b for key in order for b in _bills(groups[key])):
+        # Every bill merges now, however large.
         #
         # This used to pass a bill of more than six through untouched, on the
         # theory that it was a venue with several rooms rather than one event.
@@ -4784,7 +4949,7 @@ def _merge_same_bill(events: list) -> list:
             merged.extend(bill)
             continue
 
-        bill.sort(key=lambda e: (-_completeness_score(e), -len(e.get("title", ""))))
+        bill.sort(key=lambda e: (*_keep_rank(e), len(e.get("title", ""))), reverse=True)
         primary, others = bill[0], bill[1:]
 
         primary_words = set(_title_key(primary.get("title", "")).split())
@@ -4996,6 +5161,11 @@ _STALE_MAX_SECONDS = _env_int("CACHE_STALE_MAX_SECONDS", 6 * 3600)
 # window produce one harvest rather than ten.
 _refreshing = set()
 _refresh_tasks = set()
+
+
+# Harvests a reader is waiting on, by cache key: a second identical search
+# waits for the first one's answer instead of asking every source again.
+_harvests = {}
 
 
 def _cache_peek(key):
@@ -5405,11 +5575,17 @@ def _match_follows(events: list) -> None:
         if conn is None:
             return
         try:
-            followlib.match_and_record(conn, events, _today())
+            followlib.match_and_record(conn, events, _today(), window=FOLLOWS_WINDOW_DAYS,
+                                       rotation=_follows_rotation())
         finally:
             conn.close()
     except Exception as exc:                      # noqa: BLE001
         print(f"[follows] search match failed: {exc}")
+
+
+def _follows_rotation() -> int:
+    """How many nights it takes to ask about every date in the window once."""
+    return -(-FOLLOWS_WINDOW_DAYS // min(FOLLOWS_DAYS_PER_NIGHT, FOLLOWS_WINDOW_DAYS))
 
 
 def follow_days(today=None) -> list:
@@ -5749,6 +5925,21 @@ async def search_events_free(
             served["data"]["refreshing"] = True
             return served
 
+    running = _harvests.get(cache_key)
+    if running is None or running.done() or running.get_loop() is not asyncio.get_running_loop():
+        running = asyncio.ensure_future(_harvest(
+            cache_key, neighborhood, neighborhood_full, date_str, is_weekend, tm_key, _bypass_cache))
+        _harvests[cache_key] = running
+        running.add_done_callback(
+            lambda task: _harvests.pop(cache_key, None) if _harvests.get(cache_key) is task else None)
+    # Shielded: one reader closing the page must not cancel it for the others.
+    return await asyncio.shield(running)
+
+
+async def _harvest(cache_key: tuple, neighborhood: str, neighborhood_full: str, date_str: str,
+                   is_weekend: bool, tm_key: str, _bypass_cache: bool) -> dict:
+    """Ask every source, and merge, place and cache what they said."""
+    previous, previous_age = _cache_peek(cache_key)
     try:
         date_obj = datetime.strptime(date_str, "%Y-%m-%d")
         if is_weekend:
@@ -5848,13 +6039,15 @@ async def search_events_free(
         # none of them do.
         ev["description"] = _showable(ev.get("description"))
         bk = _borough_of(ev.get("address", ""), ev.get("zip_code", ""))
-        ev["borough"] = _borough_cfg(bk)["label"] if bk else ""
-
         nbs = _neighborhoods_of(
             ev.get("address", ""), ev.get("zip_code", ""), ev.get("venue", "")
         ) or ev.pop("_nb_hint", None) or []
         ev.pop("_nb_hint", None)
         ev["neighborhood_keys"] = nbs       # all candidates, for client filtering
+        # A post that named only the neighborhood still says which borough.
+        if not bk and len({NEIGHBORHOOD_BOROUGH.get(nb) for nb in nbs}) == 1:
+            bk = NEIGHBORHOOD_BOROUGH.get(nbs[0])
+        ev["borough"] = _borough_cfg(bk)["label"] if bk else ""
         if nbs:
             cfg = (BOROUGHS.get(bk) or BOROUGHS[DEFAULT_BOROUGH]).get("neighborhoods") or {}
             first = cfg.get(nbs[0]) or {}
@@ -5953,6 +6146,16 @@ async def search_events_free(
             },
         },
     }
+    if not unique:
+        # A dozen sources with nothing between them is an outage far more often
+        # than an empty day, and it used to replace a good answer for as long as
+        # the cache lives. The last good one stays, marked with its age.
+        if previous and (previous.get("data") or {}).get("events") and previous_age <= _STALE_MAX_SECONDS:
+            print("[cache] every source came back empty; keeping the last answer")
+            return {**previous, "data": {**previous["data"], "stale_seconds": int(previous_age),
+                                         "refreshing": False}}
+        if any(label not in batches for label in raw_source_counts):
+            return payload              # a source failed: ask again next time
     _cache_put(cache_key, payload)
     # A model's reading of prose (the skint, the local blogs) is not a listing:
     # its title, venue and link are whatever the model wrote, so it neither
@@ -5960,7 +6163,8 @@ async def search_events_free(
     # review). Follows match only the sources the nightly look asks, too, so a
     # search's Eventbrite or Parks rows are not news the baseline never saw.
     _publish_events([e for e in unique if e.get("source") not in MODEL_READ_SOURCES], date_str)
-    _match_follows([e for e in unique if e.get("source") in FOLLOW_SOURCES])
+    # A thread: hundreds of follows against hundreds of events held up everyone.
+    await asyncio.to_thread(_match_follows, [e for e in unique if e.get("source") in FOLLOW_SOURCES])
     _place_events(unique, look_up=True)
     return payload
 
@@ -6953,19 +7157,21 @@ async def import_lidarr(request: Request):
         names = await followlib.lidarr_artists(_http.get)
     except LookupError as exc:
         return JSONResponse(status_code=502, content={"success": False, "error": str(exc)})
-    conn = _follows_conn()
-    if conn is None:
+    user_key = _follow_user_key(request)
+
+    def save():
+        conn = _follows_conn()
+        if conn is None:
+            return None
+        try:
+            return followlib.add_artists(conn, user_key, names, origin="lidarr")
+        finally:
+            conn.close()
+
+    added = await asyncio.to_thread(save)
+    if added is None:
         return JSONResponse(status_code=503, content={
             "success": False, "error": "Following is unavailable right now."})
-    user_key = _follow_user_key(request)
-    added = []
-    try:
-        for name in names:
-            follow, created = followlib.add(conn, user_key, "artist", name, origin="lidarr")
-            if follow and created:
-                added.append(follow["id"])
-    finally:
-        conn.close()
     return {"success": True, "artists": len(names), "added": added,
             "said": "Following {} new artist{} from Lidarr ({} in its library)".format(
                 len(added), "" if len(added) == 1 else "s", len(names))}
@@ -6997,7 +7203,9 @@ def run_follows(today=None, days: Optional[list] = None) -> dict:
 
     Ask tonight's slice and match everyone's follows. The first look at a
     date for a follow is its baseline there (what is already on sale is
-    known); a date seen before reports what is new on it. Tonight's dates
+    known), except for an artist followed since before the date came into the
+    window (follows.first_look_is_news); a date seen before reports what is
+    new on it. Tonight's dates
     are marked seen after matching (follows.note_asked). Returns {"asked",
     "events", "news", "errors", "follows", "hushed"}. Pushing is the job's
     (backups.run_follows_job).
@@ -7011,8 +7219,7 @@ def run_follows(today=None, days: Optional[list] = None) -> dict:
         everyone = followlib.list_follows(conn, "", [])
         if not everyone:
             return {"asked": 0, "events": 0, "news": [], "errors": {}, "follows": 0, "hushed": 0}
-        rotation = -(-FOLLOWS_WINDOW_DAYS // min(FOLLOWS_DAYS_PER_NIGHT, FOLLOWS_WINDOW_DAYS))
-        followlib.adopt_finished(conn, today, FOLLOWS_WINDOW_DAYS, rotation)
+        followlib.adopt_finished(conn, today, FOLLOWS_WINDOW_DAYS, _follows_rotation())
         ids = [f["id"] for f in everyone]
     finally:
         conn.close()
@@ -7022,7 +7229,8 @@ def run_follows(today=None, days: Optional[list] = None) -> dict:
     if conn is None:
         raise RuntimeError("following is unavailable: the saved-events file did not open")
     try:
-        news = followlib.match_and_record(conn, got["events"], today)
+        news = followlib.match_and_record(conn, got["events"], today, window=FOLLOWS_WINDOW_DAYS,
+                                          rotation=_follows_rotation())
         news, hushed = _hush_a_flood(conn, news)
         followlib.note_asked(conn, ids, days, failed_days)
         followlib.prune(conn, today)
@@ -7279,7 +7487,7 @@ async def event_ics(request: Request):
     source = field("source", 60)
     lineup = field("lineup", 500)
 
-    minutes = _start_minutes({"time": field("time", 40)})
+    starts, ends = _clock_span(field("time", TIME_TEXT_MAX))
 
     props = [
         ("UID", "{}-{}@nyc-today".format(
@@ -7287,20 +7495,20 @@ async def event_ics(request: Request):
         ("DTSTAMP", coreics.utc_stamp(datetime.now(NYC_TZ).replace(tzinfo=None), NYC_TZ)),
     ]
 
-    if minutes >= UNTIMED:
+    if starts is None:
         # No usable start time. A date-valued DTSTART is an all-day entry, which
         # is honest; guessing an hour would put the event in the reader's day at
         # a time no source ever published.
         props.append(("DTSTART;VALUE=DATE", coreics.date_value(day)))
     else:
-        start = datetime(day.year, day.month, day.day, minutes // 60, minutes % 60)
-        # Most sources publish no end time. Two hours keeps the entry from
-        # swallowing the rest of the day; the clamp keeps a late start from
-        # spilling past midnight into a date this VEVENT never mentions.
-        end_minutes = min(minutes + 120, 24 * 60 - 1)
-        end = datetime(day.year, day.month, day.day, end_minutes // 60, end_minutes % 60)
-        props.append(("DTSTART", coreics.utc_stamp(start, NYC_TZ)))
-        props.append(("DTEND", coreics.utc_stamp(end, NYC_TZ)))
+        # The published end, which may be after midnight. With none, two hours:
+        # it keeps the entry from swallowing the rest of the day, and the clamp
+        # keeps a guess from spilling into a date the listing never mentions.
+        if ends is None:
+            ends = min(starts + 120, 24 * 60 - 1)
+        midnight = datetime(day.year, day.month, day.day)
+        props.append(("DTSTART", coreics.utc_stamp(midnight + timedelta(minutes=starts), NYC_TZ)))
+        props.append(("DTEND", coreics.utc_stamp(midnight + timedelta(minutes=ends), NYC_TZ)))
 
     body = "\n\n".join(part for part in (
         description,

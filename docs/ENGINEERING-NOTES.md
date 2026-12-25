@@ -889,10 +889,34 @@ to rank across scopes. The citywide cap is separate from the per-borough one,
 because charging citywide outlets to a borough's allowance made enabling a second
 borough cost 9 calls a search instead of 6.
 
-It merges after the skint and before the ticketing APIs deliberately.
-`_dedupe_events` keeps the first of a pair, so position is editorial: a blog
-listing carries the better neighborhood, a Dice or RA listing the better link
-and price.
+It merges after the skint and before the ticketing APIs. Between two copies of
+one event `_dedupe_events` keeps the fuller one, and the first when they tie;
+but a listing always beats a model's reading of prose (`_keep_rank`), because the
+prose copy's link is a roundup and the listing's is the tickets.
+
+**What the model may say about a link and a price** (2026-12-24). It reads the
+post with "[link 3]" after each linked phrase and answers with the number, so it
+can only name a link the post has. "Free" is free only when no amount is stated
+and it is not free for some people or part of the night (`_stated_price`).
+
+**Pages are read in one pass** by `apps/city/page_text.py`, on a thread. The
+patterns it replaced took time that grew with the square of the page: 200 KB of
+unclosed `<nav>` held every section's requests for over twelve seconds.
+`test_page_text.py` times hostile input; add any new pattern to it.
+
+**One event or two.** Listings at one street address and start time are one
+card. With a venue name and no address, one source's own listings merge only if
+they are music (a bill) or share a word of their title, so a cinema's screenings
+stay apart. Words half the city's rooms share ("Brooklyn", "Hall") never make two
+venues one (`_COMMON_VENUE_WORDS`).
+
+**An empty harvest does not replace a good one.** The last answer stays, with
+its age, for as long as a stale answer may be served. Identical searches at the
+same moment share one harvest.
+
+**A followed artist's show on a date that has just come into the window is
+news**, worded "Coming up" rather than "announced", when the artist was followed
+before that date was in reach. Venues stay quiet: most have a show every night.
 
 One thing no structured fetcher can do: **a Bushwick Daily post is about
 Bushwick whether or not its text says so**, so the outlet's own scope becomes the

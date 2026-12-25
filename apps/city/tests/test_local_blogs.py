@@ -166,28 +166,28 @@ class TestArticleText:
         html = ("<html><nav>Home About Contact</nav><article>"
                 "<p>Tonight at 8pm, a show at the bar.</p></article>"
                 "<footer>Subscribe to our newsletter</footer></html>")
-        text = app._blog_article_text(html)
+        text = app._blog_article(html)[0]
         assert "Tonight at 8pm" in text
         assert "Home About Contact" not in text
 
     def test_it_reads_a_wordpress_content_wrapper(self):
         html = ('<html><div class="post entry-content"><p>A block party Saturday.'
                 "</p></div></html>")
-        assert "block party Saturday" in app._blog_article_text(html)
+        assert "block party Saturday" in app._blog_article(html)[0]
 
     def test_boilerplate_below_the_sign_off_is_dropped(self):
         html = ("<article><p>An event happens.</p><p>Share this:</p>"
                 "<p>Twitter Facebook</p></article>")
-        text = app._blog_article_text(html)
+        text = app._blog_article(html)[0]
         assert "An event happens" in text
         assert "Twitter Facebook" not in text
 
     def test_a_page_with_no_article_element_falls_back_to_the_body(self):
-        assert "A listing" in app._blog_article_text("<html><p>A listing</p></html>")
+        assert "A listing" in app._blog_article("<html><p>A listing</p></html>")[0]
 
     def test_empty_input_does_not_raise(self):
-        assert app._blog_article_text("") == ""
-        assert app._blog_article_text(None) == ""
+        assert app._blog_article("")[0] == ""
+        assert app._blog_article(None)[0] == ""
 
 
 class TestWhereTheProseComesFrom:
@@ -598,7 +598,7 @@ class TestItIsWiredIntoTheSearch:
         import inspect
 
         source = inspect.getsource(app.search_events_free)
-        assert "_unconfigured.add(LOCAL_BLOGS_LABEL)" in source
+        assert "_unconfigured.add(LOCAL_BLOGS_LABEL)" in inspect.getsource(app._harvest)
 
 
 class TestListingScore:
@@ -766,14 +766,14 @@ class TestArticleExtractionAgainstRealPageShapes:
         it looked like a successful read of an eventless post."""
         card = "<article><p>%s</p></article>" % ("Teaser. " * 10)
         body = "<div><p>%s</p></div>" % ("The actual article prose. " * 200)
-        text = app._blog_article_text("<html>%s%s</html>" % (card, body))
+        text = app._blog_article("<html>%s%s</html>" % (card, body))[0]
         assert "The actual article prose" in text
         assert len(text) > 1000
 
     def test_an_article_element_holding_the_body_is_still_preferred(self):
         html = ("<html><div>sidebar</div><article><p>%s</p></article></html>"
                 % ("The actual article prose. " * 200))
-        assert "sidebar" not in app._blog_article_text(html)
+        assert "sidebar" not in app._blog_article(html)[0]
 
     def test_headings_inside_a_header_element_are_kept(self):
         """Removing `<header>` cost Greenpointers half its article: a "this week"
@@ -782,14 +782,14 @@ class TestArticleExtractionAgainstRealPageShapes:
         which are the content."""
         html = ("<html><article><header><h2>Book sale Saturday at 11am</h2></header>"
                 "<p>Details follow.</p></article></html>")
-        text = app._blog_article_text(html)
+        text = app._blog_article(html)[0]
         assert "Book sale Saturday at 11am" in text
 
     def test_nav_and_footer_are_still_removed(self):
         html = ("<html><nav>Home About Subscribe</nav>"
                 "<p>%s</p><footer>Copyright notice here</footer></html>"
                 % ("Real prose. " * 100))
-        text = app._blog_article_text(html)
+        text = app._blog_article(html)[0]
         assert "Home About Subscribe" not in text
         assert "Copyright notice here" not in text
 
@@ -935,7 +935,7 @@ class TestOneBudgetForTheWholeSource:
         asyncio.run(app._fetch_local_blogs(
             "2026-09-12", neighborhood="bushwick", extract=slow))
 
-        feeds = [u for u in http.asked if u.endswith("/feed/") or "feed" in u]
+        feeds = [u for u in http.asked if u in {s.feed for s in reg.SOURCES}]
         assert len(feeds) <= 1, (
             "a feed was fetched for an outlet there was no budget to read: %s"
             % feeds)

@@ -22,7 +22,12 @@ morning brief and one push (`note_asked`, `seen`). So a new follow starts
 finding news on the dates it has already looked at, the next rotation, rather
 than after its whole window (review, Nov 15: up to two weeks of silence), and
 a date that first comes into the window eight weeks out is never "announced"
-just because the calendar rolled forward. A Lidarr import of hundreds of
+just because the calendar rolled forward. One exception (`first_look_is_news`): an artist
+followed since before that date came into the window. Their show there may have
+been announced months ahead, as most concerts are, and nothing else would ever
+say so (review, Dec 24), so it is news, worded "Coming up" because when it was
+announced is not known. A venue has a show most nights, so its dates stay
+silent. A Lidarr import of hundreds of
 artists is the same: every follow it makes is silent on every date until that
 date has been looked at once.
 
@@ -43,6 +48,7 @@ import sqlite3
 import time as _time
 import unicodedata
 from datetime import date, datetime, timedelta
+from functools import lru_cache
 from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Tuple
 
 KINDS = ("artist", "venue")
@@ -85,7 +91,14 @@ _THEMED_AFTER = ("experience", "night", "party", "dance party", "karaoke", "brun
 
 def normalize(text: Any) -> str:
     """Lowercase ASCII words separated by one space: "Beyoncé & The Band!" → "beyonce and the band"."""
-    s = unicodedata.normalize("NFKD", str(text or "").translate(_FOLD))
+    return _normalized(str(text or ""))
+
+
+# Remembered, because every follow is matched against the same titles and
+# line-ups: worked out again for each, 60 follows took five times as long.
+@lru_cache(maxsize=8192)
+def _normalized(text: str) -> str:
+    s = unicodedata.normalize("NFKD", text.translate(_FOLD))
     s = "".join(c for c in s if not unicodedata.combining(c)).lower()
     s = s.replace("&", " and ")
     s = re.sub(r"\s\+\s", " and ", s)   # "Florence + the Machine" is billed "and" too
@@ -112,13 +125,15 @@ def match_key(name: Any) -> str:
     return _drop_the(s)
 
 
-def _segments(text: str) -> List[str]:
-    out = []
-    for part in _SPLIT.split(str(text or "")):
-        seg = _drop_tail(_drop_the(normalize(part)))
-        if seg:
-            out.append(seg)
-    return out
+@lru_cache(maxsize=8192)
+def _split_acts(text: str, and_too: bool = False) -> Tuple[str, ...]:
+    """The acts a title or line-up names; `and_too` keeps "A and B" whole."""
+    parts = _SPLIT.split(_AND.sub(" ", text) if and_too else text)
+    return tuple(seg for seg in (_drop_tail(_drop_the(normalize(part))) for part in parts) if seg)
+
+
+def _segments(text: Any, and_too: bool = False) -> Tuple[str, ...]:
+    return _split_acts(str(text or ""), and_too)
 
 
 def _compact(s: str) -> str:
@@ -175,7 +190,7 @@ def artist_in(key: str, fields: Iterable[Any]) -> bool:
             continue
         # A one-word name is a whole act, and "and" does not divide acts for it:
         # "Air" is not in "Wine and Air", "Low" not in "High and Low".
-        segs = _segments(_AND.sub(" ", str(field))) if one_word else _segments(field)
+        segs = _segments(field, and_too=one_word)
         if any(seg == key or _compact(seg) == _compact(key) for seg in segs):
             return True
         if one_word and any(seg.startswith(key + " ") and _ONE_WORD_NEXT.match(seg[len(key) + 1:])
@@ -307,7 +322,8 @@ CREATE TABLE IF NOT EXISTS follow_shows (
     found_at    REAL NOT NULL,
     found_on    TEXT NOT NULL,
     quiet       INTEGER NOT NULL DEFAULT 0,
-    pushed_at   REAL
+    pushed_at   REAL,
+    coming      INTEGER NOT NULL DEFAULT 0
 );
 CREATE UNIQUE INDEX IF NOT EXISTS follow_shows_unique ON follow_shows (follow_id, dedupe_key);
 -- The dates the nightly look has asked for each follow: `done` once a date
@@ -335,6 +351,9 @@ def connect(path: str) -> Optional[sqlite3.Connection]:
         conn.row_factory = sqlite3.Row
         conn.execute("PRAGMA foreign_keys = ON")
         conn.executescript(SCHEMA)
+        if "coming" not in {r["name"] for r in conn.execute("PRAGMA table_info(follow_shows)")}:
+            conn.execute("ALTER TABLE follow_shows ADD COLUMN coming INTEGER NOT NULL DEFAULT 0")
+            conn.commit()
         return conn
     except Exception as exc:                       # noqa: BLE001 — following is a convenience
         print(f"[follows] unavailable: {exc}")
@@ -345,8 +364,15 @@ def _row(r: sqlite3.Row) -> Dict[str, Any]:
     return {k: r[k] for k in r.keys()}
 
 
+def add_artists(conn, user_key: str, names: Iterable[str], origin: str) -> List[int]:
+    """Follow many artists in one write. The ids of the ones that are new."""
+    out = [add(conn, user_key, "artist", name, origin=origin, commit=False) for name in names]
+    conn.commit()
+    return [follow["id"] for follow, created in out if follow and created]
+
+
 def add(conn, user_key: str, kind: str, name: str, origin: str = "app",
-        now: Optional[float] = None) -> Tuple[Optional[Dict[str, Any]], bool]:
+        now: Optional[float] = None, commit: bool = True) -> Tuple[Optional[Dict[str, Any]], bool]:
     """Follow one. Returns (the follow, whether it is new). Following twice is
     the same follow: (None, False) only for a name with nothing to match."""
     if kind not in KINDS:
@@ -358,7 +384,8 @@ def add(conn, user_key: str, kind: str, name: str, origin: str = "app",
     cur = conn.execute(
         "INSERT OR IGNORE INTO follows (user_key, kind, name, match_key, origin, created_at) "
         "VALUES (?, ?, ?, ?, ?, ?)", (user_key, kind, name, key, origin, now or _time.time()))
-    conn.commit()
+    if commit:
+        conn.commit()
     row = conn.execute("SELECT * FROM follows WHERE user_key = ? AND kind = ? AND match_key = ?",
                        (user_key, kind, key)).fetchone()
     return _row(row), cur.rowcount == 1
@@ -420,10 +447,12 @@ def list_follows(conn, scope: str, args: Sequence[Any]) -> List[Dict[str, Any]]:
 
 
 def record(conn, pairs: Iterable[Tuple[Dict[str, Any], Dict[str, Any]]], today: date,
-           now: Optional[float] = None, quiet: Optional[bool] = None) -> List[Dict[str, Any]]:
+           now: Optional[float] = None, quiet: Optional[bool] = None,
+           window: int = 0, rotation: int = 0) -> List[Dict[str, Any]]:
     """Keep each (follow, event) not kept before. Returns the ones that are news:
-    new to the follow, and found after its baseline. `quiet=True` keeps them
-    all as baseline (the event a follow was made from)."""
+    new to the follow, and found after its baseline or on a first look that is
+    news too (`first_look_is_news`). `quiet=True` keeps them all as baseline
+    (the event a follow was made from)."""
     now = now or _time.time()
     news = []
     for follow, ev in pairs:
@@ -431,19 +460,32 @@ def record(conn, pairs: Iterable[Tuple[Dict[str, Any], Dict[str, Any]]], today: 
         if not day or day < today.isoformat():
             continue
         hush = bool(quiet) if quiet is not None else not seen(conn, follow["id"], day)
+        coming = quiet is None and hush and first_look_is_news(follow, day, today, window, rotation)
+        hush = hush and not coming
         if follow["kind"] == "venue" and _listed_already(conn, follow["id"], day, ev):
             continue
         cur = conn.execute(
             "INSERT OR IGNORE INTO follow_shows (follow_id, user_key, dedupe_key, event_key, title, venue, "
-            "event_date, time, url, source, found_at, found_on, quiet) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
+            "event_date, time, url, source, found_at, found_on, quiet, coming) "
+            "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)",
             (follow["id"], follow["user_key"], _dedupe_key(follow, ev), str(ev.get("event_key") or "")[:40],
              str(ev.get("title") or "")[:300], str(ev.get("venue") or "")[:200], day,
              str(ev.get("time") or "")[:60], str(ev.get("url") or "")[:500], str(ev.get("source") or "")[:60],
-             now, today.isoformat(), 1 if hush else 0))
+             now, today.isoformat(), 1 if hush else 0, 1 if coming else 0))
         if cur.rowcount == 1 and not hush:
-            news.append({**_show_of(follow, ev), "id": cur.lastrowid})
+            news.append({**_show_of(follow, ev), "id": cur.lastrowid, "coming": int(coming)})
     conn.commit()
     return news
+
+
+def first_look_is_news(follow: Dict[str, Any], day: str, today: date, window: int, rotation: int) -> bool:
+    """Whether a show on a date never asked about for this follow is still
+    news: an artist followed for at least a full rotation, since before the
+    date came into the window. A newer follow's first look is its baseline."""
+    if follow["kind"] != "artist" or window <= 0:
+        return False
+    made = datetime.fromtimestamp(float(follow.get("created_at") or 0)).date()
+    return today >= made + timedelta(days=rotation) and day > (made + timedelta(days=window)).isoformat()
 
 
 def _listed_already(conn, follow_id: int, day: str, ev: Dict[str, Any]) -> bool:
@@ -476,13 +518,14 @@ def _show_of(follow: Dict[str, Any], ev: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def match_and_record(conn, events: Sequence[Dict[str, Any]], today: date, scope: str = "",
-                     args: Sequence[Any] = (), now: Optional[float] = None) -> List[Dict[str, Any]]:
+                     args: Sequence[Any] = (), now: Optional[float] = None,
+                     window: int = 0, rotation: int = 0) -> List[Dict[str, Any]]:
     """Every follow in scope against these events; the news it made."""
     follows = list_follows(conn, scope, args)
     if not follows or not events:
         return []
     pairs = [(f, ev) for ev in events if isinstance(ev, dict) for f in follows if matches(f, ev)]
-    return record(conn, pairs, today, now=now)
+    return record(conn, pairs, today, now=now, window=window, rotation=rotation)
 
 
 def _in(ids: Sequence[int]) -> str:
@@ -535,7 +578,7 @@ def hush(conn, show_ids: Sequence[int]) -> None:
 
 
 _SHOW_COLUMNS = ("s.id, s.follow_id, f.kind, f.name, s.title, s.venue, s.event_date, s.time, s.url, "
-                 "s.source, s.found_on, s.quiet, s.pushed_at, s.event_key")
+                 "s.source, s.found_on, s.quiet, s.pushed_at, s.event_key, s.coming")
 
 
 def _scoped(scope: str) -> str:
@@ -607,10 +650,12 @@ def short_date(iso: str) -> str:
 
 def phrase(show: Dict[str, Any]) -> str:
     """"New: Caribou announced at Brooklyn Steel, Feb 12". An artist's news
-    names the artist; a venue's names the show, at the venue."""
+    names the artist; a venue's names the show, at the venue. "Coming up:
+    Caribou at Brooklyn Steel, Feb 12" when it may have been announced before."""
     who = show.get("name") if show.get("kind") == "artist" else show.get("title")
     where = show.get("venue") or (show.get("name") if show.get("kind") == "venue" else "")
-    out = "New: {} announced".format(who or show.get("title") or "a show")
+    out = ("Coming up: {}" if show.get("coming") else "New: {} announced").format(
+        who or show.get("title") or "a show")
     if where:
         out += " at {}".format(where)
     when = short_date(show.get("event_date") or "")
@@ -623,8 +668,8 @@ def push_words(shows: Sequence[Dict[str, Any]]) -> Tuple[str, str]:
     shows = distinct(shows)
     if len(shows) == 1:
         return phrase(shows[0]), shows[0].get("title") or ""
-    return ("{} new shows from who you follow".format(len(shows)),
-            "\n".join(phrase(s)[5:] for s in shows[:8])
+    return ("{} {}shows from who you follow".format(len(shows), "" if any(s.get("coming") for s in shows) else "new "),
+            "\n".join(phrase(s).split(": ", 1)[1] for s in shows[:8])
             + ("\nand {} more".format(len(shows) - 8) if len(shows) > 8 else ""))
 
 

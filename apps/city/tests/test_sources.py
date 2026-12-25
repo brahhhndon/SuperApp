@@ -43,8 +43,9 @@ EXPECTED = {
     "nyc_parks": 15,
     "reddit": 6,
     # 8 from page 1 of a worldwide listing; 55 Brooklyn events from New York's
-    # own two pages once the filter said `eq`.
-    "resident_advisor": 55,
+    # own two pages once the filter said `eq`; 60 with the rooms RA writes as a
+    # street and nothing else ("153 Morgan Avenue"), dropped until 2026-12-24.
+    "resident_advisor": 60,
     "luma": 9,
     # 61 until 2026-11-15, when the listings with no `area_name` stopped being
     # dropped: 68 of the 134 are those (Elsewhere, House of Yes, The Sultan
@@ -119,7 +120,7 @@ def _clean(monkeypatch):
     monkeypatch.setattr(app, "ENABLED_BOROUGHS", list(RECORDED_BOROUGHS))
     monkeypatch.setattr(app, "DEFAULT_BOROUGH", RECORDED_BOROUGHS[0])
     # The venue table is this machine's, not the recording's.
-    monkeypatch.setattr(app, "_donyc_known_venues", lambda names: {}, raising=False)
+    monkeypatch.setattr(app, "_known_venues", lambda names: {})
     replay.clear_caches()
     yield
     replay.clear_caches()
@@ -412,8 +413,8 @@ class TestPlacement:
         events, _ = run(monkeypatch, "resident_advisor")
         for event in events:
             address = event.get("address", "")
-            if not address:
-                continue
+            if not address or app._is_bare_street(address):
+                continue            # placed nowhere, rather than in the wrong place
             assert app._in_boroughs(address, event.get("zip_code", "")), address
 
 
@@ -685,7 +686,7 @@ class TestDoNycKeepsListingsWithNoArea:
                                               "lat": 40.7, "lon": -73.9},
             venue_geo.venue_key("Mood Ring"): {"origin": "osm", "address": "", "lat": 40.7, "lon": -73.92},
         }
-        monkeypatch.setattr(app, "_donyc_known_venues", lambda names: known, raising=False)
+        monkeypatch.setattr(app, "_known_venues", lambda names: known)
         events, _ = run(monkeypatch, "donyc")
         by_venue = {e["venue"]: e for e in events}
         assert by_venue["Elsewhere"]["address"] == "599 Johnson Ave, Brooklyn, NY 11237"
