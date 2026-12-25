@@ -31,6 +31,8 @@ from typing import Callable, List, Set
 from sqlalchemy import text
 from sqlalchemy.engine import Connection, Engine
 
+from core import before_update
+
 log = logging.getLogger(__name__)
 
 
@@ -360,7 +362,12 @@ def migrate(engine: Engine) -> List[str]:
     from app import models  # noqa: F401
 
     with engine.connect() as conn:
-        is_fresh = "restaurants" not in table_names(conn)
+        names = table_names(conn)
+        is_fresh = "restaurants" not in names
+        done = _applied_versions(conn) if "schema_migrations" in names else set()
+        waiting = [m for m in sorted(MIGRATIONS, key=lambda m: m.version) if m.version not in done]
+        if waiting and not is_fresh:
+            before_update.copy(conn.connection.driver_connection, "{:03d}".format(waiting[0].version))
 
     # Creates any table the models declare and the file lacks — including, on a
     # fresh database, all of them.

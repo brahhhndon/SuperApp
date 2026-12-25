@@ -217,12 +217,12 @@ Prefer not to expose it at all? Use Tailscale, list its range in `TRUSTED_NETWOR
 ## Updating
 
 ```bash
-cd SuperApp && git pull && docker compose up -d --build && bash scripts/verify-deploy.sh
+cd SuperApp && docker tag super-app:latest super-app:previous && git pull && docker compose up -d --build && bash scripts/verify-deploy.sh
 ```
 
 `verify-deploy.sh` confirms the running container actually has the new code and settings (it compares by hash, never printing a value). Database migrations run automatically at start and only ever add.
 
-To roll back, check out an older commit and run `docker compose up -d --build` again. The data in `./data` is untouched by code changes.
+To roll back, check out an older commit and run `docker compose up -d --build` again. That leaves the data in `./data` as it is, including what a newer version's migrations did to it. [Undoing a deploy](../runbooks/restore.md#undoing-a-deploy) has a quicker way back and the copy taken before each migration.
 
 ## Backups
 

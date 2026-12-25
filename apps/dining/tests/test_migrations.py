@@ -383,6 +383,24 @@ def test_alarms_already_pushed_early_keep_it_and_gain_a_last_call_column():
     assert row[1] is None
 
 
+def test_the_database_is_copied_before_a_step_runs(tmp_path, monkeypatch):
+    """core/before_update.py: undoing a deploy needs the data as it was, with today's edits in it."""
+    import sqlite3
+
+    monkeypatch.setenv("BACKUP_DIR", str(tmp_path))
+    engine = _engine(_tmp_db("copied.db"))
+    migrate(engine)
+    assert not (tmp_path / "before-update").exists(), "a new database has nothing to keep"
+    with engine.begin() as conn:
+        conn.execute(text("DELETE FROM schema_migrations WHERE version >= 17"))
+    migrate(engine)
+    (copy,) = (tmp_path / "before-update").iterdir()
+    assert copy.name == "copied.017.db"
+    conn = sqlite3.connect(str(copy))
+    assert conn.execute("SELECT MAX(version) FROM schema_migrations").fetchone() == (16,)
+    conn.close()
+
+
 def test_existing_stars_stay_his_and_she_starts_with_none():
     """Migration 19 (2026-11-14, stars "Split"): a database whose restaurants
     table predates her star and the votes gains them, and a star already set

@@ -332,6 +332,32 @@ else
     say "-" "sqlite" "no container to ask"
 fi
 
+# The copy off this server (core/offsite.py status): names only. Without it a lost server is lost data.
+# Arguments: on|off, what is missing (comma separated, or -), and whether the host .env can be read (yes|no).
+offsite_state() {
+    if [ "$1" != "on" ]; then
+        warn "off-site backup" "off: OFFSITE_BACKUP_ENABLED is false, so nothing leaves this server"
+    elif [ "$2" != "-" ]; then
+        warn "off-site backup" "not configured, so nothing leaves this server. Missing: $2"
+    elif [ "$3" != "yes" ]; then
+        warn "off-site backup" "the container cannot read the host .env, so no set is complete: up -d --force-recreate"
+    else
+        say "ok" "off-site backup" "configured, and the .env goes with it"
+    fi
+}
+
+echo
+echo "── Backups ──────────────────────────────────────────────────────────"
+OFFSITE_PROBE=$(docker exec -u 99:100 "$CONTAINER" python -c '
+from core import offsite
+s = offsite.status()
+print("on" if s["enabled"] else "off", ",".join(p.split(" ")[0] for p in s["missing"]) or "-", "yes" if s["host_env_readable"] else "no")
+' 2>&1)
+case "$OFFSITE_PROBE" in
+    on\ *|off\ *) read -r o_on o_missing o_env <<< "$OFFSITE_PROBE"; offsite_state "$o_on" "$o_missing" "$o_env" ;;
+    *) warn "off-site backup" "could not read its state: ${OFFSITE_PROBE:0:80}" ;;
+esac
+
 echo
 echo "── Notion mirror ────────────────────────────────────────────────────"
 if docker inspect "$CONTAINER" >/dev/null 2>&1; then

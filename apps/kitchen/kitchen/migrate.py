@@ -44,6 +44,8 @@ from typing import Any, Dict, List
 from sqlalchemy import text
 from sqlalchemy.orm import Session
 
+from core import before_update
+
 log = logging.getLogger("kitchen.migrate")
 
 KITCHEN = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -108,6 +110,7 @@ def run_migrations(session: Session) -> List[str]:
     # transaction below belong to a connection, not to the engine, and doing
     # half of this through the session would put them on different ones.
     connection = session.connection().connection
+    before_update.copy(connection, names[0])
 
     applied: List[str] = []
     for name in names:

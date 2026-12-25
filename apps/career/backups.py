@@ -200,6 +200,7 @@ def start_scheduler():
         ),
         hour=hour,
         minute=0,
+        catch_up=60,
     )
     # Monthly, on the 1st. Weekly would be nagging about a thing that changes
     # on the scale of a job, and daily would be absurd — the whole point is to

@@ -14,8 +14,9 @@ container back), and by hand with ``scripts/restore-drill.sh``:
      run left there is removed by the next.
   3. Open each SQLite file read-only: `PRAGMA integrity_check`, then a row count
      per table, compared with the live database. A table that has lost more
-     than half its rows against live is a problem; a little drift is a night's
-     edits and is only reported.
+     than half its rows, on either side, is a problem; a little drift is a
+     night's edits and is only reported. So is a live database with rows that
+     the set does not hold at all.
   4. Read every member of the digests tarball back and compare the file count;
      count the keys in the restored `.env` (names counted, never read out).
 
@@ -36,9 +37,9 @@ import tarfile
 import tempfile
 from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import quote
 
 from core import offsite, shared_stores
+from core.backup_loss import SHRINK_MIN_ROWS, SHRINK_RATIO, lost, open_ro, shrunk, table_counts
 
 log = logging.getLogger("core.restore_drill")
 
@@ -60,10 +61,6 @@ LIVE: Dict[str, Tuple[str, str]] = {
     **{name: ("SCHEDULES_DB_PATH", "/data/{}.db".format(name)) for name in shared_stores.STORES},
 }
 
-# A table this much smaller in the backup than live, with at least this many
-# live rows, is a backup that lost data rather than one a night old.
-SHRINK_RATIO = 0.5
-SHRINK_MIN_ROWS = 20
 # An R2 set older than this is itself a finding: the nightly upload stopped.
 MAX_SET_AGE_HOURS = 36
 
@@ -117,28 +114,10 @@ def report_path() -> str:
     return os.environ.get("RESTORE_DRILL_REPORT") or os.path.join(data_dir(), "restore-drill.json")
 
 
-def _open_ro(path: str, immutable: bool) -> sqlite3.Connection:
-    uri = "file:{}?mode=ro{}".format(quote(os.path.abspath(path)), "&immutable=1" if immutable else "")
-    return sqlite3.connect(uri, uri=True, timeout=10)
-
-
-def table_counts(conn: sqlite3.Connection) -> Dict[str, Optional[int]]:
-    counts: Dict[str, Optional[int]] = {}
-    names = [r[0] for r in conn.execute(
-        "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")]
-    for name in names:
-        try:
-            counts[name] = conn.execute('SELECT count(*) FROM "{}"'.format(name.replace('"', '""'))).fetchone()[0]
-        except sqlite3.Error:
-            # A virtual table whose module this build lacks; counted as unknown.
-            counts[name] = None
-    return counts
-
-
 def check_sqlite(path: str, live: Optional[str]) -> Dict[str, Any]:
     result: Dict[str, Any] = {"kind": "sqlite", "problems": [], "notes": []}
     try:
-        conn = _open_ro(path, immutable=True)
+        conn = open_ro(path)
         try:
             row = conn.execute("PRAGMA integrity_check").fetchone()
             result["integrity"] = row[0] if row else "no answer"
@@ -157,7 +136,7 @@ def check_sqlite(path: str, live: Optional[str]) -> Dict[str, Any]:
         result["notes"].append("no live database to compare with")
         return result
     try:
-        conn = _open_ro(live, immutable=False)
+        conn = open_ro(live, immutable=False)
         try:
             live_counts = table_counts(conn)
         finally:
@@ -172,10 +151,13 @@ def check_sqlite(path: str, live: Optional[str]) -> Dict[str, Any]:
         compared[table] = [backup_count, live_count]
         if table not in backup_counts:
             result["notes"].append("{}: in live, not in the backup (a migration since?)".format(table))
-        elif (backup_count is not None and live_count is not None
-              and live_count >= SHRINK_MIN_ROWS and backup_count < live_count * SHRINK_RATIO):
+        elif shrunk(table, live_count, backup_count):
             result["problems"].append("{}: {} rows in the backup, {} live".format(
                 table, backup_count, live_count))
+        elif shrunk(table, backup_count, live_count):
+            # The backup is the good one: the live file was lost and made again empty.
+            result["problems"].append("{}: only {} rows live, {} in the backup".format(
+                table, live_count, backup_count))
     for table in backup_counts:
         if table not in live_counts:
             result["notes"].append("{}: in the backup, not live".format(table))
@@ -263,6 +245,27 @@ def _gather_r2(scratch: str, config: offsite.Config, client: Any,
     return files, problems, folder
 
 
+def _missing(there: Dict[str, Any]) -> List[Tuple[str, str]]:
+    """Live data the set does not hold. A database with no rows yet is not missed."""
+    out = []
+    for target in sorted(set(LIVE) - set(there) - set(offsite._ignored())):
+        live = live_path(target)
+        if not live or not os.path.exists(live):
+            continue
+        if os.path.isfile(live):
+            try:
+                conn = open_ro(live, immutable=False)
+                try:
+                    if not any(n for t, n in table_counts(conn).items() if t != "schema_migrations"):
+                        continue
+                finally:
+                    conn.close()
+            except sqlite3.Error:
+                pass
+        out.append((target, live))
+    return out
+
+
 def run_drill(source: str = "auto", directory: Optional[str] = None,
               config: Optional[offsite.Config] = None, client: Any = None,
               scratch_root: Optional[str] = None, now: Optional[datetime] = None) -> Dict[str, Any]:
@@ -296,6 +299,11 @@ def run_drill(source: str = "auto", directory: Optional[str] = None,
             checked["file"] = os.path.basename(path) if target != "host-env" else ".env"
             report["targets"][target] = checked
             report["problems"].extend("{}: {}".format(target, p) for p in checked["problems"])
+            if source == "local" and checked["kind"] == "sqlite":
+                report["problems"].extend("{}: lost rows: {}".format(target, why)
+                                          for why in lost(directory or offsite.backup_dir(), target))
+        report["problems"].extend("{}: not in the set, while its data is at {}".format(target, live)
+                                  for target, live in _missing(report["targets"]))
         if source == "r2" and "host-env" not in report["targets"]:
             report["problems"].append("host-env: no .env in the set")
     finally:

@@ -194,9 +194,11 @@ ENTRYPOINT ["docker-entrypoint.sh"]
 # One worker. The LLM budget window, city's search cache and its 6MB Dice sitemap
 # all live in process memory — a second worker would keep its own copy of each,
 # which is the double-spend this merge exists to fix, reintroduced by the server.
+# 5 s, under Docker's 10 s to a kill: an open phone holds /api/events for ever, so
+# waiting 30 for it meant the app was killed before its own shutdown code ran.
 CMD ["uvicorn", "server.main:app", \
      "--host", "0.0.0.0", \
      "--port", "8080", \
      "--workers", "1", \
-     "--timeout-graceful-shutdown", "30", \
+     "--timeout-graceful-shutdown", "5", \
      "--no-server-header"]

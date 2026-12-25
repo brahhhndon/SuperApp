@@ -6,7 +6,8 @@
 # possible for some time. A recovery path that does not exist is worse than
 # none, because you find that out during an incident.
 #
-# The rollback is git:
+# The quick rollback is the last image, kept under a tag before each deploy
+# (docs/runbooks/restore.md, "Undoing a deploy"). Any older one is git:
 #
 #     cd <app-dir>
 #     git log --oneline -15          # find the last commit that was known good
@@ -19,8 +20,9 @@
 #
 # The one thing to check on the way back: a migration applied by the newer code
 # is not undone by checking out the older code. Rolling back across a migration
-# means the older app meets a newer schema — usually fine, since every
-# migration here only adds, but worth knowing before rather than after.
+# means the older app meets a newer schema. Most migrations only add, which it
+# can live with; some rebuild or drop a table, which it may not. Each database
+# is copied to data/backups/before-update/ just before it is migrated.
 #
 # Pinned so the Docker network keeps its name if this folder is ever moved or
 # renamed. Compose derives the project name from the directory otherwise, and a

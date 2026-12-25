@@ -44,6 +44,8 @@ import os
 import sqlite3
 from typing import List
 
+from core import before_update
+
 log = logging.getLogger("core.migrate")
 
 
@@ -82,15 +84,20 @@ def pending(conn: sqlite3.Connection, migrations_dir: str) -> List[str]:
     return [f for f in files if f not in done]
 
 
-def run(conn: sqlite3.Connection, migrations_dir: str) -> List[str]:
+def run(conn: sqlite3.Connection, migrations_dir: str, copy_first: bool = True) -> List[str]:
     """Apply what is outstanding. Returns the names applied, usually none.
 
     Safe to call on every boot, which is the point: startup does not need to
     know whether this database is new, current, or three versions behind.
+
+    A database with something in it is copied first (core/before_update.py),
+    unless `copy_first` is False.
     """
     names = pending(conn, migrations_dir)
     if not names:
         return []
+    if copy_first:
+        before_update.copy(conn, names[0])
 
     done: List[str] = []
     for name in names:

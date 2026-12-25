@@ -54,6 +54,9 @@ class Job:
     # Paused rather than removed, so turning a job back on does not require
     # remembering what its schedule was.
     enabled: bool = True
+    # Seconds after a start at which a run the app was down for is made up
+    # (`Scheduler._make_up`), or None to let it go.
+    catch_up: Optional[int] = None
     # Set for the whole of a run, scheduled or manual. The screen reads it to
     # say "running" and to know when to look again, and `start_now` reads it to
     # refuse a second concurrent run of the same job — `max_instances=1` only
@@ -109,6 +112,7 @@ class Scheduler:
         trigger: str,
         description: str = "",
         quiet: bool = False,
+        catch_up: Optional[int] = None,
         **kwargs: Any,
     ) -> Job:
         """Register a job. Registration is separate from starting, so a feature
@@ -123,6 +127,7 @@ class Scheduler:
             description=description or job_id,
             kwargs=kwargs,
             quiet=quiet,
+            catch_up=catch_up,
             default_trigger=trigger,
             default_kwargs=dict(kwargs),
         )
@@ -324,9 +329,45 @@ class Scheduler:
                 job.id, job.feature, job.description, "" if job.enabled else " [paused]",
             )
 
+        for job in self.jobs.values():
+            if job.catch_up is not None and job.enabled:
+                try:
+                    self._make_up(scheduler, job)
+                except Exception:                     # noqa: BLE001
+                    log.exception("could not tell whether job %s missed a run", job.id)
+
         scheduler.start()
         self._scheduler = scheduler
         return scheduler
+
+    def _make_up(self, scheduler: Any, job: Job) -> None:
+        """Run a job once, soon, if its last time to run in the past day went by without it.
+
+        APScheduler keeps its jobs in memory, so a run due while the container
+        was down (the host's 05:00 backup stops it, and so does a deploy) was
+        never missed as far as it knew: the 05:00 bank sync was simply gone
+        until noon. The run history knows. A run the stop cut short counts as
+        missed; one that finished and failed does not.
+        """
+        if job.trigger != "cron" or self.recorder is None:
+            return
+        from datetime import datetime, timedelta
+
+        from apscheduler.triggers.cron import CronTrigger
+
+        trigger = CronTrigger(timezone=self.timezone, **job.kwargs)
+        now = datetime.now(trigger.timezone)
+        due, at = None, trigger.get_next_fire_time(None, now - timedelta(days=1))
+        while at is not None and at <= now:
+            due, at = at, trigger.get_next_fire_time(at, at + timedelta(seconds=1))
+        if due is None:
+            return
+        # The history is in local time without a zone.
+        if self.recorder.finished_since(job.id, due.astimezone().replace(tzinfo=None)) is not False:
+            return
+        log.info("job %s missed its run at %s; running it in %ss", job.id, due, job.catch_up)
+        scheduler.add_job(self._wrap(job), "date", id=job.id + ":catch-up",
+                          run_date=now + timedelta(seconds=job.catch_up or 0), **JOB_DEFAULTS)
 
     def run_now(self, job_id: str) -> Dict[str, Any]:
         """Run a job immediately, in the caller's thread.
