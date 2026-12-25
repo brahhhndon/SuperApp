@@ -319,6 +319,8 @@ def remove(conn: sqlite3.Connection, passkey_id: str, token: Optional[str],
         raise Locked("Face ID first")
     if conn.execute("DELETE FROM passkeys WHERE id = ?", (passkey_id,)).rowcount == 0:
         raise LookupError("no passkey {}".format(passkey_id))
+    if not count(conn):
+        conn.execute("DELETE FROM unlocks")        # nothing vouches for an open one any more
 
 
 def forget_all(conn: sqlite3.Connection) -> int:

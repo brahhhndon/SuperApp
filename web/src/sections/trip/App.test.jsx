@@ -11,6 +11,8 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter, useNavigate } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import TripApp from './App.jsx';
+import { recallPlaces, recallPlan, rememberPlaces, rememberPlan } from './lib.js';
+import { setActiveTrip } from '../../shared/api.js';
 import { connection } from '../../shared/store/status.js';
 
 const minutesAgo = (n) => new Date(Date.now() - n * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
@@ -137,6 +139,34 @@ describe('choosing a tab (review, 2026-11-20)', () => {
     await userEvent.click(within(bar).getByRole('button', { name: /^Book/ }));
     expect(globalThis.location.hash).toBe('#book');
     expect(globalThis.history.state).toEqual({ usr: null, key: 'k1', idx: 2 });
+  });
+});
+
+describe('a trip that is no longer there for this person (review, 2026-12-24)', () => {
+  it('goes from the screen and from this phone, not redrawn as a saved copy', async () => {
+    setActiveTrip('lisbon', false);
+    try {
+      const answers = [404, 503];
+      for (const status of answers) {
+        rememberPlan(syncedPlan());
+        rememberPlaces([{ id: 'p', name: 'Rosetta' }]);
+        globalThis.fetch = vi.fn(async () => ({ ok: false, status, statusText: '', json: async () => ({ detail: 'No such trip.' }) }));
+        const { unmount } = render(<MemoryRouter><TripApp /></MemoryRouter>);
+        if (status === 404) {
+          expect(await screen.findByText('This trip isn’t here any more.')).toBeInTheDocument();
+          expect(screen.queryByRole('heading', { name: 'Mexico City' })).toBeNull();
+          expect(recallPlan()).toBeNull();
+          expect(recallPlaces()).toBeNull();
+        } else {
+          // Any other failure still has the copy to fall back on.
+          expect(await screen.findByRole('heading', { name: 'Mexico City' })).toBeInTheDocument();
+          expect(recallPlan()).not.toBeNull();
+        }
+        unmount();
+      }
+    } finally {
+      setActiveTrip(null);
+    }
   });
 });
 

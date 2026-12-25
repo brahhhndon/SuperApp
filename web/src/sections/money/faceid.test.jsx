@@ -115,6 +115,40 @@ describe('Show the shop', () => {
     expect(money.get).toHaveBeenCalledWith('/transactions/t2/unlocked', { keep: false, headers: { 'X-Money-Unlock': 'tok-1' } });
   });
 
+  it('takes the name off the screen when the unlock ends', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      await open(UNLOCK);
+      fireEvent.click(screen.getByRole('button', { name: 'Show the shop' }));
+      await screen.findByText('Catbird');
+      await act(async () => {});
+      act(() => { vi.advanceTimersByTime(296000); });
+      await waitFor(() => expect(screen.queryByText('Catbird')).toBeNull());
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('and when the app leaves the screen', async () => {
+    const state = vi.spyOn(document, 'visibilityState', 'get').mockReturnValue('visible');
+    try {
+      await open(UNLOCK);
+      fireEvent.click(screen.getByRole('button', { name: 'Show the shop' }));
+      await screen.findByText('Catbird');
+      await act(async () => {});
+      state.mockReturnValue('hidden');
+      act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+      await waitFor(() => expect(screen.queryByText('Catbird')).toBeNull());
+    } finally {
+      state.mockRestore();
+    }
+  });
+
+  it('at another address, does not say to add this device from one that has it', async () => {
+    await open({ mode: 'elsewhere', hosts: ['money.example'], devices: [{ name: 'iPhone', created_at: '2026-11-01T15:00:00Z' }] });
+    expect(screen.queryByText(/add this one from a device that has it/)).toBeNull();
+  });
+
   it('the first time, sets Face ID up in the same tap', async () => {
     await open(SETUP);
     // Found before the tap, not read at once: the line is drawn a render after the options arrive
@@ -183,6 +217,11 @@ describe('Settings', () => {
     money.post.mockImplementation((path) => Promise.resolve(
       path === '/face-id/begin' ? UNLOCK : { token: 'tok-2', seconds: 300 }));
     money.patch.mockResolvedValue({});
+  });
+
+  it('says what removing the only device leaves open', async () => {
+    render(<MemoryRouter><Settings /></MemoryRouter>);
+    expect(await screen.findByText(/This is the only one. Remove it and private shops aren’t protected/)).toBeTruthy();
   });
 
   it('lists the device, and turning Face ID off takes Face ID', async () => {

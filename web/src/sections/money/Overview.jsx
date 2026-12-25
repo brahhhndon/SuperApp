@@ -482,7 +482,12 @@ export default function Overview({ status, onReconnected }) {
   const broken = (status.logins || []).filter((l) => l.status === 'reconnect' || l.status === 'error');
 
   const cards = {
-    safe: (
+    safe: safe.connected === false ? (
+      <section className="money-card" aria-labelledby="money-safe">
+        <h2 className="money-h2" id="money-safe">Safe to spend</h2>
+        <p className="money-dim">It starts from what is in checking. Connect a checking account in Settings to see it.</p>
+      </section>
+    ) : (
       <>
         <section className="money-card money-hero" aria-labelledby="money-safe">
           <p className="money-label" id="money-safe">Safe to spend until payday, {shortDate(safe.payday.date)}</p>

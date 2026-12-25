@@ -18,7 +18,7 @@ tier scale the rest of the app speaks.
 
 import logging
 from datetime import date, datetime, timedelta
-from typing import Any, Dict, Iterable, List, Optional
+from typing import Any, Callable, Dict, Iterable, List, Optional
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -38,6 +38,10 @@ RESULT_SCORES = {
     "gone": 0.0,
     "sold_out": 0.0,
 }
+
+
+def _none(_scan: Scan) -> bool:
+    return False
 
 
 def _tier_from_score(score: float) -> int:
@@ -86,15 +90,14 @@ def _one_per_night(scans: Iterable[Scan]) -> List[Scan]:
 
 
 def build_proposals(
-    db: Session, window_days: int = DEFAULT_WINDOW_DAYS, skip_dates: Iterable[Any] = ()
+    db: Session, window_days: int = DEFAULT_WINDOW_DAYS, skip: Callable[[Scan], bool] = _none
 ) -> List[PrimeSpeedProposal]:
-    """`skip_dates`: evenings whose scans are left out (the partner's report, a surprise's: a scan
-    of that evening says which restaurant it is, app/viewer.py)."""
+    """`skip`: whether a scan is left out (the partner's report, a surprise's: a scan of that
+    evening says which restaurant it is, app/viewer.py `hidden_scans`)."""
     cutoff = datetime.now().date() - timedelta(days=window_days)
 
     restaurants = {r.id: r for r in db.scalars(select(Restaurant)).all()}
-    skip = set(skip_dates)
-    scans = [s for s in db.scalars(select(Scan)).all() if s.date not in skip]
+    scans = [s for s in db.scalars(select(Scan)).all() if not skip(s)]
 
     grouped: Dict[int, List[Scan]] = {}
     for scan in _one_per_night(scans):
@@ -156,7 +159,7 @@ def build_proposals(
     return proposals
 
 
-def scan_gaps(db: Session, limit: int = 12, skip_dates: Iterable[Any] = ()) -> List[ScanGap]:
+def scan_gaps(db: Session, limit: int = 12, skip: Callable[[Scan], bool] = _none) -> List[ScanGap]:
     """Where checking would actually buy something.
 
     `build_proposals` can only speak about restaurants that already have scans,
@@ -170,10 +173,8 @@ def scan_gaps(db: Session, limit: int = 12, skip_dates: Iterable[Any] = ()) -> L
     level, because the shortlist is where the effort belongs.
     """
     counts: Dict[int, int] = {}
-    skip = set(skip_dates)
-    for scan in _one_per_night(db.scalars(select(Scan)).all()):
-        if scan.date in skip:
-            continue
+    # Left out first: a hidden scan that was the night's latest must not take a shown one with it.
+    for scan in _one_per_night(s for s in db.scalars(select(Scan)).all() if not skip(s)):
         counts[scan.restaurant_id] = counts.get(scan.restaurant_id, 0) + 1
 
     gaps: List[ScanGap] = []
@@ -206,9 +207,9 @@ def recompute(
     window_days: int = DEFAULT_WINDOW_DAYS,
     apply: bool = False,
     restaurant_id: Optional[int] = None,
-    skip_dates: Iterable[Any] = (),
+    skip: Callable[[Scan], bool] = _none,
 ) -> PrimeSpeedReport:
-    proposals = build_proposals(db, window_days=window_days, skip_dates=skip_dates)
+    proposals = build_proposals(db, window_days=window_days, skip=skip)
     if restaurant_id is not None:
         proposals = [p for p in proposals if p.restaurant_id == restaurant_id]
 
@@ -248,5 +249,5 @@ def recompute(
 
     return PrimeSpeedReport(
         applied=apply, proposals=proposals, changed=changed, note=note,
-        gaps=scan_gaps(db, skip_dates=skip_dates),
+        gaps=scan_gaps(db, skip=skip),
     )

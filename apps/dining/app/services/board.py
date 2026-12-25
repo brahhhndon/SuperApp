@@ -206,16 +206,16 @@ def _live_slots(db: Session, now: datetime, ids: List[int]) -> set:
     """(restaurant id, night) pairs a check in the last few hours found open.
     Not, for the partner, on a surprise's date, a called-off one included: a
     Scan records no person, so his check of the place he had planned would
-    light her target (viewer.surprise_dates; Neon review 2026-11-22, #24)."""
+    light her target (viewer.hidden_scans; Neon review 2026-11-22, #24)."""
     if not ids:
         return set()
     from app import viewer
 
-    hidden = viewer.surprise_dates(db)
+    hidden = viewer.hidden_scans(db)
     rows = db.scalars(select(Scan).where(
         Scan.restaurant_id.in_(ids), Scan.result.in_(("open", "partial")),
         Scan.checked_at >= now - LIVE_CHECK_FRESH)).all()
-    return {(row.restaurant_id, row.date) for row in rows if row.date not in hidden}
+    return {(row.restaurant_id, row.date) for row in rows if not hidden(row)}
 
 
 def derive(db: Session, now: Optional[datetime] = None, partner: bool = False) -> Dict[str, Target]:

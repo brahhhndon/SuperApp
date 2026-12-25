@@ -219,11 +219,12 @@ def _sorting(conn: sqlite3.Connection, words: Dict[str, str], hidden_keys: set) 
     kind = "t.kind_source = 'you'"
     kinds = [_tx(r, words, KIND_WORDS.get(r["kind"], r["kind"])) for r in _txs(conn, kind)]
     streams, streams_hidden = [], 0
+    apart = privacy.StreamsApart(conn)
     for r in conn.execute("SELECT r.*, a.name AS account_name, a.mask AS account_mask, a.owner AS account_owner "
                           "FROM recurring r JOIN accounts a ON a.id = r.account_id "
                           "WHERE r.answer != '' OR r.together = 1 OR r.source = 'you' "
                           "ORDER BY COALESCE(r.answered_at, r.last_date) DESC"):
-        if privacy.show_stream(r, hidden_keys) is None:
+        if apart.hides(r):
             streams_hidden += 1
             continue
         streams.append({"type": "stream", "id": r["id"], "title": r["name"] or "A payment", "sub": _stream_why(r),

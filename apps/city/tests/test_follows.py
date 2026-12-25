@@ -290,6 +290,20 @@ class TestNews:
             conn.close()
         assert [n["venue"] for n in news] == ["Elsewhere"]
 
+    def test_the_days_news_is_only_for_the_person_whose_follow_it_is(self, db, monkeypatch):
+        follow("Caribou")
+        follow("Sammy Virji", user="u_partner")
+        nightly(monkeypatch, [])
+        end_baselines()
+        nightly(monkeypatch, [show("Caribou", day="2027-04-02"), show("Sammy Virji", day="2027-03-01")])
+        conn = city._follows_conn()
+        try:
+            mine, hers = (fl.news_for_day(conn, TODAY, " AND user_key = ?", [u]) for u in ("u_owner", "u_partner"))
+        finally:
+            conn.close()
+        assert ["Caribou" in fl.phrase(n) for n in mine] == [True]
+        assert ["Sammy Virji" in fl.phrase(n) for n in hers] == [True]
+
     def test_past_shows_are_not_news(self, db, monkeypatch):
         follow("Caribou")
         end_baselines()

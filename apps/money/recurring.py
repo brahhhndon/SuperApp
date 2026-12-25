@@ -33,6 +33,7 @@ from statistics import median
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from apps.money import store
+from core import access
 
 # cadence: (typical gap in days, tolerance in days)
 CADENCES: Dict[str, Tuple[float, float]] = {
@@ -844,11 +845,11 @@ def _check_snapshot(before: Dict[str, Any]) -> None:
 
 
 def _not_private(conn: sqlite3.Connection, row: Any, stream_id: int) -> None:
-    """A private shop's stream is hidden from Recurring (privacy.private_keys), so no Undo sent from
+    """A private shop's stream is hidden from Recurring (privacy.StreamsApart), so no Undo sent from
     the screen may change it: its "before" came from the client (review, Nov 15, F1/F3)."""
     from apps.money import privacy
 
-    if row["merchant_key"] in privacy.private_keys(conn):
+    if privacy.StreamsApart(conn).hides(row):
         raise LookupError("no recurring payment {}".format(stream_id))
 
 
@@ -864,7 +865,7 @@ def count_together(conn: sqlite3.Connection, stream_id: int) -> Dict[str, Any]:
     from apps.money import privacy
 
     stream = conn.execute("SELECT * FROM recurring WHERE id = ?", (stream_id,)).fetchone()
-    if stream is None or stream["merchant_key"] in privacy.private_keys(conn):
+    if stream is None or privacy.StreamsApart(conn).hides(stream):
         raise LookupError("no recurring payment {}".format(stream_id))
     offer = parts_offer(conn, stream)
     if offer is None:
@@ -958,7 +959,7 @@ def suggest_for(conn: sqlite3.Connection, tx: Any) -> str:
     if not tx["merchant_key"]:
         return "monthly"
     alike = [c for c in group_charges(conn, tx["merchant_key"], tx["account_id"], "out")
-             if _within_band(abs(c["amount"]), abs(tx["amount"]))]
+             if _within_band(abs(c["amount"]), abs(tx["amount"])) and not (c["private"] and access.is_partner())]
     return suggest(_one_a_day(alike))
 
 

@@ -35,6 +35,25 @@ export function forgetUnlock() {
   held = null;
 }
 
+/**
+ * What a check opened closes with it: `relock` runs when the unlock runs out or the app leaves the
+ * screen. The server stopped answering then, and the shop's name stayed drawn (review, Dec 24).
+ * Nothing to do with Face ID off, when nothing was locked.
+ */
+export function useRelock(open, relock) {
+  useEffect(() => {
+    if (!open || !held) return undefined;
+    const timer = setTimeout(relock, Math.max(0, held.until - Date.now()));
+    const away = () => { if (document.visibilityState === 'hidden') relock(); };
+    document.addEventListener('visibilitychange', away);
+    away();                                   // gone already, before this could listen
+    return () => {
+      clearTimeout(timer);
+      document.removeEventListener('visibilitychange', away);
+    };
+  }, [open, relock]);
+}
+
 function remember(answer) {
   if (answer?.token) held = { token: answer.token, until: Date.now() + (answer.seconds || 0) * 1000 - 5000 };
 }
@@ -124,7 +143,8 @@ export function devicesWords(devices) {
  * server can't know which device this is, so the screen says where they are.
  */
 export function whereWords(ready) {
-  if (!ready?.devices?.length || !['unlock', 'elsewhere'].includes(ready.mode)) return '';
+  // Set up at another address: no device can add this one from there, so only the tap's own answer helps.
+  if (!ready?.devices?.length || ready.mode !== 'unlock') return '';
   return `Face ID for Money is set up on: ${devicesWords(ready.devices)}. On another device, add this one from a `
     + 'device that has it, or remove the old one there.';
 }

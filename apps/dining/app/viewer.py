@@ -10,7 +10,8 @@ verified, listed partner email is ever one):
     names nothing). `locked` says so for the screen to draw it as taken.
   * **A scan is hidden on a surprise's date.** An availability check for the
     evening of a surprise says which restaurant it is, so the scans of that
-    date, one by one and in the summaries, are not hers to read.
+    date, one by one and in the summaries, are not hers to read, nor are they
+    once the surprise is removed or moved (`hidden_scans`).
   * **A calendar block has no title.** A block is a day on HIS calendar (an
     appointment, a trip, a hold); she sees that the day is busy, not why.
 
@@ -20,8 +21,9 @@ of the request, so a job the scheduler runs, with no request, is the owner's.
 
 from __future__ import annotations
 
+from datetime import datetime
 from types import SimpleNamespace
-from typing import Any, Iterable, Optional, Set, Tuple
+from typing import Any, Callable, Dict, Iterable, Optional, Set, Tuple
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -104,6 +106,24 @@ def surprise_dates(db: Session) -> Set[Any]:
         return set()
     from app.models import PlannedNight
     return {n.date for n in db.scalars(select(PlannedNight).where(PlannedNight.surprise.is_(True))).all()}
+
+
+def hidden_scans(db: Session) -> Callable[[Any], bool]:
+    """Whether a scan is not the partner's to see (never so for the owner). The
+    one rule for every list, count, card and delete of scans: all of a surprise's
+    evening while its night is there (`surprise_dates`), and once that night was
+    deleted, moved or planned over, the ones made up to then
+    (models.EndedSurprise). A later check of that evening is an ordinary one:
+    hiding it would swallow her own, and say something had been there."""
+    if not partner():
+        return lambda scan: False
+    from app.models import EndedSurprise
+    taken = surprise_dates(db)
+    ended: Dict[Any, datetime] = {}
+    for row in db.scalars(select(EndedSurprise)).all():
+        ended[row.date] = max(row.ended_at, ended.get(row.date, row.ended_at))
+    return lambda scan: scan.date in taken or (
+        scan.date in ended and (scan.checked_at is None or scan.checked_at <= ended[scan.date]))
 
 
 def held_dates(db: Session) -> Set[Any]:

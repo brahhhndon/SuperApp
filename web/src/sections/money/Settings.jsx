@@ -9,7 +9,7 @@ import MergedShops from './MergedShops.jsx';
 import CategoryOrder from './CategoryOrder.jsx';
 import { isPartner } from '../../shared/viewer.js';
 import { OWNERS, accountLine, dateWithYear, isoDay, namesWords, ownerLabel, partnerName, setPartnerName, shortDate, usd, whenLocal } from './lib.js';
-import { faceIdMessage, unlockHeaders, useFaceId, whereWords } from './faceid.js';
+import { faceIdMessage, unlockHeaders, useFaceId, useRelock, whereWords } from './faceid.js';
 import StopPrivate, { stopPrivate, stoppedWords } from './StopPrivate.jsx';
 import Pending, { usePending } from '../../shared/Pending.jsx';
 import Fold from '../../shared/Fold.jsx';
@@ -176,6 +176,8 @@ export default function Settings({ onChanged }) {
   // The cushion's field refuses what isn't an amount, in place (review Nov 20, L4).
   const [cushionError, setCushionError] = useState('');
   const [shopNames, setShopNames] = useState(null);
+  const relock = useCallback(() => setShopNames(null), []);
+  useRelock(Boolean(shopNames), relock);
   // Adding a subcategory: { parent, name } while the form is open.
   const [adding, setAdding] = useState(null);
   // Categories in order mode: the drag lists in place of the names.
@@ -873,6 +875,12 @@ export default function Settings({ onChanged }) {
                   </li>
                 ))}
               </ul>
+              {devices.length === 1 && (
+                <p className="money-dim">
+                  This is the only one. Remove it and private shops aren’t protected until Face ID is set up again:
+                  add its replacement first.
+                </p>
+              )}
               {where && <p className="money-dim">{where}</p>}
               <div className="money-actions">
                 <button type="button" className="btn" onClick={addDevice}>Add this device</button>

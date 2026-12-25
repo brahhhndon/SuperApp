@@ -287,20 +287,18 @@ def night_detail(target: date_type, db: Session = Depends(get_db)) -> NightOut:
 
     block = db.scalar(select(CalendarBlock).where(CalendarBlock.date == target))
     plan = db.scalar(select(PlannedNight).where(PlannedNight.date == target))
-    scans = list(
-        db.scalars(
-            select(Scan).where(Scan.date == target).order_by(Scan.checked_at.desc())
-        ).all()
-    )
+    # An availability check on a surprise's evening says which restaurant it is, so the partner has
+    # none of them: not here, and not as "Live: 2 tables" on one card while the night says Busy
+    # (security review F9), nor once that surprise is removed or moved.
+    hidden = viewer.hidden_scans(db)
+    scans = [s for s in db.scalars(select(Scan).where(Scan.date == target).order_by(Scan.checked_at.desc())).all()
+             if not hidden(s)]
 
     # A Check now from the last few hours replaces the estimate: it is what
     # the platform said, not what the drop pattern suggests. Older than that
     # it is history, shown on the card's "Checked this night" line only.
     live: Dict[int, Scan] = {}
-    # Not on a surprise's evening for the partner: the one restaurant he live-checked for
-    # it would read "Live: 2 tables" on her card while the night says Busy, and name the
-    # venue (security review F9; the scans list itself is hidden below).
-    for scan in ([] if viewer.locked(plan) else scans):          # newest first
+    for scan in scans:          # newest first
         if scan.checked_by == "live" and scan.restaurant_id not in live and _fresh(scan, now):
             live[scan.restaurant_id] = scan
 
@@ -348,8 +346,7 @@ def night_detail(target: date_type, db: Session = Depends(get_db)) -> NightOut:
         days_out=(target - now.date()).days,
         block=viewer.block(block),
         plan=None if viewer.called_off(plan) else viewer.night(plan),
-        # An availability check on a surprise's evening says which restaurant it is.
-        scans=[] if viewer.locked(plan) else scans,
+        scans=scans,
         alarm=rows(night.alarm),
         open_now=rows(night.open_now),
         out=rows(night.out),

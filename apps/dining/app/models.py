@@ -738,6 +738,22 @@ class DeletedRestaurant(Base):
     page_gone_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
 
 
+class EndedSurprise(Base):
+    """A surprise that no longer holds its evening: deleted, moved, or planned
+    over (services/surprises.py `keep_ended`). The night's own row is gone or
+    another night's by then, and with it the only record that the owner's checks
+    of that evening, and a late charge from that place, are not the partner's to
+    see. Never sent anywhere, and read only to hide."""
+
+    __tablename__ = "ended_surprises"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    date: Mapped[date_type] = mapped_column(Date, nullable=False, index=True)
+    name: Mapped[Optional[str]] = mapped_column(String)
+    planned_at: Mapped[Optional[datetime]] = mapped_column(DateTime)
+    ended_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, default=now_stamp)
+
+
 class Setting(Base):
     __tablename__ = "settings"
 

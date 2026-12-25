@@ -47,13 +47,13 @@ def _add(conn, card, amount, day, merchant="Catbird", private=False, category=No
     return tx
 
 
-# ── 7: a shop with a private purchase has no stream she can read or change ──────────────────────
+# ── 7: a stream with a private charge in it is not one she can read or change ──────────────────────
 
 @pytest.fixture
 def catbird(conn, client, card):
     a = _add(conn, card, 50, "2026-09-15")
     b = _add(conn, card, 50, "2026-10-15")
-    secret = _add(conn, card, 80, "2026-11-15", private=True)
+    secret = _add(conn, card, 50, "2026-11-15", private=True)          # one of the stream's own charges
     token = access.set_viewer(access.OWNER)         # he marks it, whatever the test's viewer
     made = client.post("/api/money/transactions/{}/repeats".format(a), params={"today": "2026-11-20"},
                        json={"cadence": "monthly", "kind": "subscription"})

@@ -242,6 +242,17 @@ describe('net worth over time', () => {
   });
 });
 
+describe('Overview with no checking account', () => {
+  it('says what Safe to spend needs, not $0', async () => {
+    answer(OVERVIEW({ safe: { ...SAFE, safe: 0, per_day: 0, checking_total: 0, connected: false } }));
+    await refreshAttention();
+    render(<MemoryRouter><Overview status={{ logins: [] }} /></MemoryRouter>);
+    expect(await screen.findByText(/Connect a checking account in Settings to see it/)).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Safe to spend' })).toBeTruthy();
+    expect(screen.queryByText(/a day for/)).toBeNull();
+  });
+});
+
 describe('Overview, for his partner', () => {
   // 2026-11-14: "Let her use the AI budget wherever it is applicable": Ask Money answers her from her own accounts.
   it('has Ask Money, saying it reads her own accounts and never his', async () => {

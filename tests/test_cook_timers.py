@@ -15,6 +15,11 @@ def store(tmp_path, monkeypatch):
     monkeypatch.setattr(cook_timers, "path", lambda: str(tmp_path / "timers.db"))
     yield
     cook_timers.disarm_all()
+    # A test that calls _fire itself leaves the real thread waiting, out of disarm_all's reach. It woke
+    # 30s later, in another test, and made a database in that one's folder (Dec 24, on a busy Mac).
+    for thread in threading.enumerate():
+        if isinstance(thread, threading.Timer):
+            thread.cancel()
 
 
 def test_a_timer_sends_one_push_at_its_end_and_is_gone():

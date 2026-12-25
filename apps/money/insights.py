@@ -71,7 +71,7 @@ def _shift_month(month: str, by: int) -> str:
 def yearly(conn: sqlite3.Connection, today: date) -> Dict[str, Any]:
     """Every live yearly charge: what it costs a month, its next date, and how
     much a month it takes to have it ready by then."""
-    private = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     items = []
     for s in recurring.active(conn, "out"):
         if s["cadence"] != "yearly" or s["kind"] in ("transfer", "card_payment"):
@@ -79,7 +79,7 @@ def yearly(conn: sqlite3.Connection, today: date) -> Dict[str, Any]:
         amount = float(s["average"] if s["variable"] else s["last_amount"])
         due = date.fromisoformat(s["next_date"]) if s["next_date"] else None
         months_left = max(1, round((due - today).days / DAYS_A_MONTH)) if due else 12
-        hidden = s["merchant_key"] in private
+        hidden = apart.hides(s)
         items.append({
             "id": s["id"],
             "name": privacy.FALLBACK if hidden else s["name"],
@@ -312,7 +312,7 @@ def forecast(conn: sqlite3.Connection, today: date, days: int = FORECAST_DAYS,
     held = safe.holds_pending(accounts)
     start = _money(sum(float((a["available"] if a["available"] is not None else a["current"]) or 0)
                        for a in accounts))
-    private = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     events: List[Dict[str, Any]] = []
 
     # The statements already issued, as Safe to spend counts them.
@@ -329,7 +329,7 @@ def forecast(conn: sqlite3.Connection, today: date, days: int = FORECAST_DAYS,
                 continue
             projected.add(s["id"])
             amount = float(s["average"] if s["variable"] else s["last_amount"])
-            name = privacy.FALLBACK if s["merchant_key"] in private else s["name"]
+            name = privacy.FALLBACK if apart.hides(s) else s["name"]
             first = date.fromisoformat(s["next_date"])
             day = recurring.stream_day(s)
             while first < today:
@@ -620,11 +620,11 @@ def month_review(conn: sqlite3.Connection, month: str, today: date) -> Dict[str,
     targets = [{"name": c["name"], "spent": c["spent"], "target": c["target"],
                 "met": c["spent"] <= c["target"]} for c in spending["categories"] if c["target"] is not None]
 
-    private = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     new_subs, changed = [], []
     for r in conn.execute("SELECT * FROM recurring WHERE direction = 'out' AND kind IN ('subscription', 'bill') "
                           "AND answer NOT IN ('not_one')"):
-        if r["merchant_key"] in private:
+        if apart.hides(r):
             continue
         if first.isoformat() <= r["first_date"] <= last.isoformat() and r["status"] != "ended":
             new_subs.append({"name": r["name"], "amount": r["last_amount"], "cadence": r["cadence"]})

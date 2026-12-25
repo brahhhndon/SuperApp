@@ -160,14 +160,14 @@ def leaving(conn: sqlite3.Connection, today: date, until: date,
     accounts = checking(conn, partner)
     checking_ids = {a["id"] for a in accounts}
     held = holds_pending(accounts)
-    private = privacy.private_keys(conn)
+    apart = privacy.StreamsApart(conn)
     for s in recurring.active(conn, "out"):
         if s["account_id"] not in checking_ids or s["status"] != "established":
             continue
         if s["kind"] == "card_payment":
             continue
         amount = s["average"] if s["variable"] else s["last_amount"]
-        hidden = s["merchant_key"] in private
+        hidden = apart.hides(s)
         # Every charge before payday (a weekly bill twice in two weeks), and one a little late that has
         # not posted (rent due on the 1st, not there on the 2nd): it still leaves, today, while within
         # its window, as Left to spend keeps it (review, Nov 15, F12).

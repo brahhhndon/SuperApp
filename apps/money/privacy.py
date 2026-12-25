@@ -171,11 +171,17 @@ def show(row: Any) -> Dict[str, Any]:
     """One transaction for Money's own screens."""
     out = _as_dict(row)
     out["private"] = bool(out.get("private"))
-    if not out["private"]:
-        if _renamed_row(out) and _partner():
-            return _as_renamed(out)
-        return out
+    out.pop("shown_again", None)               # says it was private once
     partner = _partner()
+    if not out["private"]:
+        if partner:
+            # So do the label and dates it had while it was private, which it keeps.
+            for key in ("private_label", "private_until", "private_source"):
+                if key in out:
+                    out[key] = None
+            if _renamed_row(out):
+                return _as_renamed(out)
+        return out
     label = FALLBACK if partner else label_for(out)
     for key in REVEALING:
         if key in out:
@@ -185,12 +191,15 @@ def show(row: Any) -> Dict[str, Any]:
         # all say what it is (2026-11-11: its amount stays in every total, its
         # category is not hers to read). `category_hidden` tells her screen not
         # to read "no category" as "not sorted".
+        # Whether it is a work expense, on which trip, whether it is split or shared, say more of
+        # what it was (review, Dec 24).
         for key in ("private_until", "private_source", "category", "category_name", "category_source",
-                    "parent_name"):
+                    "parent_name", "work_trip_id"):
             if key in out:
                 out[key] = None
-        if "guess" in out:
-            out["guess"] = 0
+        for key in ("guess", "work", "split", "shared"):
+            if key in out:
+                out[key] = 0
         out["category_hidden"] = True
     out["name"] = label
     out["merchant_name"] = None
@@ -322,10 +331,50 @@ def shops_named_apart(conn: sqlite3.Connection) -> set:
     return kept_private_keys(conn) if access.is_partner() else private_keys(conn)
 
 
-def show_stream(row: Any, private: set) -> Optional[Dict[str, Any]]:
-    """A recurring charge, or None when it belongs to a private shop."""
+class StreamsApart:
+    """Which recurring payments go unnamed for whoever is asking: the one rule for
+    every reader of a stream (Recurring, Coming up, Safe to spend, Left to spend,
+    the forecast, a purchase's and a shop's sheet, Ask Money).
+
+    For the owner, every stream at a shop with anything private (`private_keys`).
+    For the partner that would point at the shop: one private purchase on his card
+    took her own subscription there off her list, or renamed it "A private
+    purchase" (review, Dec 24). Hers go by the stream: unnamed when the shop is
+    kept private as a whole, or when a private charge is in its figures (average,
+    dates, last amount): one of its own for a stream someone marked, any on its
+    shop and account for the one the detector found, which reads them all."""
+
+    def __init__(self, conn: sqlite3.Connection) -> None:
+        self._conn, self._partner = conn, _partner()
+        if not self._partner:
+            self._keys, self._mixed = private_keys(conn), set()
+            return
+        kept = kept_private_keys(conn)
+        self._keys = kept | _still_named_by(conn, kept)
+        # Only a shop with a private charge on the stream's own account can have one in it.
+        self._mixed = {(r[0], r[1], r[2]) for r in conn.execute(
+            "SELECT DISTINCT merchant_key, account_id, CASE WHEN amount > 0 THEN 'out' ELSE 'in' END "
+            "FROM transactions WHERE private = 1 AND removed = 0 AND merchant_key != '' AND kind != 'refund'")}
+        self._seen: Dict[int, bool] = {}
+
+    def hides(self, stream: Any) -> bool:
+        """`stream`: a whole row of `recurring`."""
+        if stream["merchant_key"] in self._keys:
+            return True
+        if not self._partner or (stream["merchant_key"], stream["account_id"], stream["direction"]) not in self._mixed:
+            return False
+        if stream["source"] != "you":
+            return True
+        if stream["id"] not in self._seen:
+            from apps.money import recurring
+            self._seen[stream["id"]] = any(c["private"] for c in recurring.charges_of(self._conn, stream["id"]))
+        return self._seen[stream["id"]]
+
+
+def show_stream(row: Any, apart: StreamsApart) -> Optional[Dict[str, Any]]:
+    """A recurring charge, or None when it goes unnamed (`StreamsApart`)."""
     d = _as_dict(row)
-    if d.get("merchant_key") in private:
+    if apart.hides(d):
         return None
     if _named_key(d.get("merchant_key")) and _partner():
         # Its name is its shop's as he named it (recurring.due_name); a key made of the bank's words
@@ -335,10 +384,14 @@ def show_stream(row: Any, private: set) -> Optional[Dict[str, Any]]:
 
 
 def reveal_due(conn: sqlite3.Connection, today: date) -> int:
-    """Private purchases whose "show it again" date has passed become ordinary."""
+    """Private purchases whose "show it again" date has passed become ordinary.
+    Not at a shop kept private as a whole: that is every purchase there, and one
+    shown by its date would name it. Its date is kept, so it shows once the shop
+    no longer is."""
     n = conn.execute(
-        "UPDATE transactions SET private = 0, private_source = '', private_until = NULL "
-        "WHERE private = 1 AND private_until IS NOT NULL AND private_until < ?",
+        "UPDATE transactions SET private = 0, private_source = '', private_until = NULL, shown_again = 1 "
+        "WHERE private = 1 AND private_until IS NOT NULL AND private_until < ? AND merchant_key NOT IN "
+        "(SELECT merchant_key FROM private_shops UNION SELECT merchant_key FROM rules WHERE private = 1)",
         (today.isoformat(),)).rowcount
     if n:
         _renamed(conn)
@@ -355,7 +408,7 @@ def make_private(conn: sqlite3.Connection, tx_id: str, label: str = "", until: O
 
 
 def make_public(conn: sqlite3.Connection, tx_id: str) -> None:
-    if conn.execute("UPDATE transactions SET private=0, private_until=NULL, private_source='' WHERE id=?",
-                    (tx_id,)).rowcount == 0:
+    if conn.execute("UPDATE transactions SET private=0, private_until=NULL, private_source='', shown_again=1 "
+                    "WHERE id=?", (tx_id,)).rowcount == 0:
         raise LookupError("no transaction {}".format(tx_id))
     _renamed(conn)

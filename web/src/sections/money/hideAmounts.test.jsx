@@ -130,6 +130,22 @@ describe('hide amounts', () => {
     expect(markAll()).toBeGreaterThan(0);
   });
 
+  it('hides the figures in a chart’s own name and tooltip, and puts them back', async () => {
+    const chart = (words) => (
+      <div className="section-money">
+        <svg role="img" aria-labelledby="t"><title id="t">{words}</title></svg>
+      </div>
+    );
+    setHidden(true);
+    const { rerender } = render(<><Probe />{chart('Net worth: $33,000 then, $34,818 at the end')}</>);
+    expect(await screen.findByRole('img', { name: 'Net worth: hidden amount then, hidden amount at the end' })).toBeTruthy();
+    expect(document.querySelector('svg title').textContent).not.toContain('$');
+    rerender(<><Probe />{chart('Net worth: $1 then, $2 at the end')}</>);
+    await waitFor(() => expect(document.querySelector('svg title').textContent).toBe('Net worth: hidden amount then, hidden amount at the end'));
+    unmarkAll();
+    expect(screen.getByRole('img', { name: 'Net worth: $1 then, $2 at the end' })).toBeTruthy();
+  });
+
   // Review Nov 20: a control's scrubbed label kept its first words after React changed them.
   it('names a marked control from its words as they are now', async () => {
     setHidden(true);

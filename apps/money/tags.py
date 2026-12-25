@@ -169,6 +169,8 @@ def rename(conn: sqlite3.Connection, tag_id: int, name: Any) -> Dict[str, Any]:
     if row is None:
         raise LookupError("no tag {}".format(tag_id))
     words = clean(name)
+    if access.is_partner():
+        return _rename_hers(conn, row, words)
     other = find(conn, words)
     if other is not None and other["id"] != row["id"]:
         conn.execute("INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) "
@@ -179,12 +181,64 @@ def rename(conn: sqlite3.Connection, tag_id: int, name: Any) -> Dict[str, Any]:
     return {"id": row["id"], "name": words, "was": row["name"], "merged": False}
 
 
+# The purchases a tag is on that are private, and those that are not.
+_ON_PRIVATE = "tag_id = ? AND transaction_id IN (SELECT id FROM transactions WHERE private = 1)"
+_ON_ORDINARY = "tag_id = ? AND transaction_id NOT IN (SELECT id FROM transactions WHERE private = 1)"
+
+
+def _rename_hers(conn: sqlite3.Connection, row: sqlite3.Row, words: str) -> Dict[str, Any]:
+    """The partner's rename: of the ordinary purchases only, and answered as if the private ones
+    were not there. They keep the word he gave them, on a tag her list leaves out (`every`); a word
+    only they have is a new one to her. A refusal, or "merged", would say which words he used on
+    them (review, Dec 24)."""
+    done = {"id": row["id"], "name": words, "was": row["name"], "merged": False}
+    other = find(conn, words)
+    if other is not None and other["id"] != row["id"] and not _only_on_private(conn, other["id"]):
+        conn.execute("INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) "
+                     "SELECT transaction_id, ? FROM transaction_tags WHERE " + _ON_ORDINARY, (other["id"], row["id"]))
+        _drop_hers(conn, row["id"])
+        return dict(done, id=other["id"], name=other["name"], merged=True)
+    if other is not None and other["id"] != row["id"]:
+        # The same word: one tag from here on, hers by its id and as she typed it.
+        conn.execute("INSERT OR IGNORE INTO transaction_tags (transaction_id, tag_id) "
+                     "SELECT transaction_id, ? FROM transaction_tags WHERE tag_id = ?", (row["id"], other["id"]))
+        his = [r[0] for r in conn.execute("SELECT transaction_id FROM transaction_tags WHERE tag_id = ?",
+                                          (other["id"],))]
+        conn.execute("DELETE FROM tags WHERE id = ?", (other["id"],))
+    else:
+        his = []
+    keep = [r[0] for r in conn.execute("SELECT transaction_id FROM transaction_tags WHERE " + _ON_PRIVATE, (row["id"],))
+            if r[0] not in his]
+    conn.execute("UPDATE tags SET name = ? WHERE id = ?", (words, row["id"]))
+    if keep and words.lower() != row["name"].lower():
+        old = get_or_make(conn, row["name"])
+        conn.executemany("UPDATE OR REPLACE transaction_tags SET tag_id = ? WHERE transaction_id = ? AND tag_id = ?",
+                         [(old, i, row["id"]) for i in keep])
+    return done
+
+
+def _drop_hers(conn: sqlite3.Connection, tag_id: int) -> None:
+    """A tag gone as far as she can see: off the ordinary purchases and its shops' rules, and
+    out of the list unless a private purchase still has it."""
+    conn.execute("DELETE FROM transaction_tags WHERE " + _ON_ORDINARY, (tag_id,))
+    if _only_on_private(conn, tag_id):
+        conn.execute("DELETE FROM shop_tags WHERE tag_id = ?", (tag_id,))
+    else:
+        conn.execute("DELETE FROM tags WHERE id = ?", (tag_id,))
+
+
 def remove(conn: sqlite3.Connection, tag_id: int) -> Dict[str, Any]:
     """Take a tag off every purchase and out of the list. `undo` (an
-    "untag" batch) puts it back on all of them."""
+    "untag" batch) puts it back on all of them. The partner's takes it off
+    the ordinary ones, and says nothing of the private ones that keep it."""
     row = conn.execute("SELECT id, name FROM tags WHERE id = ?", (tag_id,)).fetchone()
     if row is None:
         raise LookupError("no tag {}".format(tag_id))
+    if access.is_partner():
+        ids = [r[0] for r in conn.execute("SELECT transaction_id FROM transaction_tags WHERE " + _ON_ORDINARY +
+                                          " ORDER BY transaction_id", (tag_id,))]
+        _drop_hers(conn, tag_id)
+        return {"removed": row["name"], "purchases": len(ids), "undo": _record(conn, "untag", row["name"], ids)}
     ids = [r[0] for r in conn.execute("SELECT transaction_id FROM transaction_tags WHERE tag_id = ? "
                                       "ORDER BY transaction_id", (tag_id,))]
     conn.execute("DELETE FROM tags WHERE id = ?", (tag_id,))

@@ -12,6 +12,7 @@ here, and each section keeps knowing nothing of the other:
     never shows in Money. Tickets and deposits are paid ahead, so a surprise
     claims a charge at its restaurant from the day it was planned, and one
     already in Money is hidden when Surprise is switched on (`hide_surprise`).
+    One called off or removed still claims a late fee or deposit (`_called_off`).
     The calendar side is Date Night's own.
   * **What a place costs.** `costs()` gives Date Night each night's charge and
     each place's usual bill, from the ties, and what is safe to spend until
@@ -32,6 +33,7 @@ from typing import Any, Dict, List, Optional
 log = logging.getLogger(__name__)
 
 PREFIX = "dining:"
+ENDED_PREFIX = "surprise:"
 SURPRISE_LABEL = "Surprise date night"
 # A bill posts on the night or within three days of it.
 POSTS_WITHIN_DAYS = 3
@@ -89,21 +91,52 @@ def _nights(day: date) -> List[Dict[str, Any]]:
         session.close()
 
 
+def _called_off(day: date) -> List[Dict[str, Any]]:
+    """The surprises that are not on any more, a charge of `day` may still be from: called off, or
+    deleted, moved or planned over (EndedSurprise). A late fee or a deposit names the place as the bill
+    would have. The same days as a live one's: from when it was planned to three after its evening."""
+    from sqlalchemy import select
+
+    from app.database import SessionLocal
+    from app.models import EndedSurprise, PlannedNight
+
+    since, by = day - timedelta(days=POSTS_WITHIN_DAYS), datetime.combine(day + timedelta(days=1), datetime.min.time())
+    session = SessionLocal()
+    try:
+        off = session.scalars(select(PlannedNight).where(
+            PlannedNight.surprise.is_(True), PlannedNight.status == "cancelled", PlannedNight.date >= since,
+            PlannedNight.created_at < by)).all()
+        ended = session.scalars(select(EndedSurprise).where(
+            EndedSurprise.date >= since, EndedSurprise.planned_at < by)).all()
+        return ([{"key": "{}{}".format(PREFIX, n.id), "name": n.display_name} for n in off]
+                # Its own prefix: the night's id is another plan's by now, or may be, and this charge isn't that one's.
+                + [{"key": "{}{}".format(ENDED_PREFIX, e.id), "name": e.name} for e in ended if e.name])
+    finally:
+        session.close()
+
+
 def surprises_since(today: date) -> Optional[date]:
-    """The day the oldest surprise still to be paid for was planned."""
+    """The day the oldest surprise a charge may still be from was planned, called off or not."""
     from sqlalchemy import func, select
 
     from app.database import SessionLocal
-    from app.models import PlannedNight
+    from app.models import EndedSurprise, PlannedNight
 
+    still = today - timedelta(days=POSTS_WITHIN_DAYS)
     session = SessionLocal()
     try:
-        first = session.scalar(select(func.min(PlannedNight.created_at)).where(
-            PlannedNight.surprise.is_(True), PlannedNight.status != "cancelled",
-            PlannedNight.date >= today - timedelta(days=POSTS_WITHIN_DAYS)))
-        return first.date() if first else None
+        firsts = [session.scalar(select(func.min(PlannedNight.created_at)).where(
+            PlannedNight.surprise.is_(True), PlannedNight.date >= still)),
+            session.scalar(select(func.min(EndedSurprise.planned_at)).where(EndedSurprise.date >= still))]
+        return min((f.date() for f in firsts if f), default=None)
     finally:
         session.close()
+
+
+def _her_own(conn: sqlite3.Connection, row: Any) -> bool:
+    """Whether a purchase is on the partner's own account."""
+    owner = conn.execute("SELECT owner FROM accounts WHERE id = ?", (row["account_id"],)).fetchone()
+    return owner is not None and owner[0] == "partner"
 
 
 def _names(night_name: str, row: Any) -> bool:
@@ -112,14 +145,17 @@ def _names(night_name: str, row: Any) -> bool:
     return any(same_place(night_name, line) for line in (row["merchant_name"], row["name"]) if line)
 
 
-def find_night(_conn: sqlite3.Connection, row: Any) -> Optional[Dict[str, Any]]:
+def find_night(conn: sqlite3.Connection, row: Any) -> Optional[Dict[str, Any]]:
     """Money's plan finder: the planned night a purchase paid for, if any."""
     if row["amount"] <= 0:
         return None
     day = date.fromisoformat(row["authorized_date"] or row["date"])
     nights = [n for n in _nights(day) if _names(n["name"], row)]
     if not nights:
-        return None
+        # Only when no plan that is on claims it, so dinner on a night they did go is never hidden by one
+        # that was called off; and never on her own card, whose bill is not his surprise's.
+        off = [] if _her_own(conn, row) else [n for n in _called_off(day) if _names(n["name"], row)]
+        return {"key": off[0]["key"], "private": True, "label": SURPRISE_LABEL} if off else None
     been = [n for n in nights if n["date"] <= day]
     # The nearest night before the charge, else the next surprise it was paid ahead for.
     night = max(been, key=lambda n: n["date"]) if been else min(nights, key=lambda n: n["date"])

@@ -193,10 +193,12 @@ def run_alerts_for(now: Optional[Any] = None, trip_id: Optional[str] = None, nam
         # the trip kind, and a message that names a trip she must not see must not reach them.
         result = push.send(m["title"], m["body"], url=m["url"], tag=m["tag"], once=m["once"], kind="trip",
                            person=push.OWNER if private else None)
+        # The job's outcome reaches ntfy when it fails, and when it works again: no stop of a private trip in it.
+        told = "a private trip's alert" if private else m["title"]
         if result.get("sent"):
-            sent.append(m["title"])
+            sent.append(told)
         elif result.get("failed"):
-            failed.append(m["title"])
+            failed.append(told)
     if failed:
         raise AlertsFailed("the push service refused: " + "; ".join(failed))
     return "sent: " + "; ".join(sent) if sent else "already sent"

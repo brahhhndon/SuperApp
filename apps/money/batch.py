@@ -146,14 +146,15 @@ def one_shop(conn: sqlite3.Connection, rows: List[Any]) -> Optional[str]:
 
 def _streams(conn: sqlite3.Connection, rows: List[Any]) -> List[sqlite3.Row]:
     """The recurring payments these are charges of, still counted as recurring. For the partner, none
-    at a shop her Recurring omits (a private purchase is there: routes._shown_stream)."""
+    her Recurring omits (privacy.StreamsApart)."""
     seen: Dict[int, sqlite3.Row] = {}
-    hidden = privacy.private_keys(conn) if access.is_partner() else set()
+    apart = privacy.StreamsApart(conn) if access.is_partner() else None
     for r in rows:
-        if r["kind"] != "spend" or not r["merchant_key"] or r["merchant_key"] in hidden:
+        if r["kind"] != "spend" or not r["merchant_key"]:
             continue
         stream = recurring.belongs(conn, r)
-        if stream is not None and stream["answer"] not in ("not_one", "cancelled"):
+        if stream is not None and stream["answer"] not in ("not_one", "cancelled") and not (
+                apart and apart.hides(stream)):
             seen.setdefault(stream["id"], stream)
     return list(seen.values())
 
