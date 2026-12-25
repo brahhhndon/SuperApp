@@ -2,7 +2,7 @@
 
 The benchmark is Crouton (Apple Design Award 2024, Interaction): each ingredient's amount right inside the step that uses it. Add named concurrent timers, Mela's keyboard-driven side-by-side desktop view, and a grocery list that learns your aisles.
 
-## Tabs: Box · Week · List
+## Tabs: Box · Make something · This week · List
 
 ## Cook mode, phone
 

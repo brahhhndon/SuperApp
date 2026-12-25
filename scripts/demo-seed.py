@@ -221,7 +221,7 @@ def seed_dining(c, today):
         body = {k: v for k, v in r.items() if v is not None}
         ids.append(ok(c.post("/api/dining/restaurants", json=body), "restaurant " + r["name"])["id"])
     nights = [
-        (today + timedelta(days=2), ids[2], "confirmed", "7:30 PM"),
+        (today + timedelta(days=2), ids[2], "confirmed", "19:30"),
         (today + timedelta(days=9), ids[4], "planned", None),
         (today + timedelta(days=16), None, "planned", None),
     ]
@@ -529,7 +529,7 @@ def seed_trip(today):
     with conn:
         for source, rows in (("places", places), ("itinerary", itinerary), ("days", days)):
             for pid, props in rows:
-                conn.execute("INSERT INTO pages VALUES (?, ?, NULL, NULL, ?)",
+                conn.execute("INSERT INTO pages (source, id, props) VALUES (?, ?, ?)",
                              (source, pid, json.dumps(props, ensure_ascii=False)))
         conn.execute("INSERT INTO syncs (finished_at, ok, trip_name, itinerary_rows, place_rows, "
                      "missing_properties) VALUES (strftime('%Y-%m-%dT%H:%M:%SZ', 'now'), 1, "
@@ -628,6 +628,26 @@ def city_events(today):
                                       "summary": "Found {} events.".format(len(events)), "events": events}}
 
 
+def set_the_clock(today) -> None:
+    """The server's clock, at 18:30 on the demo day: the screenshots' moment.
+
+    Months, drop times and "past" are worked out from the clock, not from a
+    `?today=`, so a recording made on another day had an empty calendar and no
+    planned nights (Dec 24, recording Nov 6). SQLite's own clock can't be moved
+    (tests/support/future_clock.py says why).
+    """
+    from zoneinfo import ZoneInfo
+
+    sys.path.insert(0, os.path.join(ROOT, "tests", "support"))
+    import future_clock
+
+    sys.path.pop(0)
+
+    at = datetime(today.year, today.month, today.day, 18, 30, tzinfo=ZoneInfo("America/New_York"))
+    future_clock.OFFSET = at - datetime.now(timezone.utc)
+    future_clock._install()
+
+
 def main():
     # `--today YYYY-MM-DD` records as of that day, so adding a recording does
     # not move every date in the demo (and every screenshot baseline with it).
@@ -638,6 +658,7 @@ def main():
     block_network()
     sys.path.insert(0, os.path.join(ROOT, "server"))
     sys.path.insert(0, ROOT)
+    set_the_clock(today)                         # before the app is imported
 
     import main as server
     from fastapi.testclient import TestClient
@@ -645,7 +666,9 @@ def main():
 
     recorded = {}
     # Writes need the app's header since the CSRF check (core/access.py).
-    with TestClient(server.app, headers={CSRF_HEADER: CSRF_VALUE}) as c:
+    # localhost, since the server refuses a host name it doesn't answer to.
+    with TestClient(server.app, base_url="http://localhost",
+                    headers={CSRF_HEADER: CSRF_VALUE}) as c:
         seed_dining(c, today)
         seed_kitchen(c, today)
         seed_career(c)

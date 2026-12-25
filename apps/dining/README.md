@@ -1,7 +1,13 @@
 # Date Night Tracker
 
+> **Part of SuperApp now.** It runs inside the one app (`server/main.py`), its screens are in
+> `web/src/sections/dining/`, and it shares the app's container, access check, tests and CI. The parts below on running,
+> deploying, access and CI on its own describe the standalone app it began as and are kept as history: use the
+> [setup](../../docs/guide/setup.md) and [development](../../docs/guide/development.md) guides instead. The booking model
+> described here is still the one in use.
+
 Which evenings are free, which NYC restaurants you can still realistically get on
-each one, and what a real 6–8 PM check actually found. Self-hosted, single user,
+each one, and what a real 6–8 PM check actually found. Self-hosted,
 one SQLite file.
 
 This replaces the Claude.ai artifact prototype (`date-night-tracker-v9.jsx`) —
@@ -69,9 +75,9 @@ answer is tagged **Live** and says when it was checked.
 | `app/services/google_calendar.py` | OAuth, reading events into `calendar_blocks`, writing holds. |
 | `app/services/prime_speed.py` | Turns logged scans into `prime_speed_tier` proposals. |
 | `app/services/ics_export.py` | `.ics` download of planned nights. |
-| `app/jobs/calendar_sync_job.py` | The one scheduled job: pull Google Calendar every N hours. |
+| `app/jobs/calendar_sync_job.py` | Pulls Google Calendar every N hours. The other jobs are in `app/jobs/scheduler.py`. |
 | `app/seed/data.py` | The 24 restaurants, the calendar snapshot, the known scan findings. |
-| `frontend/` | Vite + React port of the artifact UI. |
+| `web/src/sections/dining/` | The screens, in the one web app. |
 
 The month grid, the per-night buckets and the winnable counts are all computed
 **server-side**, so the booking-window logic has exactly one implementation. The
@@ -477,9 +483,9 @@ twice, and one you've dismissed never comes back.
 
 At least one provider key needs to be set for extraction to produce
 anything; with all four blank, "Check now" still runs but every tier reports
-"not configured" rather than silently finding nothing. There is currently no
-scheduled run — `DISCOVERY_ENABLED`/`DISCOVERY_HOUR` are defined for when
-that's wired in, but today "Check now" is the only trigger.
+"not configured" rather than silently finding nothing. It also
+runs by itself each morning: `DISCOVERY_ENABLED` turns that off and
+`DISCOVERY_HOUR` moves it.
 
 ---
 
@@ -572,8 +578,8 @@ the base image.
 | `BACKUP_HOUR` | `3` | Hour it runs, local time (at :15) |
 | `BACKUP_KEEP` | `14` | How many to retain |
 | `BACKUP_DIR` | next to the DB | Where snapshots are written |
-| `DISCOVERY_ENABLED` | `false` | Currently unused — no scheduled run yet, "Check now" works regardless |
-| `DISCOVERY_HOUR` | `7` | Reserved for the scheduled run |
+| `DISCOVERY_ENABLED` | `true` | The morning search; "Check now" works regardless |
+| `DISCOVERY_HOUR` | `7` | Hour it runs (at :30) |
 | `DISCOVERY_SNOOZE_DAYS` | `60` | How long a snoozed discovery stays hidden |
 | `DISCOVERY_QUERY_GREENPOINT` / `_BROOKLYN` / `_MANHATTAN` | see `.env.example` | The Google News search per tier |
 | `GROQ_API_KEY` / `GEMINI_API_KEY` / `CEREBRAS_API_KEY` / `MISTRAL_API_KEY` | empty | Free-tier extraction providers — at least one needed for "Check now" to find anything |

@@ -26,6 +26,8 @@ Rules:
 
 ## URLs
 
+**As built:** `/today`, `/dining`, `/kitchen`, `/city`, `/career`, `/trip`, `/money` (each section's tab is the address's `#hash`), `/search`, `/review`, `/schedules`, `/vitals`, `/ai-log`, `/widgets`, `/__states`. The table below is the plan, not built: none of its object routes exist yet.
+
 Object IDs are Notion page IDs, slugged where readable. One table, no collisions:
 
 | Route | What |
@@ -65,6 +67,8 @@ As built (2026-11-06): one list, no group headings, since the Library does not e
 **Career** is in the same shell, desk-first; on a phone it is in More, and its card on Today leads with the review queue.
 
 ## Local navigation: `SectionTabs`
+
+**As built** (`web/src/shared/sections.js`): Date Night is Tracker · Board · Restaurants · Discoveries · Launch; Recipe Box is Box · Make something · This week · List; Money is Overview · Activity · Spending · Recurring · Settings. The table is the plan they came from.
 
 | Section | Tabs |
 | --- | --- |

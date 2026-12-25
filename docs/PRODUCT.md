@@ -26,9 +26,9 @@ SuperApp is the one place the owner's plans live. It tells him what matters befo
 ## Shape of the app
 
 - **Objects** (see `docs/specs/navigation-and-objects.md`): Place, Plan, Booking (inside a Plan), Event, Recipe, Trip, Person, Collection, plus Career's own Role, Achievement, Talk and Résumé. One detail view and one URL per object.
-- **Sections are lenses onto those objects:** Today, Date Night, Recipe Box, NYC Today, Career. Trip is a mode of Today while a trip is active, and a Trips library otherwise.
-- **Phone dock:** Today, Date Night, Recipes, NYC, Search. Fixed. Search holds the palette and Add.
-- **Desktop (1200px and up):** collapsible sidebar, two levels: Plan (Today, Date Night, Recipes, NYC, Trips), Library (Places, Events, People, Collections), Desk (Career).
+- **Sections are lenses onto those objects:** Today, Date Night, Recipe Box, NYC Today, Career, Trip, Money. Trip is also a mode of Today while a trip is active.
+- **Phone dock:** Today, Money, Date Night, Recipes, More (Trip, NYC Today, Career, the weekly review, Schedules). Fixed. Search and Add are in the top bar.
+- **Desktop (1200px and up):** collapsible sidebar: Today and the sections in one list, the open section's tabs under it. The Library (Places, Events, People, Collections) is not built.
 
 ## The daily rhythm
 
@@ -52,7 +52,7 @@ See `docs/ROADMAP.md`. Phase 1 foundation, 2 data and structure, 3 signature scr
 
 **Cut:** Present layout and a Presenter toggle (the demo copy is the show mode); a free-form board on Today; per-device dock customization; haptic tricks in the demo; a published ICS feed and two-way calendar sync; audio briefs; auto-generated meal plans; a full pantry with expiry dates; a route optimizer; social features; automated booking.
 
-**Deferred until after phase 5:** Wallet passes (needs a paid Apple Developer account); the Mac Mini bridge for Reminders and Contacts; monthly and yearly recaps; the partner voting on restaurants (would add a second user); TanStack DB until it reaches 1.0; Safari 27-only CSS such as customizable `<select>`.
+**Deferred until after phase 5:** Wallet passes (needs a paid Apple Developer account); the Mac Mini bridge for Reminders and Contacts; monthly and yearly recaps; TanStack DB until it reaches 1.0; Safari 27-only CSS such as customizable `<select>`.
 
 ## The builder's guardrail
 

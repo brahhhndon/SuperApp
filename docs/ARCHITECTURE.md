@@ -9,22 +9,22 @@ Notion stays the place records are edited, but it is never on the read path. The
 | UI | React 19.3 + React Compiler 1.0 | `<ViewTransition>` and `addTransitionType` are stable in 19.3. On `@vitejs/plugin-react` 6+, the Compiler runs through `@rolldown/plugin-babel` with `reactCompilerPreset()`. Lint with `eslint-plugin-react-hooks` `recommended-latest` |
 | Routing | React Router 8 | Current since June 2026; needs React ≥ 19.2.7 and Node ≥ 22.22. Import from `react-router` / `react-router/dom` (no `react-router-dom`). Wrap the outlet in `<ViewTransition>`; never also use the `viewTransition` prop |
 | Build | Vite, PostCSS with `postcss-custom-media` | Custom media for the four thresholds |
-| Primitives | `@base-ui/react` 1.9+ | Drawer (sheets), Combobox (palette), Menu, Toast. The only overlay system |
+| Primitives | `@base-ui/react` 1.9+ | Drawer (sheets), Dialog, Popover, Menu, Combobox (palette). The only overlay system |
 | Data (client) | `@tanstack/react-query` v5 + persist client + IndexedDB persister (`idb-keyval`) | Local-first reads, optimistic mutations, paused mutations resume |
 | Board | `web/src/shared/Board.jsx` today (hand-built: drag, ⅓–full sizes, hide, reset, per device); `react-grid-layout` 2.x is the kit's choice for phase 3 if presets and resizing need more | Date Night on desktop only, two presets, a tap alternative for every move |
 | Drag to reorder | `@dnd-kit/core` 6.3.1, `@dnd-kit/sortable` 10.0.0, `@dnd-kit/modifiers` 9.0.0, `@dnd-kit/utilities` 3.2.2 (approved 2026-11-07, roadmap X1) | `ArrangeList.jsx` only, so it loads with the Arrange sheet and never in the first download. Touch: hold the grip 450 ms (6 px of wobble); mouse: 4 px; keyboard: Space, arrows, Space or Escape. Move up and Move down stay as the tap alternative |
-| Map | Leaflet (existing) + PMTiles extract for offline on trips; NYC Today's map is `maplibre-gl` 6.15.0 on OpenFreeMap vector tiles (added 2026-11-14 for the spec's List \| Map: clustered pins, no key, no view limits; `CityMap` lazy chunk, worker separate) | Never inside `<Activity>`. Only `sections/city/components/mapEngine.js` imports `maplibre-gl` |
-| Icons | `lucide-react` | |
+| Map | Leaflet (Trip; its tiles are not packed for offline); NYC Today's map is `maplibre-gl` 6.21.0 on OpenFreeMap vector tiles (added 2026-11-14 for the spec's List \| Map: clustered pins, no key, no view limits; `CityMap` lazy chunk, worker separate) | Never inside `<Activity>`. Only `sections/city/components/mapEngine.js` imports `maplibre-gl` |
+| Icons | Our own set, `web/src/shared/Icon.jsx` | |
 | Motion | CSS first. `motion` only if a gesture needs momentum (about 43 kB with drag) | Base UI's Drawer already handles sheet gestures |
-| PWA | `vite-plugin-pwa` (Workbox), shell only | Never caches `/api` |
-| Server | **Python 3.15** (image, and CI's suites; the Macs' 3.9 is covered by the pre-push hook), FastAPI on uvicorn with **one worker**, SQLite via `sqlite3` and SQLAlchemy 2 | The existing backend on Unraid (~40k lines, ~3,600 tests). One worker is a correctness constraint: the LLM budget and caches are in-process |
+| PWA | `web/public/sw.js`, written by hand, shell only | Never caches `/api` |
+| Server | **Python 3.15** (image, CI and the Macs' environments), FastAPI on uvicorn with **one worker**, SQLite via `sqlite3` and SQLAlchemy 2 | One worker is a correctness constraint: the LLM budget and caches are in-process |
 | Notion | `core/notion.py` (httpx) on `Notion-Version: 2026-03-11`, data sources | The rate-limited queue and webhook signature check (HMAC-SHA256 over the raw body, `hmac.compare_digest`) are built in Python here |
-| AI | `core/llm.py` (providers, shared budget) with Pydantic schemas for typed output | The typed card catalog is one schema shared with the client as JSON Schema; actions need a confirming tap |
+| AI | `core/llm.py` (providers, shared budget) with JSON Schemas for typed output | Actions need a confirming tap. The shared card catalog (`docs/specs/ai.md`) is not built |
 | Passkeys | `webauthn` 2.7+ (Duo's py_webauthn), server only | Money's Face ID for private purchases (`apps/money/passkeys.py`; approved 2026-11-01). The browser calls `navigator.credentials` itself: no client library |
 
 **Verified 2026-10-22** (`docs/research/2026-10-22-verification.md`, versions checked with `npm view` the same night). Additions to the table, not replacements:
 - React `^19.3.1` (pinned; includes the server-components security fix, though this app is client-only). React Router 8.5 deprecates the `viewTransition` prop, `useViewTransitionState` and `isTransitioning` (removed in v9): use none of them.
-- Vite 8: name chunks with `build.rolldownOptions.output.chunkFileNames` (`rollupOptions` is a deprecated alias); the object form of `manualChunks` is gone, use `codeSplitting`. Keep `postcss-custom-media` (installed 12.0.3, fed by `@csstools/postcss-global-data` 4.0.0); Lightning CSS as the CSS transformer is still experimental.
+- Vite 8: name chunks with `build.rolldownOptions.output.chunkFileNames` (`rollupOptions` is a deprecated alias); the object form of `manualChunks` is gone, use `codeSplitting`. Keep `postcss-custom-media` (installed 12.0.4, fed by `@csstools/postcss-global-data` 4.0.0); Lightning CSS as the CSS transformer is still experimental.
 - `vite-plugin-pwa` is 2.0.0 (Workbox 7.4.1), no breaking API changes. Leaflet stays on 1.9.4 (2.0 is alpha). `lucide-react` is 1.x and `motion` 14.x: check imports when adding either (neither is a dependency today; icons are drawn in `Icon.jsx`).
 - Lint preset: `eslint-plugin-react-hooks` `recommended`, not `recommended-latest` (switched 2026-10-22; in 7.1.1 they differ only by the experimental `void-use-memo`).
 - Node: 26 becomes LTS on Oct 28, 24 is in maintenance. The image's build stage is not changed for this.
@@ -154,8 +154,9 @@ Before each PATCH the worker re-reads the page. (As built, "the base" is per edi
 | Job | When |
 | --- | --- |
 | Notion reconciliation poll | Every 5 minutes |
-| Nightly sweep (trash, schema drift) | 03:00 |
-| Morning brief collection and generation | 05:30, push at the owner's set time |
+| Nightly sweep (trash, schema drift) | 03:40, with the mirror on |
+| Morning brief | Push at 07:30, changeable on `/schedules` |
+| Money (`apps/money/jobs.py`) | Sync at 5, 12, 17 and 22; the daily run at 05:05; accepting old guesses 03:30; backup 04:15; subscription check at 9:00 on the 1st |
 | Release alarms and calendar backup events | Computed from release rules; T−15 and T−2 |
 | Cook timer ends | Scheduled when a timer starts |
 | Gmail confirmation ingestion | Every 15 minutes, only with `MAIL_ENABLED=true` and the owner connected (`core/mail.py`, job `mail_sync`). Polling the one label replaced the planned Pub/Sub pull: nothing to host, and a quarter hour is soon enough for a booking |
@@ -179,7 +180,7 @@ Before each PATCH the worker re-reads the page. (As built, "the base" is per edi
 ## 7. AI
 
 - Two model tiers: a fast model files, classifies and plans; a stronger model writes (brief, tailoring, summaries). Route by task, not by habit.
-- Output streams into typed components from a fixed catalog (`docs/specs/ai.md`), validated by one Zod schema shared by server and client; on failure, a plain-text card with Retry.
+- Output streams into typed components from a fixed catalog (`docs/specs/ai.md`; planned: today each feature checks its own JSON Schema on the server); on failure, a plain-text card with Retry.
 - Career tailoring is two passes: cited prose grounded only in the Notion records passed in, then structuring. A bullet with no citation can't be exported; numbers must match the cited text.
 - The capture filer has no outbound tools (untrusted links and emails plus private data plus a way out is the "lethal trifecta"); it only proposes a write, which the owner confirms.
 - Context: a versioned /now page in Notion with a section per feature; each prompt includes only its sections, stable content first so providers cache it. Every AI card shows a "Context used" chip.

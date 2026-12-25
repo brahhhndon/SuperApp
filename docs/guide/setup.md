@@ -6,7 +6,7 @@ Every key below is referenced **by name only**. The values belong in your own `.
 
 ## What you need
 
-- **A machine that runs Docker** with Docker Compose. A small home server or NAS is plenty: it is one container with one Python process and a few SQLite files. The author runs it on an Unraid server; any Linux host works.
+- **A machine that runs Docker** with Docker Compose. A small home server or NAS is plenty: it is one Python process and a few SQLite files, plus a second small container with the model for search by meaning (up to 1.5 GB of memory; the first build downloads about 334 MB). The author runs it on an Unraid server; any Linux host works.
 - **Git**, to clone and update the repo.
 - **Optional, for use away from home:** a way to reach it securely, such as a [Cloudflare Tunnel](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/) with [Cloudflare Access](https://developers.cloudflare.com/cloudflare-one/policies/access/) in front, or [Tailscale](https://tailscale.com). HTTPS is needed for installing it as an app, push notifications and Face ID in Money.
 - **Optional accounts**, only for the features you want: Notion, Google Cloud (Calendar), Anthropic, Plaid, Finnhub and others, listed below.
@@ -49,6 +49,7 @@ The app has one gate in front of every route (see [overview.md](overview.md#secu
 | Key | What it's for |
 | --- | --- |
 | `TRUSTED_NETWORKS` | Comma-separated address ranges that get in without a login: your LAN and your Tailscale range, for example. **Set this first**: it is your way back in if the Cloudflare settings are wrong. Never include a Docker bridge range (traffic from a tunnel container arrives from one) |
+| `ALLOWED_HOSTS` | Any other name you open the app by (a tunnel hostname, `tower.local`), comma-separated. An IP address, `localhost`, a `*.ts.net` name and the host in `OAUTH_REDIRECT_URI` always work; any other name gets "misdirected" (421) until it's listed |
 | `ACCESS_ALLOW_OPEN` | Set to `1` only for local-only testing on `127.0.0.1` without `TRUSTED_NETWORKS` or Cloudflare Access configured (`docker-compose.yml` fails closed otherwise). Remove before exposing the app |
 | `ACCESS_SHADOW_MODE` | Off by default, and new installs fail closed. Turn it on (with `ACCESS_ALLOW_OPEN=1`, or the container refuses to start) only to watch what the gate would refuse without refusing it: `/api/access-shadow` lists it. Anyone who can reach the port gets in while it's on, so turn it off again once the list is empty |
 | `CF_ACCESS_PARTNER_EMAILS` | Google addresses of people who get the partner's limited access (Today, Date Night, Recipe Box, NYC Today, Trip, Money; never Career or schedules). Blank means nobody. Never also list them in `CF_ACCESS_ALLOWED_EMAILS` |
@@ -72,12 +73,14 @@ Every AI feature is optional. Personal data (career, captures, money, private no
 | Key | What it's for, and where to get it |
 | --- | --- |
 | `ANTHROPIC_API_KEY` | Claude, from the [Anthropic Console](https://console.anthropic.com). Needed for anything personal: quick capture filing, Money's sorting and Ask Money, career tailoring. Paid |
-| `GEMINI_API_KEY` | Google's Gemini, from [Google AI Studio](https://aistudio.google.com). Also used for search by meaning (public fields only) and the trip's menu reader |
+| `GEMINI_API_KEY` | Google's Gemini, from [Google AI Studio](https://aistudio.google.com). Also the trip's menu reader, and search by meaning (public fields only) if you blank `LOCAL_EMBED_URL` |
 | `GROQ_API_KEY`, `MISTRAL_API_KEY`, `CEREBRAS_API_KEY` | Further free or low-cost providers for public-data tasks. Each provider's console issues the key |
 | `OPENROUTER_API_KEY` | [OpenRouter](https://openrouter.ai), for its free models |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_API_TOKEN` | Cloudflare Workers AI. Both are needed |
 | `NVIDIA_API_KEY` | NVIDIA's hosted models (build.nvidia.com). These keys expire after six months |
 | `OPENCODE_ZEN_API_KEY`, `OLLAMA_API_KEY` | Two more gateways. Read the notes in `.env.example` about which free tiers train on your prompts |
+| `AI_DAILY_DOLLAR_CAP` | The most Claude may spend in a day (default $3; `off` removes the limit). Set a monthly limit in the Anthropic Console as well |
+| `LOCAL_EMBED_URL` | Search by meaning on your own server (on by default, through the `embedder` container). Blank uses Gemini instead |
 | `LLM_TRAINING_OPTED_OUT` | Providers where you've switched off training on your data, so career features may use them |
 | `LLM_REQUEST_CAPS_LIFTED` | Providers whose daily request cap you've raised |
 | `CLAUDE_MODEL`, `PERSONAL_MODEL`, `MONEY_AGENT_MODEL`, `VISION_MODEL`, `EMBED_MODEL`, and one `*_MODEL` per provider | Optional model overrides for when a provider retires a model. `scripts/pick-model.sh` tests which models actually answer |
@@ -110,6 +113,14 @@ Date Night reads your calendar to see which nights are busy, and writes reservat
 
 Then press **Connect Google** in Date Night. Publish the OAuth consent screen ("In production") so the token doesn't expire every seven days.
 
+### Gmail and travel
+
+| Key | What it's for |
+| --- | --- |
+| `MAIL_ENABLED`, `MAIL_LABEL` | Read booking confirmations from one Gmail label (off by default; [`docs/runbooks/gmail.md`](../runbooks/gmail.md)) |
+| `GOOGLE_MAPS_API_KEY` | Finds hotels and addresses in Trip, and real transit times. Blank uses OpenStreetMap and a walking estimate |
+| `AEROAPI_KEY` | Flight delays, gate changes and cancellations, from FlightAware |
+
 ### Money
 
 Full details in [money.md](money.md).
@@ -131,7 +142,7 @@ Coinbase is not set here: you paste a view-only API key into Money's Settings, a
 | --- | --- |
 | `APIFY_TOKEN` | Optional. OpenTable blocks requests from servers, so its Check now goes through [Apify](https://apify.com) at a fraction of a cent per check. Blank turns OpenTable checks off |
 | `RESY_API_KEY` | Normally blank: the app reads Resy's public web key itself. Set it only if that stops working |
-| `DISCOVERY_ENABLED`, `DISCOVERY_HOUR` | The nightly search of food news for new restaurant openings |
+| `DISCOVERY_ENABLED`, `DISCOVERY_HOUR` | The daily search of food news for new restaurant openings |
 | `DISCOVERY_RESEARCH_ENABLED`, `DISCOVERY_RESEARCH_INTERVAL_HOURS` | Follow-up research on discoveries (one model call per row) |
 | `DROP_PUSH_ENABLED` | Push notifications before a reservation release |
 | `SYNC_INTERVAL_HOURS`, `SYNC_ON_STARTUP` | How often the calendar is re-read |
@@ -151,11 +162,12 @@ No key is required for the main event sources.
 
 | Key | What it's for |
 | --- | --- |
+| `TICKETMASTER_API_KEY` | One more event source, with a free key |
 | `ENABLED_BOROUGHS` | Which boroughs to search (default Brooklyn). More boroughs means more requests per search |
 | `DAILY_ROUNDUP_ENABLED`, `DAILY_ROUNDUP_HOUR`, `DAILY_ROUNDUP_NEIGHBORHOOD` | An optional nightly digest of the day's events (off by default) |
 | `SAVED_REMINDER_ENABLED` | A reminder on the morning of an event you saved |
 | `CITY_SOLVER_URL`, `CITY_SOLVER_TIMEOUT_SECONDS` | Optional. A FlareSolverr-compatible service that retries feeds which block plain requests |
-| `MAX_CONCURRENT_SEARCHES`, `SOURCE_TIMEOUT_SECONDS`, `REDDIT_*`, `SKINT_*`, `LOCAL_BLOGS_*`, `PARKS_PER_BOROUGH` | Tuning knobs, each explained in `.env.example` |
+| `MAX_CONCURRENT_SEARCHES`, `SOURCE_TIMEOUT_SECONDS`, `SKINT_*`, `LOCAL_BLOGS_*`, `PARKS_PER_BOROUGH` | Tuning knobs, each explained in `.env.example` |
 | `SOURCE_CHECK_ENABLED`, `LINK_CHECK_ENABLED` | Daily health checks of event sources and nightly checks of restaurant booking links |
 
 ### Recipe Box, Trip and Career
@@ -176,6 +188,7 @@ To start the career record from an existing file, place a JSON export at `data/c
 | --- | --- |
 | `NOTIFY_URL`, `NOTIFY_TOKEN` | Where to send a message when a scheduled job starts failing (and recovers), and a few digests. Any endpoint that accepts a POST; [ntfy](https://ntfy.sh) is the easy one. On public ntfy, the topic name is effectively a password |
 | `PUSH_CONTACT` | The contact address given to browser push services (defaults to your Access email) |
+| `HEALTHCHECKS_PING_BASE` | An outside service to ping, so you hear about it when backups stop |
 | `BACKUP_ENABLED`, `BACKUP_KEEP` | Nightly SQLite snapshots into `data/backups`, keeping this many days |
 
 Push notifications to the installed app need no key: the server creates its own key pair on first use. Turn them on from the app on each device.
@@ -192,7 +205,7 @@ The app expects to sit behind something that handles HTTPS and identity. The pat
 
 1. **A tunnel instead of an open port.** Cloudflare Tunnel (or a similar service) connects out from your server, so your router has no open ports. Point it at the app: `http://localhost:<HOST_PORT>` if the tunnel runs on the host, or the host's address if the tunnel runs in its own container (then set `BIND_ADDR=0.0.0.0`). The tightest option is putting the tunnel container on the app's Docker network and publishing no port at all; the end of `docker-compose.yml` shows how.
 2. **An identity check in front.** A Cloudflare Access application on the app's hostname, allowing only your email. Give it a long session, since each installed copy of the app signs in separately.
-3. **The app checks again.** Fill in the `CF_*` keys so the app verifies Access's signed token itself, then turn off `ACCESS_SHADOW_MODE` once it's safe.
+3. **The app checks again.** Fill in the `CF_*` keys so the app verifies Access's signed token itself, then remove `ACCESS_ALLOW_OPEN` if you added it.
 
 If you use a different reverse proxy (Caddy, nginx, Traefik), the same ideas apply, with two details:
 
@@ -213,7 +226,8 @@ To roll back, check out an older commit and run `docker compose up -d --build` a
 
 ## Backups
 
-- Each section's database is snapshotted nightly into `data/backups`, using SQLite's online backup (safe while the app is running), and kept for `BACKUP_KEEP` days.
+- Each section's database is snapshotted nightly into `data/backups`, using SQLite's online backup (safe while the app is running), and kept for `BACKUP_KEEP` days. What the sections share (captures, preferences, schedules) is included, and each morning a check opens the newest copies.
+- **An encrypted copy off the server** is optional: set `R2_ENDPOINT`, `R2_BUCKET`, `R2_ACCESS_KEY_ID`, `R2_SECRET_ACCESS_KEY` and `BACKUP_ENCRYPTION_KEY` to send the backups and your `.env`, encrypted, to Cloudflare R2 each night, with a practice restore every Sunday. Keep the encryption key somewhere else too. Restoring is in [`docs/runbooks/restore.md`](../runbooks/restore.md).
 - **Back up `data/` and your `.env` separately**, to somewhere off the server. The `.env` holds `MONEY_TOKEN_KEY`, which is deliberately not in the app's own backups.
 - Bank transactions can always be re-downloaded from Plaid; what can't be is your categories, rules, private marks, notes and tags, which is what Money's backup protects.
 

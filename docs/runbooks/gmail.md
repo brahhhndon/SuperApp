@@ -1,6 +1,6 @@
 # Gmail: reading confirmation emails on one label
 
-The app can read booking and order confirmations from your Gmail (`core/mail.py`). It is off until you do the steps below. Once it's on, a Resy or OpenTable confirmation for a night you've already planned marks that night booked, at the time on the booking. Other kinds (flights, stays, orders) are read and kept, and they wait for their sections' consumers to be built.
+The app can read booking and order confirmations from your Gmail (`core/mail.py`). It is off until you do the steps below. Once it's on, a Resy or OpenTable confirmation for a night you've already planned marks that night booked, at the time on the booking. Flights and stays go to Trip. Orders are read and kept, and wait for their consumer to be built.
 
 ## What the app can and can't see
 
@@ -69,4 +69,4 @@ To stop: press **Disconnect** (it revokes at Google and forgets the token), and 
 
 ## For the next consumer
 
-A section registers a handler for a kind with `core.mail.register(kind, name, fn)`. The kinds are `reservation`, `flight`, `lodging` and `order`. The handler gets a `core.mail.Item` and returns `Outcome("applied" | "no_match" | "skipped", note)`. Items whose kind had no handler yet are handed to it on the first run after it's registered. `core.mail.PLANNED` lists the consumers still to build: Trip (flights, stays), Money (Amazon orders, work reimbursements), Recipe Box (grocery orders), and Today (the brief).
+A section registers a handler for a kind with `core.mail.register(kind, name, fn)`. The kinds are `reservation`, `flight`, `lodging` and `order`. The handler gets a `core.mail.Item` and returns `Outcome("applied" | "no_match" | "skipped", note)`. Items whose kind had no handler yet are handed to it on the first run after it's registered. `core.mail.PLANNED` lists the consumers still to build: Money (Amazon orders, work reimbursements), Recipe Box (grocery orders), and Today (the brief).

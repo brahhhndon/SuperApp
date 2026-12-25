@@ -30,7 +30,7 @@ On your server, in SQLite files under `./data`. Records you choose to keep in No
 
 ### What gets sent to AI providers?
 
-Only what a feature needs, and personal data only to a paid Claude model. Public-data tasks (reading event listings and food news, search by meaning over names and cuisines) may use free tiers. Money's AI features never see private purchases, a partner's own accounts, account numbers or balances. Every call is logged on the AI log screen. More in [overview.md](overview.md#the-ai-layer) and [money.md](money.md#3-what-the-ai-can-and-cant-see).
+Only what a feature needs, and personal data only to a paid Claude model. Public-data tasks (reading event listings and food news) may use free tiers. Search by meaning runs on your own server. Money's AI features never see private purchases, the other person's own accounts, or account numbers; Ask Money can read balances when a question needs them. Every call is logged on the AI log screen. More in [overview.md](overview.md#the-ai-layer) and [money.md](money.md#3-what-the-ai-can-and-cant-see).
 
 ### Do I need Notion?
 

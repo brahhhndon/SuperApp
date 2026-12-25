@@ -4,12 +4,12 @@ This is the architecture for people: what runs where, how data moves, and why it
 
 ## The big picture
 
-SuperApp is one web app with several sections (Date Night, Recipe Box, NYC Today, Career, Trip, Money, plus Home and Today on top). It started life as three separate apps, each with its own container and port. They were merged into one process for two practical reasons:
+SuperApp is one web app with several sections (Date Night, Recipe Box, NYC Today, Career, Trip, Money, plus Today on top). It started life as three separate apps, each with its own container and port. They were merged into one process for two practical reasons:
 
 1. **One hostname and one sign-in.** An installed web app keeps its own cookies, so every extra hostname is another login on every device.
 2. **One budget for AI calls.** The spending limits for model APIs are kept in memory. Three processes meant three budgets, and each one believed it had the whole free tier to itself.
 
-So today there is one Docker container running one FastAPI process with one worker. The single worker is deliberate: the AI budget and several caches live in that process's memory.
+So today the app is one Docker container running one FastAPI process with one worker. (A second, small container holds the model for search by meaning.) The single worker is deliberate: the AI budget and several caches live in that process's memory.
 
 ```
 Browser or installed app ──HTTPS──▶ identity check ──▶ FastAPI (one process)
@@ -25,7 +25,7 @@ Browser or installed app ──HTTPS──▶ identity check ──▶ FastAPI (
 | --- | --- |
 | `web/` | The frontend. `web/src/shared/` is the frame, design tokens and shared components; `web/src/sections/<id>/` holds one folder per section |
 | `server/main.py` | The one FastAPI app. It mounts every section under `/api/<section>` and serves the built frontend |
-| `server/*.py` | Features that read across sections: Home, the morning brief, Needs you, quick capture, search by meaning, the weekly review, widgets, the MCP server |
+| `server/*.py` | Features that read across sections: Today, the morning brief, Needs you, quick capture, search by meaning, the weekly review, widgets, the MCP server |
 | `core/` | Shared Python with no web framework in it: access gate, Notion client and mirror, AI layer and budget, scheduler, backups, push notifications, live availability checks |
 | `apps/<section>/` | Each section's backend: `dining` (Date Night), `kitchen` (Recipe Box), `city` (NYC Today), `career`, `trip`, `money` |
 | `scripts/` | Test runners, deployment checks, and probes that inspect settings without printing them |
@@ -80,7 +80,7 @@ The server does all background work; the phone runs none. Examples:
 | Morning brief | Early morning, pushed at the time you set |
 | Reservation release alarms | 15 and 2 minutes before a release |
 | Bank and card syncs | Several times a day (see [money.md](money.md)) |
-| Restaurant discovery | Nightly search for new openings |
+| Restaurant discovery | Each morning, a search for new openings |
 | Backups | Nightly, one section at a time |
 
 You can see and change most schedules on the Schedules screen. Each job is wrapped so one failure is logged and shows in Needs you without stopping the others.

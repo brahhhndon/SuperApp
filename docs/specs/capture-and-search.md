@@ -4,17 +4,17 @@ One place to find anything and one place to add anything, on every device.
 
 ## Search and the palette
 
-- Phone: the Search dock tab. Desktop: Cmd K from anywhere, the same command closes it. Built on Base UI Combobox.
+- Phone: Search in the top bar. Desktop: Cmd K from anywhere, the same command closes it. Built on Base UI Combobox.
 - Empty: recents, then shortcuts by object type (Places, Recipes, Events, Trips, People, Career).
 - Typing: one ranked list in three groups: **Go to** (screens and sections), **Find** (objects, grouped by type, scope defaults to everything; type chips narrow after results appear), **Do** (verbs: "Check availability at…", "Add to this week", "Directions to next stop", "Switch theme", "Send to big screen").
 - Fuzzy matching and synonyms ("Mark booked (Booked)"); ranked by use and boosted by context (the current section, the selected object).
 - With an object selected, Cmd K lists that object's verbs first.
-- Every command shows its shortcut. `?` opens the shortcut sheet. `G` then a letter jumps to a section (G T Today, G D Date Night, G R Recipes, G N NYC, G C Career, G S Search). All single-key shortcuts are ignored while typing and can be switched off in the Display menu (WCAG 2.1.4). Avoid Cmd-[, Cmd-], Cmd-comma (the Mac web app uses them).
+- Every command shows its shortcut. `?` opens the shortcut sheet. `G` then a letter jumps to a section (G T Today, G D Date Night, G R Recipes, G N NYC, G C Career, G M Money, G S Search). All single-key shortcuts are ignored while typing and can be switched off in the Display menu (WCAG 2.1.4). Avoid Cmd-[, Cmd-], Cmd-comma (the Mac web app uses them).
 - No animation on open or close.
 
 ## Add (quick capture)
 
-- Phone: "Add" at the top of the Search tab, and the Action button through a Shortcut. Desktop: + in the top bar and `N`.
+- Phone: + in the top bar, and the Action button through a Shortcut. Desktop: + in the top bar and `N`.
 - One field: paste a link, type a sentence, attach a screenshot, or record a voice note (voice and screenshot after text and link work, within phase 4; the screenshot or photo is built since 2026-11-19, read by Claude Haiku: `docs/specs/ai.md`).
 - The filer (fast model, no outbound tools) returns kind (restaurant, event, recipe, trip note, career win, unknown), confidence, fields, destination and a one-line why.
 - **Existing objects first:** before proposing a new object, search for a match ("Matches Carbone, a Place in your Date Night targets") and offer to update it instead.

@@ -4,6 +4,8 @@ A fast model files and classifies; a stronger model writes. Output streams into 
 
 ## Component catalog (the only things the model can produce)
 
+**Not built as one catalog.** Each feature draws its own answer, checked on the server against a JSON Schema passed to `core/llm.py`. There is no Zod and no `AIBlock`; this section is the plan.
+
 `BriefCard`, `RestaurantCard`, `EventRow`, `RecipeCard`, `ItineraryDay`, `CaptureCard` (filer preview), `TailoredBullet`, `PlainText` (fallback). Each has a Zod schema shared by server and client, fields ordered for display (title first) so partial output renders top-down. Rendered inside `AIBlock`: dimmer ink, an "AI" label, a "Context used" chip, source chips.
 
 ## Features
@@ -23,7 +25,7 @@ A fast model files and classifies; a stronger model writes. Output streams into 
 
 ## Implementation notes
 
-- AI SDK 7: typed tool parts (states input-streaming → output-available / output-error), structured output through `streamText` with `Output.object`/`Output.array`, `toolApproval` for anything that writes or sends.
+- (Not used: the server is Python.) AI SDK 7: typed tool parts (states input-streaming → output-available / output-error), structured output through `streamText` with `Output.object`/`Output.array`, `toolApproval` for anything that writes or sends.
 - Career citations: the citations API returns quoted spans with valid pointers but can't be combined with structured output in the same call; hence two passes.
 - Content blocks (2026-11-19, `core/llm.py` "Personal content blocks"): `call_personal_blocks` (an image or a PDF, JSON answer) and `call_personal_cited` (documents with citations on, prose answer read with `cited_lines`) go to PERSONAL_MODEL only, under the same hourly key and ai_log line as `call_personal` (the log names an image or PDF and its size, never its base64), with no refusal fallback. A text block carrying citations is refused before it is sent in a user turn (a 400 on anthropic-version 2026-10-21). Career's extract-from-document takes a PDF as itself (`POST /api/career/sources/extract-file`, a document block; the same 10 MB limit as `/files/read`, and the fact and quote checks run on its text layer, so a scan with none is refused).
 - Speed: show nothing for waits under a second; name multi-step work as it happens ("Reading menu… Matching Notion…"); start the filer on paste; put stable context first in prompts for provider caching. Timeouts: 3 s for the filer (then fall back to a manual kind picker), 20 s for writing (then a plain card with Retry).

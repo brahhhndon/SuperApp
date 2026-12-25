@@ -21,14 +21,16 @@ cd web && npm ci && npm run demo
 
 Open http://localhost:5174. Vite serves the real app, and a small plugin (`web/demo/plugin.js`) answers `/api` from `web/demo/api.json`: responses recorded from the real server, filled with fictional data. Screenshot tests and Lighthouse use the same data, with the clock frozen to the day it was recorded.
 
-`scripts/demo-seed.py` re-records that file. It runs the real server against empty temporary databases with the network blocked, creates fictional records through the API, and saves what each screen reads. Re-recording moves the demo's dates to today, which changes the screenshot baselines, so only do it on purpose.
+`scripts/demo-seed.py` re-records that file. It runs the real server against empty temporary databases with the network blocked, creates fictional records through the API, and saves what each screen reads. Pass the recorded day (`--today 2026-11-06`) and the server's clock is set to it, so a recording made on any day has the same dates. Without it the demo moves to today, and so does every screenshot baseline.
+
+The README's pictures come from the same copy. With `npm run demo:preview` running, `node web/scripts/readme-shots.mjs` retakes them all.
 
 ## The whole app locally
 
-1. **Make a Python environment** with every requirements file, the way the image installs them:
+1. **Make a Python environment** with the locked packages the image installs, and the test tools:
 
    ```bash
-   uv venv -p 3.15 .venv && uv pip install -p .venv/bin/python -r requirements.txt -r apps/dining/requirements.txt -r apps/kitchen/requirements.txt -r apps/city/requirements.txt -r apps/career/requirements.txt -r requirements-dev.txt -r apps/dining/requirements-dev.txt -r apps/kitchen/requirements-dev.txt -r apps/city/requirements-dev.txt
+   uv venv -p 3.15 .venv && uv pip install -p .venv/bin/python --require-hashes -r requirements.lock && uv pip install -p .venv/bin/python -r requirements-dev.txt -r apps/dining/requirements-dev.txt -r apps/kitchen/requirements-dev.txt -r apps/city/requirements-dev.txt
    ```
 
 2. **Start the server** from the repo root:
@@ -37,7 +39,7 @@ Open http://localhost:5174. Vite serves the real app, and a small plugin (`web/d
    .venv/bin/uvicorn server.main:app --port 8080
    ```
 
-   It creates its SQLite files under `./data`, seeds sample recipes and restaurants, and reads settings from the environment. With no keys set, every integration stays quiet. To keep it from reaching out at all while you work, set `MIRROR_SYNC_ENABLED=false`, `SYNC_ON_STARTUP=false`, `DISCOVERY_ENABLED=false` and `MONEY_SYNC_ENABLED=false`. Requests from your own machine count as trusted, so no login is needed.
+   It creates its SQLite files under `./data`, seeds sample recipes and restaurants, and reads settings from the environment. With no keys set, every integration stays quiet. To keep it from reaching out at all while you work, set `MIRROR_SYNC_ENABLED=false`, `SYNC_ON_STARTUP=false`, `DISCOVERY_ENABLED=false` and `MONEY_SYNC_ENABLED=false`. With no access settings nothing is checked, so there is no login; uvicorn answers only your own machine.
 
 3. **Start the frontend** in another terminal:
 
@@ -87,7 +89,7 @@ From `web/`:
 | `npm run check:fast` | ESLint, Stylelint and Vitest |
 | `npm run check` | The above, a production build, and bundle-size budgets (`size-limit`) |
 | `npm run shots` | Playwright: screenshots, accessibility (axe), layout and touch-target checks across sixteen device and theme combinations, against the demo copy |
-| `npm run shots:quick` | The same on one phone and one laptop project |
+| `npm run shots:quick` | The same on one phone (light and dark) and one laptop |
 | `npm run lhci` | Lighthouse CI on the main screens |
 
 Screenshot baselines are generated only in the pinned Playwright Docker image, never on a Mac, because font rendering differs. Updating them is a separate, deliberate commit.
@@ -102,8 +104,9 @@ bash scripts/install-hooks.sh
 
 | Hook | Runs | Blocks on |
 | --- | --- | --- |
-| pre-commit | Stylelint and ESLint on staged files, the Vitest tests related to them, and the Python suites if any Python is staged | Any failure |
-| pre-push | `check-all.sh`, `npm run check` (lint, tests, build, size budgets), and Playwright layout and accessibility checks on the routes the push touches | Any failure |
+| pre-commit | A check for personal data, Stylelint and ESLint on staged files, the Vitest tests related to them, and the Python suites if any Python is staged | Any failure |
+| commit-msg | The same check for personal data, on the message | A match in your own deny list (with no list, it passes) |
+| pre-push | `check-all.sh`, `npm run check` (lint, tests, build, size budgets), and Playwright layout and accessibility checks on the routes the push touches | Any failure, uncommitted files, or a branch you don't have checked out |
 
 They're plain shell scripts in `scripts/git-hooks/`, nothing to install. Skipping them with `--no-verify` only moves the failure to CI, and the repository's rules forbid it.
 
@@ -111,7 +114,7 @@ They're plain shell scripts in `scripts/git-hooks/`, nothing to install. Skippin
 
 GitHub Actions, in `.github/workflows/`:
 
-- **`ci.yml`** runs on every pull request and every push to main: every Python suite on the image's Python, strict lint, the frontend checks and a build of the Docker image. Changes that only touch Markdown or `docs/` skip it.
+- **`ci.yml`** runs on every pull request and every push to main: every Python suite on the image's Python, strict lint and the frontend checks, and a build of the Docker image when something that goes into it changed. A change that only touches Markdown or `docs/` skips the suites and still reports the check.
 - **`playwright.yml`** runs on demand (`gh workflow run playwright.yml --ref <branch>`): the full browser matrix and Lighthouse. The pre-push hook runs layout and accessibility on the routes a push touches.
 - **The `local: pre-push` status.** When the pre-push hook passes, it marks the commit with a green `local: pre-push` status, so a pull request shows the local run beside CI's.
 

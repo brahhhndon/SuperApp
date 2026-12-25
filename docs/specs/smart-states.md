@@ -1,5 +1,7 @@
 # Smart states
 
+**A plan, mostly not built.** Of the shared pieces it names, only `StatusPill` exists; there is no `core/phases.py`, `web/src/shared/phases/` or `Countdown.jsx`. "Where things stand" describes the code as of Nov 6.
+
 Every time-bound thing in the app (a planned night, a release, a saved event, a trip stop, a cook session) is in exactly one phase at a time, and its card shows only what matters in that phase. Flighty does this with about 15 states per flight, each card carrying only the facts that phase needs. The result is described as "almost boringly obvious" ([Flighty design guide](https://blakecrosley.com/guides/design/flighty)). This was idea 14 in the Nov 6 UI/UX gameplan, ranked the biggest of the cross-app ideas.
 
 The rule is one shared mechanism. Each object type has one pure function that takes its data and the server-corrected clock and returns its phase. The client and the server each have that function, and both are held to one examples file. Cards, Home's hero, the brief, Needs-you and pushes all read the phase. None of them work out the timing for themselves.

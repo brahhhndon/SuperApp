@@ -72,7 +72,7 @@ Phone: "2 date nights this month", "Tables booked this season: 3". Desktop histo
 
 ## Partner input
 
-Default: free/busy from both Google Calendars answers "are we free". Private yes/no voting for the partner would add a second user and a Notion property: not built unless the owner decides to.
+Default: free/busy from both Google Calendars answers "are we free". Each of you can also vote on a restaurant, Want to go or Not for me (built 2026-11-14, `components/Votes.jsx`).
 
 ## Live checks (kept, 2026-10-22)
 
