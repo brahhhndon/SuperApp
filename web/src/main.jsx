@@ -3,9 +3,9 @@ import { createRoot } from 'react-dom/client';
 import { BrowserRouter } from 'react-router';
 import App, { resolveStartBeforeRender } from './App.jsx';
 import Boundary from './shared/Boundary.jsx';
-import { installUpdateReload } from './shared/updateReload.js';
+import { installUpdateReload, watchForUpdate } from './shared/updateReload.js';
 import { restoreCopies, stopSaving } from './shared/store/copies.js';
-import { confirmViewer, isPartner, resolveViewer } from './shared/viewer.js';
+import { isPartner, keepAskingWho, resolveViewer } from './shared/viewer.js';
 // The generated color scales first: tokens.css names steps of them.
 import './shared/palette.css';
 import './shared/tokens.css';
@@ -86,6 +86,8 @@ function start() {
 
   // A section's code gone after a deploy: reload once for the new build.
   installUpdateReload();
+  // And offered, when the app comes back to the front and the server has a newer one.
+  watchForUpdate();
   resolveStartBeforeRender();
   createRoot(document.getElementById('root')).render(
     <React.StrictMode>
@@ -109,6 +111,6 @@ resolveViewer()
     if (viewer.switched) { globalThis.location.reload(); return; }
     start();
     // No answer in time (offline): the device's last stands, and a later answer settles it.
-    if (!viewer.known) confirmViewer({ beforeReload: stopSaving });
+    if (!viewer.known) keepAskingWho({ beforeReload: stopSaving });
   })
   .catch(start);

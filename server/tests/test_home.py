@@ -151,6 +151,18 @@ class TestTrip:
         assert home.now_and_next([stop("Tacos", 13 * 60)], 13 * 60 + 59)[0]["name"] == "Tacos"
         assert home.now_and_next([stop("Tacos", 13 * 60)], 14 * 60)[0] is None
 
+    def test_last_night_s_stop_is_still_now_after_midnight(self):
+        """A bar from 11:00pm to 2:00am left the card at midnight (review, Dec 24 2026)."""
+        days = [{"date": "2026-10-29", "title": "", "stops": [dict(stop("Mezcal bar", 23 * 60), ends=26 * 60)]},
+                {"date": "2026-10-30", "title": "", "stops": [stop("Coffee"), stop("Breakfast", 9 * 60)]}]
+
+        def at(minute):
+            return build(today=date(2026, 10, 30), minute=minute, built=trip(days=days))["hero"]
+
+        assert (at(60)["label"], at(60)["title"], at(60)["then"]) == ("Now", "Mezcal bar", "Breakfast · 9:00am")
+        assert at(60)["time"] == "11:00pm"
+        assert (at(120)["label"], at(120)["title"]) == ("Next", "Breakfast")
+
     def test_a_planned_stop_is_next_before_an_optional_one(self):
         stops = [dict(stop("Maybe a bookshop", 15 * 60), optional=True), stop("Dinner", 19 * 60)]
         assert home.next_stop(stops, 14 * 60)["name"] == "Dinner"

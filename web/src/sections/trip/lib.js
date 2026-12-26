@@ -242,15 +242,30 @@ export function nowAndNext(days, todayIso, minute) {
   const day = (days || []).find((d) => d.date === todayIso);
   // A canceled or sold-out stop is not happening: it stays in the day, struck
   // through, and never becomes "now" or "next".
-  const timed = (day?.stops || []).filter((s) => s.starts != null && !OFF_STATUSES.includes(s.booking?.status));
-  const now = timed.filter((s) => s.starts <= minute && minute < (s.ends ?? s.starts + 60))
-    .sort((a, b) => b.starts - a.starts)[0] || null;
+  const on = (stops) => (stops || []).filter((s) => s.starts != null && !OFF_STATUSES.includes(s.booking?.status));
+  const timed = on(day?.stops);
+  // Last night's, still going after midnight, is now until it ends (review, Dec 24 2026).
+  const lastNight = on((days || []).find((d) => d.date === dayAfter(todayIso, -1))?.stops)
+    .filter((s) => minute < endOf(s) - 1440);
+  const latest = (stops) => stops.sort((a, b) => b.starts - a.starts)[0] || null;
+  const now = latest(timed.filter((s) => s.starts <= minute && minute < endOf(s))) || latest(lastNight);
   // Soonest first: days run in Notion's Order (plan.in_order), which is not
   // always the clock's, and "next" is the next by the clock.
   const later = timed.filter((s) => s.starts > minute && s !== now).sort((a, b) => a.starts - b.starts);
   const next = later.find((s) => !s.optional) || later[0] || null;
   return { now, next, minutesToNext: next ? next.starts - minute : null };
 }
+
+/** The date `n` days after `iso` (before, when negative). */
+export function dayAfter(iso, n = 1) {
+  const at = new Date(`${iso}T12:00:00Z`);
+  if (Number.isNaN(at.getTime())) return '';
+  at.setUTCDate(at.getUTCDate() + n);
+  return at.toISOString().slice(0, 10);
+}
+
+/** When a stop ends, in minutes from its own day's midnight: past 1440 is the next morning. */
+const endOf = (stop) => stop.ends ?? stop.starts + 60;
 
 /** "in 40 min", "in 2 h 5 min". */
 export function untilLabel(minutes) {
@@ -264,9 +279,12 @@ export function untilLabel(minutes) {
 /** Has this stop finished, by the phone's clock? */
 export function isPast(stop, todayIso, minute) {
   if (!stop?.date) return false;
-  if (stop.date < todayIso) return true;
-  if (stop.date > todayIso || stop.starts == null) return false;
-  return minute >= (stop.ends ?? stop.starts + 60);
+  if (stop.date > todayIso) return false;
+  if (stop.date < todayIso) {
+    const stillOn = stop.starts != null && stop.date === dayAfter(todayIso, -1) && minute < endOf(stop) - 1440;
+    return !stillOn;
+  }
+  return stop.starts != null && minute >= endOf(stop);
 }
 
 /**

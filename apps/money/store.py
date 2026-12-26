@@ -468,7 +468,7 @@ def rekey_p2p(conn: sqlite3.Connection) -> int:
 # Tables that remember a shop by its key. When a payment's key changes (above),
 # what was said about the old key must follow it, or a payee kept private
 # would stop being kept private, and a rule would stop applying (review, Nov 6).
-_KEYED = ("rules", "private_shops", "choices", "ai_answers", "shop_names", "shop_tags")
+_KEYED = ("rules", "private_shops", "choices", "ai_answers", "shop_names", "shop_tags", "work_rules")
 
 
 def _carry_keys(conn: sqlite3.Connection, moved: Dict[str, set]) -> None:

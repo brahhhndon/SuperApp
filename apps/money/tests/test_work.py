@@ -197,6 +197,26 @@ class TestRules:
         assert "Surprise" in names and "Girl and the Goat" not in names
 
 
+    def test_your_changes_lists_them_a_private_one_by_its_label_only(self, conn, client, card, world):
+        from apps.money import privacy
+
+        trip = work.create_trip(conn, "Chicago", "2026-11-03", "2026-11-06", city="Chicago")["id"]
+        work.flag(conn, [world["hotel"]], True, trip_id=trip)
+        work.flag(conn, [world["dinner"]], True)
+        privacy.make_private(conn, world["dinner"], "Surprise")
+        conn.commit()
+        body = client.get("/api/money/changes")
+        [notes] = [g for g in body.json()["groups"] if g["id"] == "notes"]
+        [part] = [p for p in notes["parts"] if p["id"] == "work"]
+        assert [(i["title"], i["sub"]) for i in part["items"]] == [("Surprise", "Not on a trip"), ("Hampton Inn", "On Chicago")]
+        assert "girl and the goat" not in body.text.lower()
+
+    def test_a_payees_new_key_keeps_its_always_work_rule(self):
+        from apps.money import store
+
+        assert "work_rules" in store._KEYED
+
+
 class TestSuggestions:
     def test_the_trips_charges_are_suggested_with_why(self, conn, card, world):
         trip = work.create_trip(conn, "Chicago", "2026-11-03", "2026-11-06", city="Chicago", lat=41.88, lon=-87.63)["id"]

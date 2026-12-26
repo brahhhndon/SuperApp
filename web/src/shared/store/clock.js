@@ -18,6 +18,8 @@ let offsetMs = 0;
 // The newest server stamp learned. The server's clock only moves forward, so a
 // stamp no newer than it is a replayed answer (an offline copy), never the time now.
 let newestServer = -Infinity;
+// How far off the offset may be: half the round trip it was learned from.
+let doubt = Infinity;
 const listeners = new Set();
 let timer = null;
 const TICK_MS = 1000;
@@ -36,7 +38,11 @@ export function now() {
 /**
  * Learn the offset from a server timestamp. `sentAt` and `receivedAt` are
  * this device's clock around the request; the server's stamp is taken to be
- * from the middle of it.
+ * from the middle of it, so it is right to within half the round trip. A slower
+ * answer that agrees with what is known, to within its own doubt, changes
+ * nothing: one 6-second reply used to move every countdown by up to 3 seconds
+ * (review, Dec 24 2026). One that disagrees by more is news (the phone's own
+ * clock was set) and is taken.
  */
 export function noteServerTime(serverIso, sentAt, receivedAt = Date.now()) {
   const server = Date.parse(serverIso);
@@ -47,7 +53,11 @@ export function noteServerTime(serverIso, sentAt, receivedAt = Date.now()) {
   if (server <= newestServer) return;
   newestServer = server;
   const middle = sentAt == null ? receivedAt : (sentAt + receivedAt) / 2;
-  offsetMs = Math.round(server - middle);
+  const offset = Math.round(server - middle);
+  const off = sentAt == null ? 0 : Math.abs(receivedAt - sentAt) / 2;
+  if (off > doubt && Math.abs(offset - offsetMs) <= off + doubt) return;
+  doubt = off;
+  offsetMs = offset;
   snapshot = now();
   listeners.forEach((fn) => fn());
 }
@@ -130,6 +140,7 @@ export const __testing = {
   reset() {
     offsetMs = 0;
     newestServer = -Infinity;
+    doubt = Infinity;
     disarm();
     listeners.clear();
     snapshot = Date.now();

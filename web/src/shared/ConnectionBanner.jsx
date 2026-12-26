@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { useConnection } from './store/status.js';
 import { useNow } from './store/clock.js';
+import { useUpdateReady } from './updateReload.js';
 
 /**
  * The one line the shell shows when the app is not talking to its server
@@ -11,11 +12,16 @@ import { useNow } from './store/clock.js';
  *     API call can only ever get the 401.
  *   * Offline: what is on screen came from this device's copy, and how old
  *     the oldest of it is.
+ *   * Back, but part of the screen is still the old copy: it says so, with
+ *     Refresh, until those parts have been read again.
  *   * The connection itself: a plain line when it drops ("You're offline.
- *     Changes will sync when you're back.") and a short one when it returns,
- *     each said once per change, never a modal (needs-you.md).
+ *     Changes won't save until you're back.") and a short one when it returns,
+ *     each said once per change, never a modal (needs-you.md). It promised that
+ *     changes would sync; nothing is queued, so they fail (review, Dec 24 2026).
+ *   * A newer version of the app is on the server: "Update" loads it.
  *
- * `role="status"`: announced, not urgent. Nothing shows while all is well.
+ * `role="status"`: announced, not urgent. Nothing shows while all is well. The age
+ * is outside it, or a screen reader would read the line again every minute.
  */
 
 export function agoLabel(at, now) {
@@ -28,7 +34,8 @@ export function agoLabel(at, now) {
   return days === 1 ? 'yesterday' : `${days} days ago`;
 }
 
-export function ConnectionBannerView({ signedOut = false, savedAt = null, now = savedAt, network = 'online', onSignIn }) {
+export function ConnectionBannerView({ signedOut = false, savedAt = null, now = savedAt, network = 'online', reached = false, update = false,
+  onSignIn, onRefresh }) {
   if (signedOut) {
     return (
       <div className="shell-banner" role="status">
@@ -39,23 +46,35 @@ export function ConnectionBannerView({ signedOut = false, savedAt = null, now = 
   }
   if (savedAt != null) {
     return (
-      <div className="shell-banner" role="status">
-        <span>No connection. Showing what this device saved, updated {agoLabel(savedAt, now)}.</span>
+      <div className="shell-banner">
+        <span role="status">{reached ? 'Part of this screen is what this device saved.' : 'No connection. Showing what this device saved.'}</span>
+        <span>Updated {agoLabel(savedAt, now)}.</span>
+        {reached && <button type="button" className="shell-banner-action" onClick={onRefresh}>Refresh</button>}
       </div>
     );
   }
   if (network === 'offline') {
-    return <div className="shell-banner" role="status"><span>You’re offline. Changes will sync when you’re back.</span></div>;
+    return <div className="shell-banner" role="status"><span>You’re offline. Changes won’t save until you’re back.</span></div>;
   }
   if (network === 'back') {
     return <div className="shell-banner" role="status"><span>Back online.</span></div>;
+  }
+  if (update) {
+    return (
+      <div className="shell-banner" role="status">
+        <span>A new version of the app is ready.</span>
+        <button type="button" className="shell-banner-action" onClick={onRefresh}>Update</button>
+      </div>
+    );
   }
   return null;
 }
 
 function signIn() {
   // A navigation, not a fetch: Access answers navigations with its sign-in page.
-  window.location.assign(window.location.href);
+  // `reload`, because assigning the address it already has does nothing at one with
+  // a #hash, which most tabs have (review, Dec 24 2026).
+  window.location.reload();
 }
 
 const BACK_MS = 4000;
@@ -83,8 +102,10 @@ function useNetwork() {
 }
 
 export default function ConnectionBanner() {
-  const { signedOut, savedAt } = useConnection();
+  const { signedOut, savedAt, reached } = useConnection();
+  const update = useUpdateReady();
   const now = useNow({ every: 60000 });
   const network = useNetwork();
-  return <ConnectionBannerView signedOut={signedOut} savedAt={savedAt} now={now} network={network} onSignIn={signIn} />;
+  return <ConnectionBannerView signedOut={signedOut} savedAt={savedAt} now={now} network={network} reached={reached} update={update}
+    onSignIn={signIn} onRefresh={signIn} />;
 }

@@ -145,6 +145,18 @@ describe('a flight’s status line', () => {
   });
 });
 
+describe('filing a booking that the server refuses', () => {
+  it('says so where the button is', async () => {
+    respond({ 'GET /bookings': { bookings: [], unfiled: 1, flights: { configured: false, flights: [] } },
+      'GET /bookings/unfiled': { bookings: [UNFILED], trips: [{ id: 'K', name: 'Kyoto' }] } });
+    const { default: Bookings } = await load('owner');
+    render(<Bookings />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Leave it out' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not found.');
+    expect(screen.getByRole('button', { name: 'Leave it out' })).toBeEnabled();
+  });
+});
+
 describe('legs between stops', () => {
   it('walks when there is no answer and names transit when there is', async () => {
     const { walkingLegs, legLabel } = await import('./transit.js');

@@ -29,7 +29,9 @@ export default function Palette({ open, onOpenChange, actions }) {
   const navigate = useNavigate();
   const handBack = useHandBack(open);
   const [query, setQuery] = useState('');
-  const [found, setFound] = useState([]);
+  // With the words they answer: Enter on the last search's top row opened the wrong thing
+  // while the new one was still on its way (review, Dec 24 2026).
+  const [found, setFound] = useState({ q: '', items: [] });
 
   useEffect(() => {
     if (!open) return undefined;
@@ -38,14 +40,15 @@ export default function Palette({ open, onOpenChange, actions }) {
     const controller = new AbortController();
     const timer = setTimeout(async () => {
       try {
-        setFound(findItems(await searchEverything(q, { signal: controller.signal })));
+        const items = findItems(await searchEverything(q, { signal: controller.signal }));
+        if (!controller.signal.aborted) setFound({ q, items });
       } catch { /* Go to and Do still answer; Find is the extra */ }
     }, DEBOUNCE_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, open]);
 
   const change = (next) => {
-    if (!next) { setQuery(''); setFound([]); }
+    if (!next) { setQuery(''); setFound({ q: '', items: [] }); }
     onOpenChange(next);
   };
   const choose = (item) => {
@@ -55,7 +58,7 @@ export default function Palette({ open, onOpenChange, actions }) {
     if (item.run) item.run();
     else if (item.href) navigate(item.href);
   };
-  const groups = paletteGroups({ query, actions, found: query.trim().length < 2 ? [] : found });
+  const groups = paletteGroups({ query, actions, found: found.q === query.trim() ? found.items : [] });
 
   return (
     <Dialog.Root open={open} onOpenChange={change}>

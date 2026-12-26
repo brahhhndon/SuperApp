@@ -419,4 +419,4 @@ export default function YourChanges({ onJump, onChanged, onLoaded, faceOn = true
   );
 }
 
-const TITLES = { private: 'Private', names: 'Names', sorting: 'Sorting', notes: 'Splits, notes and tags', other: 'Hidden, targets and alerts' };
+const TITLES = { private: 'Private', names: 'Names', sorting: 'Sorting', notes: 'Splits, notes, tags and work', other: 'Hidden, targets and alerts' };

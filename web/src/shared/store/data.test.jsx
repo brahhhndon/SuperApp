@@ -167,14 +167,15 @@ describe('the banner', () => {
     expect(agoLabel(at, at + 3 * 86400000)).toBe('3 days ago');
   });
 
-  it('offers a way back in when signed out, by navigating', async () => {
+  it('offers a way back in when signed out, by loading the page again, on an address with a #tab too', async () => {
+    // Assigning the address it already has only jumps to the #tab: nothing happened.
     global.fetch = vi.fn(async () => json({}, 401));
-    const assign = vi.fn();
-    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, assign, href: 'https://app.test/trip' });
+    const reload = vi.fn();
+    vi.spyOn(window, 'location', 'get').mockReturnValue({ ...window.location, reload, href: 'https://app.test/trip#plan' });
     render(<ConnectionBanner />);
     await act(async () => { await apiFetch('/api/trip/plan'); });
     await userEvent.click(screen.getByRole('button', { name: 'Sign in again' }));
-    expect(assign).toHaveBeenCalledWith('https://app.test/trip');
+    expect(reload).toHaveBeenCalledTimes(1);
   });
 
   it('shows nothing while all is well', () => {

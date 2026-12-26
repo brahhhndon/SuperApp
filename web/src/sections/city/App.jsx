@@ -1,3 +1,4 @@
+import { useBackOnline } from '../../shared/store/status.js';
 import PullToRefresh from '../../shared/PullToRefresh.jsx';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import './city-split.css';
@@ -565,6 +566,7 @@ export default function CityApp() {
     }
   }, []);
 
+  useBackOnline(() => { refreshSaved(); refreshFollows(); });
   useEffect(() => {
     let live = true;
     api.fetchFollows()

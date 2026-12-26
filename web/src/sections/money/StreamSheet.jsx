@@ -100,9 +100,12 @@ export default function StreamSheet({ stream, onClose, onAnswer, onChanged, star
   };
   const undo = async () => {
     const back = said?.undo;
-    setSaid(null);
+    if (!back) return;
+    setFailed('');
+    // Kept until it has worked: a failed Undo took itself away with the change still standing.
     try {
       const r = await money.post(`/recurring/${asked}/edit/undo`, back);
+      setSaid(null);
       setAnswer({ asked, data: r.detail, error: '' });
       onChanged?.();
     } catch (err) {

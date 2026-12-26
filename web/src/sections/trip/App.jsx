@@ -12,7 +12,7 @@ import {
   nowAndNext, openNowLabel, openOf, plainLabel, recallPlan,
   forgetTrip, rememberPlan, tripKey, runOutcome, runProgress, stopTarget, tripActive, tripRange, untilLabel, walkLabel,
   worstOpen, zonedNow, changesLabel, nothingChanged, stopBookingLinks, bookedStops, clockLabel, timeLabel, twelveHour,
-  linkProps, initialTab, initialDay, bookingProgress, TABS, tripTabs, deadlineLabel, TRAVEL, uberUrl, leaveBy,
+  linkProps, initialTab, initialDay, dayAfter, bookingProgress, TABS, tripTabs, deadlineLabel, TRAVEL, uberUrl, leaveBy,
   eveningBooking, rememberPlaces, recallPlaces, openNowLabel as openLabel, mapsOpenIn, setMapsOpenIn,
   HOURS_CHECK, needsBackup, durationLabel, readBring, writeBring, hoursFor, isBooked,
 } from './lib.js';
@@ -20,6 +20,7 @@ import {
 import { EditContext } from './editing.js';
 import { useNow } from '../../shared/store/clock.js';
 import { setLiveTrip } from '../../shared/store/live.js';
+import { useBackOnline } from '../../shared/store/status.js';
 import { StopLiveCheck } from './LiveCheck.jsx';
 import { usePullToRefresh } from './pull.js';
 import { FxContext, dollars } from './money.js';
@@ -1343,8 +1344,10 @@ function Tonight({ day }) {
     setError('');
     if (!stop || place?.lat == null || place?.lon == null) return undefined;
     let live = true;
-    const minute = Math.min((stop.ends ?? stop.starts + 120) % 1440, 1439);
-    api.get('/nearby', { params: { lat: place.lat, lon: place.lon, date: stop.date, minute, kind: 'drink', open_only: true, limit: 6 } })
+    // Dinner that ends at 12:30am ends on the next day, whose hours are the ones that matter
+    // (review, Dec 24 2026: it asked for 12:30am on the day itself, the night before).
+    const ends = stop.ends ?? stop.starts + 120;
+    api.get('/nearby', { params: { lat: place.lat, lon: place.lon, date: ends >= 1440 ? dayAfter(stop.date) : stop.date, minute: ends % 1440, kind: 'drink', open_only: true, limit: 6 } })
       .then((body) => { if (live) setAfter(body?.places || []); })
       .catch((err) => { if (live) setError(err.message || 'Could not look nearby.'); });
     return () => { live = false; };
@@ -1457,7 +1460,7 @@ export default function TripApp() {
 
   useEffect(() => {
     if (!data?.days?.length) return;
-    if (!tripActive(data.days, todayIso)) {
+    if (!tripActive(data.trip, todayIso)) {
       setLiveTrip(null);
       return;
     }
@@ -1475,13 +1478,16 @@ export default function TripApp() {
       detail: [next.time, plainLabel(place?.neighborhood || place?.zone)].filter(Boolean).join(' · '),
       href: '/trip#plan',
     });
-  }, [data?.days, todayIso, minute, clockMs]);
+  }, [data?.days, data?.trip, todayIso, minute, clockMs]);
 
   // Whether this screen is still drawn: a plan that arrives after it went (the trip was changed under it) is not drawn.
   const alive = useRef(true);
   useEffect(() => { alive.current = true; return () => { alive.current = false; }; }, []);
 
+  // Only the newest read is drawn: a slow one, asked before an edit, put the plan back as it was.
+  const reading = useRef(0);
   const load = useCallback(async () => {
+    const mine = ++reading.current;
     // The trip this request is for, taken as it goes out: its answer is kept as THAT trip's offline copy, whichever
     // trip is on screen when it arrives (review M1: Mexico City's plan landed under Lisbon's key).
     const at = getActiveTrip();
@@ -1490,7 +1496,7 @@ export default function TripApp() {
       // in New York is already on tomorrow.
       const zoneHint = recallPlan(undefined, at)?.plan?.trip?.timezone;
       const plan = await api.get('/plan', { params: { today: zonedNow(zoneHint).iso } });
-      if (alive.current) {
+      if (alive.current && mine === reading.current) {
         setData(plan);
         setOffline(null);
         setError('');
@@ -1500,7 +1506,7 @@ export default function TripApp() {
       // The server answered, and there is no such trip for this person: no lost signal, so no saved copy.
       const gone = err?.status === 404 && at && !at.isDefault;
       if (gone) forgetTrip(undefined, at);
-      if (!alive.current) return;
+      if (!alive.current || mine !== reading.current) return;
       if (gone) {
         setData(null);
         setOffline(null);
@@ -1564,6 +1570,14 @@ export default function TripApp() {
   }, [load]);
 
   useEffect(() => { load(); }, [load]);
+  useBackOnline(load);
+  // Back on the app: the plan is read again, as Today is. An edit on the other phone, or the
+  // morning's sync, was not seen until the app was closed and opened (review, Dec 24 2026).
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === 'visible') load(); };
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+  }, [load]);
 
   useEffect(() => { if (data?.research?.runs) setRuns(data.research.runs); }, [data]);
 
@@ -1617,9 +1631,12 @@ export default function TripApp() {
   const tabOrder = useArrangement('trip:tabs', TAB_ITEMS);
   const moreOrder = useArrangement('trip:more', moreItems);
   const [planView, setPlanView] = useState('days');
-  const [day, setDay] = useState(() => {
-    try { return viewerStorage()?.getItem(tripKey('trip.day')) || null; } catch { return null; }
+  // The day chosen on the strip, and the date it was chosen on: tomorrow the Plan opens on
+  // tomorrow, not on the day last looked at (review, Dec 24 2026).
+  const [picked, setPicked] = useState(() => {
+    try { return JSON.parse(viewerStorage()?.getItem(tripKey('trip.day')) || 'null'); } catch { return null; }
   });
+  const day = picked?.on === todayIso ? picked.day : null;
   const [places, setPlaces] = useState(null);
   const [placesError, setPlacesError] = useState('');
   const [placesOffline, setPlacesOffline] = useState(null);
@@ -1678,9 +1695,10 @@ export default function TripApp() {
     if (TABS.some((t) => t.id === id)) setTab(id);
   }, [location.key, location.hash]);
   const chooseDay = useCallback((iso) => {
-    setDay(iso);
-    try { viewerStorage()?.setItem(tripKey('trip.day'), iso); } catch { /* convenience only */ }
-  }, []);
+    const next = { day: iso, on: todayIso };
+    setPicked(next);
+    try { viewerStorage()?.setItem(tripKey('trip.day'), JSON.stringify(next)); } catch { /* convenience only */ }
+  }, [todayIso]);
   const goToDay = useCallback((iso) => {
     setSheet(null);
     setPlanView('days');

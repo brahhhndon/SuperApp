@@ -259,7 +259,7 @@ describe('Wave C WeekTab calendar awareness, shuffler, and tap plan', () => {
     await screen.findByText('7:30pm · Don Angie');
 
     await user.click(screen.getByRole('button', { name: 'Suggest weeknights' }));
-    const bar = screen.getByRole('region', { name: 'Suggested weeknights' });
+    const bar = await screen.findByRole('region', { name: 'Suggested weeknights' });
     const monRow = within(bar).getByText(/Mon 23/).closest('li');
     const beforeTitle = monRow.querySelector('.week-suggest-recipe').textContent;
 
@@ -321,11 +321,11 @@ describe('Wave C WeekTab calendar awareness, shuffler, and tap plan', () => {
     const singleDinner = [RECIPES[0], { id: 'r-cookie', title: 'Cookies', cat: 'Dessert', fav: true, rating: 5 }];
     rerender(<WeekTab recipes={singleDinner} pantry={PANTRY} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Suggest weeknights' }));
-    expect(screen.getByRole('button', { name: 'Shuffle Mon' })).toBeDisabled();
+    expect(await screen.findByRole('button', { name: 'Shuffle Mon' })).toBeDisabled();
 
     rerender(<WeekTab recipes={[{ id: 'r-ret', title: 'Old Dish', cat: 'Dinner', status: 'Retired' }]} pantry={PANTRY} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
     await user.click(screen.getByRole('button', { name: 'Suggest weeknights' }));
-    expect(screen.getByText('No dinner recipes available to suggest.')).toBeInTheDocument();
+    expect(await screen.findByText('No dinner recipes available to suggest.')).toBeInTheDocument();
 
     // C6: week-strip section error shows alert and pauses Suggest weeknights.
     const prevFetch = globalThis.fetch;

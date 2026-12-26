@@ -23,7 +23,7 @@ Needs you, pushed (roadmap X4, approved 2026-11-07; `server/needs_push.py`): a n
 ## Connection and session state
 
 - Served from the local copy: a quiet "Updated 2 h ago" line on that screen.
-- Offline: a plain-language toast when the connection drops and when it returns ("You're offline. Changes will sync when you're back."). No modal, no repeats.
+- Offline: a plain-language toast when the connection drops and when it returns ("You're offline. Changes won't save until you're back."; nothing is queued, so it no longer promises that they will). No modal, no repeats.
 - Pending writes show a pending mark until synced.
 - Live checks (Date Night) say plainly when they can't run, never showing stale availability as current.
 - Session expired (401): a "Sign in again" banner that navigates to the network.

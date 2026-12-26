@@ -5,7 +5,7 @@
  * list read again meanwhile (M3).
  */
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router';
+import { MemoryRouter, useNavigate } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { money } from '../../shared/api.js';
 import { resetFolds } from '../../shared/folds.js';
@@ -99,6 +99,24 @@ describe('Accept on picked guesses', () => {
     fireEvent.click(await screen.findByRole('button', { name: /^Undo(:|$)/ }));
     await waitFor(() => expect(calls('/review/unaccept')).toEqual([
       ['/review/unaccept', { ids: ['n0', 'n1'], guessed: ['n0', 'n1'] }]]));
+  });
+});
+
+describe('Mark all looked over, with new filters whose list could not be read (review, Dec 24 2026)', () => {
+  it('marks what the list on screen is the answer to', async () => {
+    // One category on screen, then its filter taken off: the button counts that category still.
+    function Clear() { const go = useNavigate(); return <button type="button" onClick={() => go('/money')}>Take it off</button>; }
+    money.post.mockResolvedValue({ accepted: 3, ids: ['t1'] });
+    render(<MemoryRouter initialEntries={['/money?category=eating_out']}><Clear /><Activity /></MemoryRouter>);
+    await waitFor(() => expect(money.get.mock.calls.some(([p]) => p === '/activity')).toBe(true));
+    await act(async () => {});
+    const reads = money.get.getMockImplementation();
+    money.get.mockImplementation((path, ...rest) => (path === '/activity' ? Promise.reject(new Error('No connection')) : reads(path, ...rest)));
+    fireEvent.click(screen.getByRole('button', { name: 'Take it off' }));
+    await screen.findByText('No connection');
+    fireEvent.click(await screen.findByRole('button', { name: 'Mark all looked over' }));
+    await waitFor(() => expect(calls('/review/accept-all')).toHaveLength(1));
+    expect(calls('/review/accept-all')[0][1].category).toBe('eating_out');
   });
 });
 

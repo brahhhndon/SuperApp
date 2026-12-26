@@ -175,6 +175,17 @@ describe('on the ground', () => {
     expect(nowAndNext(tuesday, '2026-10-28', 600).next).toBeNull();
   });
 
+  it('a stop that runs past midnight is still now after it, and not past (review, Dec 24 2026)', () => {
+    const days = [{ date: '2026-10-30', stops: [{ name: 'Mezcal bar', date: '2026-10-30', starts: 1380, ends: 1560 }] },
+      { date: '2026-10-31', stops: [{ name: 'Breakfast', date: '2026-10-31', starts: 540 }] }];
+    const { now, next } = nowAndNext(days, '2026-10-31', 60);
+    expect([now.name, next.name]).toEqual(['Mezcal bar', 'Breakfast']);
+    expect(nowAndNext(days, '2026-10-31', 120).now).toBeNull();
+    expect(isPast(days[0].stops[0], '2026-10-31', 60)).toBe(false);
+    expect(isPast(days[0].stops[0], '2026-10-31', 120)).toBe(true);
+    expect(isPast(days[0].stops[0], '2026-11-01', 60)).toBe(true);
+  });
+
   it('counts down in words', () => {
     expect(untilLabel(40)).toBe('in 40 min');
     expect(untilLabel(125)).toBe('in 2 h 5 min');

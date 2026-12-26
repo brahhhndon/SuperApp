@@ -2,7 +2,7 @@ import { atLeast, useMediaQuery } from '../../../shared/breakpoints.js';
 import { haptic } from '../../../shared/haptic.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { ingredientsIn, scaleLine, splitSteps, timerName, timesIn } from '../utils.js';
+import { ingredientsIn, namesAnAmount, scaleLine, splitSteps, timerName, timesIn } from '../utils.js';
 import { useNow } from '../../../shared/store/clock.js';
 import { startTimer, useTimers } from '../../../shared/store/timers.js';
 import { TimerChip } from '../../../shared/TimerChip.jsx';
@@ -161,6 +161,10 @@ export default function CookMode({ recipe, onClose }) {
   const timers = timersFor(step, recipe?.title);
   const used = ingredientsIn(step, lines);
   const usedSet = new Set(used);
+  // The step's own words are the recipe's, unscaled: "add 2 cups stock" read as the doubled
+  // amount (review, Dec 24 2026). The ingredients under it are the scaled ones.
+  const original = factor !== 1 && namesAnAmount(step)
+    ? <p className="cook-original">Amounts in this step are for the original recipe.</p> : null;
 
   const count = steps.length;
   const isWorkbench = desktop && stage === 'cook';
@@ -309,6 +313,7 @@ export default function CookMode({ recipe, onClose }) {
               {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
               <div className="cook-body" onClick={onTap} {...swipe}>
                 <p className="cook-step">{step}</p>
+                {original}
                 {used.length > 0 && (
                   <ul className="cook-uses" aria-label="Uses">
                     {used.map((line) => <li key={line}>{scaleLine(line, factor)}</li>)}
@@ -337,6 +342,7 @@ export default function CookMode({ recipe, onClose }) {
             {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions */}
             <div className="cook-body" onClick={onTap} {...swipe}>
               <p className="cook-step">{step}</p>
+                {original}
               {used.length > 0 && (
                 <ul className="cook-uses" aria-label="Uses">
                   {used.map((line) => <li key={line}>{scaleLine(line, factor)}</li>)}

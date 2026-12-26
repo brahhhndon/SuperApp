@@ -350,11 +350,15 @@ export default function Activity() {
     return () => clearTimeout(t);
   }, [q]);
 
+  // The filters the list on screen is the answer to. "Mark all looked over" goes by these:
+  // with new filters whose read failed, it marked purchases never shown (review, Dec 24 2026).
+  const [listed, setListed] = useState({ filterKey, words });
   const load = useCallback(async () => {
     const mine = ++asked.current;
     try {
       const [page, todo] = await Promise.all([fetchPage(filterKey, words), money.get('/review')]);
       if (mine !== asked.current) return;
+      setListed({ filterKey, words });
       setItems(page.items);
       setNext(page.next);
       setSummary(page.summary || null);
@@ -756,7 +760,7 @@ export default function Activity() {
   // Everything still to look over in the list as filtered, with Undo.
   const markAll = () => run('all', async () => {
     try {
-      const body = request(fromSearch(filterKey), words);
+      const body = request(fromSearch(listed.filterKey), listed.words);
       const { accepted, ids } = await money.post('/review/accept-all', body);
       // "0 looked over" never takes the place of an Undo still there (M1).
       if (accepted) {
@@ -782,7 +786,8 @@ export default function Activity() {
       setAlwaysRule(null);
       setRulePreview(null);
       setSaid('Undone');
-      setUndoStack((s) => s.slice(0, -1));
+      // The one that ran, not the last: a change made while it ran lost its Undo instead.
+      setUndoStack((s) => s.filter((x) => x !== top));
       await load();
     } catch (err) {
       setError(err.message || 'Could not undo that.');

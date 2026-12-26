@@ -44,7 +44,7 @@ const LOCKED = {
         items: [{ type: 'stream', id: 7, title: 'Netflix', sub: 'Not recurring', answer: 'not_one', cadence: 'monthly',
           kind: 'subscription', account: 'Amex ••1004' }] },
     ] },
-    { id: 'notes', title: 'Splits, notes and tags', count: 0, parts: [] },
+    { id: 'notes', title: 'Splits, notes, tags and work', count: 0, parts: [] },
     { id: 'other', title: 'Hidden, targets and alerts', count: 0, parts: [] },
   ],
 };
@@ -144,7 +144,7 @@ describe('Your changes', () => {
   });
 
   // Review Nov 15: a note saved on the way out answered after the close and opened the sheet again.
-  it('a save that answers after the sheet closed leaves it closed', async () => {
+  it('a note saved on the way out closes the sheet once it is saved, for good', async () => {
     let answer;
     money.patch.mockImplementation(() => new Promise((ok) => { answer = ok; }));
     show();
@@ -153,7 +153,8 @@ describe('Your changes', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Your note, Add' }));
     fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Ring' } });
     fireEvent.click(screen.getByRole('button', { name: 'Close purchase' }));
-    await waitFor(() => expect(screen.queryByLabelText('Your note')).toBeNull());
+    // Open until the note is saved, then gone for good.
+    expect(screen.getByLabelText('Your note')).toBeTruthy();
     await act(async () => { answer({ transaction: { ...SHEET_TX, note: 'Ring' } }); });
     await new Promise((ok) => { setTimeout(ok, 20); });
     expect(screen.queryByRole('button', { name: 'Close purchase' })).toBeNull();
@@ -208,7 +209,7 @@ describe('Your changes', () => {
 
   it('says what an empty group holds', async () => {
     show();
-    fireEvent.click(await screen.findByRole('button', { name: /^Splits, notes and tags/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Splits, notes, tags and work/ }));
     expect(screen.getByText('No splits, notes or tags yet.')).toBeTruthy();
   });
 

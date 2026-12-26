@@ -78,10 +78,13 @@ export default function ShopSheet(props) {
   const id = props.shop ? props.shop.key || props.shop.name || 'shop' : null;
   const [last, setLast] = useState(id || 'none');
   if (id && id !== last) setLast(id);
-  return <OneShopSheet key={id || last} {...props} />;
+  // What a merge said, and its Undo, for the sheet of the shop it became: said on the old
+  // shop's sheet, they went with it (review, Dec 24 2026).
+  const [carried, setCarried] = useState(null);     // { key, text, undo }
+  return <OneShopSheet key={id || last} {...props} carry={setCarried} carried={carried?.key === id ? carried : null} />;
 }
 
-function OneShopSheet({ shop, month, onClose, startRenaming = false, onChanged, onSwitch }) {
+function OneShopSheet({ shop, month, onClose, startRenaming = false, onChanged, onSwitch, carry, carried }) {
   const navigate = useNavigate();
   const asked = shop?.key ? `${shop.key}|${month}` : null;
   const [answer, setAnswer] = useState({ asked: null, data: null, error: '' });
@@ -110,7 +113,7 @@ function OneShopSheet({ shop, month, onClose, startRenaming = false, onChanged, 
   const draft = form?.asked === asked ? form : {};
   const [rulePicks, setRulePicks] = useState(null); // { asked, category, preview }
   const picks = rulePicks?.asked === asked ? rulePicks : null;
-  const [said, setSaid] = useState(null);           // { asked, text, undo }
+  const [said, setSaid] = useState(carried ? { asked, text: carried.text, undo: carried.undo } : null);  // { asked, text, undo }
   const told = said?.asked === asked ? said : null;
   const [failed, setFailed] = useState({ at: '', text: '' });
   const [confirm, setConfirm] = useState(null);      // "Discard changes?": { then }
@@ -340,13 +343,14 @@ function OneShopSheet({ shop, month, onClose, startRenaming = false, onChanged, 
     if (r.into !== shop?.key && onSwitch) {
       // The other's name kept: the sheet is that shop's now, and Undo brings this one back.
       const was = { key: shop?.key, name: data?.name };
-      onChanged?.();
-      onSwitch({ key: r.into, name: r.name });
-      setSaid({ asked: `${r.into}|${month}`, text, undo: async () => {
+      carry({ key: r.into, text, undo: async () => {
         await money.post('/shop-merges/undo', { before: r.undo });
+        carry({ key: was.key, text: 'Undone', undo: null });
         onChanged?.();
         onSwitch(was);
       } });
+      onChanged?.();
+      onSwitch({ key: r.into, name: r.name });
       return;
     }
     say(text, async () => {

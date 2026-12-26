@@ -23,7 +23,7 @@ function ConfirmForm({ plan, onConfirm }) {
 
   return (
     <form className="dn-form" onSubmit={submit} style={{ marginBottom: 8 }}>
-      <div className="dn-field">
+      <label className="dn-field">
         <span className="dn-label">Booked for</span>
         <input
           className="dn-input"
@@ -33,7 +33,7 @@ function ConfirmForm({ plan, onConfirm }) {
           onChange={(e) => setTime(e.target.value)}
           required
         />
-      </div>
+      </label>
       <button type="submit" className="btn" disabled={saving}>
         {saving ? "Saving…" : "Confirm time"}
       </button>

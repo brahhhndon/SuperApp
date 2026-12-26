@@ -108,7 +108,13 @@ describe('a day at a time', () => {
     await userEvent.click(await screen.findByRole('button', { name: 'Sat 31 October' }));
     expect(screen.getByRole('heading', { name: 'Parade, Ballet Folklórico, Voraz' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Sat 31 October' })).toHaveAttribute('aria-pressed', 'true');
-    expect(globalThis.localStorage.getItem('trip.day')).toBe('2026-10-31');
+    expect(JSON.parse(globalThis.localStorage.getItem('trip.day')).day).toBe('2026-10-31');
+  });
+
+  it('a day chosen yesterday is not today’s: the Plan opens on its own day again', async () => {
+    globalThis.localStorage.setItem('trip.day', JSON.stringify({ day: '2026-10-31', on: '2026-10-17' }));
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Coyoacán + Em’s counter' })).toBeInTheDocument();
   });
 
   it('a mouse drags the strip without choosing the day it lets go on', async () => {

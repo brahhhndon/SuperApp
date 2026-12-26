@@ -17,7 +17,7 @@ Groups, each with a count and its parts:
   * names: shops you renamed, purchases you renamed, shops merged into one;
   * sorting: shop rules, rules on the bank's words, purchases you sorted by
     hand, what it is changed by you, and recurring payments you decided on;
-  * notes: split purchases, notes and tags;
+  * notes: split purchases, notes, tags and work expenses;
   * other: hidden accounts and subcategories, targets, dismissed alerts.
 
 Who (review, Nov 13, §8.3): a rule, a purchase sorted by hand and a category
@@ -247,7 +247,7 @@ def _by(conn: sqlite3.Connection, items: List[Dict[str, Any]]) -> List[Dict[str,
     return [dict(i, by="partner" if str(i["id"]) in hers else "me") for i in items]
 
 
-# ── Splits, notes and tags ────────────────────────────────────────────────────
+# ── Splits, notes, tags and work ────────────────────────────────────────────────
 
 def _shop_tags(conn: sqlite3.Connection, open_: bool, hidden_keys: set) -> Dict[str, Any]:
     """Tags a shop puts on its purchases as they come (migration 028), each
@@ -282,11 +282,18 @@ def _notes(conn: sqlite3.Connection, words: Dict[str, str], open_: bool = False,
     # Tags are his words, as free as a note: a private purchase's stay unsaid, as in an export.
     tags = [_tx(r, words, "Tags kept private" if r["private"] else ", ".join(tag_names.get(r["id"], [])))
             for r in _txs(conn, tagged)]
-    return _group("notes", "Splits, notes and tags", [
+    # Marked as work: left out of Spending's totals, so it changes what every month says.
+    work = "t.work = 1"
+    trips = {r[0]: r[1] for r in conn.execute(
+        "SELECT t.id, w.name FROM transactions t JOIN work_trips w ON w.id = t.work_trip_id AND w.removed = 0 WHERE t.work = 1")}
+    worked = [_tx(r, words, "On {}".format(trips[r["id"]]) if r["id"] in trips else "Not on a trip")
+              for r in _txs(conn, work)]
+    return _group("notes", "Splits, notes, tags and work", [
         _part("splits", "Split", splits, count=_count(conn, split)),
         _part("notes", "Notes", notes, count=_count(conn, noted)),
         _part("tags", "Tagged", tags, count=_count(conn, tagged)),
         _shop_tags(conn, open_, hidden_keys or set()),
+        _part("work", "Work expenses", worked, count=_count(conn, work)),
     ])
 
 

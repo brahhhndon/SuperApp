@@ -6,6 +6,7 @@ import { CSS } from '@dnd-kit/utilities';
 import { api } from '../api.js';
 import { fetchWeekStrip } from '../../../shared/api.js';
 import Fold from '../../../shared/Fold.jsx';
+import { useBackOnline } from '../../../shared/store/status.js';
 import { twelveHour } from '../../../shared/time.js';
 import { computeCoverage } from '../utils.js';
 import { addDays, iso, weekStart } from '../week.js';
@@ -54,10 +55,12 @@ function dinnerCandidates(recipes, pantry) {
 /**
  * Deterministically propose recipes for open weeknights (Mon–Fri) that have no
  * planned meal, no Date Night reservation (`!has_dining`), and no Trip day
- * (`!has_trip`). Rotates cleanly when `seed` increments and avoids duplicates
- * across the week.
+ * (`!has_trip`), from `today` on: a dinner is not suggested for a night that is over.
+ * Rotates cleanly when `seed` increments and avoids duplicates across the week. What was
+ * planned lately (`recent`, recipe ids) comes last, so the same five dinners are not
+ * suggested every week (review, Dec 24 2026).
  */
-export function suggestWeeknights({ days, byDate, stripByDate, recipes, pantry, seed = 0 }) {
+export function suggestWeeknights({ days, byDate, stripByDate, recipes, pantry, seed = 0, today = '', recent = [] }) {
   const pool = dinnerCandidates(recipes, pantry);
   if (!pool.length || !Array.isArray(days)) return [];
 
@@ -65,6 +68,7 @@ export function suggestWeeknights({ days, byDate, stripByDate, recipes, pantry, 
     const dow = (day.getDay() + 6) % 7;
     if (dow >= 5) return false;
     const date = iso(day);
+    if (date < today) return false;
     if ((byDate?.[date]?.length || 0) > 0) return false;
     const strip = stripByDate?.[date];
     if (strip?.has_dining || strip?.has_trip) return false;
@@ -82,10 +86,12 @@ export function suggestWeeknights({ days, byDate, stripByDate, recipes, pantry, 
       .map((m) => m?.recipeId)
       .filter(Boolean),
   );
-  const preferred = rotated.filter((r) => !alreadyPlannedIds.has(r.id));
-  const ordered = preferred.length >= openDays.length
-    ? preferred
-    : [...preferred, ...rotated.filter((r) => alreadyPlannedIds.has(r.id))];
+  const lately = new Set(recent);
+  const ordered = [
+    ...rotated.filter((r) => !alreadyPlannedIds.has(r.id) && !lately.has(r.id)),
+    ...rotated.filter((r) => !alreadyPlannedIds.has(r.id) && lately.has(r.id)),
+    ...rotated.filter((r) => alreadyPlannedIds.has(r.id)),
+  ];
 
   return openDays.slice(0, ordered.length).map((day, index) => ({
     date: iso(day),
@@ -94,6 +100,12 @@ export function suggestWeeknights({ days, byDate, stripByDate, recipes, pantry, 
     recipe: ordered[index],
   }));
 }
+
+/** How far to turn the pool for a week: a full week's dinners further each week. */
+export function weekSeed(start) {
+  return Math.round(Date.UTC(start.getFullYear(), start.getMonth(), start.getDate()) / (7 * 86400000)) * 5;
+}
+const LATELY_DAYS = 21;
 
 function formatDiningLabel(stripDay) {
   if (stripDay.dining_locked) return 'Busy';
@@ -118,6 +130,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
   const [list, setList] = useState(null);
   const [stripDays, setStripDays] = useState([]);
   const [stripError, setStripError] = useState('');
+  const [readFor, setReadFor] = useState('');      // the week (its Monday) on screen is the answer for
   const [busy, setBusy] = useState(false);
   const [adding, setAdding] = useState(null);      // the date being added to
   const [shelfOpen, setShelfOpen] = useState(false);
@@ -161,6 +174,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
       if (mine !== reading.current) return;
       setPlanned(meals || []);
       setList(shopping);
+      setReadFor(from);
       setStripDays(Array.isArray(strip?.days) ? strip.days : []);
       if (stripFailed || !strip) {
         setStripError('Date Night and Trip availability could not be read — weeknight suggestions are paused.');
@@ -178,13 +192,21 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
   }, [days, toast]);
 
   useEffect(() => { load(); }, [load]);
+  useBackOnline(load);
+  // The week on screen now, for what reads it after a change. An Undo tapped after moving to
+  // another week read the week it was made in and drew that one (review, Dec 24 2026).
+  const latest = useRef(load);
+  useEffect(() => { latest.current = load; }, [load]);
+  const reload = () => latest.current();
+  const weekShown = useRef('');
+  useEffect(() => { weekShown.current = iso(days[0]); }, [days]);
 
   const plan = async (date, body) => {
     setBusy(true);
     try {
       await api.planMeal({ date, ...body });
       setAdding(null);
-      await load();
+      await reload();
     } catch (err) {
       toast?.(err.message || 'Could not plan that');
     } finally {
@@ -193,7 +215,8 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
   };
 
   // Put back as it was: its day, recipe, servings and note. A new row, since the
-  // old one is gone (from Notion's This Week too).
+  // old one is gone (from Notion's This Week too). A failure is thrown to the toast, which
+  // offers the Undo again.
   const replan = async (meal) => {
     setBusy(true);
     try {
@@ -201,9 +224,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
         date: meal.date, recipeId: meal.recipeId || undefined, title: meal.title,
         note: meal.note || undefined, servings: meal.servings ?? undefined,
       });
-      await load();
-    } catch (err) {
-      toast?.(err.message || 'Could not put that back');
+      await reload();
     } finally {
       setBusy(false);
     }
@@ -219,7 +240,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
     } catch (err) {
       toast?.(err.message || 'Could not remove that');
     }
-    await load();
+    await reload();
     setBusy(false);
   };
 
@@ -256,18 +277,34 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
   const dinners = useMemo(() => dinnerCandidates(recipes, pantry), [recipes, pantry]);
   const shelfRecipes = useMemo(() => dinners.slice(0, 8), [dinners]);
 
+  const today = iso(new Date());
+  const weekOver = iso(days[6]) < today;
+
+  // None left is null, not Monday: "Plan" put the dinner on a day already gone, or on
+  // one that was full. Any day can still be picked by hand.
   const firstOpenDate = useMemo(() => {
     const open = days.find((day) => {
       const date = iso(day);
+      if (date < today) return false;
       const strip = stripByDate[date];
       return !(byDate[date]?.length) && !strip?.has_dining && !strip?.has_trip;
     });
-    return iso(open || days[0]);
-  }, [days, byDate, stripByDate]);
+    return open ? iso(open) : null;
+  }, [days, byDate, stripByDate, today]);
 
-  const openSuggestions = () => {
+  const openSuggestions = async () => {
     if (stripError) return;
-    setProposal(suggestWeeknights({ days, byDate, stripByDate, recipes, pantry, seed: 0 }));
+    const week = iso(days[0]);
+    setBusy(true);
+    let recent = [];
+    try {
+      const before = await api.listPlanned(iso(addDays(days[0], -LATELY_DAYS)), iso(addDays(days[0], -1)));
+      recent = (before || []).map((m) => m.recipeId).filter(Boolean);
+    } catch { /* suggestions without it are still suggestions */ }
+    setBusy(false);
+    // Moved to another week meanwhile: these are not its nights.
+    if (weekShown.current !== week) return;
+    setProposal(suggestWeeknights({ days, byDate, stripByDate, recipes, pantry, seed: weekSeed(days[0]), today, recent }));
   };
 
   const shuffleSuggestedDay = (date) => {
@@ -287,6 +324,18 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
     });
   };
 
+  // Each one taken off leaves the list, so an Undo tried again asks only for the rest.
+  const unplanAll = async (ids) => {
+    try {
+      while (ids.length) {
+        await api.unplanMeal(ids[0]);
+        ids.shift();
+      }
+    } finally {
+      await reload();
+    }
+  };
+
   const acceptProposal = async () => {
     if (!proposal?.length) return;
     setBusy(true);
@@ -297,29 +346,17 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
         if (created?.id != null) createdIds.push(created.id);
       }
       setProposal(null);
-      await load();
+      await reload();
       toast?.(
         `Planned ${createdIds.length} dinner${createdIds.length === 1 ? '' : 's'}`,
-        createdIds.length ? {
-          label: 'Undo',
-          run: async () => {
-            await Promise.all(createdIds.map((id) => api.unplanMeal(id)));
-            await load();
-          },
-        } : null,
+        createdIds.length ? { label: 'Undo', run: () => unplanAll(createdIds) } : null,
       );
     } catch (err) {
       if (createdIds.length) {
-        await load().catch(() => {});
+        await reload();
         toast?.(
           `Planned ${createdIds.length} before an error: ${err.message || 'stopped early'}`,
-          {
-            label: 'Undo',
-            run: async () => {
-              await Promise.all(createdIds.map((id) => api.unplanMeal(id)));
-              await load();
-            },
-          },
+          { label: 'Undo', run: () => unplanAll(createdIds) },
         );
       } else {
         toast?.(err.message || 'Could not accept suggested plan');
@@ -342,10 +379,14 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
 
   const shiftWeek = (delta) => {
     setProposal(null);
+    // Another week's meals, list and busy nights are not this one's while it is read,
+    // or after its read fails.
+    setPlanned([]);
+    setList(null);
+    setStripDays([]);
+    setStripError('');
     setOffset((o) => o + delta);
   };
-
-  const today = iso(new Date());
 
   return (
     <div className="weektab">
@@ -363,7 +404,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
             type="button"
             className="btn week-suggest-btn"
             onClick={openSuggestions}
-            disabled={busy || !(recipes && recipes.length) || Boolean(stripError)}
+            disabled={busy || weekOver || readFor !== iso(days[0]) || !(recipes && recipes.length) || Boolean(stripError)}
           >
             Suggest weeknights
           </button>
@@ -403,7 +444,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
             <p className="week-suggest-empty">
               {dinners.length === 0
                 ? 'No dinner recipes available to suggest.'
-                : 'No open weeknights to fill — Mon–Fri already have meals, Date Night, or a trip.'}
+                : 'No open weeknights to fill: the ones left already have meals, Date Night, or a trip.'}
             </p>
           ) : (
             <ul className="week-suggest-list">
@@ -568,9 +609,8 @@ function DroppableDay({ date, className, children }) {
 
 function ShelfCard({ recipe, days, defaultDate, busy, pantry, onPlan }) {
   const [selectedDate, setSelectedDate] = useState(defaultDate || '');
-  const activeDate = days.some((d) => iso(d) === selectedDate)
-    ? selectedDate
-    : (defaultDate || (days[0] ? iso(days[0]) : ''));
+  // Nothing open is no day chosen, never the week's first.
+  const activeDate = days.some((d) => iso(d) === selectedDate) ? selectedDate : (defaultDate || '');
   const coverage = computeCoverage(recipe, pantry);
   const { listeners, setNodeRef, transform, isDragging } = useDraggable({
     id: `shelf-${recipe.id}`,
@@ -614,6 +654,7 @@ function ShelfCard({ recipe, days, defaultDate, busy, pantry, onPlan }) {
             disabled={busy}
             onChange={(e) => setSelectedDate(e.target.value)}
           >
+            {!activeDate && <option value="">Pick a day</option>}
             {days.map((day) => {
               const d = iso(day);
               const name = DAY_NAMES[(day.getDay() + 6) % 7];

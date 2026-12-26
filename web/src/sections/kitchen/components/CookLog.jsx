@@ -11,9 +11,11 @@ function EditEntryForm({ entry, onCancel, onSaved }) {
   const [notes, setNotes] = useState(entry.notes || '');
   const [rating, setRating] = useState(entry.rating || 0);
   const [saving, setSaving] = useState(false);
+  const [failed, setFailed] = useState('');
 
   const save = async () => {
     setSaving(true);
+    setFailed('');
     try {
       const updated = await api.updateCookLog(entry.recipeId, entry.id, {
         actualPrep: actualPrep === '' ? null : +actualPrep,
@@ -22,6 +24,8 @@ function EditEntryForm({ entry, onCancel, onSaved }) {
         rating,
       });
       onSaved(updated);
+    } catch (err) {
+      setFailed(`Not saved: ${err.message || 'try again'}`);
     } finally {
       setSaving(false);
     }
@@ -53,6 +57,7 @@ function EditEntryForm({ entry, onCancel, onSaved }) {
         <button className="btn" onClick={onCancel} disabled={saving}>Cancel</button>
         <button className="btn btn-primary" onClick={save} disabled={saving}>{saving ? 'Saving…' : 'Save'}</button>
       </div>
+      {failed && <p className="cooklog-error" role="alert">{failed}</p>}
     </div>
   );
 }
@@ -65,15 +70,23 @@ export default function CookLog({ recipeId, recipe }) {
   const [rating, setRating] = useState(0);
   const [saving, setSaving] = useState(false);
   const [editingId, setEditingId] = useState(null);
+  // Every failure here was silent, and a log that could not be read said "Not cooked yet"
+  // (review, Dec 24 2026).
+  const [failed, setFailed] = useState('');
+  const [unread, setUnread] = useState('');
+  const [attempt, setAttempt] = useState(0);
 
   useEffect(() => {
     let canceled = false;
-    api.listCookLog(recipeId).then((rows) => { if (!canceled) setEntries(rows); }).catch(() => setEntries([]));
+    api.listCookLog(recipeId)
+      .then((rows) => { if (!canceled) { setEntries(rows); setUnread(''); } })
+      .catch((err) => { if (!canceled) setUnread(err.message || 'try again'); });
     return () => { canceled = true; };
-  }, [recipeId]);
+  }, [recipeId, attempt]);
 
   const submit = async () => {
     setSaving(true);
+    setFailed('');
     try {
       const entry = await api.addCookLog(recipeId, {
         actualPrep: actualPrep === '' ? null : +actualPrep,
@@ -83,6 +96,8 @@ export default function CookLog({ recipeId, recipe }) {
       });
       setEntries((prev) => [entry, ...(prev || [])]);
       setNotes('');
+    } catch (err) {
+      setFailed(`Not logged: ${err.message || 'try again'}`);
     } finally {
       setSaving(false);
     }
@@ -90,16 +105,24 @@ export default function CookLog({ recipeId, recipe }) {
 
   const removeEntry = async (id) => {
     if (!window.confirm('Delete this cook log entry? This cannot be undone.')) return;
+    setFailed('');
     try {
       await api.deleteCookLog(recipeId, id);
       setEntries((prev) => prev.filter((e) => e.id !== id));
-    } catch { /* leave the entry in place if the delete failed */ }
+    } catch (err) {
+      setFailed(`Not deleted: ${err.message || 'try again'}`);
+    }
   };
 
   return (
     <div className="field" style={{ marginTop: 18 }}>
       <span className="field-label">Cook log</span>
-      {entries === null ? (
+      {unread && !entries?.length ? (
+        <p className="cooklog-error" role="alert">
+          Could not read the cook log: {unread}{' '}
+          <button type="button" className="btn" onClick={() => setAttempt((n) => n + 1)}>Try again</button>
+        </p>
+      ) : entries === null ? (
         <p className="emptyhint">Loading…</p>
       ) : entries.length === 0 ? (
         <p className="emptyhint">Not cooked yet — log it after the first time to track actual times.</p>
@@ -158,6 +181,7 @@ export default function CookLog({ recipeId, recipe }) {
         <textarea value={notes} placeholder="What actually happened this time" onChange={(e) => setNotes(e.target.value)} />
       </label>
       <button className="btn" disabled={saving} onClick={submit}>Log this cook</button>
+      {failed && <p className="cooklog-error" role="alert">{failed}</p>}
     </div>
   );
 }

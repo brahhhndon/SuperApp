@@ -189,8 +189,14 @@ async function askServer(fetchMe, timeoutMs, patienceMs = timeoutMs) {
 
 const defaultFetchMe = async () => {
   // index.html asks as the page loads (window.__me), so the answer is usually in by the
-  // time the scripts are; otherwise ask now.
-  if (globalThis.__me) return globalThis.__me;
+  // time the scripts are; otherwise ask now. Taken once: a request that failed at launch
+  // answered every later ask with the same nothing.
+  const early = globalThis.__me;
+  if (early) {
+    globalThis.__me = null;
+    const answer = await early;
+    if (answer) return answer;
+  }
   const response = await fetch('/api/me', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } });
   return response.ok ? response.json() : null;
 };
@@ -253,4 +259,29 @@ export async function confirmViewer({
   } else {
     setViewer(take(me));
   }
+}
+
+/**
+ * Until the server says who this is, ask again: now, when the connection or the app comes
+ * back, and a few times after. It asked once, eight seconds after an offline start, so a
+ * phone opened underground kept the last person's guess all day (review, Dec 24 2026).
+ */
+export function keepAskingWho(options = {}, { waits = [15000, 60000, 300000] } = {}) {
+  let asking = false;
+  const ask = async () => {
+    if (asking || state.known || document.visibilityState === 'hidden') return;
+    asking = true;
+    try { await confirmViewer(options); } catch { /* asked again below */ } finally { asking = false; }
+    if (state.known) stop();
+  };
+  const timers = waits.map((ms) => setTimeout(ask, ms));
+  function stop() {
+    timers.forEach(clearTimeout);
+    window.removeEventListener('online', ask);
+    document.removeEventListener('visibilitychange', ask);
+  }
+  window.addEventListener('online', ask);
+  document.addEventListener('visibilitychange', ask);
+  ask();
+  return stop;
 }

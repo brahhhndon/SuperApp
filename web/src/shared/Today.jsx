@@ -10,6 +10,7 @@ import { twelveHour } from './time.js';
 import { useArrangement } from './arrange.js';
 import { useLocalDay, useNow } from './store/clock.js';
 import { setLiveTrip } from './store/live.js';
+import { useBackOnline } from './store/status.js';
 import ArrangeButton from './ArrangeButton.jsx';
 import { usePointerNavigation } from './pointerNav.js';
 import { useMoneyHidden } from './moneyPrivacy.js';
@@ -279,6 +280,7 @@ export default function Today() {
     return Promise.all([load(), loadHome(), loadWeekStrip()]);
   }, [load, loadHome, loadWeekStrip]);
 
+  useBackOnline(refresh);
   // Back on the app: everything on screen is asked for again. Only the hero was, so
   // the installed app, reopened at 6pm, kept the morning's brief under a fresh hero.
   useEffect(() => {

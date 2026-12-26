@@ -1,6 +1,7 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useState, useRef } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useMemo, useState, useRef } from "react";
 import { useLocation } from "react-router";
 import PullToRefresh from "../../shared/PullToRefresh.jsx";
+import { useBackOnline } from "../../shared/store/status.js";
 import { shortMoment, twelveHour } from "../../shared/time.js";
 import api from "./api.js";
 import AdminScreen from "./components/AdminScreen.jsx";
@@ -103,6 +104,15 @@ export function ConnectSteps({ canWebFlow, message }) {
         <li>Come back here and pull to refresh. The dot turns green and says connected.</li>
       </ol>
       {message && <p className="dn-connect-said">What the server reported: {message}</p>}
+    </div>
+  );
+}
+
+/** What an action answered. Announced: three of the four screens drew it silently. */
+function Said({ toast }) {
+  return (
+    <div role="status">
+      {toast && <div className={`dn-toast${toast.isError ? " err" : ""}`}>{toast.message}</div>}
     </div>
   );
 }
@@ -385,6 +395,16 @@ export default function App() {
     [loadMonths, loadPlans, reloadNight, loadAlarms],
   );
 
+  // The connection is back, or the app is: the same set again.
+  const readAgain = () => { if (loaded) guard(pullRefresh); };
+  useBackOnline(readAgain);
+  const again = useEffectEvent(readAgain);
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === "visible") again(); };
+    document.addEventListener("visibilitychange", back);
+    return () => document.removeEventListener("visibilitychange", back);
+  }, []);
+
   // Leaving Restaurants by any way — a tab, Back, the phone's Back — refreshes
   // what the night view reads: stars, drop times and speeds all feed it.
   const lastTab = useRef(tabOf(route));
@@ -584,7 +604,7 @@ export default function App() {
       <>
         {nav}
         <AirportBoard route={route} go={go} say={say} />
-        {toast && <div className={`dn-toast${toast.isError ? " err" : ""}`} role="status">{toast.message}</div>}
+        <Said toast={toast} />
       </>
     );
   }
@@ -605,7 +625,7 @@ export default function App() {
       <>
         {nav}
         <AdminScreen say={say} onClose={() => go("")} />
-        {toast && <div className={`dn-toast${toast.isError ? " err" : ""}`}>{toast.message}</div>}
+        <Said toast={toast} />
       </>
     );
   }
@@ -615,7 +635,7 @@ export default function App() {
       <>
         {nav}
         <DiscoveriesScreen say={say} onClose={() => go("")} />
-        {toast && <div className={`dn-toast${toast.isError ? " err" : ""}`}>{toast.message}</div>}
+        <Said toast={toast} />
       </>
     );
   }
@@ -822,7 +842,7 @@ export default function App() {
       )}
       </>)}
 
-      {toast && <div className={`dn-toast${toast.isError ? " err" : ""}`}>{toast.message}</div>}
+      <Said toast={toast} />
     </div>
     </>
   );

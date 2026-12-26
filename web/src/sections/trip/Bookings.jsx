@@ -155,9 +155,15 @@ function BookingRow({ booking, status, owner, onChange }) {
   const f = booking.fields || {};
   const line = booking.kind === 'flight' ? flightLine(status) : null;
   const { act } = useContext(EditContext);
-  const unfile = () => act(() => api.post(`/bookings/${booking.id}/file`, { trip_id: null }),
-    `${booking.title} is back in Unfiled`,
-    () => api.post(`/bookings/${booking.id}/file`, { trip_id: booking.trip_id })).then(onChange).catch(() => {});
+  const [error, setError] = useState('');
+  // The list is read again after its Undo too, which left the row missing; and a refusal
+  // is said, where nothing happened (review, Dec 24 2026).
+  const unfile = () => {
+    setError('');
+    return act(() => api.post(`/bookings/${booking.id}/file`, { trip_id: null }), `${booking.title} is back in Unfiled`,
+      () => api.post(`/bookings/${booking.id}/file`, { trip_id: booking.trip_id }).then(onChange))
+      .then(onChange).catch((err) => setError(err.message || 'That did not save.'));
+  };
   return (
     <li className="trip-task">
       <Chip tone={booking.cancelled ? 'critical' : 'dim'}>{booking.cancelled ? 'Cancelled' : bookingWhen(booking)}</Chip>
@@ -173,6 +179,7 @@ function BookingRow({ booking, status, owner, onChange }) {
             {booking.state !== 'added' && <button type="button" className="btn" onClick={unfile}>Not this trip</button>}
           </div>
         )}
+        {error && <p className="trip-banner" role="alert">{error}</p>}
       </div>
     </li>
   );
@@ -181,10 +188,14 @@ function BookingRow({ booking, status, owner, onChange }) {
 function UnfiledRow({ booking, trips, onChange }) {
   const { act } = useContext(EditContext);
   const [choice, setChoice] = useState(booking.suggested_trip || '');
-  const file = () => act(() => api.post(`/bookings/${booking.id}/file`, { trip_id: choice }),
-    `${booking.title} is filed`, () => api.post(`/bookings/${booking.id}/file`, { trip_id: null })).then(onChange).catch(() => {});
-  const dismiss = () => act(() => api.post(`/bookings/${booking.id}/dismiss`), `${booking.title} is left out`,
-    () => api.post(`/bookings/${booking.id}/file`, { trip_id: null })).then(onChange).catch(() => {});
+  const [error, setError] = useState('');
+  const change = (send, words) => {
+    setError('');
+    return act(send, words, () => api.post(`/bookings/${booking.id}/file`, { trip_id: null }).then(onChange))
+      .then(onChange).catch((err) => setError(err.message || 'That did not save.'));
+  };
+  const file = () => change(() => api.post(`/bookings/${booking.id}/file`, { trip_id: choice }), `${booking.title} is filed`);
+  const dismiss = () => change(() => api.post(`/bookings/${booking.id}/dismiss`), `${booking.title} is left out`);
   const id = `trip-unfiled-${booking.id}`;
   return (
     <li className="trip-task">
@@ -205,6 +216,7 @@ function UnfiledRow({ booking, trips, onChange }) {
           <button type="button" className="btn" onClick={file} disabled={!choice}>File</button>
           <button type="button" className="btn" onClick={dismiss}>Leave it out</button>
         </div>
+        {error && <p className="trip-banner" role="alert">{error}</p>}
       </div>
     </li>
   );

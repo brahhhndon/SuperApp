@@ -20,13 +20,7 @@ const API_TARGET = process.env.VITE_API_TARGET || 'http://127.0.0.1:8080';
 // deployed build. See web/demo/plugin.js and scripts/demo-seed.py.
 const DEMO = process.env.SUPERAPP_SEED === 'demo';
 
-// Names this build. The copy of the app's data kept on each device
-// (src/shared/data/client.js) is thrown away when it changes, so a deploy
-// that changes a response's shape never meets data saved in the old one.
-const BUILD_ID = process.env.BUILD_ID || new Date().toISOString();
-
 export default defineConfig({
-  define: { __BUILD_ID__: JSON.stringify(BUILD_ID) },
   // React Compiler 1.0 memoizes components and hooks at build time, so the
   // hand-written useMemo/useCallback stops being the thing that keeps a list
   // of 900 places from re-rendering on every keystroke. It runs through Babel
