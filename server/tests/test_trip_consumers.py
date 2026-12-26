@@ -367,6 +367,18 @@ class TestWhoseClock:
     # 7:05pm on Nov 8 in New York; 12:05am on Nov 9, Lisbon's first day, in Lisbon.
     EVE = datetime(2026, 11, 9, 0, 5, tzinfo=timezone.utc)
 
+    @pytest.fixture(autouse=True)
+    def on_the_servers_zone(self, monkeypatch):
+        """The server runs on New York's time (docker-compose.yml), and `astimezone()` reads the
+        machine's: on GitHub's, in UTC, "here" was already the trip's day."""
+        import time
+
+        with monkeypatch.context() as patch:
+            patch.setenv("TZ", "America/New_York")
+            time.tzset()
+            yield
+        time.tzset()
+
     def freeze(self, monkeypatch, instant):
         import datetime as clock
         from zoneinfo import ZoneInfo
