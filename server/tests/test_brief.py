@@ -31,14 +31,14 @@ class TestTheSentence:
             nights=[{"date": "2026-11-12", "name": "Lilia", "status": "confirmed", "time": "20:00"}],
             attention={"items": [{"id": "drop:1:x", "section": "dining", "title": "Torrisi releases tables at 10:00am"}]},
         ))
-        assert out["sentence"] == "Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else fixed."
+        assert out["sentence"] == "Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else planned here."
 
     def test_a_meal_at_home_when_there_is_no_table_and_never_a_canceled_night(self):
         out = brief.answer(**facts(
             nights=[{"date": "2026-11-12", "name": "Gone", "status": "cancelled", "time": "19:00"}],
             meals=[{"date": "2026-11-12", "title": "Short ribs"}],
         ))
-        assert out["sentence"] == "Cooking Short ribs · nothing else fixed."
+        assert out["sentence"] == "Cooking Short ribs · nothing else planned here."
 
     def test_events_releases_and_what_needs_you(self):
         out = brief.answer(**facts(
@@ -51,7 +51,7 @@ class TestTheSentence:
                                 "2 things need you"]
 
     def test_a_day_with_nothing_says_so(self):
-        assert brief.answer(**facts())["sentence"] == "Nothing fixed today."
+        assert brief.answer(**facts())["sentence"] == "Nothing planned here today."
 
     def test_no_24_hour_time(self):
         import re
@@ -74,20 +74,20 @@ class TestASurprise:
         sent = []
         brief.run_brief_job(DAY, send=lambda *a, **kw: sent.append(a) or {"sent": 1})
         (title, body), = sent
-        assert body == "Date night tonight, 7:30pm · nothing else fixed."
+        assert body == "Date night tonight, 7:30pm · nothing else planned here."
         assert "Lilia" not in title + body and "A1B2C3" not in body
 
     def test_inside_his_app_the_sentence_still_names_it(self):
-        assert brief.answer(**facts(nights=[self.SURPRISE]))["sentence"] == "Dinner 7:30pm at Lilia · nothing else fixed."
+        assert brief.answer(**facts(nights=[self.SURPRISE]))["sentence"] == "Dinner 7:30pm at Lilia · nothing else planned here."
 
     def test_her_today_reads_naturally_not_dinner_at_busy(self):
         out = brief.answer(**facts(nights=[self.HERS]))
-        assert out["sentence"] == "Date night tonight: it's a surprise · nothing else fixed."
+        assert out["sentence"] == "Date night tonight: it's a surprise · nothing else planned here."
         assert "Busy" not in out["sentence"] and "Busy" not in out["push"]
 
     def test_an_ordinary_night_is_named_in_the_push_as_before(self):
         night = {"date": "2026-11-12", "name": "Lilia", "status": "confirmed", "time": "20:00"}
-        assert brief.answer(**facts(nights=[night]))["push"] == "Dinner 8:00pm at Lilia · nothing else fixed."
+        assert brief.answer(**facts(nights=[night]))["push"] == "Dinner 8:00pm at Lilia · nothing else planned here."
 
     def test_no_lock_screen_wording_means_no_push(self, monkeypatch):
         monkeypatch.setattr(brief, "GATHER", lambda day: {"parts": ["Dinner at Lilia"], "sentence": "Dinner at Lilia."})
@@ -104,7 +104,7 @@ class TestThePush:
         sent = []
         outcome = brief.run_brief_job(DAY, send=lambda *a, **kw: sent.append((a, kw)) or {"sent": 1})
         (args, kw), = sent
-        assert args == ("Thursday, November 12", "Cooking Short ribs · nothing else fixed.")
+        assert args == ("Thursday, November 12", "Cooking Short ribs · nothing else planned here.")
         assert kw == {"url": "/today", "tag": "brief", "once": "brief:2026-11-12", "kind": "brief"}
         assert outcome.startswith("sent")
 
@@ -134,11 +134,11 @@ class TestFollowedShows:
     def test_on_screen_the_first_and_how_many_more(self):
         out = brief.answer(**facts(announced=self.NEWS, attention={"counts": {"now": 1}}))
         assert out["parts"] == ["New: Caribou announced at Brooklyn Steel, Feb 12 (+1 more)", "1 thing needs you"]
-        assert out["push"] == "1 thing needs you · nothing else fixed."
+        assert out["push"] == "1 thing needs you · nothing else planned here."
 
     def test_one_alone(self):
         out = brief.answer(**facts(announced=self.NEWS[:1]))
-        assert out["sentence"] == "New: Caribou announced at Brooklyn Steel, Feb 12 · nothing else fixed."
+        assert out["sentence"] == "New: Caribou announced at Brooklyn Steel, Feb 12 · nothing else planned here."
 
     def test_a_morning_of_only_follows_news_pushes_nothing_more(self, monkeypatch):
         monkeypatch.setattr(brief, "GATHER", lambda day: brief.answer(**facts(announced=self.NEWS)))
@@ -162,3 +162,44 @@ class TestASectionThatCouldNotBeRead:
         monkeypatch.setattr(brief, "GATHER", lambda day: brief.answer(unread=["Date Night"], **facts()))
         with pytest.raises(RuntimeError, match="Date Night"):
             brief.run_brief_job(DAY, send=lambda *a, **k: pytest.fail("nothing to push"))
+
+
+class TestAMorningThatFailed:
+    """The push reached no phone and the run read as fine: no brief that day, and nothing red."""
+
+    def board(self, monkeypatch, last, enabled=True):
+        from datetime import datetime
+        from types import SimpleNamespace
+
+        runs = []
+        job = SimpleNamespace(id="today_brief", enabled=enabled, last_result=last)
+        monkeypatch.setattr(brief, "_scheduler", SimpleNamespace(
+            jobs={"today_brief": job}, run_now=lambda job_id: runs.append(job_id) or {"message": "sent"}))
+        from core import schedules
+        monkeypatch.setattr(schedules, "last_runs", lambda: {})
+        return runs, lambda hour, day=12: brief.run_retry_job(datetime(2026, 11, day, hour, 40))
+
+    def test_a_push_that_reached_no_phone_is_a_failed_run(self, monkeypatch):
+        monkeypatch.setattr(brief, "GATHER", lambda day: brief.answer(**facts(
+            meals=[{"date": "2026-11-12", "title": "Short ribs"}])))
+        with pytest.raises(RuntimeError, match="no phone"):
+            brief.run_brief_job(DAY, send=lambda *a, **kw: {"sent": 0, "failed": 1})
+
+    def test_it_is_tried_again_the_same_morning_only(self, monkeypatch):
+        from datetime import datetime
+
+        runs, retry = self.board(monkeypatch, {"ok": False, "ran_at": datetime(2026, 11, 12, 7, 30)})
+        retry(12)
+        retry(7, day=13)
+        assert runs == []
+        retry(7)
+        assert runs == ["today_brief"]
+
+    def test_a_run_that_was_fine_or_switched_off_is_left(self, monkeypatch):
+        from datetime import datetime
+
+        ran = datetime(2026, 11, 12, 7, 30)
+        for last, enabled in (({"ok": True, "ran_at": ran}, True), (None, True), ({"ok": False, "ran_at": ran}, False)):
+            runs, retry = self.board(monkeypatch, last, enabled)
+            retry(7)
+            assert runs == []

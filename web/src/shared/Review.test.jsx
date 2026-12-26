@@ -119,3 +119,22 @@ describe('the goals', () => {
     expect(screen.getByRole('button', { name: 'Lower the cooked at home goal' })).toBeEnabled();
   });
 });
+
+
+describe('what the review gathers', () => {
+  it('looks back with that week’s goals, and ahead at every trip', async () => {
+    const base = answer();
+    review.get.mockResolvedValue(answer({
+      week_goals: [{ id: 'cooked', label: 'Cooked at home', count: 3, target: 3, period: 'that week', line: 'Cooked at home 3 of 3 that week' }],
+      steps: { ...base.steps, ahead: { ...base.steps.ahead, trips: [
+        { name: 'Kyoto', start: '2026-12-01', when: 'in 23 days' }, { name: 'Lisbon', start: '2026-12-11', when: 'in 33 days' }] } },
+    }));
+    paint();
+    await screen.findByRole('heading', { name: 'Empty the inbox' });
+    await next();
+    expect(screen.getByRole('list', { name: 'Goals for Nov 2–8' })).toHaveTextContent('3 of 3 that week');
+    await next();
+    expect(screen.getByText('Kyoto in 23 days')).toBeInTheDocument();
+    expect(screen.getByText('Lisbon in 33 days')).toBeInTheDocument();
+  });
+});

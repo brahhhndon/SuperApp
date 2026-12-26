@@ -8,7 +8,7 @@ import { city, dining, kitchen } from './api.js';
 import { PantryRing, SpendSparkline, TempRangeBar } from './MicroCharts.jsx';
 import { DayTimeline, GlanceGrid, HeroCard, buildTimelineItems } from './TodayCommand.jsx';
 import Today from './Today.jsx';
-import TodayPeekSheet, { buildIcs } from './TodayPeekSheet.jsx';
+import TodayPeekSheet from './TodayPeekSheet.jsx';
 import WeekStrip from './WeekStrip.jsx';
 
 afterEach(() => {
@@ -460,6 +460,18 @@ describe('TodayPeekSheet', () => {
     expect(screen.getByRole('button', { name: /Add to calendar/i })).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Maps/i })).toBeInTheDocument();
 
+    // The server writes the file, from a form: a blob: download does nothing on an iPhone.
+    const submitted = [];
+    const submit = vi.spyOn(HTMLFormElement.prototype, 'submit').mockImplementation(function () {
+      submitted.push({ action: this.getAttribute('action'), target: this.target, ...Object.fromEntries(new FormData(this)) });
+    });
+    fireEvent.click(screen.getByRole('button', { name: /Add to calendar/i }));
+    submit.mockRestore();
+    expect(submitted).toEqual([expect.objectContaining({
+      action: '/api/city/event.ics', target: '_blank', title: 'Jazz on the Roof', date: '2026-11-18', time: '9:30 PM',
+      venue: 'Public Records', address: '233 Butler St',
+    })]);
+
     fireEvent.click(screen.getByRole('button', { name: 'Unsave' }));
     await vi.waitFor(() => expect(delSpy).toHaveBeenCalledWith('/saved/jazz-key-1'));
     await vi.waitFor(() => expect(say).toHaveBeenCalledWith('Removed from saved events', expect.any(Function)));
@@ -474,21 +486,6 @@ describe('TodayPeekSheet', () => {
       description: 'Late set',
       event_status: 'moved',
     }));
-
-    const ics = buildIcs({
-      title: 'A Very Long Evening Performance Featuring Special Guests Across Brooklyn',
-      date: '2026-11-18',
-      time: '9:30 PM',
-      venue: 'Public Records Sound Room, 233 Butler Street, Gowanus, Brooklyn NY',
-      eventKey: 'jazz-key-1',
-    });
-    expect(ics).toContain('BEGIN:VTIMEZONE');
-    expect(ics).toContain('UID:jazz-key-1@superapp');
-    expect(ics).toContain('DTSTART;TZID=America/New_York:20261118T213000');
-    expect(ics).toContain('\r\n ');
-    for (const physicalLine of ics.split('\r\n').filter(Boolean)) {
-      expect(new TextEncoder().encode(physicalLine).length).toBeLessThanOrEqual(75);
-    }
   });
 
   it('shows Show driver toggle on a Trip stop and opens the full-screen driver card', () => {

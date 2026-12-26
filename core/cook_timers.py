@@ -33,6 +33,7 @@ log = logging.getLogger(__name__)
 MAX_SECONDS = 12 * 3600           # the longest a step names (CookMode.jsx timerFor)
 MAX_RUNNING = 20
 LATE_GRACE = 15 * 60              # a timer more than this overdue is dropped, not sent: on restart, or by the push service
+RETRY_SECONDS = 15                # until a push that reached no phone is tried again, within that grace
 ID = re.compile(r"^[A-Za-z0-9_-]{1,64}$")
 
 _armed: Dict[str, threading.Timer] = {}
@@ -68,7 +69,9 @@ def _send(timer: Dict[str, Any]) -> Dict[str, Any]:
 
 def _fire(timer_id: str, send: Callable[[Dict[str, Any]], Dict[str, Any]] = _send,
           ends_at: Optional[float] = None) -> Optional[Dict[str, Any]]:
-    """The timer's end: send its push and forget it.
+    """The timer's end: send its push and forget it. One that reached no phone
+    is tried again until LATE_GRACE is over: the row stays until then, so a
+    restart picks it up and a dismissal on the phone still stops it.
 
     `ends_at` is the end this call was armed for. A Timer thread already
     running cannot be canceled, so one that woke at the old end while "+1 min"
@@ -81,24 +84,38 @@ def _fire(timer_id: str, send: Callable[[Dict[str, Any]], Dict[str, Any]] = _sen
             if ends_at is not None and row is not None and row["ends_at"] != ends_at:
                 return None
             _armed.pop(timer_id, None)
-            conn.execute("DELETE FROM timers WHERE id = ?", (timer_id,))
-            conn.commit()
         finally:
             conn.close()
     if row is None:
         return None
+    result = None
     try:
-        return send(dict(row))
+        result = send(dict(row))
     except Exception:                               # noqa: BLE001 — a push failing must not take the thread with it
         log.exception("cook timer %s: the push failed", timer_id)
-        return None
+    unheard = bool(result and result.get("failed") and not result.get("sent"))
+    with _lock:
+        conn = _connect()
+        try:
+            # Only as it was: re-armed or dismissed while the push was on its way, it is no longer this call's.
+            same = conn.execute("SELECT 1 FROM timers WHERE id = ? AND ends_at = ?", (timer_id, row["ends_at"])).fetchone()
+            if same and unheard and time.time() + RETRY_SECONDS < row["ends_at"] + LATE_GRACE:
+                _arm(timer_id, row["ends_at"], row["ends_at"] - RETRY_SECONDS, send)
+            elif same:
+                conn.execute("DELETE FROM timers WHERE id = ?", (timer_id,))
+                conn.commit()
+        finally:
+            conn.close()
+    return result
 
 
-def _arm(timer_id: str, ends_at: float, now: float) -> None:
+def _arm(timer_id: str, ends_at: float, now: float,
+         send: Callable[[Dict[str, Any]], Dict[str, Any]] = _send) -> None:
     old = _armed.pop(timer_id, None)
     if old:
         old.cancel()
-    t = threading.Timer(max(0.0, ends_at - now), _fire, args=(timer_id,), kwargs={"ends_at": ends_at})
+    again = {} if send is _send else {"send": send}
+    t = threading.Timer(max(0.0, ends_at - now), _fire, args=(timer_id,), kwargs={"ends_at": ends_at, **again})
     t.daemon = True
     _armed[timer_id] = t
     t.start()

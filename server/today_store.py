@@ -214,12 +214,16 @@ def set_mode(person: str, day: Any, mode: Optional[str], modes: Iterable[str]) -
 
 
 def set_shutdown(person: str, day: Any, done: bool) -> Dict[str, Any]:
+    """The evening wrap-up finished, or reopened. Finishing it lets go of a mode
+    tapped earlier: with "Day" tapped at noon, "Done for the day" changed nothing
+    on the screen. A mode tapped after it still holds."""
     person, day = _person(person), _day(day)
     at = _now() if done else None
     conn = _connect()
     try:
         conn.execute("INSERT INTO days (person, day, shutdown_at) VALUES (?, ?, ?) "
-                     "ON CONFLICT(person, day) DO UPDATE SET shutdown_at = excluded.shutdown_at",
+                     "ON CONFLICT(person, day) DO UPDATE SET shutdown_at = excluded.shutdown_at" +
+                     (", mode = NULL" if done else ""),
                      (person, day, at))
         conn.commit()
     finally:

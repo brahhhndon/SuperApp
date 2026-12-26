@@ -84,3 +84,26 @@ def test_conflict_and_failed_edit_actions(monkeypatch):
     assert conflict["detail"] == "In the app: Been. In Notion: Booked."
     assert [a["keep"] for a in conflict["actions"]] == ["ours", "theirs"]
     assert attention.failed_edits() == []           # an empty outbox has nothing failed
+
+
+class TestBookingsThatWait:
+    def test_both_kinds_say_how_many_and_where(self, monkeypatch):
+        from apps.trip import bookings
+        from core import mail
+
+        monkeypatch.setattr(mail, "enabled", lambda: True)
+        monkeypatch.setattr(mail, "counts", lambda: {"draft": 2, "applied": 9})
+        monkeypatch.setattr(bookings, "unfiled", lambda: [{"id": 1}])
+        got = attention.bookings_waiting()
+        assert [(i["id"], i["title"], i["actions"][0]["href"]) for i in got] == [
+            ("mail:drafts", "2 booking emails to check", "/today?display=mail"),
+            ("mail:unfiled", "1 booking without a trip", "/trip#book")]
+        assert "bookings" not in attention.PARTNER_SOURCES, "his mailbox is his"
+
+    def test_with_none_it_is_quiet(self, monkeypatch):
+        from apps.trip import bookings
+        from core import mail
+
+        monkeypatch.setattr(mail, "enabled", lambda: False)
+        monkeypatch.setattr(bookings, "unfiled", lambda: [])
+        assert attention.bookings_waiting() == []

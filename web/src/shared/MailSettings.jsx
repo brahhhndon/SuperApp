@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { clientFor } from './api.js';
 
 /**
@@ -23,7 +23,7 @@ function summary(found) {
   return [KIND_LABEL[found?.kind] || 'Item', what, when, off].filter(Boolean).join(' · ');
 }
 
-export default function MailSettings() {
+export default function MailSettings({ reveal = false }) {
   const [status, setStatus] = useState(undefined);   // undefined: reading; null: could not read
   const [drafts, setDrafts] = useState([]);
   const [busy, setBusy] = useState('');
@@ -50,6 +50,11 @@ export default function MailSettings() {
       .catch(() => { if (live) setStatus(null); });
     return () => { live = false; };
   }, []);
+
+  // Opened for the bookings that wait (DisplayMenu): they are far down a long menu.
+  const waiting = useRef(null);
+  const some = drafts.length > 0;
+  useEffect(() => { if (reveal && some) waiting.current?.scrollIntoView({ block: 'start' }); }, [reveal, some]);
 
   const act = async (id, fn, done) => {
     setBusy(id);
@@ -98,7 +103,7 @@ export default function MailSettings() {
       </div>
       {drafts.length > 0 && (
         <>
-          <p className="shell-display-note">Read by the model, or from a sender Gmail couldn’t vouch for. Nothing changes until you apply it.</p>
+          <p className="shell-display-note" ref={waiting}>Read by the model, or from a sender Gmail couldn’t vouch for. Nothing changes until you apply it.</p>
           <ul className="shell-display-list">
             {drafts.map((d) => (
               <li key={d.id}>

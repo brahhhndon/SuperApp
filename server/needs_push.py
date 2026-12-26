@@ -108,6 +108,13 @@ WORDS = {
     "source": "A Notion database cannot be read",
     "note": "A Notion sync needs a decision",
 }
+# The kinds whose id names a thing and not an occasion ("this bank"), so the same
+# id comes back when the same thing happens again. Kept for KEEP_DAYS, its record
+# made the second time silent: a bank that asked for a sign-in in March and again in
+# May was pushed in March only. One that has left the bell for this long is over, and
+# the next is news. A day, because a sync that fails now and then clears itself by noon.
+COMES_BACK = ("money:reconnect:", "money:sync-error:", "money:no-accounts:", "source:")
+OVER_HOURS = 24
 # Trip deadlines and table releases push on their own (apps/trip/alerts.py,
 # dining's drop alarms), and a failing job through the scheduler's notifier:
 # sending them here too would say each thing twice. Captures waiting are a
@@ -264,6 +271,24 @@ def _stamp(moment: datetime) -> str:
     return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
 
 
+def _forget_over(conn, here: set, unread: set, now: datetime) -> None:
+    """Drop the record of a COMES_BACK item that has been out of the bell for OVER_HOURS. `here`: every id
+    in either bell now. `unread`: the bell's sources that could not be read, whose items may well still be there."""
+    known = {r[0] for r in conn.execute("SELECT item_id FROM needs_seen")
+             if r[0].startswith(COMES_BACK) and ("money" if r[0].startswith("money:") else "mirror") not in unread}
+    since = {r[0][len("gone:"):]: r[1] for r in conn.execute("SELECT key, value FROM needs_state WHERE key LIKE 'gone:%'")}
+    over = _stamp(now - timedelta(hours=OVER_HOURS))
+    for item_id in known:
+        if item_id in here:
+            conn.execute("DELETE FROM needs_state WHERE key = ?", ("gone:" + item_id,))
+        elif item_id not in since:
+            conn.execute("INSERT INTO needs_state (key, value) VALUES (?, ?)", ("gone:" + item_id, _stamp(now)))
+        elif since[item_id] <= over:
+            conn.execute("DELETE FROM needs_seen WHERE item_id = ?", (item_id,))
+            conn.execute("DELETE FROM needs_sent WHERE item_id = ?", (item_id,))
+            conn.execute("DELETE FROM needs_state WHERE key = ?", ("gone:" + item_id,))
+
+
 def _due(phone: Dict[str, Any], prefs: Dict[str, str], pushable: List[Dict[str, Any]],
          seen: Dict[str, str], had: set, fresh_from: str) -> List[Dict[str, Any]]:
     """What this phone hasn't had: new since it turned alerts on (and within
@@ -275,10 +300,12 @@ def _due(phone: Dict[str, Any], prefs: Dict[str, str], pushable: List[Dict[str, 
             and (phone["endpoint"], i["id"]) not in had]
 
 
-def _bell(person: str = push.OWNER) -> List[Dict[str, Any]]:
+def _bell(person: str = push.OWNER) -> Tuple[List[Dict[str, Any]], List[str]]:
+    """This person's items, and the sources that could not be read for them."""
     from server import attention
 
-    return list((attention.collect(fresh=True, person=person) or {}).get("items") or [])
+    found = attention.collect(fresh=True, person=person) or {}
+    return list(found.get("items") or []), list(found.get("unread_sources") or [])
 
 
 def run(now: Optional[datetime] = None, items: Any = None,
@@ -292,8 +319,11 @@ def run(now: Optional[datetime] = None, items: Any = None,
     now = (now or datetime.now(zone())).astimezone(zone())
     stamp = _stamp(now)
     send = send or push.send
+    unread: set = set()
     if items is None:
-        bells = {person: _bell(person) for person in (push.OWNER, push.PARTNER)}
+        read = {person: _bell(person) for person in (push.OWNER, push.PARTNER)}
+        bells = {person: found for person, (found, _) in read.items()}
+        unread = {name for _, failed in read.values() for name in failed}
     elif isinstance(items, dict):
         bells = {person: list(items.get(person) or []) for person in (push.OWNER, push.PARTNER)}
     else:
@@ -304,6 +334,7 @@ def run(now: Optional[datetime] = None, items: Any = None,
     try:
         _tables(conn)
         started = conn.execute("SELECT value FROM needs_state WHERE key = 'started'").fetchone()
+        _forget_over(conn, {i["id"] for bell in bells.values() for i in bell}, unread, now)
         seen = {r["item_id"]: r["first_seen"] for r in conn.execute("SELECT item_id, first_seen FROM needs_seen")}
         for i in pushable:
             if i["id"] not in seen:

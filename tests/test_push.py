@@ -16,6 +16,7 @@ from core import push
 def own_store(tmp_path, monkeypatch):
     monkeypatch.setenv("PUSH_DB_PATH", str(tmp_path / "push.db"))
     monkeypatch.setenv("PUSH_CONTACT", "mailto:me@example.com")
+    monkeypatch.setattr(push, "RETRY_PAUSE", 0)
 
 
 SUB = {"endpoint": "https://web.push.apple.com/QW4g", "keys": {"p256dh": "BPp", "auth": "aY"}}
@@ -101,7 +102,8 @@ class TestSendHoldsNoLock:
         writes = []
 
         def slow(sub, *a, **k):
-            other = sqlite3.connect(push._path(), timeout=0)
+            # Both phones' at once now, so one waits for the other's write; a lock held by `send` never ends.
+            other = sqlite3.connect(push._path(), timeout=2)
             try:
                 other.execute("UPDATE subscriptions SET label = 'x'")
                 other.commit()
@@ -424,3 +426,30 @@ class TestWhoseThePhoneIs:
         conn.close()
         monkeypatch.setenv("PUSH_DB_PATH", str(old))
         assert [(s["label"], s["person"]) for s in push.subscriptions()] == [("old", "owner")]
+
+
+class TestEveryPhone:
+    TWO = {"endpoint": "https://web.push.apple.com/two", "keys": {"p256dh": "p", "auth": "a"}}
+
+    def test_a_phone_that_failed_is_tried_again_and_the_other_is_not(self, monkeypatch):
+        """`once` was spent on the phone that worked, so the one that failed never heard."""
+        push.subscribe(SUB)
+        push.subscribe(self.TWO)
+        tried = []
+
+        def flaky(sub, *a, **k):
+            tried.append(sub["endpoint"])
+            return "failed" if sub["endpoint"] == self.TWO["endpoint"] and tried.count(sub["endpoint"]) == 1 else "ok"
+
+        monkeypatch.setattr(push, "_push", flaky)
+        assert push.send("Em", "in an hour", once="k") == {"sent": 2, "failed": 0, "gone": 0}
+        assert (tried.count(SUB["endpoint"]), tried.count(self.TWO["endpoint"])) == (1, 2)
+
+    def test_a_phone_whose_service_hangs_does_not_hold_the_next(self, monkeypatch):
+        import threading
+
+        push.subscribe(SUB)
+        push.subscribe(self.TWO)
+        both = threading.Barrier(2, timeout=5)              # passes only if the two are out at the same time
+        monkeypatch.setattr(push, "_push", lambda *a, **k: both.wait() is not None and "ok")
+        assert push.send("x", "y")["sent"] == 2

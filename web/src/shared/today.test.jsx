@@ -447,7 +447,7 @@ describe('swiping between days', () => {
 });
 
 describe('the day in one sentence', () => {
-  const BRIEF = { sentence: 'Dinner 8pm at Lilia · nothing else fixed.', parts: ['Dinner 8pm at Lilia'] };
+  const BRIEF = { sentence: 'Dinner 8pm at Lilia · nothing else planned here.', parts: ['Dinner 8pm at Lilia'] };
   const withBrief = (brief) => {
     const days = globalThis.fetch;
     globalThis.fetch = vi.fn(async (url, init) => {
@@ -479,10 +479,10 @@ describe('the day in one sentence', () => {
 
   it('is left out on a day with nothing in it, where the empty state says so', async () => {
     stub();
-    withBrief({ sentence: 'Nothing fixed today.', parts: [] });
+    withBrief({ sentence: 'Nothing planned here today.', parts: [] });
     show();
     expect(await screen.findByText(/Nothing planned/)).toBeInTheDocument();
-    expect(screen.queryByText('Nothing fixed today.')).toBeNull();
+    expect(screen.queryByText('Nothing planned here today.')).toBeNull();
   });
 });
 
@@ -514,3 +514,35 @@ function resetArrangementsKeeping(reset) {
   reset();
   if (kept !== null) localStorage.setItem('superapp.arrange.v1', kept);
 }
+
+
+describe('coming back to it', () => {
+  it('asks for the day again, not only the hero', async () => {
+    stub();
+    show();
+    await screen.findByText(/Nothing planned/);
+    stub({ [today()]: { city: { saved: [{ title: 'Loft Show', venue: 'Elsewhere', time: '9:00 PM' }] } } });
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    expect(await screen.findByText('Loft Show')).toBeInTheDocument();
+  });
+
+  it('tells the server which day the phone is on', async () => {
+    stub();
+    show();
+    await screen.findByText(/Nothing planned/);
+    const [, init] = globalThis.fetch.mock.calls.find(([url]) => String(url) === '/api/home');
+    expect(init.headers['X-Local-Day']).toBe(today());
+  });
+
+  it('never shows one day’s plans under another day’s heading', async () => {
+    stub({ [today()]: { city: { saved: [{ title: 'Loft Show', venue: 'Elsewhere', time: '9:00 PM' }] } } });
+    show();
+    await screen.findByText('Loft Show');
+    const days = globalThis.fetch;
+    globalThis.fetch = vi.fn((url, init) => (String(url).startsWith('/api/day/') ? new Promise(() => {}) : days(url, init)));
+    await userEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    expect(screen.getByRole('heading', { level: 1, name: 'Tomorrow' })).toBeInTheDocument();
+    expect(screen.queryByText('Loft Show')).toBeNull();
+    expect(screen.queryByText(/Nothing planned/)).toBeNull();      // not known yet is not "nothing"
+  });
+});

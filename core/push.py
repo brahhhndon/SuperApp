@@ -50,6 +50,7 @@ import re
 import sqlite3
 import threading
 import time
+from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlsplit
@@ -415,6 +416,11 @@ def status(person: Optional[str] = None) -> Dict[str, Any]:
 
 # ── Sending ──────────────────────────────────────────────────────────────────
 
+TRIES = 2                # to one phone, for one message
+RETRY_PAUSE = 2.0        # seconds between them
+MAX_PARALLEL = 10
+
+
 def _already(conn, key: str) -> bool:
     return conn.execute("SELECT 1 FROM once WHERE key = ?", (key,)).fetchone() is not None
 
@@ -506,15 +512,27 @@ def _send(sub: str, title: str, body: str, *, url: str, tag: Optional[str], once
     pair = keys()
     result = {"sent": 0, "failed": 0, "gone": 0}
     badge = _badge()
-    outcomes: List[Tuple[str, str]] = []
-    for row in rows:
+
+    def deliver(row) -> Tuple[str, str]:
         # The icon's count is the owner's Needs-you count: never put on her phone.
         payload = message(title, body, url=url, tag=tag, origin=row["origin"],
                           badge=None if row["person"] == PARTNER else badge)
-        outcome = _push(json.loads(row["body"]), payload, pair["private_pem"], sub, ttl,
-                        kind in MOMENT_TTL)
+        outcome = "failed"
+        for attempt in range(TRIES):
+            if attempt:
+                time.sleep(RETRY_PAUSE)
+            outcome = _push(json.loads(row["body"]), payload, pair["private_pem"], sub, ttl, kind in MOMENT_TTL)
+            if outcome != "failed":
+                break
+        return row["endpoint"], outcome
+
+    # All phones at once, each with its own second try: one after another, a phone whose
+    # service hung for 10s held "opens in 2 min" from the next one, and a phone that
+    # failed was never told, because `once` was spent on the one that worked.
+    with ThreadPoolExecutor(max_workers=min(len(rows), MAX_PARALLEL), thread_name_prefix="push") as pool:
+        outcomes = list(pool.map(deliver, rows))
+    for _, outcome in outcomes:
         result[{"ok": "sent", "gone": "gone"}.get(outcome, "failed")] += 1
-        outcomes.append((row["endpoint"], outcome))
     conn = _connect()
     try:
         for target, outcome in outcomes:

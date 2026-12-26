@@ -76,10 +76,15 @@ function Inbox({ inbox }) {
   );
 }
 
-function Back({ rows, week }) {
+function Back({ rows, week, goals }) {
   return (
     <>
       <p className="review-lede">What was planned for {week.label}.</p>
+      {goals?.length > 0 && (
+        <ul className="review-list" aria-label={`Goals for ${week.label}`}>
+          {goals.map((g) => <li key={g.id} className="review-row"><span className="review-row-title">{g.line}</span></li>)}
+        </ul>
+      )}
       {rows.length ? <ul className="review-list">{rows.map((r, i) => <Row key={`${r.date}-${i}`} {...r} />)}</ul>
         : <Empty>Nothing was planned that week.</Empty>}
     </>
@@ -87,15 +92,16 @@ function Back({ rows, week }) {
 }
 
 function Ahead({ ahead }) {
-  const empty = !ahead.trip && !ahead.nights.length && !ahead.events.length;
+  const trips = ahead.trips || (ahead.trip ? [ahead.trip] : []);     // `trip`: a copy saved before there could be two
+  const empty = !trips.length && !ahead.nights.length && !ahead.events.length;
   return (
     <>
       <p className="review-lede">The next five weeks: trips, nights out and what you saved.</p>
-      {ahead.trip && (
-        <Link to="/trip" className="review-aside" data-for="trip">
-          <Icon name="trip" /> {ahead.trip.name} {ahead.trip.when}
+      {trips.map((t) => (
+        <Link key={`${t.name}-${t.start}`} to="/trip" className="review-aside" data-for="trip">
+          <Icon name="trip" /> {t.name} {t.when}
         </Link>
-      )}
+      ))}
       {(ahead.nights.length > 0 || ahead.events.length > 0) && (
         <ul className="review-list">
           {ahead.nights.map((n) => (
@@ -202,7 +208,7 @@ export default function Review() {
           </p>
           <h2 id="review-step-title">{current.title}</h2>
           {at === 'inbox' && <Inbox inbox={data.steps.inbox} />}
-          {at === 'back' && <Back rows={data.steps.back} week={data.week} />}
+          {at === 'back' && <Back rows={data.steps.back} week={data.week} goals={data.week_goals} />}
           {at === 'ahead' && <Ahead ahead={data.steps.ahead} />}
           {at === 'someday' && <Someday someday={data.steps.someday} />}
           <div className="review-actions">

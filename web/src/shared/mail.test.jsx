@@ -93,3 +93,20 @@ describe('Gmail in the Display menu', () => {
     await waitFor(() => expect(container.textContent).toBe(''));
   });
 });
+
+
+describe('from Needs you', () => {
+  it('the menu opens at Gmail, and the address drops the flag', async () => {
+    const { MemoryRouter, useLocation } = await import('react-router');
+    const { default: DisplayMenu } = await import('./DisplayMenu.jsx');
+    const scrolled = vi.fn();
+    Element.prototype.scrollIntoView = scrolled;
+    replies.status = { state: 'connected', enabled: true, message: 'Connected as me.', counts: { draft: 1 } };
+    replies.items = [{ id: 'm1', sender: 'x@y.com', found: [{ kind: 'reservation', fields: { restaurant: 'Lilia' } }] }];
+    const Where = () => <output data-testid="where">{useLocation().search}</output>;
+    render(<MemoryRouter initialEntries={['/today?display=mail']}><DisplayMenu /><Where /></MemoryRouter>);
+    expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument();
+    expect(screen.getByTestId('where')).toHaveTextContent('');
+    await waitFor(() => expect(scrolled).toHaveBeenCalled());
+  });
+});

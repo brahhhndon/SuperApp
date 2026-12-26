@@ -36,10 +36,12 @@ from typing import Any, Dict, List, Optional
 
 from core.clock import minutes as clock_minutes
 from server.attention import link_of
-from server.home import NEEDS_OPEN, OFF, clock, short_date, trip_phase, until, when_label
+from server.home import NEEDS_OPEN, OFF, clock, short_date, start_minutes, trip_phase, until, when_label
 
 TOP = 3
 AHEAD = 2
+AHEAD_KINDS = ("anticipation", "plan-ahead")
+URGENT = 95                   # the score of something that needs you now
 DISMISS_DAYS = 7
 LESS_DAYS = 30
 LESS_PENALTY = 25
@@ -49,24 +51,6 @@ ITEM_MINUTES = 60             # a stop or event with no end is an hour
 
 THATS_IT = "That's it for today"
 NOTHING = "Nothing needs you today."
-
-_TWELVE = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*([AaPp])\.?[Mm]")
-_TWENTY_FOUR = re.compile(r"^\s*(\d{1,2}):(\d{2})\b")
-
-
-def start_minutes(text: Any) -> Optional[int]:
-    """Minutes past midnight from "7:30pm", "7:30 PM" or "19:30" (Today.jsx's
-    startMinutes), or None."""
-    text = str(text or "")
-    m = _TWELVE.search(text)
-    if m:
-        hour = int(m.group(1)) % 12 + (12 if m.group(3).lower() == "p" else 0)
-        return hour * 60 + int(m.group(2) or 0)
-    m = _TWENTY_FOUR.match(text)
-    if m and int(m.group(1)) <= 23 and int(m.group(2)) <= 59:
-        return int(m.group(1)) * 60 + int(m.group(2))
-    return None
-
 
 def _cut(text: Any, size: int) -> str:
     text = " ".join(str(text or "").split())
@@ -123,9 +107,9 @@ def items(day: Dict[str, Any], drops: List[Dict[str, Any]], now: datetime) -> Li
                     "place": event.get("venue") or "", "href": "/city"})
     for drop in drops:
         at = _at(drop.get("at"), now.tzinfo)
-        if at is None or at.date() != now.date():
+        start = _drop_minute(at, now.date())
+        if at is None or start is None:
             continue
-        start = at.hour * 60 + at.minute
         out.append({"kind": "release", "title": drop.get("title") or "A table releases", "start": start,
                     "end": start, "place": "", "href": link_of(drop, "/dining#board")})
     timed = sorted((i for i in out if i["start"] is not None), key=lambda i: i["start"])
@@ -141,14 +125,24 @@ def _at(value: Any, zone: Optional[tzinfo] = None) -> Optional[datetime]:
     return at.astimezone(zone) if zone is not None and at.tzinfo is not None else at
 
 
-def _drop_facts(value: Any, zone: Optional[tzinfo], minute: int) -> str:
+def _drop_minute(at: Optional[datetime], today: date) -> Optional[int]:
+    """A release's minute of `today`. One in the hour after midnight is still
+    tonight's (attention.dining_drops), so it is counted on: 12:00am is 1440,
+    after everything else in the evening. None for another day's."""
+    if at is None:
+        return None
+    minute = (at.date() - today).days * 1440 + at.hour * 60 + at.minute
+    return minute if 0 <= minute < 1440 + 60 else None
+
+
+def _drop_facts(value: Any, zone: Optional[tzinfo], minute: int, today: date) -> str:
     """A release's time and countdown on the clock Today is on: "10:00am · in
     40 min". Away from New York the title still says New York's time, so this
     one says whose it is: "3:00pm here · in 40 min"."""
     said, at = _at(value), _at(value, zone)
-    if said is None or at is None:
+    start = _drop_minute(at, today)
+    if said is None or at is None or start is None:
         return ""
-    start = at.hour * 60 + at.minute
     here = " here" if (said.hour, said.minute) != (at.hour, at.minute) else ""
     return _join(clock_minutes(start) + here, until(start, minute))
 
@@ -222,7 +216,7 @@ def candidates(*, today: date, minute: int, day: Dict[str, Any], attention: Opti
             continue
         if entry.get("section") == "dining" and eid.startswith("drop:"):
             out.append(card(eid, "release", "dining", entry.get("title") or "A table releases today",
-                            why=entry.get("detail") or "", facts=_drop_facts(entry.get("at"), zone, minute),
+                            why=entry.get("detail") or "", facts=_drop_facts(entry.get("at"), zone, minute, today),
                             action={"label": "Book", "href": link_of(entry, "/dining#board")},
                             sources=[{"label": "Date Night", "href": "/dining"}], score=90))
             continue
@@ -333,7 +327,13 @@ def shopping_line(missing: Optional[Dict[str, Any]]) -> Optional[Dict[str, str]]
 
 
 def triaged(cards: List[Dict[str, Any]], rows: List[Dict[str, Any]], today: date) -> Dict[str, Any]:
-    """Fill the slots: {top, ahead, handled, total, handled_count, end}."""
+    """Fill the slots: {top, ahead, handled, total, handled_count, end}.
+
+    A handled card keeps its slot for the day. The slots used to fill again
+    behind each one, so a morning with nine things due was three cards, three
+    times over, and "3 of 6 handled" went backwards: the brief is the one that
+    ends. What was not shown is still in Needs you. One thing does get in after:
+    something that needs you now."""
     iso = today.isoformat()
     today_rows = {r["card_id"]: r for r in rows if r["day"] == iso}
     hide_since = (today - timedelta(days=DISMISS_DAYS)).isoformat()
@@ -356,9 +356,19 @@ def triaged(cards: List[Dict[str, Any]], rows: List[Dict[str, Any]], today: date
             continue
         live.append({**c, "score": c["score"] - LESS_PENALTY * less_kinds.get(c["kind"], 0)})
 
-    def best(slot: str, size: int) -> List[Dict[str, Any]]:
-        return sorted((c for c in live if c["slot"] == slot), key=lambda c: -c["score"])[:size]
+    def used(slot: str) -> int:
+        """Slots taken by what was handled today. A card that is gone since (a night
+        confirmed is no longer unconfirmed) is counted by its kind."""
+        shown = {c["id"] for c in cards}
+        return sum(c["slot"] == slot for c in handled) + sum(
+            (r.get("kind") in AHEAD_KINDS) == (slot == "ahead") for cid, r in today_rows.items() if cid not in shown)
 
+    def best(slot: str, size: int) -> List[Dict[str, Any]]:
+        ranked = sorted((c for c in live if c["slot"] == slot), key=lambda c: -c["score"])
+        room = max(0, size - used(slot))
+        return [c for i, c in enumerate(ranked[:size]) if i < room or c["id"] in urgent]
+
+    urgent = {c["id"] for c in cards if c["score"] >= URGENT}
     top, ahead = best("top", TOP), best("ahead", AHEAD)
     # The anticipation card is the one allowed: at most one per brief.
     seen_anticipation = False
@@ -398,7 +408,7 @@ def tomorrow_preview(tomorrow: Optional[Dict[str, Any]], on: date) -> Dict[str, 
     for event in (tomorrow.get("city") or {}).get("saved") or []:
         lines.append(_join(event.get("title") or "An event", clock(event.get("time"))))
     return {"title": THATS_IT, "label": "Tomorrow, {} {}".format(on.strftime("%a"), short_date(on)),
-            "lines": lines or ["Nothing fixed yet"]}
+            "lines": lines or ["Nothing planned here yet"]}
 
 
 def lead(mode: str, *, now: datetime, today_items: List[Dict[str, Any]], drop: Optional[Dict[str, Any]],
@@ -408,7 +418,7 @@ def lead(mode: str, *, now: datetime, today_items: List[Dict[str, Any]], drop: O
     minute = now.hour * 60 + now.minute
     if mode == "release" and drop:
         return {"kind": "release", "eyebrow": "Release", "title": drop.get("title") or "A table releases",
-                "facts": _drop_facts(drop.get("at"), now.tzinfo, minute), "why": drop.get("detail") or "",
+                "facts": _drop_facts(drop.get("at"), now.tzinfo, minute, now.date()), "why": drop.get("detail") or "",
                 "action": {"label": "Open Drop mode", "href": link_of(drop, "/dining#board")}}
     if mode == "travel":
         trip = day.get("trip") or {}
@@ -430,7 +440,7 @@ def lead(mode: str, *, now: datetime, today_items: List[Dict[str, Any]], drop: O
         if later:
             return {"kind": later["kind"], "eyebrow": "Later today", "title": later["title"], "facts": "", "why": "",
                     "action": {"label": "Open", "href": later["href"]}}
-        return {"kind": "today", "eyebrow": "Next", "title": "Nothing else fixed today", "facts": "", "why": "",
+        return {"kind": "today", "eyebrow": "Next", "title": "Nothing else planned here today", "facts": "", "why": "",
                 "action": None}
     if mode == "evening":
         night = _live_night((day.get("dining") or {}).get("planned"))
@@ -452,7 +462,7 @@ def lead(mode: str, *, now: datetime, today_items: List[Dict[str, Any]], drop: O
                 "action": None}
     if mode == "closed":
         first = first_item(tomorrow_items)
-        return {"kind": "today", "eyebrow": "Done for the day", "title": first["title"] if first else "Nothing fixed tomorrow",
+        return {"kind": "today", "eyebrow": "Done for the day", "title": first["title"] if first else "Nothing planned here tomorrow",
                 "facts": _join("Tomorrow", first["time"] if first else "", first["place"] if first and first["place"] not in first["title"] else ""),
                 "why": "", "action": None}
     return None
@@ -495,7 +505,7 @@ def shutdown(*, minute: int, today_items: List[Dict[str, Any]], brief: Dict[str,
                       # meal's ingredients are on it already; there is no separate list to send them to.
                       "list": "on" if list_exists else "none", "href": "/kitchen#week"}
     first = first_item(tomorrow_items)
-    return {"happened": happened or ["Nothing yet" if planned else "Nothing was fixed today"],
+    return {"happened": happened or ["Nothing yet" if planned else "Nothing was planned here today"],
             "planned": planned, "dinner": dinner,
             "first": {"title": first["title"], "time": first["time"], "href": first["href"]} if first else None,
             "done": bool(done_at), "done_at": done_at}

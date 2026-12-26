@@ -637,7 +637,7 @@ class TestBrief:
         client.post("/api/dining/planned-nights", json={"date": day, "custom_name": "Brief Test Bistro"})
         body = client.get("/api/brief", params={"today": day}).json()
         assert body["sentence"].startswith("Dinner") and "Brief Test Bistro" in body["sentence"]
-        assert body["sentence"].endswith("nothing else fixed.")
+        assert body["sentence"].endswith("nothing else planned here.")
         assert client.get("/api/brief", params={"today": "soon"}).status_code == 400
 
     def test_the_day_carries_its_sentence_when_asked(self, client):

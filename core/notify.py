@@ -103,7 +103,7 @@ def describe() -> str:
 def send(title: str, body: str, *, priority: str = "default", tags: str = "",
          url: str = "/", kind: Optional[str] = None, tag: Optional[str] = None,
          person: Optional[str] = None, ntfy_body: Optional[str] = None,
-         ntfy_title: Optional[str] = None) -> bool:
+         ntfy_title: Optional[str] = None, retry: bool = False) -> bool:
     """Post one message — to ntfy, and to every phone with alerts on. Returns
     whether it went out anywhere; never raises.
 
@@ -123,22 +123,51 @@ def send(title: str, body: str, *, priority: str = "default", tags: str = "",
     readable by anyone who has its name, so a message carrying personal detail
     sends that to the phones only and a plain line to ntfy. `ntfy_title` is the
     same for a title that names something private (a private trip's name).
+
+    `retry` is for a caller that sends again until this is true (a table's
+    release, each minute): a phone that should have had it and didn't then
+    counts as not sent, even though ntfy took it, and ntfy, which had it, is
+    not posted the same message again. Without it, one post to ntfy marked the
+    release as told while the phone stayed silent.
     """
-    went = _push(title, body, url, tags, kind, tag, person)
-    return _post(title if ntfy_title is None else ntfy_title,
-                 body if ntfy_body is None else ntfy_body, priority, tags) or went
+    phones = _push(title, body, url, tags, kind, tag, person)
+    key = "{}\n{}".format(tag or tags, person or "") if retry else ""
+    with _lock:
+        posted = bool(key) and key in _posted
+    if not posted:
+        posted = _post(title if ntfy_title is None else ntfy_title,
+                       body if ntfy_body is None else ntfy_body, priority, tags)
+    if retry and phones is False:
+        if posted:
+            with _lock:
+                _posted[key] = None
+                while len(_posted) > POSTED_KEPT:
+                    del _posted[next(iter(_posted))]
+        return False
+    with _lock:
+        _posted.pop(key, None)
+    return posted or bool(phones)
+
+
+# The messages of a `retry` caller that ntfy has and a phone does not yet, oldest first.
+_posted: Dict[str, None] = {}
+POSTED_KEPT = 200
 
 
 def _push(title: str, body: str, url: str, tags: str, kind: Optional[str] = None,
-          tag: Optional[str] = None, person: Optional[str] = None) -> bool:
+          tag: Optional[str] = None, person: Optional[str] = None) -> Optional[bool]:
+    """True: a phone has it. False: a phone should have and does not. None: no
+    phone it is for (none subscribed, or each has this kind switched off)."""
     if not _phones():
-        return False
+        return None
     try:
         from core import push
 
         result = push.send(title, body, url=url or "/", tag=tag or (tags or "notify").split(",")[0], kind=kind,
                            person=person)
-        return bool(result.get("sent"))
+        if result.get("sent"):
+            return True
+        return False if result.get("failed") else None
     except Exception as exc:                          # noqa: BLE001
         log.warning("notify: push failed (%s: %s)", type(exc).__name__, exc)
         return False
@@ -259,3 +288,4 @@ def reset() -> None:
     """Forget every remembered state. For tests."""
     with _lock:
         _state.clear()
+        _posted.clear()

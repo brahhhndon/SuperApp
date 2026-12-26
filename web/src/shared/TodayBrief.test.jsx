@@ -10,7 +10,7 @@ import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Today from './Today.jsx';
-import { briefNext, briefOpenFor, briefSummary } from './TodayBrief.jsx';
+import { briefNext, briefOpenFor, briefSummary, repeatsHero } from './TodayBrief.jsx';
 
 const today = (now = new Date()) =>
   new Date(now.getTime() - now.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
@@ -189,6 +189,15 @@ describe('card triage', () => {
     expect(sent('POST', '/api/today/triage')[0].body).toMatchObject({ card_id: 'confirm:7', action: 'done' });
   });
 
+  it('Undo after Confirm takes back the table as well as the card', async () => {
+    show();
+    const card = (await screen.findByText(CONFIRM.headline)).closest('li');
+    await userEvent.click(within(card).getByRole('button', { name: 'Confirm' }));
+    await userEvent.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(sent('POST', '/api/today/triage/undo')).toHaveLength(1));
+    expect(sent('PATCH', '/api/dining/planned-nights/7').map((c) => c.body.status)).toEqual(['confirmed', 'planned']);
+  });
+
   it('what was handled is folded under Done and dismissed, each with Undo', async () => {
     stub(answer('day', { brief: { top: [DROP], handled: [{ ...CONFIRM, state: 'done', action_taken: 'done' }], handled_count: 1 } }));
     show();
@@ -245,6 +254,9 @@ describe('the evening wrap-up', () => {
     const wrap = await screen.findByRole('region', { name: 'Evening wrap-up' });
     await userEvent.click(within(wrap).getByRole('button', { name: 'Confirm' }));
     expect(sent('PATCH', '/api/dining/planned-nights/9')[0].body).toEqual({ status: 'confirmed' });
+    await userEvent.click(within(await screen.findByRole('status')).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(sent('PATCH', '/api/dining/planned-nights/9')).toHaveLength(2));
+    expect(sent('PATCH', '/api/dining/planned-nights/9')[1].body).toEqual({ status: 'planned' });
   });
 
   it('closed says done for the day, with tomorrow first and an undo', async () => {
@@ -254,5 +266,17 @@ describe('the evening wrap-up', () => {
     expect(await screen.findByRole('region', { name: 'Done for the day' })).toHaveTextContent('Yoga');
     await userEvent.click(within(screen.getByRole('region', { name: 'Evening wrap-up' })).getByRole('button', { name: 'Undo' }));
     expect(sent('PUT', '/api/today/shutdown')[0].body).toEqual({ day: today(), done: false });
+  });
+});
+
+
+describe('the lead card under the hero', () => {
+  it('is left out when it says the same thing, and stays when it adds something', () => {
+    const lead = { title: 'Dinner at Lilia', why: '' };
+    expect(repeatsHero(lead, { title: 'Lilia' })).toBe(true);
+    expect(repeatsHero({ ...lead, title: 'Cooking Lilia', missing: ['thyme'] }, { title: 'Lilia' })).toBe(false);
+    expect(repeatsHero({ ...lead, why: 'Resy, 30 days out' }, { title: 'Lilia' })).toBe(false);
+    expect(repeatsHero(lead, { title: 'Torrisi' })).toBe(false);
+    expect(repeatsHero(lead, null)).toBe(false);
   });
 });

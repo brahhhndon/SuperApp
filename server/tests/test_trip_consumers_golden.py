@@ -91,7 +91,7 @@ def _payloads(world) -> dict:
     out["home"] = {"tile": home["tiles"]["trip"], "hero": home.get("hero"), "trip": home.get("trip")}
     out["brief"] = client.get("/api/brief", params={"today": TODAY.isoformat()}).json()
     facts = main._review_facts(TODAY, date(2026, 10, 26), date(2026, 11, 3))
-    out["review_facts"] = {"trip": facts["trip"], "trip_days": facts["trip_days"]}
+    out["review_facts"] = {"trip": facts["trips"][0], "trip_days": facts["trip_days"]}
     tz = when.now().tzinfo
     out["attention"] = attention.trip_deadlines(datetime(2026, 10, 28, 12, 0, tzinfo=tz))
     out["search"] = {q: client.post("/api/search", json={"q": q}).json()["results"].get("trip")

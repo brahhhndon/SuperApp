@@ -4,6 +4,7 @@ import { Link } from 'react-router';
 import { coverLine } from '@kitchen-lib/matcher.js';
 import { needToBuy, scaleLine, splitSteps } from '../sections/kitchen/utils.js';
 import { city, dining, kitchen } from './api.js';
+import { openCalendarFile } from './calendarFile.js';
 import Icon from './Icon.jsx';
 import { googleDirections, linkProps } from './links.js';
 import { PantryRing } from './MicroCharts.jsx';
@@ -81,125 +82,6 @@ function toTimeInput(raw) {
     }
   }
   return '';
-}
-
-function icsEscape(value) {
-  return String(value || '')
-    .replace(/\\/g, '\\\\')
-    .replace(/\r?\n/g, '\\n')
-    .replace(/;/g, '\\;')
-    .replace(/,/g, '\\,');
-}
-
-function formatIcsLocal(dateIso, hours, minutes) {
-  const compact = String(dateIso || '').replace(/-/g, '');
-  const hh = String(hours).padStart(2, '0');
-  const mm = String(minutes).padStart(2, '0');
-  return `${compact}T${hh}${mm}00`;
-}
-
-const RFC5545_OCTETS = 75;
-const UTF8 = typeof TextEncoder !== 'undefined' ? new TextEncoder() : null;
-
-function octetLen(str) {
-  return UTF8 ? UTF8.encode(str).length : str.length;
-}
-
-/** Fold an iCalendar content line at 75 UTF-8 octets using CRLF + single space (RFC 5545 §3.1). */
-function foldIcsLine(line) {
-  if (octetLen(line) <= RFC5545_OCTETS) return line;
-  const out = [];
-  let current = '';
-  let currentBytes = 0;
-  let limit = RFC5545_OCTETS;
-  for (const ch of line) {
-    const bytes = octetLen(ch);
-    if (currentBytes + bytes > limit && current) {
-      out.push(current);
-      current = ch;
-      currentBytes = bytes;
-      limit = RFC5545_OCTETS - 1; // Leading space uses 1 octet on continuation lines.
-    } else {
-      current += ch;
-      currentBytes += bytes;
-    }
-  }
-  if (current) out.push(current);
-  return out.join('\r\n ');
-}
-
-export function buildIcs({ title, date, time, venue, url, eventKey }) {
-  const cleanDate = /^\d{4}-\d{2}-\d{2}$/.test(date || '') ? date : new Date().toISOString().slice(0, 10);
-  const compactDate = cleanDate.replace(/-/g, '');
-  const start24 = toTimeInput(time);
-  const stamp = new Date().toISOString().replace(/[-:]/g, '').replace(/\.\d+Z$/, 'Z');
-  const cleanKey = String(eventKey || '')
-    .replace(/[^a-zA-Z0-9._-]+/g, '-')
-    .replace(/^-|-$/g, '');
-  const uid = cleanKey
-    ? `${cleanKey}@superapp`
-    : `${compactDate}-${encodeURIComponent(title || 'event')}@superapp`;
-  const lines = [
-    'BEGIN:VCALENDAR',
-    'VERSION:2.0',
-    'PRODID:-//SuperApp//Today//EN',
-    'BEGIN:VTIMEZONE',
-    'TZID:America/New_York',
-    'BEGIN:STANDARD',
-    'DTSTART:19701101T020000',
-    'RRULE:FREQ=YEARLY;BYMONTH=11;BYDAY=1SU',
-    'TZOFFSETFROM:-0400',
-    'TZOFFSETTO:-0500',
-    'END:STANDARD',
-    'BEGIN:DAYLIGHT',
-    'DTSTART:19700308T020000',
-    'RRULE:FREQ=YEARLY;BYMONTH=3;BYDAY=2SU',
-    'TZOFFSETFROM:-0500',
-    'TZOFFSETTO:-0400',
-    'END:DAYLIGHT',
-    'END:VTIMEZONE',
-    'BEGIN:VEVENT',
-    `UID:${uid}`,
-    `DTSTAMP:${stamp}`,
-    `SUMMARY:${icsEscape(title || 'Saved event')}`,
-  ];
-  if (start24) {
-    const [h, m] = start24.split(':').map(Number);
-    const endTotal = Math.min(23 * 60 + 59, h * 60 + m + 120);
-    lines.push(`DTSTART;TZID=America/New_York:${formatIcsLocal(cleanDate, h, m)}`);
-    lines.push(`DTEND;TZID=America/New_York:${formatIcsLocal(cleanDate, Math.floor(endTotal / 60), endTotal % 60)}`);
-  } else {
-    lines.push(`DTSTART;VALUE=DATE:${compactDate}`);
-  }
-  if (venue) lines.push(`LOCATION:${icsEscape(venue)}`);
-  const safeUrl = safeHttpUrl(url);
-  if (safeUrl) lines.push(`URL:${safeUrl}`);
-  lines.push('END:VEVENT', 'END:VCALENDAR');
-  return `${lines.map(foldIcsLine).join('\r\n')}\r\n`;
-}
-
-function downloadEventIcs(event, fallbackDate) {
-  const ics = buildIcs({
-    title: event?.title,
-    date: event?.date || event?.event_date || fallbackDate,
-    time: event?.time,
-    venue: event?.venue,
-    url: event?.url,
-    eventKey: event?.event_key,
-  });
-  const slug = String(event?.title || 'event')
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, '-')
-    .replace(/^-|-$/g, '') || 'event';
-  const blob = new Blob([ics], { type: 'text/calendar;charset=utf-8' });
-  const href = URL.createObjectURL(blob);
-  const link = document.createElement('a');
-  link.href = href;
-  link.download = `${slug}.ics`;
-  document.body.appendChild(link);
-  link.click();
-  link.remove();
-  setTimeout(() => URL.revokeObjectURL(href), 1000);
 }
 
 function sentenceCase(text) {
@@ -623,18 +505,15 @@ function CityPeek({ item, date, onClose, onChanged, say }) {
   const externalUrl = item.external ? safeHttpUrl(item.href) : safeHttpUrl(event.url);
 
   const handleAddCalendar = () => {
-    downloadEventIcs(
-      {
-        title: event.title || item.title,
-        date: event.date || event.event_date || date,
-        time: event.time || item.when,
-        venue,
-        url: externalUrl || '',
-        event_key: event.event_key,
-      },
-      date,
-    );
-    say?.('Calendar file downloaded');
+    openCalendarFile({
+      ...event,
+      title: event.title || item.title,
+      date: event.date || event.event_date || date,
+      time: event.time || item.when,
+      venue,
+      url: externalUrl || '',
+    });
+    say?.('Opening in your calendar');
   };
 
   const handleUnsave = async () => {
@@ -702,7 +581,7 @@ function CityPeek({ item, date, onClose, onChanged, say }) {
       <div className="peek-actions">
         <button type="button" className="btn btn-primary" onClick={handleAddCalendar}>
           <Icon name="calendar" size={1} />
-          <span>Add to calendar (.ics)</span>
+          <span>Add to calendar</span>
         </button>
         {mapsUrl && (
           <a href={mapsUrl} {...linkProps(mapsUrl)} className="btn">

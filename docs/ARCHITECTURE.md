@@ -125,7 +125,7 @@ Before each PATCH the worker re-reads the page. (As built, "the base" is per edi
 - The folder is `store/`, not `data/`: `.gitignore` ignores every `data/`, which is right for the servers' database folders.
 
 **As built (phase 2.7, Needs-you):** `server/attention.py` collects one list from every source, each asked separately so one failure never empties it, and keeps it for 30 s.
-- Sources: sync conflicts (Today, Keep mine / Keep Notion's), edits that failed to send (FYI, Retry / Drop it), databases that cannot be read, failing scheduled jobs, trip deadlines (Now within the hour, Today today), and Date Night releases (Now within 15 minutes, Today later today).
+- Sources: sync conflicts (Today, Keep mine / Keep Notion's), edits that failed to send (FYI, Retry / Drop it), databases that cannot be read, failing scheduled jobs, booking emails to check or without a trip (Today; the owner's only), trip deadlines (Now within the hour, Today today), and Date Night releases (Now within 15 minutes, Today later today or in the hour after midnight).
 - `GET /api/attention` and `POST /api/attention/act` serve it.
 - On the device, `store/attention.js` merges in items only it knows (a cook timer that ended).
 - The bell in the top bar counts Now + Today. The Now banner shows the first Now item. The app badge is the Now count.
@@ -156,7 +156,7 @@ Before each PATCH the worker re-reads the page. (As built, "the base" is per edi
 | --- | --- |
 | Notion reconciliation poll | Every 5 minutes |
 | Nightly sweep (trash, schema drift) | 03:40, with the mirror on |
-| Morning brief | Push at 07:30, changeable on `/schedules` |
+| Morning brief | Push at 07:30, changeable on `/schedules`; a run that failed is tried again every 10 minutes until noon |
 | Money (`apps/money/jobs.py`) | Sync at 5, 12, 17 and 22; the daily run at 05:05; accepting old guesses 03:30; backup 04:15; subscription check at 9:00 on the 1st |
 | Release alarms and calendar backup events | Computed from release rules; T−15 and T−2 |
 | Cook timer ends | Scheduled when a timer starts |

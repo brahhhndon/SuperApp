@@ -21,6 +21,7 @@ database (server/tests/test_home.py).
 
 from __future__ import annotations
 
+import re
 from datetime import date, datetime, timedelta
 from typing import Any, Dict, Iterable, List, Optional
 from urllib.parse import quote
@@ -150,6 +151,43 @@ def _first_tomorrow(built: Dict[str, Any], today: date) -> Optional[Dict[str, An
     tomorrow = (today + timedelta(days=1)).isoformat()
     day = next((d for d in built.get("days") or [] if d.get("date") == tomorrow), None)
     return now_and_next((day or {}).get("stops") or [], -1)[1] if day else None
+
+
+_TWELVE = re.compile(r"(\d{1,2})(?::(\d{2}))?\s*([AaPp])\.?[Mm]")
+_TWENTY_FOUR = re.compile(r"^\s*(\d{1,2}):(\d{2})\b")
+
+
+def start_minutes(text: Any) -> Optional[int]:
+    """Minutes past midnight from "7:30pm", "7:30 PM" or "19:30" (Today.jsx's
+    startMinutes), or None."""
+    text = str(text or "")
+    m = _TWELVE.search(text)
+    if m:
+        hour = int(m.group(1)) % 12 + (12 if m.group(3).lower() == "p" else 0)
+        return hour * 60 + int(m.group(2) or 0)
+    m = _TWENTY_FOUR.match(text)
+    if m and int(m.group(1)) <= 23 and int(m.group(2)) <= 59:
+        return int(m.group(1)) * 60 + int(m.group(2))
+    return None
+
+
+def by_clock(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Saved events by day, then by the clock, the ones with no time after. A
+    saved event's time is the text its source gave, and SQL sorted that text:
+    10pm came before 2pm."""
+    def key(row: Dict[str, Any]):
+        start = start_minutes(row.get("time"))
+        return (str(row.get("date") or ""), start is None, start or 0, str(row.get("title") or ""))
+    return sorted(rows, key=key)
+
+
+EVENT_MINUTES = 180                   # a saved event with no end is taken as three hours
+
+
+def _still_on(event: Dict[str, Any], today: date, minute: int) -> bool:
+    """Not one of today's that has finished."""
+    start = start_minutes(event.get("time"))
+    return event.get("date") != today.isoformat() or start is None or minute < start + EVENT_MINUTES
 
 
 def until(starts: Optional[int], minute: int) -> str:
@@ -473,17 +511,24 @@ def build(*, today: date, minute: int, built: Dict[str, Any], attention: Optiona
     (`hero.starts_at`), so a phone showing a saved copy on the Metro can
     count down itself and say how old the rest is."""
     errors = dict(errors or {})
+    total_saved = len(saved)
+    saved = [s for s in saved if _still_on(s, today, minute)]
     lead = hero(built=built, today=today, minute=minute, attention=attention,
                 nights=nights, meals=meals, saved=saved)
     live = [n for n in nights if n.get("status") != "cancelled"]
+    other_meals = _without(meals, lead, "kitchen", "title", today)
+    # The coverage is tonight's meal's: with that meal in the hero, the tile names
+    # tomorrow's, and tonight's ring under it read as tomorrow's.
+    if len(other_meals) != len(meals) or not any(m.get("date") == today.isoformat() for m in meals[:1]):
+        pantry_coverage = None
     tiles = {
         "today": today_tile(attention, review_due),
         "trip": trip_tile(built, today, minute, weather=trip_weather),
         "dining": dining_tile(_without(live, lead, "dining", "name", today), today, len(live),
                               releases(attention)),
-        "kitchen": kitchen_tile(_without(meals, lead, "kitchen", "title", today), today, len(meals),
+        "kitchen": kitchen_tile(other_meals, today, len(meals),
                                 pantry_coverage=pantry_coverage),
-        "city": city_tile(_without(saved, lead, "city", "title", today), today, len(saved)),
+        "city": city_tile(_without(saved, lead, "city", "title", today), today, total_saved),
         "career": career_tile(career),
         "money": money_tile(money),
     }

@@ -11,7 +11,7 @@ from __future__ import annotations
 import json
 import os
 import sys
-from datetime import date, datetime
+from datetime import date, datetime, timezone
 
 import pytest
 from fastapi.testclient import TestClient
@@ -359,3 +359,73 @@ class TestTheMirror:
         assert set(found) == {"trip: Lisbon / Itinerary", "trip: Lisbon / Places"}
         assert found["trip: Lisbon / Itinerary"].replace("-", "") == ITIN.replace("-", "")
         assert trips.listing(ON)["current"] == LISBON
+
+
+class TestWhoseClock:
+    """The evening before a flight east, the trip's first day has begun over there and not here."""
+
+    # 7:05pm on Nov 8 in New York; 12:05am on Nov 9, Lisbon's first day, in Lisbon.
+    EVE = datetime(2026, 11, 9, 0, 5, tzinfo=timezone.utc)
+
+    def freeze(self, monkeypatch, instant):
+        import datetime as clock
+        from zoneinfo import ZoneInfo
+
+        from apps.trip import when
+
+        class Frozen(datetime):
+            @classmethod
+            def now(cls, tz=None):
+                return cls.fromtimestamp(instant.timestamp(), tz or ZoneInfo("America/New_York"))
+
+        monkeypatch.setattr(when, "datetime", Frozen)
+        monkeypatch.setattr(clock, "datetime", Frozen)      # main imports it as it is asked
+
+    def test_the_evening_before_is_still_the_phones_day(self, world, monkeypatch):
+        _, client = world
+        self.freeze(monkeypatch, self.EVE)
+        body = client.get("/api/day/2026-11-08", params={"brief": "true"}).json()
+        assert body.get("mode"), "Today had no mode, brief or wrap-up"
+        here = client.get("/api/home", headers={"X-Local-Day": "2026-11-08"}).json()["tiles"]["trip"]["line"]
+        there = client.get("/api/home", headers={"X-Local-Day": "2026-11-09"}).json()["tiles"]["trip"]["line"]
+        assert there.startswith("Day 1 of 6") and not here.startswith("Day 1")
+        # From a phone that says nothing, or nonsense, the trip's clock as before.
+        for headers in ({}, {"X-Local-Day": "soon"}):
+            assert client.get("/api/home", headers=headers).json()["tiles"]["trip"]["line"] == there
+
+
+class TestThePlanIsBuiltOnce:
+    def test_for_all_of_todays_answer(self, world, monkeypatch):
+        from apps.trip import plan
+
+        _, client = world
+        real, days = plan.build, []
+        monkeypatch.setattr(plan, "build", lambda day, *a, **k: days.append(day) or real(day, *a, **k))
+        client.get("/api/day/2026-11-11", params={"brief": "true", "at": "2026-11-11T09:00:00+00:00"})
+        assert days and len(days) == len(set(days)), days
+
+    def test_and_never_kept_past_it_or_shared_between_people(self):
+        from apps.trip import trips
+        from core import access
+
+        seen = []
+        with pytest.MonkeyPatch.context() as patch:
+            patch.setattr(trips, "_current_plan", lambda today=None, conn=None: seen.append(access.viewer()) or {"n": len(seen)})
+            day = date(2026, 11, 11)
+            with trips.remembered():
+                first = trips.current_plan(day)
+                assert trips.current_plan(day) is first
+                token = access.set_viewer(access.PARTNER)
+                try:
+                    assert trips.current_plan(day) is not first
+                finally:
+                    access.reset_viewer(token)
+            assert trips.current_plan(day) is not first
+
+
+class TestTheReview:
+    def test_a_trip_that_has_ended_is_still_in_the_week_it_filled(self, world):
+        main, _ = world
+        facts = main._review_facts(date(2026, 11, 3), date(2026, 10, 26), date(2026, 12, 7))
+        assert [t["name"] for t in facts["trips"]] == ["Mexico City", "Lisbon"]
+        assert {"2026-10-28", "2026-11-11"} <= {d["date"] for d in facts["trip_days"]}

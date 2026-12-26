@@ -109,7 +109,7 @@ export function useNow({ every = TICK_MS } = {}) {
 }
 
 /** A moment's calendar date on this device, "YYYY-MM-DD". */
-function localDay(ms) {
+export function localDay(ms) {
   const d = new Date(ms);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
 }

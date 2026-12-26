@@ -1538,8 +1538,8 @@ class TestHerTodayIsHers:
         assert partner.get("/api/today/feedback").json()["rows"] == []
 
     def test_her_mode_and_shutdown_do_not_move_his(self, partner, owner):
-        assert partner.put("/api/today/mode", json={"day": self.DAY, "mode": "evening"}).status_code == 200
         assert partner.put("/api/today/shutdown", json={"day": self.DAY, "done": True}).json()["shutdown_at"]
+        assert partner.put("/api/today/mode", json={"day": self.DAY, "mode": "evening"}).status_code == 200
         try:
             at = {"brief": "true", "at": self.DAY + "T09:00:00-04:00"}
             assert partner.get("/api/day/" + self.DAY, params=at).json()["mode"]["id"] == "evening"

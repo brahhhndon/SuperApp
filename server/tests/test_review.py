@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import os
 import sys
-from datetime import date
+from datetime import date, timedelta
 
 import pytest
 
@@ -101,14 +101,17 @@ class TestTheSteps:
             ("Sat Nov 7", "Lilia", ""), ("Sat Nov 7", "Jazz", "Smalls")]
 
     def test_looking_ahead_is_five_weeks_without_canceled_nights(self):
-        ahead = review.look_ahead(SUN, trip={"name": "Kyoto", "start": "2026-12-01", "end": "2026-12-09"},
+        ahead = review.look_ahead(SUN, trips=[{"name": "Kyoto", "start": "2026-12-01", "end": "2026-12-09"},
+                                              {"name": "Lisbon", "start": "2026-12-11"},
+                                              {"name": "Later", "start": "2027-03-01"}],
                                   nights=[{"date": "2026-11-20", "name": "Lilia", "status": "planned"},
                                           {"date": "2026-11-21", "name": "Gone", "status": "cancelled"},
                                           {"date": "2026-12-20", "name": "Too far", "status": "planned"}],
                                   events=[])
         assert ahead["trip"]["when"] == "in 23 days"
+        assert [t["name"] for t in ahead["trips"]] == ["Kyoto", "Lisbon"]
         assert [n["name"] for n in ahead["nights"]] == ["Lilia"]
-        assert review.look_ahead(SUN, trip={"name": "Later", "start": "2027-03-01"}, nights=[], events=[])["trip"] is None
+        assert review.look_ahead(SUN, trips=[{"name": "Later", "start": "2027-03-01"}], nights=[], events=[])["trip"] is None
 
     def test_someday_is_recipes_to_try_and_starred_places_with_nothing_planned(self):
         out = review.someday(
@@ -128,3 +131,15 @@ class TestTheStore:
         review.finish("2026-11-08", [])
         assert review.record("2026-11-08")["skipped"] == []
         assert review.set_targets({"cooked": 4}) == {"cooked": 4}
+
+
+def test_the_goals_of_the_week_under_review_are_that_weeks():
+    """On Monday the review of last week showed the week that had just begun: 0 of 3."""
+    ate = {"cooked_dates": ["2026-11-03", "2026-11-05", "2026-11-08", "2026-11-09"], "night_dates": ["2026-11-06"],
+           "targets": {"cooked": 3, "dates": 2}}
+    then = {g["id"]: g for g in review.goals_then(SUN, SUN + timedelta(days=1), **ate)}
+    assert (then["cooked"]["count"], then["cooked"]["line"]) == (3, "Cooked at home 3 of 3 that week")
+    assert then["dates"]["period"] == "this month"
+    assert next(g for g in review.goals(SUN + timedelta(days=1), **ate) if g["id"] == "cooked")["count"] == 1
+    after = {g["id"]: g for g in review.goals_then(date(2026, 11, 29), date(2026, 12, 1), **ate)}
+    assert after["dates"]["period"] == "in November"
