@@ -24,12 +24,14 @@ once and left as it is.
 
 from __future__ import annotations
 
+import contextlib
+import contextvars
 import json
 import logging
 import sqlite3
 import time
 from datetime import date, timedelta
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Generator, List, Optional, Tuple
 
 from apps.trip import db, scope
 from core import access
@@ -287,7 +289,38 @@ def each(ids: List[str], run: Any, what: str) -> Any:
     return went, failed
 
 
+# The plans already built for the request in hand, or None outside `remembered`.
+_built: "contextvars.ContextVar[Optional[Dict[Any, Dict[str, Any]]]]" = contextvars.ContextVar("trip_plans", default=None)
+
+
+@contextlib.contextmanager
+def remembered() -> Generator[None, None, None]:
+    """Within this, `current_plan` builds each day's plan once. Today's answer asked for the same
+    plan five times (the day, its sentence, the clock, the cards, and tomorrow's). For the length of one
+    request that only reads; what it gets is shared, so it is not to be changed. Kept by date and by
+    who is asking: the partner's plan has no private trip."""
+    if _built.get() is not None:
+        yield
+        return
+    token = _built.set({})
+    try:
+        yield
+    finally:
+        _built.reset(token)
+
+
 def current_plan(today: Optional[date] = None, conn: Optional[sqlite3.Connection] = None) -> Dict[str, Any]:
+    """`_current_plan`, built once for each day inside `remembered`."""
+    kept = _built.get()
+    if kept is None or conn is not None:
+        return _current_plan(today, conn)
+    key = (today, access.viewer())
+    if key not in kept:
+        kept[key] = _current_plan(today)
+    return kept[key]
+
+
+def _current_plan(today: Optional[date] = None, conn: Optional[sqlite3.Connection] = None) -> Dict[str, Any]:
     """The plan of the current trip on `today`, for everything that asks for "the trip" (Today, Home,
     the brief, the review's facts, Needs-you, Money): the answer `plan.build` gives, or, with no current
     trip, the explicit empty one, `{synced: False, no_trip: True}`, which every reader of a plan

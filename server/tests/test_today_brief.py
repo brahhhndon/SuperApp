@@ -199,7 +199,7 @@ class TestTheDay:
                        tomorrow_items=[])
         assert (lead["eyebrow"], lead["title"]) == ("Later today", "Dinner at Lilia")
         empty = tb.lead("day", now=now("13:00"), today_items=[], drop=None, day={}, missing_today=None, tomorrow_items=[])
-        assert empty["title"] == "Nothing else fixed today"
+        assert empty["title"] == "Nothing else planned here today"
 
     def test_release_leads_with_the_countdown(self):
         lead = tb.lead("release", now=now("09:35"), today_items=[], drop=DROP, day={}, missing_today=None,
@@ -218,7 +218,7 @@ class TestTheDay:
         assert preview["title"] == "That's it for today"
         assert preview["label"] == "Tomorrow, Sun Nov 15"
         assert preview["lines"] == ["Dinner 8:00pm at Lilia", "Jazz · 9:00pm"]
-        assert tb.tomorrow_preview({}, TOMORROW)["lines"] == ["Nothing fixed yet"]
+        assert tb.tomorrow_preview({}, TOMORROW)["lines"] == ["Nothing planned here yet"]
 
     def test_the_shutdown_walks_its_steps(self):
         tomorrow = a_day(meals=[{"title": "Short ribs"}], saved=[{"title": "Yoga", "time": "8:00 AM"}])
@@ -313,10 +313,13 @@ class TestTheStore:
 
     def test_the_mode_tap_and_the_shutdown(self, store):
         assert store.day_state("owner", "2026-11-14") == {"mode": None, "shutdown_at": None}
-        store.set_mode("owner", "2026-11-14", "evening", ["evening", "day"])
+        store.set_mode("owner", "2026-11-14", "day", ["evening", "day"])
         with pytest.raises(store.TodayError):
             store.set_mode("owner", "2026-11-14", "party", ["evening", "day"])
         assert store.set_shutdown("owner", "2026-11-14", True)["shutdown_at"]
+        # "Done for the day" lets go of the mode tapped at noon, and one tapped after it holds.
+        assert store.day_state("owner", "2026-11-14")["mode"] is None
+        store.set_mode("owner", "2026-11-14", "evening", ["evening", "day"])
         assert store.day_state("owner", "2026-11-14")["mode"] == "evening"
         assert store.ever_shut_down("owner", "2026-11-15") and not store.ever_shut_down("owner", "2026-11-14")
         assert not store.ever_shut_down("partner", "2026-11-15")
@@ -368,3 +371,45 @@ class TestAReleaseWhileAway:
                              missing_today=None, upcoming_nights=[], upcoming_saved=[], shutdown_skipped=False,
                              zone=self.LISBON)
         assert c["facts"] == "3:00pm here · in 20 min"
+
+
+class TestAReleaseAfterMidnight:
+    MIDNIGHT = {**DROP, "id": "drop:3:m", "title": "Torrisi releases tables tonight at 12:00am (midnight)",
+                "at": "2026-11-15T00:00:00-05:00"}
+
+    def test_it_is_last_tonight_and_counted_down_across_midnight(self):
+        found = tb.items(a_day(night=LILIA), [self.MIDNIGHT], now("23:40"))
+        assert [i["start"] for i in found] == [20 * 60, 1440]
+        assert tb.next_item(found, 23 * 60 + 40)["countdown"] == "in 20 min"
+        (c,) = [c for c in build(attention={"items": [self.MIDNIGHT]}, minute=23 * 60 + 40) if c["kind"] == "release"]
+        assert "in 20 min" in c["facts"]
+
+    def test_the_one_at_nine_is_tomorrows(self):
+        assert tb.items(a_day(), [{**DROP, "at": "2026-11-15T09:00:00-05:00"}], now("23:40")) == []
+
+
+class TestTheBriefEnds:
+    """The slots filled again behind each card, so nine things due were three cards three times over."""
+
+    def cards(self, n, score=50, slot="top", kind="money"):
+        return [{"id": "c{}".format(i), "kind": kind, "slot": slot, "score": score - i, "headline": str(i)} for i in range(n)]
+
+    def done(self, *ids, kind="money"):
+        return [{"card_id": i, "day": DAY.isoformat(), "action": "done", "kind": kind, "headline": i, "reason": None}
+                for i in ids]
+
+    def test_handling_one_does_not_bring_another(self):
+        cards = self.cards(9)
+        shown = [c["id"] for c in tb.triaged(cards, [], DAY)["top"]]
+        assert len(shown) == tb.TOP
+        assert [c["id"] for c in tb.triaged(cards, self.done(shown[0]), DAY)["top"]] == shown[1:]
+        assert tb.triaged(cards, self.done(*shown), DAY)["top"] == []
+
+    def test_one_whose_card_is_gone_since_still_counts(self):
+        assert len(tb.triaged(self.cards(9), self.done("confirm:7"), DAY)["top"]) == tb.TOP - 1
+
+    def test_what_needs_you_now_still_gets_in(self):
+        cards = self.cards(9)
+        shown = [c["id"] for c in tb.triaged(cards, [], DAY)["top"]]
+        now_card = {**cards[0], "id": "now", "score": tb.URGENT}
+        assert [c["id"] for c in tb.triaged([now_card, *cards], self.done(*shown), DAY)["top"]] == ["now"]

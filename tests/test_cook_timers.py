@@ -139,3 +139,33 @@ def test_an_old_end_waking_after_plus_one_minute_neither_rings_nor_forgets_it():
     assert cook_timers._armed.get("t9") is new
     new.function(*new.args, send=lambda timer: sent.append(timer) or {}, **new.kwargs)
     assert [t["ends_at"] for t in sent] == [now + 160]
+
+
+def test_a_push_that_reached_no_phone_is_tried_again_until_it_does(monkeypatch):
+    """The timer was forgotten before its push was sent, so one bad moment on the network and the pot burned."""
+    monkeypatch.setattr(cook_timers, "RETRY_SECONDS", 0.05)
+    outcomes = [{"sent": 0, "failed": 1}, {"sent": 0, "failed": 1}, {"sent": 1, "failed": 0}]
+    heard = threading.Event()
+
+    def send(timer):
+        outcome = outcomes.pop(0)
+        if outcome["sent"]:
+            heard.set()
+        return outcome
+
+    cook_timers.schedule("t1", "Rice", time.time() + 30)
+    cook_timers._fire("t1", send=send)
+    assert [t["name"] for t in cook_timers.running()] == ["Rice"], "kept, so a restart would pick it up"
+    assert heard.wait(5)
+    end = time.time() + 5
+    while cook_timers.running() and time.time() < end:
+        time.sleep(0.01)
+    assert outcomes == [] and cook_timers.running() == []
+
+
+def test_a_timer_nobody_could_be_told_of_is_dropped_at_the_end_of_its_grace(monkeypatch):
+    cook_timers.schedule("t1", "Rice", time.time() + 30)
+    late = time.time() + 30 + cook_timers.LATE_GRACE
+    monkeypatch.setattr(cook_timers.time, "time", lambda: late)
+    cook_timers._fire("t1", send=lambda timer: {"sent": 0, "failed": 1})
+    assert cook_timers.running() == []

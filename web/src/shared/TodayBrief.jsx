@@ -84,6 +84,11 @@ function Action({ action }) {
   return <Link className="btn btn-ghost" to={action.href}>{action.label}</Link>;
 }
 
+/** Whether the lead card only repeats the hero above it: the same plan, and nothing to buy or read besides. */
+export function repeatsHero(lead, hero) {
+  return Boolean(lead && hero?.title && lead.title?.includes(hero.title) && !lead.why && !lead.missing?.length);
+}
+
 export function LeadCard({ lead }) {
   if (!lead) return null;
   return (
@@ -243,7 +248,7 @@ export function Shutdown({ shutdown, onConfirmDinner, onDone, busy }) {
         </li>
         <li>
           <p className="today-step-head">Tomorrow's first plan</p>
-          <p>{first ? <Link to={first.href}>{first.title}{first.time ? ` · ${first.time}` : ''}</Link> : 'Nothing fixed tomorrow'}</p>
+          <p>{first ? <Link to={first.href}>{first.title}{first.time ? ` · ${first.time}` : ''}</Link> : 'Nothing planned here tomorrow'}</p>
         </li>
       </ol>
       <button type="button" className="btn btn-primary" disabled={busy} onClick={() => onDone(true)}>Done for the day</button>
@@ -324,19 +329,24 @@ export function useTodayActions(date, reload, say) {
       setBusy(false);
     }
   };
-  const undoCard = (card) => run(() => today.post('/triage/undo', { day: date, card_id: card.id }), 'Back in the brief');
+  const setNight = (id, status) => dining.patch(`/planned-nights/${id}`, { status });
+  // A card's Confirm made two changes, and Undo took back only the card: the night stayed confirmed.
+  const undoCard = (card, night) => run(async () => {
+    if (night) await setNight(night, 'planned');
+    await today.post('/triage/undo', { day: date, card_id: card.id });
+  }, 'Back in the brief');
   return {
     busy,
     act: (card, action, extra = {}) => run(async () => {
-      if (extra.confirmNight) await dining.patch(`/planned-nights/${extra.confirmNight}`, { status: 'confirmed' });
+      if (extra.confirmNight) await setNight(extra.confirmNight, 'confirmed');
       await today.post('/triage', {
         day: date, card_id: card.id, action, reason: extra.reason, kind: card.kind, headline: card.headline,
       });
-    }, extra.confirmNight ? 'Confirmed' : ACTION_WORDS[action], () => undoCard(card)),
-    undo: undoCard,
+    }, extra.confirmNight ? 'Confirmed' : ACTION_WORDS[action], () => undoCard(card, extra.confirmNight)),
+    undo: (card) => undoCard(card),
     chooseMode: (mode) => run(() => today.put('/mode', { day: date, mode }), mode ? 'Mode chosen for today' : 'Automatic again'),
     confirmDinner: (id, message = 'Tomorrow is confirmed') => run(
-      () => dining.patch(`/planned-nights/${id}`, { status: 'confirmed' }), message),
+      () => setNight(id, 'confirmed'), message, () => run(() => setNight(id, 'planned'), 'Not confirmed')),
     shutdown: (done) => run(() => today.put('/shutdown', { day: date, done }), done ? 'Done for the day' : 'Wrap-up reopened'),
   };
 }

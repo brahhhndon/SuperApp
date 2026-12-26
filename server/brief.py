@@ -1,6 +1,6 @@
 """The day in one sentence, fact first (docs/specs/today.md, "Phone, top to
 bottom": "one bold sentence, fact first. Example: 'Dinner 8 pm at Lilia ·
-Thai Diner releases 9:00 · nothing else fixed.'"), and the morning push that
+Thai Diner releases 9:00 · nothing else planned here.'"), and the morning push that
 carries it ("One push at the owner's set time, carrying the summary sentence").
 
 This is the deterministic part of the brief, the part phase 3 asks for: no
@@ -15,8 +15,9 @@ model, the same facts every screen reads. The ranked AI cards are phase 4.
   - How many things need you now.
   - A show announced by an artist or venue you follow (NYC Today's follows),
     on screen only: the 07:10 follows job already pushed it, to that person.
-  - "nothing else fixed" closes a day with something in it; a day with
-    nothing says so instead.
+  - "nothing else planned here" closes a day with something in it; a day with
+    nothing says so instead. "Here" because it is all this app can know: a
+    dentist at 3 is on another calendar, and "nothing else fixed" denied it.
 
 The push is quiet by design: none on a day with nothing fixed, none on a trip
 day (the trip's own morning digest and its alerts carry those), and once a
@@ -30,7 +31,7 @@ from __future__ import annotations
 
 import logging
 import os
-from datetime import date
+from datetime import date, datetime
 from typing import Any, Callable, Dict, List, Optional
 
 from server.home import clock, releases, trip_phase
@@ -98,14 +99,14 @@ def _listed(names: List[str]) -> str:
 
 
 def sentence(facts: List[str], unread: Optional[List[str]] = None) -> str:
-    """"Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else fixed."
+    """"Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else planned here."
     With a section that could not be read (`unread`) it says that instead: what
     else is fixed is not known."""
     if unread:
         return " · ".join(facts + ["{} couldn't be read".format(_listed(unread))]) + "."
     if not facts:
-        return "Nothing fixed today."
-    return " · ".join(facts + ["nothing else fixed"]) + "."
+        return "Nothing planned here today."
+    return " · ".join(facts + ["nothing else planned here"]) + "."
 
 
 def answer(unread: Optional[List[str]] = None, **facts: Any) -> Dict[str, Any]:
@@ -153,7 +154,35 @@ def run_brief_job(today: Optional[date] = None, send: Optional[Callable[..., Dic
         raise RuntimeError("the brief has no lock-screen wording to push")
     result = send(_title(today), brief["push"], url="/today", tag="brief",
                   once="brief:{}".format(today.isoformat()), kind="brief")
+    if isinstance(result, dict) and result.get("failed") and not result.get("sent"):
+        # Red, and tried again by run_retry_job: this returned "sent: {'sent': 0, 'failed': 1}".
+        raise RuntimeError("the push reached no phone ({} failed)".format(result["failed"]))
     return "sent: {}".format(result)
+
+
+RETRY_MINUTES = 10
+RETRY_BEFORE = 12                     # the brief is the morning's: past noon it is not sent late
+
+
+def run_retry_job(now: Optional[datetime] = None) -> str:
+    """This morning's brief again, when its run failed (no signal to the push
+    service, a section that could not be read). A run that was fine, with a push
+    or with nothing to say, is not run again: a plan made at 9:00 doesn't push."""
+    from core import schedules as coreschedules
+
+    if _scheduler is None:
+        return "the brief is off"
+    job = _scheduler.jobs.get("today_brief")
+    if job is None or not job.enabled:
+        return "the brief is off"
+    now = now or datetime.now()
+    if now.hour >= RETRY_BEFORE:
+        return "past the morning"
+    last = job.last_result or coreschedules.last_runs().get(job.id)       # the history, after a restart
+    if not last or last.get("ok") is not False or str(last.get("ran_at"))[:10] != now.date().isoformat():
+        return "nothing to try again"
+    result = _scheduler.run_now(job.id)
+    return "tried again: {}".format(result.get("message"))
 
 
 def _title(today: date) -> str:
@@ -181,6 +210,9 @@ def start_scheduler():
                   description="daily at {}:{:02d}am, only when something is fixed; not on trip days".format(
                       HOUR, MINUTE),
                   hour=HOUR, minute=MINUTE)
+    scheduler.add("today_brief_retry", "today", run_retry_job, "interval",
+                  description="every {} minutes until noon, only when that morning's brief failed".format(RETRY_MINUTES),
+                  quiet=True, minutes=RETRY_MINUTES)
     # Needs you, pushed (server/needs_push.py): the brief's neighbor, since
     # both read every section and only this process can.
     from server import needs_push

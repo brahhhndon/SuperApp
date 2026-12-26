@@ -12,7 +12,7 @@ Below is one date seen across every section at once: the night out from Date Nig
 
 Today also changes with the time of day. The morning has a short **brief** of cards that need you; the evening has **Wrap up the day**: what happened, tomorrow's dinner and what comes first. Tap the mode beside the title to choose another.
 
-The **morning brief** is one sentence, fact first ("Dinner 8pm at a place you booked · a restaurant you starred releases at 10:00 · nothing else fixed"), sent as at most one push a day. Days with nothing fixed send nothing, and trip days leave it to the trip's own alerts. It is built from the same facts every screen reads, with no model involved.
+The **morning brief** is one sentence, fact first ("Dinner 8pm at a place you booked · a restaurant you starred releases at 10:00 · nothing else planned here"), sent as at most one push a day. Days with nothing fixed send nothing, and trip days leave it to the trip's own alerts. It is built from the same facts every screen reads, with no model involved.
 
 The **weekly review** is an optional ten-minute screen on Sunday: empty the inbox, look back at the week, look ahead five weeks. Weekly goals ("cooked at home 2 of 3 this week") never nag and never count streaks.
 

@@ -12,6 +12,7 @@ const FollowSheet = lazy(() => import('./components/FollowSheet.jsx'));
 const CityMap = lazy(() => import('./components/CityMap.jsx'));
 const PlaceSheet = lazy(() => import('./components/PlaceSheet.jsx'));
 const FilterSheet = lazy(() => import('./components/FilterSheet.jsx'));
+import { openCalendarFile } from '../../shared/calendarFile.js';
 import FilterChips from '../../shared/FilterChips.jsx';
 import { FINE, atLeast, useMediaQuery } from '../../shared/breakpoints.js';
 import { fromSearch, replaceSearch, toSearch } from './urlState.js';
@@ -685,55 +686,10 @@ export default function CityApp() {
     setState((s) => ({ ...s, neighborhoods: new Set([key]), zips: new Set() }));
   };
 
-  /**
-   * Ask the server for the event as a calendar file, by submitting a real form.
-   *
-   * This used to build the .ics here, wrap it in a Blob, mint an object URL and
-   * click a synthetic `<a download>`. That works on a desktop and is close to
-   * useless on a phone: iOS Safari does not reliably honor `download` on a
-   * blob: URL, so the tap showed "Added to your downloads" and often produced
-   * neither a download nor a calendar entry.
-   *
-   * A submitted form is a real navigation, so the browser handles
-   * `Content-Disposition` the way it handles every other download — and iOS
-   * offers to open a `text/calendar` response in Calendar. `fetch` would not
-   * help: it hands back bytes and leaves you at the blob problem again.
-   *
-   * `_blank` so the app is not navigated away from; the browser discards the
-   * tab once it has the file.
-   */
   const addToCalendar = (event) => {
     if (!event?._event_date) { setToast('No date on this event to add'); return; }
 
-    const form = document.createElement('form');
-    form.method = 'POST';
-    form.action = api.url('/event.ics');
-    form.target = '_blank';
-    form.rel = 'noopener';
-    form.style.display = 'none';
-
-    const fields = {
-      title: event.title || '',
-      date: event._event_date || '',
-      time: event.time || '',
-      venue: event.venue || '',
-      address: event.address || '',
-      url: event.url || '',
-      description: event.description || '',
-      source: event.source || '',
-      lineup: Array.isArray(event.lineup) ? event.lineup.join(', ') : '',
-    };
-    for (const [name, value] of Object.entries(fields)) {
-      const input = document.createElement('input');
-      input.type = 'hidden';
-      input.name = name;
-      input.value = value;
-      form.appendChild(input);
-    }
-
-    document.body.appendChild(form);
-    form.submit();
-    form.remove();
+    openCalendarFile({ ...event, date: event._event_date });
     setToast('Opening in your calendar');
   };
 

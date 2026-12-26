@@ -416,3 +416,26 @@ class TestMoneyTilePacing:
         )
         assert "pantry_total" not in upcoming["tiles"]["kitchen"]
         assert "weather_low" not in upcoming["tiles"]["trip"]
+
+
+class TestTheEveningsEvents:
+    JAZZ = {"date": "2026-10-26", "title": "Matinee", "venue": "Smalls", "time": "2:00pm"}
+    LATE = {"date": "2026-10-26", "title": "Late set", "venue": "Smalls", "time": "10:00pm"}
+    LOOSE = {"date": "2026-10-26", "title": "Open studios", "venue": "", "time": ""}
+
+    def test_by_the_clock_and_not_by_the_letters(self):
+        rows = home.by_clock([self.LOOSE, self.LATE, self.JAZZ, {**self.LATE, "date": "2026-10-25"}])
+        assert [(r["date"][-2:], r["title"]) for r in rows] == [
+            ("25", "Late set"), ("26", "Matinee"), ("26", "Late set"), ("26", "Open studios")]
+
+    def test_one_that_is_over_is_no_longer_up_next(self):
+        saved = [self.JAZZ, self.LATE]
+        assert build(saved=saved, minute=16 * 60)["hero"]["title"] == "Matinee"
+        assert build(saved=saved, minute=17 * 60)["hero"]["title"] == "Late set"
+        assert build(saved=[self.LOOSE], minute=22 * 60)["hero"]["title"] == "Open studios"
+
+
+def test_tonights_coverage_is_not_drawn_under_tomorrows_meal():
+    meals = [{"date": "2026-10-26", "title": "Short ribs"}, {"date": "2026-10-27", "title": "Pozole"}]
+    tile = build(meals=meals, pantry_coverage={"have": 3, "total": 9})["tiles"]["kitchen"]
+    assert "Pozole" in tile["line"] and "3" not in repr({k: v for k, v in tile.items() if k != "href"})

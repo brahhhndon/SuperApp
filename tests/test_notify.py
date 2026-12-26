@@ -385,3 +385,29 @@ def test_send_passes_the_person_to_push(monkeypatch):
     monkeypatch.setattr(push, "send", lambda *a, **k: seen.update(k) or {"sent": 1})
     assert notify.send("t", "b", kind="trip", person=push.OWNER) is True
     assert seen["person"] == push.OWNER
+
+
+class TestACallerThatTriesAgain:
+    """`retry` (a table's release, each minute): ntfy taking the message is not the phone having it."""
+
+    def test_a_silent_phone_is_not_sent_and_ntfy_is_not_told_twice(self, monkeypatch):
+        from core import push
+
+        outcomes = [{"sent": 0, "failed": 1}, {"sent": 0, "failed": 1}, {"sent": 1, "failed": 0}]
+        posts = []
+        monkeypatch.setattr(notify, "_phones", lambda: True)
+        monkeypatch.setattr(notify, "_post", lambda *a: posts.append(a) or True)
+        monkeypatch.setattr(push, "send", lambda *a, **k: outcomes.pop(0))
+        said = [notify.send("Lilia opens in 2 min", "now", tag="release-t2-1", retry=True) for _ in range(3)]
+        assert said == [False, False, True] and len(posts) == 1
+        # The next message under that tag is a new one.
+        outcomes.append({"sent": 1, "failed": 0})
+        assert notify.send("Lilia opens in 2 min", "now", tag="release-t2-1", retry=True) and len(posts) == 2
+
+    def test_no_phone_for_it_leaves_ntfy_as_the_answer(self, monkeypatch):
+        from core import push
+
+        monkeypatch.setattr(notify, "_phones", lambda: True)
+        monkeypatch.setattr(notify, "_post", lambda *a: True)
+        monkeypatch.setattr(push, "send", lambda *a, **k: {"skipped": "every phone has switched this kind of alert off"})
+        assert notify.send("x", "y", tag="t", retry=True) is True

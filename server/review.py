@@ -107,6 +107,16 @@ def goals(today: date, *, cooked_dates: Iterable[str],
     return out
 
 
+def goals_then(closed: date, today: date, *, cooked_dates: Iterable[str], night_dates: Iterable[str],
+               targets: Dict[str, int]) -> List[Dict[str, Any]]:
+    """The goals as they stood on `closed`, the Sunday of the week under review, worded as past."""
+    month = "this month" if (closed.year, closed.month) == (today.year, today.month) else "in " + closed.strftime("%B")
+    periods = {"cooked": "that week", "dates": month}
+    out = goals(closed, cooked_dates=cooked_dates, night_dates=night_dates, targets=targets)
+    return [{**g, "period": periods[g["id"]],
+             "line": "{} {} of {} {}".format(g["label"], g["count"], g["target"], periods[g["id"]])} for g in out]
+
+
 def check_target(gid: str, value: Any) -> int:
     if gid not in GOALS:
         raise ValueError("no goal called {!r}".format(gid))
@@ -151,18 +161,23 @@ def look_back(week: Dict[str, str], *, nights: List[Dict[str, Any]], meals: List
     return rows
 
 
-def look_ahead(today: date, *, trip: Optional[Dict[str, Any]], nights: List[Dict[str, Any]],
+def look_ahead(today: date, *, trips: List[Dict[str, Any]], nights: List[Dict[str, Any]],
                events: List[Dict[str, Any]]) -> Dict[str, Any]:
-    """The next five weeks: a trip, the planned nights and the saved events."""
+    """The next five weeks: every trip that begins, the planned nights and the
+    saved events. `trip` is the first of `trips`, for a screen from before there
+    could be two."""
     end = (today + timedelta(days=AHEAD_DAYS)).isoformat()
     start = today.isoformat()
-    soon = None
-    if trip and trip.get("start") and start <= trip["start"] <= end:
+    soon = []
+    for trip in trips:
+        if not trip.get("start") or not start <= trip["start"] <= end:
+            continue
         days = (date.fromisoformat(trip["start"]) - today).days
-        soon = {"name": trip.get("name") or "Trip", "start": trip["start"], "end": trip.get("end"),
-                "when": "tomorrow" if days == 1 else "today" if days == 0 else "in {} days".format(days)}
+        soon.append({"name": trip.get("name") or "Trip", "start": trip["start"], "end": trip.get("end"),
+                     "when": "tomorrow" if days == 1 else "today" if days == 0 else "in {} days".format(days)})
     return {
-        "trip": soon,
+        "trip": soon[0] if soon else None,
+        "trips": soon,
         "nights": [{"date": str(n["date"])[:10], "day": _short(str(n["date"])), "name": n.get("name") or "Planned",
                     "status": n.get("status") or ""}
                    for n in nights if start <= str(n["date"])[:10] <= end and n.get("status") != "cancelled"],

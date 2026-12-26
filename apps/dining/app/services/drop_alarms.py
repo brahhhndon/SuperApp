@@ -702,21 +702,28 @@ def push_due_alarms(db: Session, now: Optional[datetime] = None) -> str:
         # His alarms are his alone (2026-11-14): they come from his stars, and a
         # star can be the start of a surprise not planned yet. Hers come from
         # her own stars, below (push_partner_drops).
+        #
+        # Marked before it is sent. The mark came after, so a database that was
+        # locked at that moment lost the mark of a push already on the phone,
+        # and the next minute sent it again, and the next. Now a mark that
+        # can't be written raises here with nothing sent, and the next minute
+        # tries the whole of it.
+        # Always here too: a skip and its undo delete and remake the calendar's row, mark and all.
+        if not any(isinstance(row, OwnerReleasePush) for row in marks):
+            marks.append(OwnerReleasePush(restaurant_id=alarm.restaurant.id, drop_at=alarm.drop_at))
+            db.add(marks[-1])
+        for row in marks:
+            setattr(row, name, now)
+        db.commit()
         if notify.send(title, body, priority="high", tags="alarm_clock", url=url, kind=kind, tag=tag,
-                       person="owner"):
-            # Only on delivery. An undelivered push that marked itself sent
-            # would be the alarm silently not happening, which is the whole
-            # failure this exists to cover for.
-            # Always here too: a skip and its undo delete and remake the calendar's row, mark and all.
-            if not any(isinstance(row, OwnerReleasePush) for row in marks):
-                marks.append(OwnerReleasePush(restaurant_id=alarm.restaurant.id, drop_at=alarm.drop_at))
-                db.add(marks[-1])
-            for row in marks:
-                setattr(row, name, now)
-            # Kept as each one goes, not once at the end: a restart between
-            # two deliveries would otherwise send the first one again.
-            db.commit()
+                       person="owner", retry=True):
             sent += 1
+        else:
+            # Taken back: an undelivered push that stayed marked would be the
+            # alarm silently not happening, the failure this exists to cover for.
+            for row in marks:
+                setattr(row, name, None)
+            db.commit()
     db.commit()
     if not waiting:
         return "nothing new dropping in the next {} minutes".format(PUSH_LEAD_MINUTES)
@@ -790,15 +797,15 @@ def push_partner_drops(db: Session, now: Optional[datetime] = None) -> str:
         title, body, kind, url = _release_words(
             alarm.restaurant, alarm.drop_at, now, last_call, [d.isoformat() for d in alarm.target_dates])
         tag = "{}-p{}-{}".format(kind, alarm.restaurant.id, int(alarm.drop_at.timestamp()))
+        if mark is None:
+            mark = PartnerReleasePush(restaurant_id=alarm.restaurant.id, drop_at=alarm.drop_at)
+            db.add(mark)
+        name = "pushed_t2_at" if last_call else "pushed_at"
+        setattr(mark, name, now)                   # before it is sent, as his are
+        db.commit()
         if _push_partner(title, body, url, kind, tag):
-            if mark is None:                       # written only once something was sent
-                mark = PartnerReleasePush(restaurant_id=alarm.restaurant.id, drop_at=alarm.drop_at)
-                db.add(mark)
-            if last_call:
-                mark.pushed_t2_at = now
-            else:
-                mark.pushed_at = now
-            db.commit()
             sent += 1
-    db.commit()
+        else:
+            setattr(mark, name, None)
+            db.commit()
     return "pushed her {} of {} due".format(sent, len(due))

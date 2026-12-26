@@ -55,7 +55,7 @@ for _path in (
     if _path not in sys.path:
         sys.path.insert(0, _path)
 
-from fastapi import Body, FastAPI, File, Form, HTTPException, Query, Request, UploadFile  # noqa: E402
+from fastapi import Body, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile  # noqa: E402
 from pydantic import BaseModel                             # noqa: E402
 from typing import Any, Dict, List, Optional, Tuple         # noqa: E402
 from fastapi.middleware.gzip import GZipMiddleware   # noqa: E402
@@ -948,6 +948,14 @@ def _night_view(session, night) -> Dict[str, Any]:
 @app.get("/api/day/{date}")
 def one_day(date: str, brief: bool = False,
             at: Optional[str] = Query(None, description="ISO time to answer as of; for the demo copy and tests")) -> JSONResponse:
+    """What is happening on a date (`_one_day`), with the trip's plan built once for all of it."""
+    from apps.trip import trips as trip_trips
+
+    with trip_trips.remembered():
+        return _one_day(date, brief, at)
+
+
+def _one_day(date: str, brief: bool = False, at: Optional[str] = None) -> JSONResponse:
     """What is happening on a date, across dining, kitchen and city.
 
     This is the only endpoint in the app that no single section could have.
@@ -1074,7 +1082,7 @@ def one_day(date: str, brief: bool = False,
                 rows = conn.execute(
                     "SELECT event_key, event_date, title, venue, address, url, source, "
                     "category, price, time, payload, status FROM saved_events "
-                    "WHERE event_date = ?" + scope + " ORDER BY time, title",
+                    "WHERE event_date = ?" + scope,
                     [day.isoformat()] + scope_args,
                 ).fetchall()
                 saved_items = []
@@ -1107,7 +1115,7 @@ def one_day(date: str, brief: bool = False,
                                 if pk in extra and extra[pk] not in (None, "", []):
                                     item[pk] = extra[pk]
                     saved_items.append(item)
-                out["city"] = {"saved": saved_items}
+                out["city"] = {"saved": _by_clock(saved_items)}
             finally:
                 conn.close()
         # What the people you follow announced this morning or yesterday
@@ -1125,7 +1133,7 @@ def one_day(date: str, brief: bool = False,
             log.exception("day: the brief could not be worded")
             out.setdefault("errors", {})["today"] = _section_error(exc)
         try:
-            now = _today_now(at)
+            now = _today_now(at, day)
             if now is not None and now.date() == day:
                 found = _today_from(day, out, now)
                 out["mode"], out["today"] = found["mode"], found["today"]
@@ -1305,8 +1313,11 @@ def week_strip(around: Optional[str] = Query(None, description="YYYY-MM-DD insid
 
 
 @app.get("/api/home")
-def home(at: Optional[str] = Query(None, description="ISO time to answer as of; for the demo copy and tests")) -> JSONResponse:
-    answer = _home_answer(at)
+def home(at: Optional[str] = Query(None, description="ISO time to answer as of; for the demo copy and tests"),
+         x_local_day: Optional[str] = Header(None, description="The date on the phone asking, YYYY-MM-DD")) -> JSONResponse:
+    """A header and not a parameter: the phone keeps its saved copy by address,
+    and one address a day left it with none to show offline each morning."""
+    answer = _home_answer(at, day=x_local_day)
     return answer if isinstance(answer, JSONResponse) else JSONResponse(answer)
 
 
@@ -1320,7 +1331,15 @@ def widgets(at: Optional[str] = Query(None, description="ISO time to answer as o
     return answer if isinstance(answer, JSONResponse) else JSONResponse(widget_view.from_home(answer))
 
 
-def _home_answer(at: Optional[str], for_widget: bool = False):
+def _home_answer(at: Optional[str], for_widget: bool = False, day: Optional[str] = None):
+    """`_home_facts`, with the trip's plan built once for all of it."""
+    from apps.trip import trips as trip_trips
+
+    with trip_trips.remembered():
+        return _home_facts(at, for_widget, day)
+
+
+def _home_facts(at: Optional[str], for_widget: bool, day: Optional[str]):
     """One live line per section and the one thing up next (server/home.py).
 
     Gathered here for the reason /api/day is: this is the only file that may
@@ -1330,36 +1349,33 @@ def _home_answer(at: Optional[str], for_widget: bool = False):
     the cached Needs-you list): no request leaves the server.
 
     `at` answers as of another moment, as the trip's `?today=` does, so the
-    demo copy and the tests are not at the mercy of the clock.
+    demo copy and the tests are not at the mercy of the clock. `day` is the
+    date on the phone asking, which decides whose clock is meant when the trip
+    and home are on two dates (`_today_now`); one that is no date is ignored.
     """
-    from datetime import datetime as datetime_type, timedelta
+    from datetime import date as date_type, timedelta
 
-    from apps.trip import when as trip_when
     from server import home as homepage
 
     errors: Dict[str, str] = {}
 
+    asked = None
+    try:
+        asked = date_type.fromisoformat(day) if day else None
+    except ValueError:
+        pass
+    # During a trip the day and the clock are the trip's; otherwise the server's.
+    try:
+        clock = _today_now(at, asked)
+    except ValueError:
+        return JSONResponse(status_code=400, content={"error": "at must be an ISO time"})
     built: Dict[str, Any] = {}
-    now = trip_when.now()
-    if at:
-        try:
-            now = datetime_type.fromisoformat(at)
-        except ValueError:
-            return JSONResponse(status_code=400, content={"error": "at must be an ISO time"})
     try:
         from apps.trip import trips as trip_trips
 
-        # Unless a moment was given, the day is the CURRENT trip's own: Mexico City's clock for a trip in Lisbon said
-        # day 3 at 2 am on the day Lisbon was already on day 4 (2026-11-11 review).
-        if not at:
-            current = trip_trips.current_id()
-            if current:
-                now = trip_when.now(current)
-        built = trip_trips.current_plan(now.date() if at else None)
+        built = trip_trips.current_plan(clock.date())
     except Exception as exc:                      # noqa: BLE001 — the trip's failure, not Home's
         errors["trip"] = _section_error(exc)
-    # During a trip the day and the clock are the trip's; otherwise the server's.
-    clock = now if at or homepage.trip_phase(built, now.date()) == "active" else datetime_type.now().astimezone()
     today, minute = clock.date(), clock.hour * 60 + clock.minute
     end = (today + timedelta(days=homepage.WEEK - 1)).isoformat()
 
@@ -1381,7 +1397,8 @@ def _home_answer(at: Optional[str], for_widget: bool = False):
         session = DiningSession()
         try:
             rows = session.scalars(
-                select(PlannedNight).where(PlannedNight.date >= today)
+                # Not the canceled ones: six of them ahead of a dinner hid it.
+                select(PlannedNight).where(PlannedNight.date >= today, PlannedNight.status != "cancelled")
                 .order_by(PlannedNight.date).limit(6)
             ).all()
             nights = [_night_view(session, n) for n in _seen_nights(rows)]
@@ -1440,12 +1457,12 @@ def _home_answer(at: Optional[str], for_widget: bool = False):
                 scope, scope_args = _saved_scope()
                 rows = conn.execute(
                     "SELECT event_date, title, venue, time FROM saved_events "
-                    "WHERE event_date BETWEEN ? AND ?" + scope + " ORDER BY event_date, time, title",
+                    "WHERE event_date BETWEEN ? AND ?" + scope,
                     [today.isoformat(), end] + scope_args,
                 ).fetchall()
             finally:
                 conn.close()
-            saved = [{"date": d, "title": t, "venue": v or "", "time": tm or ""} for d, t, v, tm in rows]
+            saved = _by_clock([{"date": d, "title": t, "venue": v or "", "time": tm or ""} for d, t, v, tm in rows])
     except Exception as exc:                      # noqa: BLE001
         errors["city"] = _section_error(exc)
 
@@ -1525,7 +1542,7 @@ def _brief_answer(day) -> Dict[str, Any]:
     trip's phase and what needs you; brief.py words them."""
     import json as _json
 
-    return _brief_from(day, _json.loads(one_day(day.isoformat()).body))
+    return _brief_from(day, _json.loads(_one_day(day.isoformat()).body))
 
 
 def _brief_from(day, raw: Dict[str, Any]) -> Dict[str, Any]:
@@ -1566,14 +1583,26 @@ def _brief_from(day, raw: Dict[str, Any]) -> Dict[str, Any]:
 # shutdown is a card, not a push (today.md).
 
 
-def _today_now(at: Optional[str]):
-    """The moment Today answers as of: `at`, else the trip's clock during a
-    trip and the server's otherwise (as Home reads it). Raises ValueError on
-    an `at` that is not an ISO time."""
+def _by_clock(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    from server import home as homepage
+
+    return homepage.by_clock(rows)
+
+
+def _today_now(at: Optional[str], asked=None):
+    """The moment Today and Home answer as of: `at`, else the trip's clock
+    during a trip and the server's otherwise. Raises ValueError on an `at`
+    that is not an ISO time.
+
+    `asked` is the date the phone is on. The evening before a flight east the
+    trip's first day has begun over there and not here: the trip's clock then
+    answered for tomorrow, and Today at 7pm had no brief, no mode and no dinner.
+    So the clock whose date is the phone's is the one used."""
     from datetime import datetime as datetime_type
 
     if at:
         return datetime_type.fromisoformat(at)
+    here = datetime_type.now().astimezone()
     try:
         from apps.trip import trips as trip_trips
         from apps.trip import when as trip_when
@@ -1581,11 +1610,12 @@ def _today_now(at: Optional[str]):
 
         current = trip_trips.current_id()
         now = trip_when.now(current) if current else trip_when.now()
-        if homepage.trip_phase(trip_trips.current_plan(now.date()), now.date()) == "active":
+        if homepage.trip_phase(trip_trips.current_plan(now.date()), now.date()) == "active" and not (
+                asked is not None and now.date() != asked and here.date() == asked):
             return now
     except Exception:                                 # noqa: BLE001 — the server's clock, then
         log.exception("today: the trip's clock could not be read")
-    return datetime_type.now().astimezone()
+    return here
 
 
 def _today_person() -> str:
@@ -1622,11 +1652,10 @@ def _upcoming(day, days: int) -> Dict[str, Any]:
                 scope, scope_args = _saved_scope()
                 rows = conn.execute(
                     "SELECT event_date, title, venue, time FROM saved_events WHERE event_date BETWEEN ? AND ?"
-                    + scope + " ORDER BY event_date, time, title",
-                    [first.isoformat(), last.isoformat()] + scope_args).fetchall()
+                    + scope, [first.isoformat(), last.isoformat()] + scope_args).fetchall()
             finally:
                 conn.close()
-            saved = [{"date": d, "title": t, "venue": v or "", "time": tm or ""} for d, t, v, tm in rows]
+            saved = _by_clock([{"date": d, "title": t, "venue": v or "", "time": tm or ""} for d, t, v, tm in rows])
     except Exception:                                 # noqa: BLE001
         log.exception("today: the coming saved events could not be read")
     return {"nights": nights, "saved": saved}
@@ -1674,7 +1703,7 @@ def _today_from(day, raw: Dict[str, Any], now) -> Dict[str, Any]:
     except Exception:                                 # noqa: BLE001
         log.exception("today: Needs-you could not be read")
     tomorrow_on = day + timedelta(days=1)
-    tomorrow = _json.loads(one_day(tomorrow_on.isoformat()).body)
+    tomorrow = _json.loads(_one_day(tomorrow_on.isoformat()).body)
     coming = _upcoming(day, homepage.WEEK)
     missing_today = _missing(day) if (raw.get("kitchen") or {}).get("meals") else None
     missing_tomorrow = _missing(tomorrow_on) if (tomorrow.get("kitchen") or {}).get("meals") else None
@@ -1845,7 +1874,7 @@ def timer_cancel(timer_id: str) -> Dict[str, Any]:
 def _review_facts(today, start, end) -> Dict[str, Any]:
     """Every plan between two dates, from each section on its own; a section
     that fails is named and the rest still answer, as /api/day does."""
-    facts: Dict[str, Any] = {"nights": [], "meals": [], "cooked": [], "events": [], "trip": None,
+    facts: Dict[str, Any] = {"nights": [], "meals": [], "cooked": [], "events": [], "trips": [],
                              "trip_days": [], "recipes": [], "restaurants": [], "captures": [],
                              "needs": {}, "errors": {}}
     errors = facts["errors"]
@@ -1896,20 +1925,30 @@ def _review_facts(today, start, end) -> Dict[str, Any]:
             try:
                 # The weekly review is the owner's: his saved events, never the partner's.
                 scope, scope_args = city.access_gate.saved_scope("owner")
-                facts["events"] = [{"date": d, "title": t, "venue": v or ""} for d, t, v in conn.execute(
-                    "SELECT event_date, title, venue FROM saved_events WHERE event_date BETWEEN ? AND ?" + scope
-                    + " ORDER BY event_date, time", [start.isoformat(), end.isoformat(), *scope_args])]
+                facts["events"] = _by_clock([{"date": d, "title": t, "venue": v or "", "time": tm or ""}
+                                             for d, t, v, tm in conn.execute(
+                    "SELECT event_date, title, venue, time FROM saved_events WHERE event_date BETWEEN ? AND ?" + scope,
+                    [start.isoformat(), end.isoformat(), *scope_args])])
             finally:
                 conn.close()
     except Exception as exc:                          # noqa: BLE001
         errors["city"] = _section_error(exc)
     try:
+        from apps.trip import plan as trip_plan
         from apps.trip import trips as trip_trips
 
-        built = trip_trips.current_plan(today)
-        if built.get("synced"):
-            facts["trip"] = built.get("trip")
-            facts["trip_days"] = [d for d in built.get("days") or [] if d.get("date") != "undated"]
+        # Every trip that touches these weeks, not the current one alone: one that ended
+        # on Thursday is current no longer, and the week it filled read as empty.
+        for listed in trip_trips.listing(today)["trips"]:
+            if not listed["has_plan"] or listed["gone"] or not listed["start"]:
+                continue
+            if listed["start"] > end.isoformat() or (listed["end"] or listed["start"]) < start.isoformat():
+                continue
+            built = trip_plan.build(today, trip_id=listed["id"])
+            if built.get("synced"):
+                facts["trips"].append(built.get("trip") or {})
+                facts["trip_days"] += [d for d in built.get("days") or [] if d.get("date") != "undated"]
+        facts["trips"].sort(key=lambda t: str(t.get("start") or "9999"))
     except Exception as exc:                          # noqa: BLE001
         errors["trip"] = _section_error(exc)
     try:
@@ -1935,7 +1974,8 @@ def _review_answer(today) -> Dict[str, Any]:
     from server import review
 
     week = review.week_of(today)
-    start = min(today.replace(day=1), date_type.fromisoformat(week["from"]))
+    closed = date_type.fromisoformat(week["to"])
+    start = min(today.replace(day=1), closed.replace(day=1), date_type.fromisoformat(week["from"]))
     facts = _review_facts(today, start, today + timedelta(days=review.AHEAD_DAYS))
     done = review.record(week["key"])
     live = [n for n in facts["nights"] if n.get("status") != "cancelled"]
@@ -1946,12 +1986,16 @@ def _review_answer(today) -> Dict[str, Any]:
         "done": done,
         "goals": review.goals(today, cooked_dates=facts["cooked"], night_dates=[n["date"] for n in live],
                               targets=review.targets()),
+        # The same goals for the week under review, once it is over: Monday's review of
+        # last week showed the week that had just begun, "0 of 3".
+        "week_goals": None if today <= closed else review.goals_then(
+            closed, today, cooked_dates=facts["cooked"], night_dates=[n["date"] for n in live], targets=review.targets()),
         "steps": {
             "inbox": {"captures": facts["captures"],
                       "needs": {"now": facts["needs"].get("now") or 0, "today": facts["needs"].get("today") or 0}},
             "back": review.look_back(week, nights=facts["nights"], meals=facts["meals"],
                                      events=facts["events"], trip_days=facts["trip_days"]),
-            "ahead": review.look_ahead(today, trip=facts["trip"], nights=facts["nights"],
+            "ahead": review.look_ahead(today, trips=facts["trips"], nights=facts["nights"],
                                        events=facts["events"]),
             "someday": review.someday(recipes=facts["recipes"], restaurants=facts["restaurants"],
                                       planned_names=[n.get("name") for n in live if n["date"] >= today.isoformat()]),

@@ -15,7 +15,7 @@ import { usePointerNavigation } from './pointerNav.js';
 import { useMoneyHidden } from './moneyPrivacy.js';
 import { DayTimeline, GlanceGrid, HeroCard, buildTimelineItems, withoutHero } from './TodayCommand.jsx';
 import {
-  Brief, FeedbackLog, Handled, LeadCard, ModeChip, Shutdown, briefOpenFor, useTodayActions,
+  Brief, FeedbackLog, Handled, LeadCard, ModeChip, Shutdown, briefOpenFor, repeatsHero, useTodayActions,
 } from './TodayBrief.jsx';
 import WeekStrip from './WeekStrip.jsx';
 import { isPartner } from './viewer.js';
@@ -138,6 +138,9 @@ export function overlapNote(planned, saved) {
   return null;
 }
 
+// How long a day fetched on hover is good for: the tap that follows, not the evening.
+const PREFETCH_MS = 60 * 1000;
+
 function iso(date) {
   return new Date(date.getTime() - date.getTimezoneOffset() * 60000)
     .toISOString().slice(0, 10);
@@ -210,12 +213,7 @@ export default function Today() {
     );
   }, []);
 
-  useEffect(() => {
-    loadHome();
-    const again = () => { if (document.visibilityState === 'visible') loadHome(); };
-    document.addEventListener('visibilitychange', again);
-    return () => document.removeEventListener('visibilitychange', again);
-  }, [loadHome]);
+  useEffect(() => { loadHome(); }, [loadHome]);
 
   // 7-day Mon–Sun summary strip (`/api/week-strip`), keyed by the week's Monday
   // so stepping within the same week reuses the strip without refetching.
@@ -250,14 +248,16 @@ export default function Today() {
   const load = useCallback(async () => {
     const ask = ++asked.current;
     setError('');
+    // The day before stays until its own answer is replaced, never under another day's heading.
+    setDay((was) => (was?.date && was.date !== date ? null : was));
     try {
       // Today's own answer carries its sentence (server/brief.py), so the
       // sentence and the day appear together.
       const needBrief = offset === 0;
       const cached = prefetchedDays.current.get(date);
       let answer;
-      if (cached && cached.brief === needBrief) {
-        prefetchedDays.current.delete(date);
+      prefetchedDays.current.delete(date);
+      if (cached && cached.brief === needBrief && performance.now() - cached.at < PREFETCH_MS) {
         answer = await cached.promise;
       } else {
         answer = await fetchDay(date, { brief: needBrief });
@@ -278,6 +278,14 @@ export default function Today() {
     prefetchedDays.current.clear();
     return Promise.all([load(), loadHome(), loadWeekStrip()]);
   }, [load, loadHome, loadWeekStrip]);
+
+  // Back on the app: everything on screen is asked for again. Only the hero was, so
+  // the installed app, reopened at 6pm, kept the morning's brief under a fresh hero.
+  useEffect(() => {
+    const again = () => { if (document.visibilityState === 'visible') refresh(); };
+    document.addEventListener('visibilitychange', again);
+    return () => document.removeEventListener('visibilitychange', again);
+  }, [refresh]);
 
   // Today's mode and brief (server/today_mode.py, server/today_brief.py): on
   // today's date only. The brief is open in the morning and folded to its
@@ -329,7 +337,8 @@ export default function Today() {
   const hasRail = offset === 0 && Boolean(home?.tiles || review?.goals?.length);
 
   const prefetchDate = useCallback((d) => {
-    if (!d || d === date || prefetchedDays.current.has(d)) return;
+    const kept = prefetchedDays.current.get(d);
+    if (!d || d === date || (kept && performance.now() - kept.at < PREFETCH_MS)) return;
     const needBrief = d === today;
     const promise = fetchDay(d, { brief: needBrief }).catch((err) => {
       prefetchedDays.current.delete(d);
@@ -337,7 +346,7 @@ export default function Today() {
     });
     // Prevent unhandled rejection when prefetch fails while unawaited.
     promise.catch(() => {});
-    prefetchedDays.current.set(d, { brief: needBrief, promise });
+    prefetchedDays.current.set(d, { brief: needBrief, promise, at: performance.now() });
   }, [date, today]);
 
   const weekData = weekState.key === weekKey ? weekState.data : null;
@@ -388,7 +397,7 @@ export default function Today() {
   }, [day, openPeek]);
 
   return (
-    <div className="today-page" {...swipe}>
+    <div className="today-page" aria-busy={(!day && !error) || undefined} {...swipe}>
       <PullToRefresh onRefresh={refresh} />
       <div className="today-head">
         <div className="today-head-nav">
@@ -457,7 +466,7 @@ export default function Today() {
 
           {brief && (
             <>
-              <LeadCard lead={brief.lead} />
+              {!repeatsHero(brief.lead, hero) && <LeadCard lead={brief.lead} />}
               {mode.id === 'evening' && (
                 <Shutdown shutdown={brief.shutdown} busy={actions.busy}
                   onConfirmDinner={actions.confirmDinner} onDone={actions.shutdown} />
@@ -489,7 +498,7 @@ export default function Today() {
             </p>
           ))}
 
-          {empty && !error && (
+          {day && empty && !error && (
             <p className="today-empty">
               Nothing planned. <Link to="/city">See what is on</Link>,{' '}
               <Link to="/kitchen">plan a meal</Link>,{' '}

@@ -450,6 +450,20 @@ class TestTheSecondChannel:
         drop_alarms.push_due_alarms(db)
         assert len(attempts) == 2, "it gave up after one failed send"
 
+    def test_a_mark_that_cannot_be_written_sends_nothing(self, db, clean_alarms, monkeypatch):
+        """The mark came after the push: with the database locked at that moment
+        it was lost, and the next minute sent the same alarm again."""
+        from core import notify
+
+        sent = []
+        monkeypatch.setattr(notify, "send", lambda *a, **k: (sent.append(k), True)[1])
+        self._alarm(db, minutes_out=5)
+        with monkeypatch.context() as locked:
+            locked.setattr(db, "commit", lambda: (_ for _ in ()).throw(RuntimeError("database is locked")))
+            with pytest.raises(RuntimeError):
+                drop_alarms.push_due_alarms(db)
+        assert sent == []
+
     def test_a_drop_already_past_is_not_pushed(self, db, clean_alarms, monkeypatch):
         """A nudge for something that has already happened is worse than
         nothing: it is the alarm you get to a keyboard for too late."""

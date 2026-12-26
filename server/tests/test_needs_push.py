@@ -340,3 +340,52 @@ class TestHerPhone:
         assert went == [PHONE["endpoint"]]
         # Sent once: the next run has nothing left for her.
         assert needs_push.run(now=at(7, 12, 10), items={"owner": [], "partner": [hers]})["sent"] == 0
+
+
+class TestTheSameThingAgain:
+    """A bank's sign-in item has the bank's id, not the occasion's: asked again weeks later, it was never pushed."""
+
+    BANK = item("money:reconnect:4", title="Sign in to Chase again")
+
+    def test_back_after_a_day_away_is_news(self):
+        push.subscribe(PHONE)
+        started()
+        send = Sender()
+        assert needs_push.run(now=at(7, 12), items=[self.BANK], send=send)["sent"] == 1
+        needs_push.run(now=at(8, 12), items=[], send=send)
+        needs_push.run(now=at(9, 12), items=[], send=send)
+        assert needs_push.run(now=at(20, 12), items=[self.BANK], send=send)["sent"] == 1
+
+    def test_gone_for_an_hour_is_the_same_one(self):
+        push.subscribe(PHONE)
+        started()
+        send = Sender()
+        needs_push.run(now=at(7, 12), items=[self.BANK], send=send)
+        needs_push.run(now=at(7, 13), items=[], send=send)
+        needs_push.run(now=at(7, 14), items=[self.BANK], send=send)
+        needs_push.run(now=at(9, 12), items=[], send=send)          # the hour away is not counted from the 7th
+        assert needs_push.run(now=at(9, 13), items=[self.BANK], send=send)["sent"] == 0
+        assert len(send.calls) == 1
+
+    def test_a_charge_stays_said(self):
+        push.subscribe(PHONE)
+        started()
+        send = Sender()
+        charge = item("money:double:a:b")
+        needs_push.run(now=at(7, 12), items=[charge], send=send)
+        needs_push.run(now=at(8, 12), items=[], send=send)
+        needs_push.run(now=at(10, 12), items=[], send=send)
+        needs_push.run(now=at(11, 12), items=[charge], send=send)
+        assert len(send.calls) == 1
+
+    def test_a_bell_that_could_not_be_read_is_not_an_empty_one(self, monkeypatch):
+        from server import attention
+
+        push.subscribe(PHONE)
+        started()
+        send = Sender()
+        needs_push.run(now=at(7, 12), items=[self.BANK], send=send)
+        monkeypatch.setattr(attention, "collect", lambda **k: {"items": [], "unread_sources": ["money"]})
+        needs_push.run(now=at(8, 12), send=send)
+        needs_push.run(now=at(10, 12), send=send)
+        assert needs_push.run(now=at(10, 13), items=[self.BANK], send=send)["sent"] == 0

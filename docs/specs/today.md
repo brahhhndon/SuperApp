@@ -17,7 +17,7 @@ Chosen from the clock and the data. A chip shows the mode; a tap overrides it fo
 
 ## Phone, top to bottom
 
-1. **Header:** date, mode chip, one bold sentence, fact first. Example: "Dinner 8 pm at Lilia · Thai Diner releases 9:00 · nothing else fixed."
+1. **Header:** date, mode chip, one bold sentence, fact first. Example: "Dinner 8 pm at Lilia · Thai Diner releases 9:00 · nothing else planned here."
 2. **Now strip:** only when a Now-level item exists.
 3. **Mode lead card.**
 4. **Brief:** Top of mind (≤ 3), Looking ahead (≤ 2), then the end card: "That's it for today", a preview of what tomorrow's brief will look at, and an "Also check tomorrow…" field (writes to the /now note). After triage it collapses to "Brief · 3 of 4 handled", and while anything is unhandled a second line names the first of it ("Lisbon tomorrow · 1 more").
@@ -49,7 +49,7 @@ States: new, done (collapses), dismissed (Undo toast), updated (source changed a
 5. At most 5 cards. Zero is valid: "Nothing needs you today."
 6. One push at the owner's set time, carrying the summary sentence. Pull to refresh reruns the facts, never the model.
 
-Built so far (2026-10-28, `server/brief.py`): the deterministic summary sentence ("Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else fixed.") at the top of Today and in `/api/brief`, and its push at 07:30 (`today_brief` on /schedules; the "brief" alert kind). No push on a day with nothing fixed, none on a trip day (the trip's digest and alerts carry it). The ranked, AI-written cards (steps 2–5) are still phase 4.
+Built so far (2026-10-28, `server/brief.py`): the deterministic summary sentence ("Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else planned here.") at the top of Today and in `/api/brief`, and its push at 07:30 (`today_brief` on /schedules; the "brief" alert kind). No push on a day with nothing fixed, none on a trip day (the trip's digest and alerts carry it). The ranked, AI-written cards (steps 2–5) are still phase 4.
 
 Built 2026-11-14 (phase 3, no model):
 

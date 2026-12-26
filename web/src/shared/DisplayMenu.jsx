@@ -1,5 +1,5 @@
 import { Suspense, lazy, useEffect, useRef, useState } from 'react';
-import { Link, useLocation } from 'react-router';
+import { Link, useLocation, useNavigate } from 'react-router';
 import { clientFor } from './api.js';
 import Icon from './Icon.jsx';
 import { deviceClass, routeOf } from './device.js';
@@ -74,7 +74,13 @@ export default function DisplayMenu() {
   }));
   const [systemText] = useState(() => followsSystemTextSize());
   const [flagged, setFlagged] = useState('');
-  const { pathname } = useLocation();
+  const location = useLocation();
+  const { pathname } = location;
+  const navigate = useNavigate();
+  // "2 booking emails to check" in Needs you (server/attention.py) opens this menu at its Gmail
+  // part, which has no screen of its own; the address then drops the flag, as the bell's does.
+  const [reveal, setReveal] = useState('');
+  const asked = new URLSearchParams(location.search).get('display');
   const [keyboard] = useState(hasKeyboard);
   const groups = [...(systemText ? [SYSTEM_TEXT, ...GROUPS.slice(1)] : GROUPS), ...(keyboard ? [KEYS] : [])];
   const wrapRef = useRef(null);
@@ -83,6 +89,15 @@ export default function DisplayMenu() {
   const [colors, setColors] = useState(false);
   const [sheetLoaded, setSheetLoaded] = useState(false);
   const arranges = useRegisteredArranges();
+  if (asked && !(open && reveal === asked)) { setSheetLoaded(true); setReveal(asked); setOpen(true); }
+  useEffect(() => {
+    if (!asked) return;
+    const params = new URLSearchParams(location.search);
+    params.delete('display');
+    const search = params.toString();
+    navigate({ pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash },
+      { replace: true, state: location.state });
+  }, [asked, location, navigate]);
 
   useEffect(() => { applyTextSize(values.text); }, [values.text]);
   useEffect(() => { applyDensity(values.density); }, [values.density]);
@@ -169,7 +184,7 @@ export default function DisplayMenu() {
       ))}
       <Suspense fallback={<p className="shell-display-note" data-fallback="">Alerts…</p>}><AlertSettings /></Suspense>
       {/* Gmail is the owner's (core/mail.py); his partner is never shown it or asks for it. */}
-      {!isPartner() && <Suspense fallback={null}><MailSettings /></Suspense>}
+      {!isPartner() && <Suspense fallback={null}><MailSettings reveal={reveal === 'mail'} /></Suspense>}
       <div className="shell-display-group">
         <p className="shell-display-label">Colors</p>
         <div className="shell-display-options">
@@ -202,7 +217,7 @@ export default function DisplayMenu() {
         className={`shell-settings shell-display-btn${open ? ' is-active' : ''}`}
         aria-expanded={open}
         aria-controls="shell-display-panel"
-        onClick={() => { if (phone) setSheetLoaded(true); setOpen((v) => !v); }}
+        onClick={() => { if (phone) setSheetLoaded(true); setReveal(''); setOpen((v) => !v); }}
         onPointerDown={phone ? loadSheet : undefined}
         onFocus={phone ? loadSheet : undefined}
         // One name everywhere: on a phone the word "Display" is hidden and

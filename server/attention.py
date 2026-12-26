@@ -186,26 +186,56 @@ def link_of(entry: Optional[Dict[str, Any]], default: str) -> str:
     return next((a["href"] for a in (entry or {}).get("actions") or [] if a.get("href")), default)
 
 
+SMALL_HOURS = 4                               # a release before this, on the next date, is said as "tonight"
+DROP_AFTER_MIDNIGHT = timedelta(hours=1)      # how far past the day's end a release is still tonight's
+
+
+def _drops_until(now: datetime, given: bool) -> datetime:
+    """The end of the asker's day, and the hour after it, as New York's wall clock (which `now` is).
+    The day is the trip's while one is on: by New York's alone, Tokyo's evening lost the releases
+    still ahead of it. The hour after: a place that opens its books at 12:00am does it "tonight",
+    and by the date alone it was never said until it had happened."""
+    from app.services.booking_window import app_tz
+
+    home = app_tz()
+    moment = now.replace(tzinfo=home)
+    zone = home
+    try:
+        from apps.trip import trips, when
+
+        on = trips.active(0, moment.date()) if given else trips.active(0)
+        if on:
+            zone = when.zone(on[0])
+    except Exception:                                   # noqa: BLE001 — New York's day, then
+        log.warning("attention: the trip's clock could not be read", exc_info=True)
+    tomorrow = moment.astimezone(zone).date() + timedelta(days=1)
+    ends = datetime(tomorrow.year, tomorrow.month, tomorrow.day, tzinfo=zone)
+    return ends.astimezone(home).replace(tzinfo=None) + DROP_AFTER_MIDNIGHT
+
+
 def dining_drops(now: Optional[datetime] = None) -> List[Dict[str, Any]]:
     """Reservation releases for starred restaurants and planned nights: within
-    15 minutes is now; later today is today."""
+    15 minutes is now; later today, or in the hour after midnight, is today."""
     from app.database import SessionLocal
     from app.services import drop_alarms
     from app.services.booking_window import app_tz
     db = SessionLocal()
     try:
+        until = _drops_until(now or drop_alarms.now_local(), now is not None)
         now = now or drop_alarms.now_local()
         out = []
         # His drops, or hers (2026-11-14): her own stars' and the nights she can
         # see, never a surprise's night (drop_alarms.plan_alarms).
         for alarm in drop_alarms.planned_for_viewer(db, now, partner=access.is_partner()):
             at = alarm.drop_at
-            if at.date() != now.date() or at < now:
+            if not now <= at < until:
                 continue
             level = "now" if at - now <= timedelta(minutes=DROP_NOW_MINUTES) else "today"
             one = item(
                 "drop:{}:{}".format(alarm.restaurant.id, at.isoformat()), level, "dining",
-                "{} releases tables at {}".format(alarm.restaurant.name, clock.at(at)),
+                "{} releases tables {}at {}".format(
+                    alarm.restaurant.name, "tonight " if at.date() != now.date() and at.hour < SMALL_HOURS else "",
+                    clock.at(at)),
                 alarm.summary(), [{"label": "Book", "href": drop_href(alarm.restaurant.id)}],
                 # Said with its zone: Today reads this on the trip's clock while you are away, and a
                 # bare 10:00 was taken for 10:00 there. The id keeps the bare form it has always had.
@@ -220,6 +250,31 @@ def dining_drops(now: Optional[datetime] = None) -> List[Dict[str, Any]]:
         return out
     finally:
         db.close()
+
+
+def bookings_waiting() -> List[Dict[str, Any]]:
+    """Booking emails that need his word: the ones a model read, which change
+    nothing until he applies them (core/mail.py), and the trip ones that matched
+    no single trip (apps/trip/bookings.py). They waited on screens nobody opens
+    without a reason to."""
+    from apps.trip import bookings
+    from core import mail
+
+    out = []
+    drafts = mail.counts().get("draft") or 0 if mail.enabled() else 0
+    if drafts:
+        out.append(item("mail:drafts", "today", "mail",
+                        "{} booking email{} to check".format(drafts, "" if drafts == 1 else "s"),
+                        "Read by the model. Nothing changes until you apply {}.".format("it" if drafts == 1 else "them"),
+                        [{"label": "Check {}".format("it" if drafts == 1 else "them"), "href": "/today?display=mail"}]))
+    loose = len(bookings.unfiled())
+    if loose:
+        out.append(item("mail:unfiled", "today", "trip",
+                        "{} booking{} without a trip".format(loose, "" if loose == 1 else "s"),
+                        "From your Gmail label. Pick the trip {} for, or leave {} out.".format(
+                            *(("it is", "it") if loose == 1 else ("they are", "them"))),
+                        [{"label": "Open Unfiled", "href": "/trip#book"}]))
+    return out
 
 
 def money_signals() -> List[Dict[str, Any]]:
@@ -241,6 +296,7 @@ SOURCES: Dict[str, Callable[[], List[Dict[str, Any]]]] = {
     "mirror": mirror_errors,
     "notion": sync_notes,
     "captures": captures_waiting,
+    "bookings": bookings_waiting,
     "jobs": job_failures,
     "trip": trip_deadlines,
     "dining": dining_drops,

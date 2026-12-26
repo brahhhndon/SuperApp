@@ -22,6 +22,7 @@
 // that boundary is worth keeping visible in the client too.
 
 import { recallCopy, rememberCopy, whenRestored } from './store/copies.js';
+import { localDay, now } from './store/clock.js';
 import { noteOnline, noteServedFromCopy, noteSignedOut } from './store/status.js';
 
 /** Sent on every call: Cloudflare Access answers 401 to it instead of a login page. */
@@ -217,6 +218,8 @@ export function clientFor(section) {
     put: (path, body, options) => request(section, path, { ...options, method: 'PUT', body }),
     patch: (path, body, options) => request(section, path, { ...options, method: 'PATCH', body }),
     del: (path, options) => request(section, path, { ...options, method: 'DELETE' }),
+    // The address itself, for a form that submits to it (calendarFile.js).
+    url: (path) => buildUrl(section, path),
   };
 }
 
@@ -266,7 +269,9 @@ export function fetchWeekStrip(around) {
  * app serves it, since only it can reach every section.
  */
 export function fetchHome() {
-  return request('home', '');
+  // The phone's date, which settles whose clock is meant when a trip and home are on two (server/main.py
+  // `_today_now`). A header, so the saved copy keeps one address.
+  return request('home', '', { headers: { 'X-Local-Day': localDay(now()) } });
 }
 
 /**
