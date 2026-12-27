@@ -73,6 +73,7 @@ An Evening-mode card, not a push: what happened today → confirm tomorrow's din
 
 - Before the brief exists: "Brief at {briefTime}. Fixed today:" then the agenda (`briefTime` from the Display menu).
 - Nothing worth saying: "Nothing needs you today."
+- No meal, night out, busy evening or trip: "Dinner tonight?" offers one of the viewer's own recipes from 5am until 9pm, with its time start to finish and how much to buy (`DinnerCard.jsx`). **Cook this tonight** plans it, with Undo; **Another** shows the next; **Not tonight** hides it for the day. Nothing is saved before a tap, and no model is asked. The rules are the Recipe Box's own (`kitchen/suggest.js`): 45 minutes or less on a weeknight, longer only when those run out, and what was planned in the last three weeks last.
 - Free day: "Free day", one NYC suggestion, "Next: Lilia, Sat 8 pm".
 - AI unavailable: the factual cards labeled "Summary unavailable".
 - All handled: "All clear · 4 done".

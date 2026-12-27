@@ -2,7 +2,8 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import RecipeCover from './components/RecipeCover.jsx';
-import WeekTab, { suggestWeeknights } from './components/WeekTab.jsx';
+import WeekTab from './components/WeekTab.jsx';
+import { suggestWeeknights } from './suggest.js';
 import CookMode from './components/CookMode.jsx';
 import { addDays, iso } from './week.js';
 import { __testing as timerStore } from '../../shared/store/timers.js';

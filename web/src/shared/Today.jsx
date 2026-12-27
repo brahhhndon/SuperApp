@@ -23,6 +23,8 @@ import { isPartner } from './viewer.js';
 
 // After the page has drawn: the server is asked first, and it is seldom wanted.
 const AlertsOff = lazy(() => import('./AlertsOff.jsx'));
+// Only on a day with no dinner in it, and it brings the recipe box's own rules.
+const DinnerCard = lazy(() => import('./DinnerCard.jsx'));
 const TodayPeekSheet = lazy(() => import('./TodayPeekSheet.jsx'));
 
 /* Today's blocks, in the order you choose and with the ones you don't use
@@ -140,6 +142,9 @@ export function overlapNote(planned, saved) {
   }
   return null;
 }
+
+// A dinner is offered from five in the morning, not a minute past midnight, until nine at night.
+const DINNER_HOURS = [5, 21];
 
 // How long a day fetched on hover is good for: the tap that follows, not the evening.
 const PREFETCH_MS = 60 * 1000;
@@ -327,14 +332,19 @@ export default function Today() {
   const swipe = useSwipe({ onLeft: () => setOffset((o) => o + 1), onRight: () => setOffset((o) => o - 1) });
 
   const label = offset === 0 ? 'Today' : offset === 1 ? 'Tomorrow' : readableDay(date);
+  const shownIds = blocks.shown.map((b) => b.id);
   const meals = day?.kitchen?.meals || [];
   const saved = day?.city?.saved || [];
   const planned = day?.dining?.planned || null;
   const block = day?.dining?.block || null;
   const trip = day?.trip?.stops?.length ? day.trip : null;
   const empty = !planned && !block && meals.length === 0 && saved.length === 0 && !trip;
+  // No meal, night out, busy evening or trip, all of them read, and still time to cook.
+  const hour = new Date(now).getHours();
+  const dinnerOpen = offset === 0 && Boolean(day) && !meals.length && !planned && !block && !trip
+    && !['kitchen', 'dining', 'trip'].some((id) => day.errors?.[id])
+    && day.mode?.id !== 'closed' && hour >= DINNER_HOURS[0] && hour < DINNER_HOURS[1] && shownIds.includes('kitchen');
   const overlap = overlapNote(planned, saved);
-  const shownIds = blocks.shown.map((b) => b.id);
   const hero = offset === 0 && home?.hero && !home.hero.quiet ? home.hero : null;
   const timelineItems = withoutHero(buildTimelineItems(day, shownIds), hero);
   const tripVisible = trip && shownIds.includes('trip');
@@ -469,6 +479,10 @@ export default function Today() {
             </p>
           )}
 
+          {dinnerOpen && (
+            <Suspense fallback={null}><DinnerCard key={date} date={date} onChanged={refresh} say={say} /></Suspense>
+          )}
+
           {brief && (
             <>
               {!repeatsHero(brief.lead, hero) && <LeadCard lead={brief.lead} />}
@@ -506,7 +520,7 @@ export default function Today() {
           {day && empty && !error && (
             <p className="today-empty">
               Nothing planned. <Link to="/city">See what is on</Link>,{' '}
-              <Link to="/kitchen">plan a meal</Link>,{' '}
+              <Link to="/kitchen#week">plan a meal</Link>,{' '}
               <Link to="/dining">book a night out</Link>, or{' '}
               <Link to="/trip">open the trip</Link>.
             </p>

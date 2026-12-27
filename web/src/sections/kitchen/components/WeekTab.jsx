@@ -8,6 +8,7 @@ import { fetchWeekStrip } from '../../../shared/api.js';
 import Fold from '../../../shared/Fold.jsx';
 import { useBackOnline } from '../../../shared/store/status.js';
 import { twelveHour } from '../../../shared/time.js';
+import { DAY_NAMES, LATELY_DAYS, dinnerCandidates, isQuick, suggestWeeknights, weekSeed } from '../suggest.js';
 import { computeCoverage } from '../utils.js';
 import { addDays, iso, weekStart } from '../week.js';
 import './week-tab-next.css';
@@ -24,88 +25,6 @@ import './week-tab-next.css';
  * suggestion card. Pointed at a week of planned meals it answers the question
  * the app is actually for.
  */
-
-const DAY_NAMES = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
-
-function scoreRecipe(recipe, pantry) {
-  return (computeCoverage(recipe, pantry)?.pct || 0)
-    + (recipe.fav ? 25 : 0)
-    + ((recipe.rating || 0) * 4);
-}
-
-function scoredCandidates(recipes, pantry) {
-  return (recipes || [])
-    .filter((r) => r && r.id && r.status !== 'Retired')
-    .map((r) => ({ recipe: r, score: scoreRecipe(r, pantry) }))
-    .sort((a, b) => {
-      if (b.score !== a.score) return b.score - a.score;
-      const byTitle = String(a.recipe.title || '').localeCompare(String(b.recipe.title || ''));
-      return byTitle || String(a.recipe.id).localeCompare(String(b.recipe.id));
-    })
-    .map((entry) => entry.recipe);
-}
-
-function dinnerCandidates(recipes, pantry) {
-  const dinners = (recipes || []).filter(
-    (r) => r && r.id && r.status !== 'Retired' && (!r.cat || /dinner|main/i.test(r.cat)),
-  );
-  return scoredCandidates(dinners, pantry);
-}
-
-/**
- * Deterministically propose recipes for open weeknights (Mon–Fri) that have no
- * planned meal, no Date Night reservation (`!has_dining`), and no Trip day
- * (`!has_trip`), from `today` on: a dinner is not suggested for a night that is over.
- * Rotates cleanly when `seed` increments and avoids duplicates across the week. What was
- * planned lately (`recent`, recipe ids) comes last, so the same five dinners are not
- * suggested every week (review, Dec 24 2026).
- */
-export function suggestWeeknights({ days, byDate, stripByDate, recipes, pantry, seed = 0, today = '', recent = [] }) {
-  const pool = dinnerCandidates(recipes, pantry);
-  if (!pool.length || !Array.isArray(days)) return [];
-
-  const openDays = days.filter((day) => {
-    const dow = (day.getDay() + 6) % 7;
-    if (dow >= 5) return false;
-    const date = iso(day);
-    if (date < today) return false;
-    if ((byDate?.[date]?.length || 0) > 0) return false;
-    const strip = stripByDate?.[date];
-    if (strip?.has_dining || strip?.has_trip) return false;
-    return true;
-  });
-
-  if (!openDays.length) return [];
-
-  const offset = ((seed % pool.length) + pool.length) % pool.length;
-  const rotated = [...pool.slice(offset), ...pool.slice(0, offset)];
-
-  const alreadyPlannedIds = new Set(
-    Object.values(byDate || {})
-      .flat()
-      .map((m) => m?.recipeId)
-      .filter(Boolean),
-  );
-  const lately = new Set(recent);
-  const ordered = [
-    ...rotated.filter((r) => !alreadyPlannedIds.has(r.id) && !lately.has(r.id)),
-    ...rotated.filter((r) => !alreadyPlannedIds.has(r.id) && lately.has(r.id)),
-    ...rotated.filter((r) => alreadyPlannedIds.has(r.id)),
-  ];
-
-  return openDays.slice(0, ordered.length).map((day, index) => ({
-    date: iso(day),
-    dayName: DAY_NAMES[(day.getDay() + 6) % 7],
-    dayNum: day.getDate(),
-    recipe: ordered[index],
-  }));
-}
-
-/** How far to turn the pool for a week: a full week's dinners further each week. */
-export function weekSeed(start) {
-  return Math.round(Date.UTC(start.getFullYear(), start.getMonth(), start.getDate()) / (7 * 86400000)) * 5;
-}
-const LATELY_DAYS = 21;
 
 function formatDiningLabel(stripDay) {
   if (stripDay.dining_locked) return 'Busy';
@@ -315,7 +234,8 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
       );
       const allCandidates = dinnerCandidates(recipes, pantry);
       const available = allCandidates.filter((r) => !usedElsewhere.has(r.id));
-      const choices = available.length > 0 ? available : allCandidates;
+      const quick = available.filter((r) => isQuick(r));
+      const choices = quick.length > 1 ? quick : available.length > 0 ? available : allCandidates;
       if (choices.length <= 1) return prev;
       const current = prev.find((item) => item.date === date)?.recipe;
       const idx = choices.findIndex((r) => r.id === current?.id);
