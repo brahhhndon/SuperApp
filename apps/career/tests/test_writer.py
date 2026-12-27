@@ -75,7 +75,7 @@ class TestItCannotInventFacts:
         meaning. An earlier version treated it as a name and carried a growing
         list of exceptions — The, This, Owned, Led — which still rejected a
         candidate reading "One thing." for naming a company called One."""
-        stub(monkeypatch, ["One thing.", "Two things.", "Reversed a standoff."])
+        stub(monkeypatch, ["One thing.", "Another thing.", "Reversed a standoff."])
         assert len(writer.propose(NOTE, count=3)["candidates"]) == 3
 
     def test_the_blind_spot_is_known(self, monkeypatch):
@@ -132,7 +132,7 @@ class TestWhatComesBack:
         assert writer.propose(NOTE)["candidates"] == ["Reversed a standoff."]
 
     def test_the_count_is_capped(self, monkeypatch):
-        stub(monkeypatch, ["One thing.", "Two thing.", "Three thing.", "Four thing."])
+        stub(monkeypatch, ["One thing.", "Another thing.", "That thing.", "This thing."])
         assert len(writer.propose(NOTE, count=2)["candidates"]) == 2
 
     def test_the_provider_is_reported(self, monkeypatch):
@@ -397,3 +397,57 @@ class TestExtractFromAPdf:
         with contextlib.suppress(writer.WriterError):
             writer.extract(self.SOURCE, [], config=writer.corellm.LLMConfig(anthropic_api_key="a"))
         assert "DOCUMENT:\nAnnual review, 2025." in prompts[0]
+
+
+class TestAFigureHoweverItIsWritten:
+    @pytest.mark.parametrize("candidate,note", [
+        ("Closed a $9.5 billion deal.", "closed a deal worth $9.5 million"),
+        ("Tripled partner revenue.", "partner revenue went up a lot"),
+        ("Closed a ten million dollar deal.", "closed a big deal"),
+        ("Signed several hundred partners.", "signed a lot of partners"),
+        ("Cut setup time in half.", "cut setup time"),
+        ("Ran twenty-five workshops.", "ran workshops"),
+    ])
+    def test_one_the_note_does_not_have_is_caught(self, candidate, note):
+        assert writer._keeps_the_facts(candidate, note)
+
+    @pytest.mark.parametrize("candidate,note", [
+        ("Closed a $9.5M deal.", "closed a deal worth $9.5 million"),
+        ("Tripled partner revenue.", "partner revenue grew 3x"),
+        ("Grew partner revenue 3x.", "we tripled partner revenue"),
+        ("Closed a $10M deal.", "closed a ten million dollar deal"),
+        ("Ran 25 workshops.", "ran twenty-five workshops"),
+        ("Led 150 people.", "led one hundred and fifty people"),
+        ("Cut setup time in half.", "halved the setup time"),
+        ("Was the one person they called.", "they called me first"),
+        ("Moved 1200 users.", "moved 1,200 users"),
+    ])
+    def test_one_it_has_in_another_spelling_is_not(self, candidate, note):
+        assert writer._keeps_the_facts(candidate, note) is None
+
+
+class TestAName:
+    def test_one_that_opens_the_note_is_in_the_note(self):
+        assert writer._keeps_the_facts("Rebuilt onboarding for Google.", "Google asked us to rebuild onboarding.") is None
+
+    def test_one_behind_a_bracket_is_still_a_name(self):
+        assert "Microsoft" in writer._keeps_the_facts("Rebuilt onboarding (Microsoft).", "rebuilt onboarding")
+
+
+class TestNothingIsCutInSilence:
+    def test_a_long_document_says_how_much_was_read(self, monkeypatch):
+        sent = {}
+
+        def call(prompt, *a, **k):
+            sent["prompt"] = prompt
+            return "groq", [{"text": "Reversed a standoff.", "role_id": None, "quote": ""}]
+
+        stub(monkeypatch, [])
+        monkeypatch.setattr(writer.corellm, "call_personal", call)
+        got = writer.extract("x" * writer.MAX_DOCUMENT + "THE END")
+        assert "THE END" not in sent["prompt"]
+        assert got["cut"] == "Only the first 60,000 of this document's 60,007 characters were read."
+
+    def test_a_whole_one_says_nothing(self, monkeypatch):
+        stub(monkeypatch, ["Reversed a standoff."])
+        assert writer.propose(NOTE)["cut"] == ""

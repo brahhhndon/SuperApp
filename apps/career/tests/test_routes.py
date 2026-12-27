@@ -248,6 +248,33 @@ class TestTailoring:
         assert body["document"]["bullets"], "the document was withheld"
         assert any(p["code"] == "unverified_leads" for p in body["problems"])
 
+    def test_an_older_role_ranked_first_does_not_hide_what_leads(self, seeded, stub):
+        """The model put the remembered figure fourth; the page prints the
+        newest role first, so it was the opening line and nothing said so."""
+        c = seeded["client"]
+        old = c.post("/api/career/roles", json={
+            "company": "Contoso", "title": "Architect", "started_on": "2015-05", "ended_on": "2019-01"}).json()["id"]
+        older = [c.post("/api/career/roles/{}/achievements".format(old), json={"body": b}).json()["id"]
+                 for b in ("Built one thing.", "Built another.", "Built a third.")]
+        c.put("/api/career/achievements/{}".format(seeded["achievement"]), json={"confidence": "remembered"})
+        stub([{"id": i} for i in older + [seeded["achievement"]]])
+
+        body = c.post("/api/career/tailor", json={"job_text": self.JOB}).json()
+        assert [b["achievement_id"] for b in body["document"]["bullets"]] == [seeded["achievement"]] + older
+        assert [p["code"] for p in body["problems"]] == ["unverified_leads"]
+
+        # Saved from a page that still had the model's order: the same verdict.
+        body["document"]["bullets"].append(body["document"]["bullets"].pop(0))
+        saved = c.post("/api/career/documents", json={"document": body["document"]}).json()
+        assert [p["code"] for p in saved["problems"]] == ["unverified_leads"]
+
+    def test_a_long_posting_says_how_much_of_it_was_read(self, seeded, stub):
+        stub([{"id": seeded["achievement"]}])
+        c = seeded["client"]
+        assert c.post("/api/career/tailor", json={"job_text": self.JOB}).json()["cut"] == ""
+        cut = c.post("/api/career/tailor", json={"job_text": "x" * 20001}).json()["cut"]
+        assert cut == "Only the first 20,000 of this posting's 20,001 characters were read."
+
 
 class TestDocuments:
     @pytest.fixture
@@ -274,6 +301,27 @@ class TestDocuments:
         })
         assert response.json()["verified"] is False
         assert any(p["code"] == "unknown_achievement" for p in response.json()["problems"])
+
+    @pytest.mark.parametrize("where", ["role_title", "talk", "company", "education", "location"])
+    def test_a_never_emit_phrase_is_caught_wherever_it_prints(self, seeded, where):
+        """Only the document's own text was read, so a phrase in anything the
+        renderer adds around it was printed on a page marked verified."""
+        c, phrase = seeded["client"], "Acme Corp"
+        c.post("/api/career/exclusions", json={"phrase": phrase})
+        if where == "talk":
+            c.post("/api/career/talks", json={"title": "Keynote for Acme Corp"})
+        elif where == "company":
+            c.put("/api/career/roles/{}".format(seeded["role"]), json={"company": phrase})
+        elif where == "education":
+            c.post("/api/career/education", json={"institution": phrase})
+        elif where == "location":
+            c.put("/api/career/profile", json={"full_name": "Alex Rivera", "location": phrase})
+        got = c.post("/api/career/documents", json={
+            "document": {"kind": "resume", "bullets": [
+                {"achievement_id": seeded["achievement"], "text": "Owns the alliance portfolio."}]},
+            "role_title": phrase if where == "role_title" else "Field CTO"}).json()
+        assert got["verified"] is False
+        assert [p["code"] for p in got["problems"]] == ["excluded_phrase"]
 
     def test_it_appears_in_the_list(self, saved):
         documents = saved["client"].get("/api/career/documents").json()["documents"]
@@ -820,6 +868,27 @@ class TestAcceptingOneComparison:
             row["import_id"])).json()
         assert row["id"] in [c["id"] for c in run["claims"]]
 
+    def test_a_reopened_row_does_not_add_its_claim_twice(self, seeded):
+        """Reopening forgot what accepting had written, so accepting again
+        added the same line a second time."""
+        client = seeded["client"]
+        row = self._first(self._run(client), "missing")
+        accept = "/api/career/compare/claims/{}/accept".format(row["id"])
+        made = client.post(accept, json={"role_id": seeded["role"], "body": "First wording."}).json()["achievement_id"]
+
+        reopened = client.put("/api/career/compare/claims/{}".format(row["id"]), json={"status": "pending"}).json()
+        assert reopened["promoted_to"] == "achievements:{}".format(made)
+
+        again = client.post(accept, json={"role_id": seeded["role"], "body": "Second wording."})
+        assert again.status_code == 400 and "already in your record" in again.json()["detail"]
+        assert client.post(accept, json={"replace_id": made, "body": "Second wording."}).status_code == 201
+        bodies = [a["body"] for a in client.get("/api/career/profile").json()["roles"][0]["achievements"]]
+        assert bodies.count("Second wording.") == 1 and "First wording." not in bodies
+
+        # Once the claim is gone from the record, the line can be added again.
+        client.delete("/api/career/achievements/{}".format(made))
+        assert client.post(accept, json={"role_id": seeded["role"], "body": "Third wording."}).status_code == 201
+
     def test_accepting_through_the_status_route_is_refused(self, seeded):
         """It would mark the row accepted without writing anything — a claim
         you believe you kept and did not."""
@@ -1212,3 +1281,21 @@ class TestTheCitedTailoring:
         assert client.post("/api/career/tailor/cited", json={"job_text": "short", "ids": [1]}).status_code == 400
         assert client.post("/api/career/tailor/cited", json={
             "job_text": "A partner alliances lead for a growing platform company.", "ids": []}).status_code == 400
+
+
+class TestANoteIsRemembered:
+    def test_accepting_one_does_not_call_it_documented(self, seeded):
+        c = seeded["client"]
+        for sent, stored in (({}, "remembered"), ({"confidence": "documented"}, "documented")):
+            note = c.post("/api/career/notes", json={"body": "Grew it."}).json()["id"]
+            made = c.post("/api/career/notes/{}/promote".format(note), json={
+                "body": "Grew it.", "role_id": seeded["role"], **sent}).json()["id"]
+            rows = c.get("/api/career/profile").json()["roles"][0]["achievements"]
+            assert next(a for a in rows if a["id"] == made)["confidence"] == stored
+
+    def test_a_note_drawn_from_a_document_says_so(self, seeded):
+        c = seeded["client"]
+        c.post("/api/career/notes", json={"body": "Mine.", "words_from": "document"})
+        c.post("/api/career/sources/keep", json={"body": "The model's."})
+        assert {n["body"]: n["words_from"] for n in c.get("/api/career/notes").json()["notes"]} == {
+            "Mine.": "", "The model's.": "document"}

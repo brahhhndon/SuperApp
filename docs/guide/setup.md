@@ -180,7 +180,7 @@ No key is required for the main event sources.
 | `TRIP_DIGEST_ENABLED`, `TRIP_PUSH_ALERTS_ENABLED` | The trip's morning digest and trip-day alerts |
 | `CAREER_REVIEW_ENABLED` | A monthly nudge about gaps in the career record |
 
-To start the career record from an existing file, place a JSON export at `data/career-import.json` before the first start; it is imported once into an empty database and then renamed.
+To start the career record from an existing file, place a JSON export at `data/career-import.json` before the first start; it is imported once into an empty database and then renamed. The keys it may hold are listed in `apps/career/importer.py` (`KEYS`); one it does not know stops the import and is named in the log.
 
 ### Notifications and backups
 

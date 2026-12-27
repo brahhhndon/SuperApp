@@ -258,3 +258,92 @@ class TestEverythingAtOnce:
             "unverified_leads", "internal_without_opt_in",
             "unknown_achievement", "excluded_phrase", "unsourced_number",
         }
+
+
+ROLES = [
+    {"id": 1, "started_on": "2015-05", "achievements": [{"id": 1}, {"id": 6}]},
+    {"id": 2, "started_on": "2026-01", "achievements": [{"id": 2}, {"id": 3}]},
+]
+
+
+class TestLeadingIsWhereItPrints:
+    """The page groups bullets by role, newest first. The check read the order
+    the model chose, so what it called fourth could be the first line printed."""
+
+    def test_a_remembered_figure_ranked_last_still_leads_from_the_newest_role(self):
+        doc = resume([cite(1), cite(6), cite(1), cite(2)])
+        assert verify.check(doc, SOURCES) == []
+        assert [p["code"] for p in verify.check(doc, SOURCES, roles=ROLES)] == ["unverified_leads"]
+
+    def test_the_order_within_a_role_is_kept(self):
+        got = verify.printed_order([cite(6), cite(3), cite(1), cite(2)], ROLES)
+        assert [b["achievement_id"] for b in got] == [3, 2, 6, 1]
+
+    def test_a_bullet_from_nowhere_is_still_checked(self):
+        doc = resume([{"achievement_id": 99, "text": "Invented."}, cite(1)])
+        assert "unknown_achievement" in [p["code"] for p in verify.check(doc, SOURCES, roles=ROLES)]
+
+
+class TestTheOpeningMayUseTheWholeRecord:
+    PROFILE = {
+        "roles": [
+            {"title": "Architect", "scope": "A $40M book across 12 countries", "started_on": "2004-06",
+             "ended_on": "2015-01", "team_direct": 4, "team_indirect": 9},
+            {"title": "Field CTO", "started_on": "2015-02", "ended_on": ""},
+        ],
+        "talks": [{"title": "World Tour", "times": 15, "regions": 5}] + [{"title": "A talk"}] * 19,
+        "education": [{"institution": "State", "credential": "Class of 48"}],
+    }
+
+    def problems(self, summary):
+        return [p["number"] for p in verify.check(
+            resume([cite(1)], summary=summary), SOURCES, record=verify.record_facts(self.PROFILE),
+            years=verify.years_in_roles(self.PROFILE, today="2026-12"))]
+
+    @pytest.mark.parametrize("summary", [
+        "Runs a $40M book across 12 countries.",
+        "Runs a $40 million book.",
+        "Led a team of 13, 4 of them direct.",
+        "Gave one keynote 15 times across 5 regions.",
+        "30+ conference appearances.",
+        "22 years in alliances.",
+        "20+ years in alliances.",
+        "More than 20 years in alliances.",
+    ])
+    def test_what_the_record_holds_is_not_a_problem(self, summary):
+        assert self.problems(summary) == []
+
+    @pytest.mark.parametrize("summary,number", [
+        ("Runs a $40 billion book.", "$40b"),
+        ("Led a team of 60.", "60"),
+        ("50+ conference appearances.", "50+"),
+        ("25+ years in alliances.", "25+"),
+        ("16+ years in alliances.", "16+"),
+        ("60+ partners in alliances.", "60+"),
+    ])
+    def test_what_it_does_not_hold_still_is(self, summary, number):
+        assert self.problems(summary) == [number]
+
+    def test_no_role_dates_means_no_years(self):
+        assert verify.years_in_roles({"roles": []}) is None
+
+
+class TestThePageIsWhatIsChecked:
+    def test_a_phrase_only_the_renderer_prints_is_caught(self):
+        problems = verify.check(resume([cite(1)]), SOURCES, EXCLUSIONS,
+                                printed="Alex Rivera\nPartner, Property Management LLC")
+        assert [p["code"] for p in problems] == ["excluded_phrase"]
+
+    def test_two_lines_do_not_make_a_phrase(self):
+        assert verify.check(resume([cite(1)], summary="Property Management"), SOURCES, EXCLUSIONS,
+                            printed="Property\nManagement LLC\nProperty Management") == []
+
+
+class TestAScaleIsPartOfTheNumber:
+    def test_every_spelling_of_one_figure_is_the_same(self):
+        for text in ("$9.5M", "$9.5 million", "9.5 million dollars", "$9.5 MM"):
+            assert verify.numbers_in(text) == ["$9.5m"]
+        assert verify.numbers_in("25 percent") == ["25%"]
+
+    def test_and_a_different_scale_is_not(self):
+        assert verify.numbers_in("$9.5 billion") == ["$9.5b"]

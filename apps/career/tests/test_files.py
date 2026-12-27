@@ -218,3 +218,69 @@ class TestItFeedsTheComparisonWithoutLosingTheStructure:
         claims = diff.claims(got["text"])
         assert len(claims) == 2
         assert claims[0].startswith("Grew the alliance pipeline")
+
+
+class TestWordTables:
+    def test_a_table_is_read_where_it_sits(self):
+        import docx
+
+        document = docx.Document()
+        document.add_paragraph("Northwind")
+        table = document.add_table(rows=1, cols=3)
+        table.cell(0, 0).merge(table.cell(0, 1)).text = "Grew the pipeline."
+        table.cell(0, 2).add_table(rows=1, cols=1).cell(0, 0).text = "Built the program."
+        document.add_paragraph("Contoso")
+        buffer = io.BytesIO()
+        document.save(buffer)
+
+        assert files.read("r.docx", buffer.getvalue())["text"].splitlines() == [
+            "Northwind", "Grew the pipeline.", "Built the program.", "Contoso"]
+
+
+class TestTextEncodings:
+    def test_a_windows_file_is_not_read_as_utf16(self):
+        """An even number of bytes with one curly quote: not UTF-8, and valid
+        UTF-16, so it came back as Chinese, all of it printable."""
+        data = "The partner’s launch went well, and early.".encode("cp1252")
+        data += b"." * (len(data) % 2)
+        assert files.read("n.txt", data)["text"].startswith("The partner’s launch")
+
+    def test_a_byte_order_mark_is_not_part_of_the_text(self):
+        assert files.read("n.txt", "Hello there".encode("utf-8-sig"))["text"] == "Hello there"
+        assert files.read("n.txt", b"\xfe\xff" + "Hello there".encode("utf-16-be"))["text"] == "Hello there"
+
+
+class TestItStopsAndSaysSo:
+    def test_a_very_long_text(self, monkeypatch):
+        monkeypatch.setattr(files, "MAX_CHARS", 20)
+        got = files.read("n.txt", b"word " * 10)
+        assert got["chars"] <= 20 and got["note"] == "Only the first 20 of that file's 50 characters were read."
+
+    def test_a_very_long_word_document(self, monkeypatch):
+        monkeypatch.setattr(files, "MAX_CHARS", 250)
+        got = files.read("r.docx", a_docx(["A line of some length. " * 10] * 5))
+        assert len(got["text"].splitlines()) == 2 and "only the first part" in got["note"]
+
+    def test_reading_exactly_all_of_it_is_not_a_cut(self, monkeypatch):
+        monkeypatch.setattr(files, "MAX_CHARS", 200)
+        assert files.read("r.docx", a_docx(["A line of some length. " * 10]))["note"] == ""
+
+    def test_a_word_document_that_unpacks_to_too_much(self, monkeypatch):
+        monkeypatch.setattr(files, "MAX_UNZIPPED_BYTES", 1000)
+        with pytest.raises(files.FileError, match="unpacks to"):
+            files.read("r.docx", a_docx(["Hello."]))
+
+    def test_a_pdf_past_its_pages_or_its_time(self, monkeypatch):
+        from pypdf import PdfWriter
+
+        out = PdfWriter()
+        for _ in range(3):
+            out.append(io.BytesIO(a_pdf(["A line that is on a page."])))
+        buffer = io.BytesIO()
+        out.write(buffer)
+
+        monkeypatch.setattr(files, "MAX_READ_PAGES", 2)
+        got = files.read("r.pdf", buffer.getvalue())
+        assert got["pages"] == 3 and got["note"] == "Only the first 2 of that PDF's 3 pages were read."
+        monkeypatch.setattr(files, "MAX_SECONDS", -1)
+        assert files.read("r.pdf", buffer.getvalue())["note"].startswith("Only the first 0 of")

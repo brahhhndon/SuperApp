@@ -17,7 +17,7 @@ vi.mock('../../shared/api.js', () => ({
   },
 }));
 vi.mock('./components/Coach.jsx', () => ({ default: () => <p>Coach page</p> }));
-vi.mock('./components/Tailor.jsx', () => ({ default: () => <p>Tailor page</p> }));
+vi.mock('./components/Tailor.jsx', () => ({ default: () => <input aria-label="Tailor page" /> }));
 vi.mock('./components/History.jsx', () => ({ default: () => <p>History page</p> }));
 vi.mock('./components/Talks.jsx', () => ({ default: () => <p>Talks page</p> }));
 vi.mock('./components/Compare.jsx', () => ({ default: () => <p>Compare page</p> }));
@@ -75,5 +75,17 @@ describe('Career tabs', () => {
     fireEvent.click(tab('Talks'));
     fireEvent.click(tab('More'));
     expect(location.hash).toBe('#identity');
+  });
+
+  it('Tailor keeps what was pasted while you look at another tab', async () => {
+    await paint();
+    expect(screen.queryByLabelText('Tailor page')).toBeNull();
+    fireEvent.click(tab('Tailor'));
+    fireEvent.change(await screen.findByLabelText('Tailor page'), { target: { value: 'A posting' } });
+    fireEvent.click(tab('History'));
+    expect(screen.getByLabelText('Tailor page')).not.toBeVisible();
+    fireEvent.click(tab('Tailor'));
+    expect(screen.getByLabelText('Tailor page')).toBeVisible();
+    expect(screen.getByLabelText('Tailor page')).toHaveValue('A posting');
   });
 });

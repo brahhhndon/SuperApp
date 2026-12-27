@@ -73,6 +73,7 @@ export default function FactsFrom({ body, roles, onDone, label = 'Find the facts
           <p className="career-badge-label" style={{ marginTop: 14 }}>
             {result.facts.length} found · via {result.provider}
           </p>
+          {result.cut && <p className="career-note career-found-note">{result.cut}</p>}
           {result.facts.length === 0 && (
             <p className="career-note">
               Nothing in it that reads as a fact about you. That happens with a

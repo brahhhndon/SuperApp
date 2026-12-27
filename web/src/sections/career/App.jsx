@@ -72,6 +72,10 @@ export default function CareerApp() {
     return inMore ? undefined : setTab(lastMore());
   };
   const choosePage = (id) => setTab(id);
+  // Tailor stays drawn, hidden, once it has been opened: a pasted posting and a
+  // selection that cost a model call were both lost to a look at another tab.
+  const [tailorOpened, setTailorOpened] = useState(false);
+  if (tab === 'tailor' && !tailorOpened) setTailorOpened(true);
 
   const drawn = useRef(false);
   const load = useCallback(async () => {
@@ -152,7 +156,9 @@ export default function CareerApp() {
           )}
 
           {tab === 'coach' && <Coach data={data} onChanged={load} />}
-          {tab === 'tailor' && <Tailor data={data} onChanged={load} />}
+          {(tab === 'tailor' || tailorOpened) && (
+            <div hidden={tab !== 'tailor'}><Tailor data={data} onChanged={load} /></div>
+          )}
           {tab === 'history' && <History data={data} onChanged={load} />}
           {tab === 'identity' && <Identity data={data} onChanged={load} />}
           {tab === 'talks' && <Talks data={data} onChanged={load} />}

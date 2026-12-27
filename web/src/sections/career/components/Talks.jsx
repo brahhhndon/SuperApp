@@ -44,6 +44,12 @@ function blank() {
            happened_on: '', through: '', times: 1, regions: 0, archived: 0 };
 }
 
+/** What a read page becomes in the editor: every field there to correct, and its
+ *  text kept as the transcript, which is the same thing for a written piece. */
+export function talkFrom(found) {
+  return { ...blank(), ...found, transcript: found.text || '' };
+}
+
 /** Mirrors render.talk_detail on the server, so the editor shows what the
  *  résumé will say rather than a different arrangement of the same numbers. */
 export function detailOf(talk) {
@@ -155,11 +161,7 @@ function DropLink({ roles, onChanged }) {
     setError('');
     setFound(null);
     try {
-      const f = await career.post('/sources/read', { url });
-      /* The article text arrives as `text` and used to be dropped on the floor
-         here — the row was filed and the words it was filed from were not.
-         Kept as the transcript, which is the same thing for a written piece. */
-      setFound({ ...blank(), ...f, transcript: f.text || '' });
+      setFound(talkFrom(await career.post('/sources/read', { url })));
     } catch (err) {
       setError(err.message || 'Could not read that link.');
     } finally {
@@ -211,7 +213,7 @@ function DropLink({ roles, onChanged }) {
               transcript, and most recorded interviews are video — so this says
               what is missing rather than looking like a failed extraction. */}
           {found.note && <p className="career-note career-found-note">{found.note}</p>}
-          <TalkEditor talk={found} roles={roles} busy={busy} onSave={add} saveLabel="Add it" />
+          <TalkEditor talk={found} roles={roles} busy={busy} onSave={add} saveLabel="Add it" fromPage />
         </>
       )}
     </Fold>
@@ -338,16 +340,21 @@ function TalkRow({ talk, roles, onChanged, order }) {
  * The same shape of gap the role editor had: the API held every verb and the
  * screen offered one of them.
  */
-function TalkEditor({ talk, roles, busy, onSave, onDelete, saveLabel = 'Save' }) {
+export function TalkEditor({ talk, roles, busy, onSave, onDelete, saveLabel = 'Save', fromPage = false }) {
   const [draft, setDraft] = useState(() => ({ ...blank(), ...talk }));
   const [confirming, setConfirming] = useState(false);
+  // The kind and the date are the reader's guesses (every video is "an
+  // interview"; an article's date is when it was posted), so they say so until
+  // you change one or save them.
+  const guess = (key) => fromPage && draft[key] && draft[key] === talk[key]
+    && <span className="career-note"> from the page, check it</span>;
 
   return (
     <div className="career-talk-detail">
       <div className="career-fields">
         {FIELDS.map((f) => (
           <label key={f.key} className={`career-field${f.wide ? ' wide' : ''}`}>
-            <span>{f.label}</span>
+            <span>{f.label}{f.key === 'happened_on' && guess('happened_on')}</span>
             <input
               type={f.type || 'text'}
               value={draft[f.key] ?? ''}
@@ -357,7 +364,7 @@ function TalkEditor({ talk, roles, busy, onSave, onDelete, saveLabel = 'Save' })
           </label>
         ))}
         <label className="career-field">
-          <span>Kind</span>
+          <span>Kind{guess('kind')}</span>
           <select value={draft.kind} onChange={(e) => setDraft({ ...draft, kind: e.target.value })}>
             {TALK_KINDS.map((k) => <option key={k} value={k}>{k}</option>)}
           </select>

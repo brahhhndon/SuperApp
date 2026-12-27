@@ -132,3 +132,91 @@ describe('Career Coach 1-at-a-time triage queue', () => {
     expect(screen.getAllByRole('button', { name: /skip/i })).toHaveLength(1);
   });
 });
+
+describe('a note becoming a line in the record', () => {
+  const NOTE = { id: 7, body: 'I ran the Globex launch.', role_id: null };
+
+  beforeEach(() => {
+    career.get.mockResolvedValue({ ...COACH_DATA, questions: [], notes: [NOTE] });
+    career.post.mockImplementation(async (path) => (path.endsWith('/propose')
+      ? { candidates: ['Launched Globex.', 'Ran the Globex launch.'], rejected: [], cut: '' } : { id: 1 }));
+  });
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+  const box = () => screen.getByRole('textbox', { name: 'The sentence that will be stored' });
+  const type = (value) => fireEvent.change(box(), { target: { value } });
+  const roles = { roles: [{ id: 1, company: 'Acme Corp' }] };
+
+  async function open() {
+    render(<Coach data={roles} onChanged={vi.fn()} />);
+    await screen.findByText('I ran the Globex launch.', { selector: 'p' });
+  }
+  async function add() {
+    const card = box().closest('.career-note-card');
+    fireEvent.change(card.querySelector('[aria-label="Which role this is about"]'), { target: { value: '1' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add to record' }));
+    await waitFor(() => expect(career.post).toHaveBeenCalledWith('/notes/7/promote', expect.anything()));
+    return career.post.mock.calls.find(([path]) => path === '/notes/7/promote')[1];
+  }
+
+  it('needs no model: the box starts with your words', async () => {
+    await open();
+    expect(box()).toHaveValue(NOTE.body);
+    type('Ran the Globex launch in May.');
+    expect(await add()).toEqual({
+      body: 'Ran the Globex launch in May.', role_id: 1, origin: 'typed', confidence: 'remembered' });
+    expect(career.post).not.toHaveBeenCalledWith('/notes/7/propose', expect.anything());
+  });
+
+  it('says a suggestion you edited came from one', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest bullets' }));
+    await screen.findByText('Launched Globex.', { selector: 'span' });
+    expect(box()).toHaveValue('Launched Globex.');
+    type('Launched Globex in May.');
+    fireEvent.change(screen.getByRole('combobox', { name: 'What backs it up' }), { target: { value: 'documented' } });
+    expect(await add()).toMatchObject({ origin: 'accepted', confidence: 'documented' });
+  });
+
+  it('so does a note drawn out of a document, kept as it is', async () => {
+    career.get.mockResolvedValue({ ...COACH_DATA, questions: [], notes: [{ ...NOTE, words_from: 'document' }] });
+    await open();
+    expect(await add()).toMatchObject({ body: NOTE.body, origin: 'accepted' });
+  });
+
+  it('and one you went back on did not', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest bullets' }));
+    fireEvent.click(await screen.findByRole('radio', { name: 'The note as it is' }));
+    expect(box()).toHaveValue(NOTE.body);
+    expect(await add()).toMatchObject({ body: NOTE.body, origin: 'typed' });
+  });
+});
+
+describe('filing a link as a talk', () => {
+  const FOUND = { url: 'https://example.com/v', title: 'A chat', venue: 'Expo', kind: 'interview',
+    happened_on: '2024-05', text: 'What was said.', note: '', starts_at: '' };
+
+  beforeEach(() => {
+    career.get.mockResolvedValue({ ...COACH_DATA, questions: [] });
+    career.post.mockImplementation(async (path) => (path === '/sources/read' ? FOUND : { id: 1 }));
+  });
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+  it('opens it to correct first, and says which parts are guesses', async () => {
+    render(<Coach data={PROFILE} onChanged={vi.fn()} />);
+    fireEvent.change(await screen.findByLabelText('A link to read'), { target: { value: FOUND.url } });
+    fireEvent.click(screen.getByRole('button', { name: 'Read link' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add to talks' }));
+    expect(career.post).not.toHaveBeenCalledWith('/talks', expect.anything());
+
+    expect(screen.getAllByText(/from the page, check it/)).toHaveLength(2);
+    fireEvent.change(screen.getByLabelText(/^Kind/), { target: { value: 'keynote' } });
+    expect(screen.getAllByText(/from the page, check it/)).toHaveLength(1);
+
+    fireEvent.click(screen.getByRole('button', { name: 'Add it' }));
+    await screen.findByRole('button', { name: 'Filed' });
+    expect(career.post).toHaveBeenCalledWith('/talks', expect.objectContaining({
+      title: 'A chat', kind: 'keynote', happened_on: '2024-05', transcript: 'What was said.' }));
+  });
+});

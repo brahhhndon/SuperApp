@@ -478,11 +478,14 @@ def drop_document(i):     return _delete("documents", i)
 # ── notes and questions ──────────────────────────────────────────────────────
 
 
-def add_note(payload: Dict[str, Any]) -> int:
+def add_note(payload: Dict[str, Any], words_from: str = "") -> int:
     """Capture something before it is worth shaping.
 
     Deliberately permissive: a capture box that demands a company, a date and
     an evidence level is a capture box nobody uses.
+
+    `words_from` is the caller's to say, never the payload's: "document" for a
+    sentence the model wrote out of one.
     """
     values = _clean(NOTE_FIELDS, payload)
     if not (values.get("body") or "").strip():
@@ -490,9 +493,9 @@ def add_note(payload: Dict[str, Any]) -> int:
     conn = db.connect()
     try:
         cursor = conn.execute(
-            "INSERT INTO notes (body, role_id, question_id) VALUES (?, ?, ?)",
+            "INSERT INTO notes (body, role_id, question_id, words_from) VALUES (?, ?, ?, ?)",
             (values["body"].strip(), values.get("role_id") or None,
-             payload.get("question_id") or None),
+             payload.get("question_id") or None, words_from),
         )
         conn.commit()
         return cursor.lastrowid
@@ -538,6 +541,10 @@ def promote_note(note_id: int, role_id: int, body: str, origin: str = "accepted"
 
         extra = _clean(ACHIEVEMENT_FIELDS, payload or {})
         extra.pop("body", None)
+        # A note is something somebody remembered, whoever worded the sentence.
+        # Left out, the schema's default said "documented", which is the word
+        # that lets a claim lead a résumé.
+        extra.setdefault("confidence", "remembered")
         columns = ["role_id", "body", "origin"] + list(extra)
         cursor = conn.execute(
             "INSERT INTO achievements ({}) VALUES ({})".format(
@@ -821,20 +828,23 @@ def read_import(import_id: int, status: str = "") -> Dict[str, Any]:
         conn.close()
 
 
-def set_claim_status(claim_id: int, status: str, promoted_to: str = "") -> Dict[str, Any]:
+def set_claim_status(claim_id: int, status: str) -> Dict[str, Any]:
     """Mark one comparison reviewed. Never touches `text` — what the paper said
-    is not editable, only what you decided about it."""
+    is not editable, only what you decided about it.
+
+    `promoted_to` stays through a reopen: the claim it wrote is still in the
+    record, and forgetting that made accepting again add it a second time."""
     if status not in ("pending", "accepted", "dismissed"):
         raise ValueError("unknown status: {}".format(status))
     conn = db.connect()
     try:
         cursor = conn.execute(
-            "UPDATE import_claims SET status = ?, promoted_to = ? WHERE id = ?",
-            (status, promoted_to, int(claim_id)))
+            "UPDATE import_claims SET status = ? WHERE id = ?", (status, int(claim_id)))
         if cursor.rowcount == 0:
             raise NotFound("no comparison row {}".format(claim_id))
         conn.commit()
-        return {"id": claim_id, "status": status, "promoted_to": promoted_to}
+        kept = conn.execute("SELECT promoted_to FROM import_claims WHERE id = ?", (int(claim_id),)).fetchone()
+        return {"id": claim_id, "status": status, "promoted_to": kept[0]}
     finally:
         conn.close()
 
@@ -853,6 +863,10 @@ def accept_comparison(claim_id: int, body: str,
         of the claim it matched, as long as that claim still says what the
         comparison showed: one edited, or replaced, since is not overwritten.
 
+    A row accepted once and reopened already has its claim. Accepting it again
+    may correct that claim (`replace_id`), and adds a second only once the
+    first has been removed from the record.
+
     `body` is what the caller showed you, written unchanged. The comparison's
     own `text` is never edited: what the paper said is a fact about the paper.
 
@@ -868,15 +882,21 @@ def accept_comparison(claim_id: int, body: str,
     conn = db.connect()
     try:
         claim = conn.execute(
-            "SELECT matched_id, matched_body FROM import_claims WHERE id = ?", (int(claim_id),)).fetchone()
+            "SELECT matched_id, matched_body, promoted_to FROM import_claims WHERE id = ?",
+            (int(claim_id),)).fetchone()
         if claim is None:
             raise NotFound("no comparison row {}".format(claim_id))
+        made = claim["promoted_to"].partition(":")[2]
+        made_id = int(made) if made.isdigit() else None
+        if role_id and made_id and conn.execute(
+                "SELECT 1 FROM achievements WHERE id = ?", (made_id,)).fetchone():
+            raise ValueError("this line is already in your record — update that claim, or remove it first")
 
         if replace_id:
             current = conn.execute("SELECT body FROM achievements WHERE id = ?", (int(replace_id),)).fetchone()
             if current is None:
                 raise NotFound("achievement {} does not exist".format(replace_id))
-            if claim["matched_id"] == int(replace_id) and claim["matched_body"].strip() != current["body"].strip():
+            if made_id != int(replace_id) and claim["matched_id"] == int(replace_id) and claim["matched_body"].strip() != current["body"].strip():
                 raise ValueError("the claim this matched has changed since the comparison, so nothing was replaced. "
                                  "Compare the document again to see what it says now")
             conn.execute("UPDATE achievements SET body = ? WHERE id = ?", (body, int(replace_id)))

@@ -79,7 +79,7 @@ class TestTheMenuCannotLeak:
         is what is not."""
         prompt = tailor.build_prompt("A job.", tailor.candidates(PROFILE), "field-cto")
         assert "[11]" in prompt and "remembered" in prompt
-        assert "must not be in the first three" in prompt
+        assert "must not be among the first three lines printed" in prompt
 
     def test_an_excluded_row_is_not_in_the_prompt_text_either(self):
         prompt = tailor.build_prompt("A job.", tailor.candidates(PROFILE), "field-cto")

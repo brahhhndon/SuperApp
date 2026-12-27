@@ -40,11 +40,77 @@ from core import llm as corellm
 log = logging.getLogger("career.writer")
 
 MAX_TOKENS = 900
+MAX_NOTE = 4000
+# An hour of speaking is about 50,000 characters. It was 12,000, silently, so a
+# transcript's last forty minutes were never read and nothing said so.
+MAX_DOCUMENT = 60000
 MAX_CANDIDATES = 3
 
 # Shared with verify, deliberately: a number is a number, and two definitions
 # that drift would let one module approve what the other refuses.
-from apps.career.verify import numbers_in  # noqa: E402
+from apps.career.verify import NUMBER, numbers_in  # noqa: E402
+
+# ── figures written as words ──
+# "Tripled revenue" and "a ten million dollar deal" state figures as surely as
+# digits do, and a check that reads only digits let both through.
+_SMALL = {w: n for n, w in enumerate(
+    "one two three four five six seven eight nine ten eleven twelve thirteen fourteen fifteen "
+    "sixteen seventeen eighteen nineteen".split(), start=1)}
+_TENS = {w: n for n, w in zip(
+    range(20, 100, 10), "twenty thirty forty fifty sixty seventy eighty ninety".split())}
+_UNDER_100 = r"(?:(?:{tens})(?:[\s-]+(?:{units}))?|{small})".format(
+    tens="|".join(_TENS), units="|".join(list(_SMALL)[:9]),
+    small="|".join(sorted(_SMALL, key=len, reverse=True)))
+_SPELLED = re.compile(
+    r"\b(?:(?P<hundreds>{n}|a)[\s-]+hundred(?:(?:\s+and)?\s+(?P<rest>{n}))?"
+    r"|(?P<dozens>{n}|a)[\s-]+dozen|(?P<plain>{n})|a(?=\s+(?:thousand|million|billion|trillion)))\b".format(n=_UNDER_100),
+    re.IGNORECASE)
+# Said with no exact number, and still a claim about size: "several hundred", "millions".
+_VAGUE = re.compile(r"\b(dozen|hundred|thousand|million|billion|trillion)s?\b", re.IGNORECASE)
+_TIMES = {"doubled": "2x", "doubling": "2x", "double": "2x", "twofold": "2x", "twice": "2x",
+          "tripled": "3x", "tripling": "3x", "triple": "3x", "threefold": "3x",
+          "quadrupled": "4x", "quadrupling": "4x", "quadruple": "4x", "fourfold": "4x",
+          "halved": "half", "halving": "half", "half": "half"}
+_MULTIPLE = re.compile(r"\b(\d+(?:\.\d+)?)\s*[x×](?![a-z])", re.IGNORECASE)
+
+
+def _worth(words: Optional[str]) -> int:
+    """"twenty-five" -> 25. "a" (hundred, dozen) is one of them."""
+    return sum(_TENS.get(w, 0) or _SMALL.get(w, 0) or (w == "a")
+               for w in re.split(r"[\s-]+", (words or "").lower()))
+
+
+def _in_digits(match: "re.Match") -> str:
+    if match["hundreds"]:
+        return str(_worth(match["hundreds"]) * 100 + _worth(match["rest"]))
+    if match["dozens"]:
+        return str(_worth(match["dozens"]) * 12)
+    if match["plain"]:
+        # Alone, "one" is a pronoun more than a count. Before a scale it is a figure.
+        if match["plain"].lower() == "one" and not re.match(
+                r"\s+(?:thousand|million|billion|trillion|percent)\b", match.string[match.end():], re.IGNORECASE):
+            return match.group()
+        return str(_worth(match["plain"]))
+    return "1"
+
+
+def figures_in(text: str) -> set:
+    """Every figure a sentence states, however it is written."""
+    found = {m.group(1) + "x" for m in _MULTIPLE.finditer(text or "")}
+    rest = _SPELLED.sub(_in_digits, _MULTIPLE.sub(" ", text or ""))
+    found |= {_TIMES[w] for w in re.findall(r"[a-z]+", rest.lower()) if w in _TIMES}
+    found |= {n.replace(",", "") for n in numbers_in(rest)}
+    # What is left once the exact figures are taken out.
+    return found | {m.group(1).lower() + "s" for m in _VAGUE.finditer(NUMBER.sub(" ", rest))}
+
+
+def cut_note(text: str, limit: int, what: str) -> str:
+    """What to tell the person when only part of what they gave was read."""
+    size = len((text or "").strip())
+    if size <= limit:
+        return ""
+    return "Only the first {:,} of this {}'s {:,} characters were read.".format(limit, what, size)
+
 
 _PROPER = re.compile(r"\b([A-Z][a-zA-Z]{2,}(?:\.[a-zA-Z]+)?)\b")
 _SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
@@ -58,7 +124,7 @@ class WriterError(RuntimeError):
     """No candidate could be produced or none survived checking."""
 
 
-def _proper_nouns(text: str) -> set:
+def _proper_nouns(text: str, openers: bool = False) -> set:
     """Capitalized words that are actually naming something.
 
     **The first word of every sentence is skipped**, because it is capitalized
@@ -73,12 +139,17 @@ def _proper_nouns(text: str) -> set:
     "at Microsoft" into the middle of a sentence far more readily than it
     starts one with a company the note never mentioned — and the number check
     and the accept step both still stand behind it.
+
+    `openers` reads the first words too, for the *source*: a note that begins
+    "Google asked us to…" does name Google, and a candidate that says so
+    mid-sentence invented nothing.
     """
     found = set()
     for sentence in _SENTENCE.split(text or ""):
         words = sentence.strip().split()
-        for word in words[1:]:
-            match = _PROPER.match(word)
+        for word in words if openers else words[1:]:
+            # An opening bracket or quote hid the name behind it.
+            match = _PROPER.match(word.lstrip("([\"'“‘"))
             if match and match.group(1) not in _COMMON:
                 found.add(match.group(1))
     return found
@@ -90,12 +161,12 @@ def _keeps_the_facts(candidate: str, source: str) -> Optional[str]:
     Checked rather than merely requested. The prompt says not to invent
     figures; this is what makes that true of the output.
     """
-    invented_numbers = set(numbers_in(candidate)) - set(numbers_in(source))
+    invented_numbers = figures_in(candidate) - figures_in(source)
     if invented_numbers:
         return "introduces {}, which is not in what you wrote".format(
             ", ".join(sorted(invented_numbers)))
 
-    invented_nouns = _proper_nouns(candidate) - _proper_nouns(source)
+    invented_nouns = _proper_nouns(candidate) - _proper_nouns(source, openers=True)
     if invented_nouns:
         return "introduces {}, which is not in what you wrote".format(
             ", ".join(sorted(invented_nouns)))
@@ -122,7 +193,7 @@ def build_prompt(note: str, role: Optional[Dict[str, Any]] = None,
         "finished work, present for a current role.\n"
         "- Offer genuinely different framings, not three rewordings of one.\n\n"
         "Reply with ONLY a JSON array of strings, no prose and no markdown fence."
-    ).format(count=count, where=where, note=note.strip()[:4000])
+    ).format(count=count, where=where, note=note.strip()[:MAX_NOTE])
 
 
 # Career prompts never go to a provider that trains on them — see the note in
@@ -177,7 +248,8 @@ def propose(
             "nothing usable came back{}".format(
                 " — every candidate invented something" if rejected else ""))
 
-    return {"provider": provider, "candidates": candidates[:count], "rejected": rejected}
+    return {"provider": provider, "candidates": candidates[:count], "rejected": rejected,
+            "cut": cut_note(note, MAX_NOTE, "note")}
 
 
 # ── Extraction ───────────────────────────────────────────────────────────────
@@ -238,7 +310,7 @@ def build_extract_prompt(source: str, roles: Optional[List[Dict[str, Any]]] = No
         '"quote": "<the phrase in the document it came from, max 15 words>"}}.'
     ).format(where=where, limit=limit,
              document="DOCUMENT: the PDF attached above." if attached
-             else "DOCUMENT:\n{}".format(source.strip()[:12000]))
+             else "DOCUMENT:\n{}".format(source.strip()[:MAX_DOCUMENT]))
 
 
 def extract(
@@ -326,7 +398,9 @@ def extract(
             "nothing usable came back{}".format(
                 " — every candidate invented something" if rejected else ""))
 
-    return {"provider": provider, "facts": facts[:limit], "rejected": rejected}
+    return {"provider": provider, "facts": facts[:limit], "rejected": rejected,
+            # A PDF goes whole; only a paste is cut to fit.
+            "cut": "" if pdf is not None else cut_note(source, MAX_DOCUMENT, "document")}
 
 
 def normalize_space(text: str) -> str:

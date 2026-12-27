@@ -36,13 +36,15 @@ export default function Tailor({ data }) {
     () => career.get('/documents').then((r) => setDocuments(r.documents || [])).catch(() => {}),
     []);
 
+  // Once. Asked again after every save, it put the layout back to the default,
+  // so the next version was stored in one nobody had chosen.
   useEffect(() => {
     career.get('/pdf-available').then((r) => setPdf(!!r.available)).catch(() => setPdf(false));
     career.get('/templates')
       .then((r) => { setTemplates(r.templates || []); setTemplate(r.default || 'classic'); })
       .catch(() => {});
-    loadDocuments();
-  }, [saved, loadDocuments]);
+  }, []);
+  useEffect(() => { loadDocuments(); }, [saved, loadDocuments]);
 
   async function generate() {
     setBusy(true);
@@ -160,6 +162,8 @@ export default function Tailor({ data }) {
                 {result.dropped?.length > 0 && ` · ${result.dropped.length} discarded`}
               </span>
             </div>
+
+            {result.cut && <p className="career-note career-found-note">{result.cut}</p>}
 
             {result.document.summary && (
               <p className="career-selected-summary">{result.document.summary}</p>
@@ -296,6 +300,7 @@ export function CitedLines({ jobText, ids, allowInternal }) {
       {cited && (
         <>
           <p className="career-badge-label">{cited.claims.length} lines · via {cited.provider}</p>
+          {cited.cut && <p className="career-note career-found-note">{cited.cut}</p>}
           <ol className="career-selected">
             {cited.claims.map((claim, i) => (
               <li key={i}>

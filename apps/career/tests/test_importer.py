@@ -292,3 +292,46 @@ class TestTheFileOnDisk:
 
         assert db.execute("SELECT COUNT(*) FROM roles").fetchone()[0] == 0
         assert db.execute("SELECT COUNT(*) FROM profile").fetchone()[0] == 0
+
+
+class TestNoColumnIsLeftBehind:
+    # Set by the database or by where the row sits in the file.
+    ITS_OWN = {"id", "role_id", "created_at", "updated_at"}
+
+    @pytest.mark.parametrize("table", [t for t in importer.KEYS if t != "file"])
+    def test_every_column_can_be_imported(self, db, table):
+        """The importer knew the first migration's columns and dropped the
+        rest without a word. A new column has to be added there, or here."""
+        columns = {row[1] for row in db.execute("PRAGMA table_info({})".format(table))}
+        nested = {"achievements": {"targets"}, "roles": {"achievements"}}.get(table, set())
+        assert columns - self.ITS_OWN == set(importer.KEYS[table]) - nested
+
+    def test_the_newer_columns_land(self, db):
+        role = {"company": "Contoso", "title": "Architect", "started_on": "2015-05", "reported_to": "The CRO",
+                "team_direct": 4, "team_indirect": 9, "technologies": "SQL", "scope": "EMEA",
+                "achievements": [{"body": "Built it.", "origin": "typed"}]}
+        talk = {"title": "World Tour", "happened_on": "2022", "through": "2024", "times": 15,
+                "transcript": "Hello."}
+        importer.import_payload(db, payload(
+            roles=[role], talks=[talk],
+            exclusions=[{"phrase": "Old Co", "active": False}],
+            summaries=[{"target_key": None, "body": "Old.", "archived": True}]))
+        db.row_factory = sqlite3.Row
+        got = dict(db.execute("SELECT * FROM roles").fetchone())
+        assert {k: got[k] for k in role if k != "achievements"} == {k: v for k, v in role.items() if k != "achievements"}
+        got = dict(db.execute("SELECT * FROM talks").fetchone())
+        assert {k: got[k] for k in talk} == talk
+        assert db.execute("SELECT origin FROM achievements").fetchone()[0] == "typed"
+        assert db.execute("SELECT active FROM exclusions").fetchone()[0] == 0
+        assert db.execute("SELECT archived FROM summaries").fetchone()[0] == 1
+
+    def test_a_key_it_does_not_know_is_named(self, db):
+        with pytest.raises(importer.ImportError_, match=r"talks\[0\]: unknown key heppened_on"):
+            importer.import_payload(db, payload(talks=[{"title": "A talk", "heppened_on": "2024"}]))
+
+    def test_a_comment_is_not_a_key(self, db):
+        importer.import_payload(db, payload(_about="exported by hand"))
+
+    def test_a_number_that_is_not_one_says_where(self, db):
+        with pytest.raises(importer.ImportError_, match=r"talks\[0\]: times must be a whole number"):
+            importer.import_payload(db, payload(talks=[{"title": "A talk", "times": "many"}]))
