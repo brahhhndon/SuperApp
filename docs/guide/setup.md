@@ -143,7 +143,7 @@ Coinbase is not set here: you paste a view-only API key into Money's Settings, a
 | `APIFY_TOKEN` | Optional. OpenTable blocks requests from servers, so its Check now goes through [Apify](https://apify.com) at a fraction of a cent per check. Blank turns OpenTable checks off |
 | `RESY_API_KEY` | Normally blank: the app reads Resy's public web key itself. Set it only if that stops working |
 | `DISCOVERY_ENABLED`, `DISCOVERY_HOUR` | The daily search of food news for new restaurant openings |
-| `DISCOVERY_RESEARCH_ENABLED`, `DISCOVERY_RESEARCH_INTERVAL_HOURS` | Follow-up research on discoveries (one model call per row) |
+| `DISCOVERY_RESEARCH_ENABLED`, `DISCOVERY_RESEARCH_INTERVAL_HOURS` | Follow-up research on discoveries (one model call per row). It runs with the daily search; set the hours to also run it on its own timer (0, the default, is off) |
 | `DROP_PUSH_ENABLED` | Push notifications before a reservation release |
 | `SYNC_INTERVAL_HOURS`, `SYNC_ON_STARTUP` | How often the calendar is re-read |
 | `CITY_SEEDS_DINING` | Lets NYC Today pass new food venues it finds to Date Night's discovery list |

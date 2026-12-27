@@ -18,13 +18,17 @@ import json
 import math
 import sqlite3
 import threading
-from datetime import datetime, timedelta, timezone
-from typing import Any, Dict, Iterable, List, Optional
+from datetime import date, datetime, timedelta, timezone
+from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 NAMES = ("LCP", "INP", "CLS", "FCP", "TTFB", "today-ready")
 RATINGS = ("", "good", "needs-improvement", "poor")
 DEVICES = ("phone", "computer", "other")
 KINDS = ("friction", "note")
+# A section opened (web/src/shared/opens.js), counted by day in `opens`. Only these: the route is
+# whatever the address said, and a table of made-up ones would grow without bound.
+OPEN = "open"
+SECTIONS = ("/today", "/dining", "/kitchen", "/city", "/trip", "/money", "/career")
 MAX_BATCH = 50
 RETAIN_DAYS = 180
 # A sanity ceiling per metric: a value past it is a broken measurement (a tab
@@ -92,14 +96,26 @@ def _one(raw: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     }
 
 
+def _opened(raw: Any) -> Optional[Tuple[str, str]]:
+    """(section, device) for a section opened, or None."""
+    if not isinstance(raw, dict) or raw.get("name") != OPEN:
+        return None
+    section = _route(raw.get("route"))
+    device = raw.get("device") if raw.get("device") in DEVICES else "other"
+    return (section, device) if section in SECTIONS else None
+
+
 def record(items: Iterable[Any]) -> Dict[str, int]:
     """Keep a batch of measurements. Returns how many were kept and skipped."""
     batch = list(items or [])[:MAX_BATCH]
     rows = [r for r in (_one(x) for x in batch) if r]
-    skipped = len(batch) - len(rows)
-    if not rows:
+    opened = [o for o in (_opened(x) for x in batch) if o]
+    kept = len(rows) + len(opened)
+    skipped = len(batch) - kept
+    if not kept:
         return {"kept": 0, "skipped": skipped}
     now = _now()
+    day = date.today()
     with _lock:
         conn = _connect()
         try:
@@ -108,10 +124,15 @@ def record(items: Iterable[Any]) -> Dict[str, int]:
                     "INSERT INTO vitals (at, name, value, rating, route, device, installed, nav, attribution, build) "
                     "VALUES (:at, :name, :value, :rating, :route, :device, :installed, :nav, :attribution, :build)",
                     [dict(r, at=_iso(now)) for r in rows])
+                conn.executemany(
+                    "INSERT INTO opens (day, section, device, count) VALUES (?, ?, ?, 1) "
+                    "ON CONFLICT (day, section, device) DO UPDATE SET count = count + 1",
+                    [(day.isoformat(), section, device) for section, device in opened])
+                conn.execute("DELETE FROM opens WHERE day < ?", ((day - timedelta(days=RETAIN_DAYS)).isoformat(),))
                 conn.execute("DELETE FROM vitals WHERE at < ?", (_iso(now - timedelta(days=RETAIN_DAYS)),))
         finally:
             conn.close()
-    return {"kept": len(rows), "skipped": skipped}
+    return {"kept": kept, "skipped": skipped}
 
 
 def flag(kind: str, route: Any = "/", device: Any = "other", detail: Any = "") -> Dict[str, Any]:
@@ -153,6 +174,10 @@ def summary(days: int = 7) -> Dict[str, Any]:
             friction = [dict(r) for r in conn.execute(
                 "SELECT at, kind, route, device, detail FROM usage WHERE at >= ? ORDER BY at DESC LIMIT 50",
                 (since,)).fetchall()]
+            opens = [dict(r) for r in conn.execute(
+                "SELECT section, device, SUM(count) AS count, COUNT(*) AS days FROM opens WHERE day > ? "
+                "GROUP BY section, device ORDER BY count DESC, section, device",
+                ((date.today() - timedelta(days=days)).isoformat(),)).fetchall()]
         finally:
             conn.close()
     groups: Dict[tuple, List[float]] = {}
@@ -167,4 +192,5 @@ def summary(days: int = 7) -> Dict[str, Any]:
             "name": name, "device": device, "route": route, "count": len(values),
             "p75": round(p75, 4), "within": p75 <= budget["good"], "on_target": p75 <= budget["target"],
         })
-    return {"days": days, "since": since, "budgets": BUDGETS, "metrics": metrics, "friction": friction}
+    return {"days": days, "since": since, "budgets": BUDGETS, "metrics": metrics, "friction": friction,
+            "opens": opens}

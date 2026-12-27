@@ -1,0 +1,26 @@
+/* "No phone gets your alerts" on Today (AlertsOff.jsx). */
+
+.alerts-off {
+  margin: 0 0 var(--space-3);
+  padding: var(--space-3) var(--space-4);
+  border: 1px solid var(--rule);
+  border-radius: var(--radius-lg);
+  background: var(--surface);
+}
+
+.alerts-off-title {
+  margin: 0;
+  font-size: var(--text-md);
+  font-weight: var(--weight-strong);
+}
+
+.alerts-off-text { margin: var(--space-1) 0 0; }
+
+.alerts-off-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--space-2);
+  margin-top: var(--space-3);
+}
+
+.alerts-off-actions .btn { min-height: 44px; }

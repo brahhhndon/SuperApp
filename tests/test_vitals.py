@@ -66,3 +66,18 @@ class TestFriction:
     def test_unknown_kind_is_refused(self):
         with pytest.raises(ValueError):
             vitals.flag("praise")
+
+
+class TestOpens:
+    """How often each section is opened: numbers only (web/src/shared/opens.js)."""
+
+    def test_counts_by_section_and_device_and_keeps_no_page(self):
+        def opened(route, device="phone"):
+            return {"name": "open", "route": route, "device": device}
+        assert vitals.record([opened("/money/activity?q=x"), opened("/money"), opened("/money", "computer"),
+                              opened("/today", "toaster"), opened("/wp-admin"), vital()]) == {"kept": 5, "skipped": 1}
+        assert vitals.summary()["opens"] == [
+            {"section": "/money", "device": "phone", "count": 2, "days": 1},
+            {"section": "/money", "device": "computer", "count": 1, "days": 1},
+            {"section": "/today", "device": "other", "count": 1, "days": 1},
+        ]

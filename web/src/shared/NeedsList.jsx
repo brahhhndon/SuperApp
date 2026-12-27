@@ -8,8 +8,12 @@ import { twelveHour } from './time.js';
 
 const LEVEL_NAMES = { now: 'Now', today: 'Today', fyi: 'For your information' };
 
-export function NeedsList({ items, onDone }) {
-  if (!items.length) return <><UndoNotice /><p className="shell-display-note">Nothing needs you.</p></>;
+export function NeedsList({ items, onDone, loaded = true, failed = false }) {
+  if (!items.length) {
+    // An empty list means nothing only once the server has answered.
+    const words = loaded ? 'Nothing needs you.' : failed ? 'Couldn’t check what needs you.' : 'Checking…';
+    return <><UndoNotice /><p className="shell-display-note" role="status">{words}</p></>;
+  }
   return [<UndoNotice key="undo" />, ...['now', 'today', 'fyi'].map((level) => {
     const here = items.filter((i) => i.level === level);
     if (!here.length) return null;

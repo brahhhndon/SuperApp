@@ -180,3 +180,35 @@ describe('times in what Notion said', () => {
   });
 });
 
+
+describe('before the first answer (usability review, Dec 27 2026)', () => {
+  afterEach(() => { vi.unstubAllGlobals(); });
+
+  it('opening the bell asks at once and says it is checking, never "nothing"', async () => {
+    let answer;
+    const fetch = vi.fn(() => new Promise((done) => { answer = done; }));
+    vi.stubGlobal('fetch', fetch);
+    shell();
+    const user = userEvent.setup();
+    await user.click(screen.getByRole('button', { name: 'Needs you: checking' }));
+    expect(screen.getByText('Checking…')).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalled();
+    await reactAct(async () => { answer(json({ items: [] })); });
+    expect(await screen.findByText('Nothing needs you.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Needs you: nothing' })).toBeInTheDocument();
+  });
+
+  it('says when it could not check', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('offline'); }));
+    shell();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Needs you: checking' }));
+    expect(await screen.findByText(/Couldn’t check/)).toBeInTheDocument();
+  });
+
+  it('counts what is only to look at in words', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => json({ items: [SERVER.items[2]] })));
+    shell();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Needs you: checking' }));
+    expect(await screen.findByRole('button', { name: 'Needs you: nothing now, 1 to look at' })).toBeInTheDocument();
+  });
+});

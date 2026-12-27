@@ -521,10 +521,10 @@ export default function Overview({ status, onReconnected }) {
             <li key={`${x.source}-${x.id ?? x.name}-${x.date}-${i}`}>
               {/* Each opens Recurring, where it can be changed (roadmap N11). */}
               <a className="money-row money-row-tight money-row-open" href="#recurring"
-                aria-label={`${x.name}, ${dayHeading(x.date, data.today)}, ${x.variable ? 'about ' : ''}${usd(x.amount)}: open Recurring`}>
+                aria-label={`${x.name}, ${dayHeading(x.date, data.today)}, ${x.on_card && x.account ? `on ${x.account}, ` : ''}${x.variable ? 'about ' : ''}${usd(x.amount)}: open Recurring`}>
                 <span className="money-row-main">
                   <span className="money-row-name">{x.name}</span>
-                  <span className="money-row-sub">{dayHeading(x.date, data.today)}{x.variable ? ' · varies' : ''}</span>
+                  <span className="money-row-sub">{dayHeading(x.date, data.today)}{x.on_card && x.account ? ` · on ${x.account}` : ''}{x.variable ? ' · varies' : ''}</span>
                 </span>
                 <span className="money-row-amount">{x.variable ? 'about ' : ''}{usd(x.amount)}</span>
               </a>

@@ -2031,14 +2031,24 @@ def overview(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str
     # Coming up is what leaves the asker's money: his for him (the partner's own subscriptions are
     # hers), and for her only what leaves her own accounts (safe.whose).
     mine = {r[0] for r in conn.execute("SELECT id FROM accounts WHERE " + safe.whose())}
+    cards = {r[0] for r in conn.execute("SELECT id FROM accounts WHERE role = 'card'")}
     for stream in recurring.active(conn, "out"):
-        if stream["kind"] != "subscription" or not stream["next_date"] or stream["account_id"] not in mine:
+        if not stream["next_date"] or stream["account_id"] not in mine:
+            continue
+        # A bill paid by card (internet, a phone) comes too. One paid from checking is in `leaving`,
+        # unless it is already paid or not settled yet, and then it doesn't belong here.
+        on_card = stream["account_id"] in cards
+        if not (stream["kind"] == "subscription"
+                or (stream["kind"] == "bill" and on_card and stream["status"] == "established")):
             continue
         due = date.fromisoformat(stream["next_date"])
         if today <= due <= upcoming_until and not apart.hides(stream) \
                 and not any(c.get("id") == stream["id"] for c in coming):
-            coming.append({"date": due.isoformat(), "name": stream["name"], "amount": stream["last_amount"],
-                           "source": "recurring", "id": stream["id"], "account": stream["account_name"]})
+            varies = stream["kind"] == "bill" and bool(stream["variable"])
+            coming.append({"date": due.isoformat(), "name": stream["name"],
+                           "amount": stream["average"] if varies else stream["last_amount"], "variable": varies,
+                           "source": "recurring", "id": stream["id"], "account": stream["account_name"],
+                           "on_card": on_card})
     coming.sort(key=lambda x: x["date"])
     new = conn.execute("SELECT COUNT(*) FROM transactions WHERE removed = 0 AND looked_at IS NULL "
                        "AND kind IN ('spend', 'refund')"

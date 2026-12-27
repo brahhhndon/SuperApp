@@ -422,8 +422,8 @@ export default function Activity() {
 
   // Accept these as they're sorted: Sorted for you in one tap, or the ones
   // picked from Need you. Undo knows which were guesses.
-  // A light tap you feel on what changes state (roadmap N22): inside the
-  // gesture, before anything waits, as haptic.js needs.
+  // A light tap you feel on what changes state (roadmap N22), inside the
+  // gesture, before anything waits (haptic.js: Android only).
   //
   // With `shops` (the owner, 2026-11-10: "I don't want to approve that same
   // coffee shop another dozen times"): also the same shops' earlier
@@ -626,6 +626,8 @@ export default function Activity() {
     await makeAlwaysRule(rule);
   });
   const categorySaved = ({ tx, updated, category, label, undo: undoCategory, offerRule }) => {
+    // Opened with C: a row that Need you lets go of gets the keyboard back where it is now.
+    if (catTarget?.anchor?.matches?.('button.money-tx')) refocus.current = tx.id;
     replace(updated);
     stillOpen(updated);
     if (!tx.looked_at && updated.looked_at) {
@@ -675,7 +677,7 @@ export default function Activity() {
     setSkipped((was) => new Set(was).add(tx.id));
     setFront(null);
   };
-  // Change: the purchase's sheet, at its category, as C does on the Mac.
+  // Change: the purchase's sheet, at its category.
   // Every way in goes through here. In the side panel (--large) the list stays live beside an
   // open purchase, so showing another one asks the panel first: an unsaved rename, private
   // label, repeat, split or tag gets "Discard changes?", as closing the Sheet does. `at` is
@@ -875,7 +877,16 @@ export default function Activity() {
   // The keys' handlers read this render's state (React 19's useEffectEvent), so the effect
   // registers them once per pointer kind instead of closing over the first render's.
   const lookedKey = useEffectEvent((tx) => markLooked(tx));
-  const categoryKey = useEffectEvent((tx) => openAt(tx, 'category'));
+  // C opens the category box over the row, as a click on its category does: type to find one,
+  // Enter saves, and the row keeps the keyboard for J. It opened the purchase at its menu, which
+  // saved another category on the first letter typed (review, Dec 27 2026). One the box can't
+  // change (split, private, not spending) still opens its sheet.
+  const categoryKey = useEffectEvent((tx, row) => {
+    const plain = ['spend', 'refund'].includes(tx.kind) && !tx.split
+      && !(tx.category_hidden || (tx.private && isPartner()));
+    if (plain) openCat(tx, row);
+    else openAt(tx, 'category');
+  });
 
   // The row R redrew gets the keyboard back in the commit that redrew it. A setTimeout(0) guessed at
   // when that would be, and on a busy machine it came first: the focus went to the page, and the
@@ -912,8 +923,9 @@ export default function Activity() {
         if (tx && isNew(tx)) lookedKey(tx);
       } }),
       register({ id: 'money-category', keys: 'c', label: 'Change its category', group: 'Money', run: () => {
-        const tx = txOf(current());
-        if (tx) categoryKey(tx);
+        const row = current();
+        const tx = txOf(row);
+        if (tx) categoryKey(tx, row);
       } }),
     ];
     return () => off.forEach((fn) => fn());

@@ -77,6 +77,7 @@ An Evening-mode card, not a push: what happened today → confirm tomorrow's din
 - AI unavailable: the factual cards labeled "Summary unavailable".
 - All handled: "All clear · 4 done".
 - Offline: everything renders from the local copy with "Updated 2 h ago".
+- No phone has alerts on: the owner's phone says so above the day, with **Turn on alerts** and **Not now** (two weeks). Nothing shows when the server can't be asked.
 
 ## Acceptance criteria
 

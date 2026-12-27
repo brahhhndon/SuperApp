@@ -112,10 +112,7 @@ export default function ArrangeList({ label, all, onMove, onPlace, onHide, onRes
   const lift = ({ active, activatorEvent }) => {
     setCarry({ id: active.id, keyboard: activatorEvent?.type === 'keydown' });
     onDragging?.(true);
-    // On an iPhone the lift comes from dnd-kit's hold timer, outside the
-    // touch itself, and iOS may not let a timer give a haptic: a phone
-    // check. The drop below runs inside the finger's lift, where it can.
-    haptic();
+    haptic();                   // Android only (haptic.js)
   };
   const settle = () => { setCarry(null); onDragging?.(false); };
   const drop = ({ active, over }) => {

@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import Icon from './Icon.jsx';
 import { disable, enable, prefs as loadPrefs, sendTest, support } from './push.js';
+import { isPartner } from './viewer.js';
 
 /**
  * Alerts, in the Display menu (phase 2.8; display-and-settings.md): turn
@@ -8,14 +9,17 @@ import { disable, enable, prefs as loadPrefs, sendTest, support } from './push.j
  *
  * The choices live on the server, per subscription, because the server is
  * what sends; this device only says which it wants. Only kinds a job
- * actually sends are offered: the morning brief and cook timers join when
- * they push.
+ * actually sends are offered, and the brief only to the owner, whose it is.
  */
 const KINDS = [
+  { id: 'brief', label: 'Morning brief', options: [['on', 'On'], ['off', 'Off']], owner: true,
+    note: 'One a day, on days with something in it.' },
   { id: 'trip', label: 'Trip days', options: [['on', 'On'], ['off', 'Off']],
     note: 'The morning digest, a stop an hour out, reconfirmations.' },
   { id: 'releases', label: 'Table releases', options: [['both', 'Both'], ['t2', 'T−2 only'], ['off', 'Off']],
     note: '15 minutes and 2 minutes before a restaurant opens its books.' },
+  { id: 'timers', label: 'Cook timers', options: [['on', 'On'], ['off', 'Off']],
+    note: 'When a timer you started ends, even with the phone locked.' },
   { id: 'follows', label: 'New shows', options: [['on', 'On'], ['off', 'Off']],
     note: 'An artist or venue you follow in NYC Today announcing a show. One a morning at most.' },
 ];
@@ -70,7 +74,7 @@ export function NeedsAlerts({ values, onChoose, busy = false }) {
 }
 
 export function AlertKinds({ values, onChoose, busy = false }) {
-  return KINDS.map((kind) => (
+  return KINDS.filter((kind) => !kind.owner || !isPartner()).map((kind) => (
     <div key={kind.id} className="shell-display-group" role="radiogroup" aria-label={kind.label}>
       <p className="shell-display-label">{kind.label}</p>
       <div className="shell-display-options">

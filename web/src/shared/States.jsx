@@ -4,6 +4,7 @@ import { NowBannerView } from './Bell.jsx';
 import { NeedsList } from './NeedsList.jsx';
 import { ShortcutList } from './ShortcutsPanel.jsx';
 import { AlertKinds } from './AlertSettings.jsx';
+import { AlertsOffView } from './AlertsOff.jsx';
 import Icon, { ICON_NAMES } from './Icon.jsx';
 import { VitalsView } from './Vitals.jsx';
 import { CaptureCardView, CaptureTray } from './Capture.jsx';
@@ -411,6 +412,8 @@ export default function States() {
       <section aria-labelledby="states-needs">
         <h2 id="states-needs">Needs you</h2>
         <State name="empty"><NeedsList items={[]} /></State>
+        <State name="loading"><NeedsList items={[]} loaded={false} /></State>
+        <State name="error"><NeedsList items={[]} loaded={false} failed /></State>
         <State name="sparse"><NeedsList items={NEEDS.slice(2, 3)} /></State>
         <State name="dense"><NeedsList items={NEEDS} /></State>
         <State name="Now banner"><NowBannerView item={NEEDS[0]} more={1} /></State>
@@ -711,6 +714,15 @@ export default function States() {
         <State name="every kind on"><AlertKinds values={{ trip: 'on', releases: 'both' }} onChoose={() => {}} /></State>
         <State name="some off"><AlertKinds values={{ trip: 'off', releases: 'off' }} onChoose={() => {}} /></State>
         <State name="saving"><AlertKinds values={{ trip: 'on', releases: 'both' }} onChoose={() => {}} busy /></State>
+      </section>
+
+      <section aria-labelledby="states-alerts-off">
+        <h2 id="states-alerts-off">No phone gets alerts (Today)</h2>
+        <State name="off"><AlertsOffView /></State>
+        <State name="blocked in Settings"><AlertsOffView how="Notifications are blocked for this app. Allow them in Settings → Notifications → Super App." /></State>
+        <State name="turning on"><AlertsOffView busy /></State>
+        <State name="error"><AlertsOffView message="Notifications were not allowed." /></State>
+        <State name="on"><AlertsOffView state="on" message="Sent. It should arrive in a moment." /></State>
       </section>
 
       <section aria-labelledby="states-dock">

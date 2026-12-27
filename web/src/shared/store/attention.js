@@ -23,14 +23,15 @@ export const FIRST_READ_MS = import.meta.env.MODE === 'test' ? 0 : 2500;
 
 let server = null;                 // the last /api/attention answer
 let local = [];                    // device-only items
+let failed = false;                // the last try got no answer, and none came before it
 let undoable = null;               // the last action the server can undo: { text, undo }
-let snapshot = { ...merge(null, []), undoable };
+let snapshot = { ...merge(null, []), failed, undoable };
 let timer = null;
 let first = null;
 const listeners = new Set();
 
 function publish() {
-  snapshot = { ...merge(server, local), undoable };
+  snapshot = { ...merge(server, local), failed: failed && !server, undoable };
   listeners.forEach((fn) => fn());
 }
 
@@ -63,11 +64,15 @@ export function merge(answer, device) {
 export async function refreshAttention() {
   try {
     const response = await apiFetch('/api/attention', {}, { keep: false });
-    if (!response.ok) return;
+    if (!response.ok) throw new Error(`${response.status}`);
     server = await response.json();
+    failed = false;
     publish();
   } catch {
-    // No network: keep what this page already had.
+    // No answer: keep what this page already had, and say so if that is nothing.
+    if (server || failed) return;
+    failed = true;
+    publish();
   }
 }
 
@@ -169,6 +174,7 @@ export const __testing = {
     server = null;
     local = [];
     undoable = null;
-    snapshot = { ...merge(null, []), undoable };
+    failed = false;
+    snapshot = { ...merge(null, []), failed, undoable };
   },
 };
