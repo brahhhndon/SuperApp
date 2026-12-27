@@ -98,6 +98,12 @@ class TestRegistration:
         )
         assert "discovery_research" not in scheduler.jobs
 
+    def test_research_has_no_timer_of_its_own_unless_given_hours(self, registered, monkeypatch):
+        """Off by default (Dec 27 2026): the daily run still researches its share."""
+        from apps.dining.app.config import Settings
+
+        assert Settings.model_fields["discovery_research_interval_hours"].default == 0
+
     def test_nothing_enabled_registers_nothing(self, registered, monkeypatch):
         _no_google(monkeypatch)
         scheduler = registered(

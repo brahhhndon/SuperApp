@@ -21,6 +21,8 @@ import {
 import WeekStrip from './WeekStrip.jsx';
 import { isPartner } from './viewer.js';
 
+// After the page has drawn: the server is asked first, and it is seldom wanted.
+const AlertsOff = lazy(() => import('./AlertsOff.jsx'));
 const TodayPeekSheet = lazy(() => import('./TodayPeekSheet.jsx'));
 
 /* Today's blocks, in the order you choose and with the ones you don't use
@@ -449,6 +451,7 @@ export default function Today() {
 
       <div className={hasRail ? 'today-grid' : 'today-primary'}>
         <div className="today-primary">
+          {offset === 0 && day && <Suspense fallback={null}><AlertsOff /></Suspense>}
           {hero && <HeroCard hero={hero} now={now} onTap={tap} onPeek={openHeroPeek} />}
 
           {/* The day in one sentence, as the morning push says it. Not on a day

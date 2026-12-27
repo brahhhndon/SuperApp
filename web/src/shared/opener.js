@@ -52,7 +52,7 @@ export function installOpener(doc = globalThis.document) {
   const controlOf = (event) => event.target?.closest?.(CONTROL) || null;
   const onPress = (event) => {
     const el = controlOf(event);
-    // The haptic helper clicks a switch nobody sees (haptic.js).
+    // A press on something nobody sees isn't what opened a sheet.
     if ((el || event.target)?.closest?.('[aria-hidden="true"]')) return;
     remember(event.target, el);
   };

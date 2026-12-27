@@ -2,7 +2,7 @@ import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import Icon from './Icon.jsx';
 import NeedsActions from './NeedsActions.jsx';
-import { useAttention } from './store/attention.js';
+import { refreshAttention, useAttention } from './store/attention.js';
 import { twelveHour } from './time.js';
 
 /**
@@ -19,8 +19,18 @@ import { twelveHour } from './time.js';
 const loadNeedsList = () => import('./NeedsList.jsx');
 const NeedsList = lazy(loadNeedsList);
 
+/** The bell in words. "Nothing" only once the server has answered. */
+function bellWords({ counts, loaded, failed }) {
+  const count = counts.now + counts.today;
+  if (count) return `Needs you: ${count} ${count === 1 ? 'thing' : 'things'}`;
+  if (counts.fyi) return `Needs you: nothing now, ${counts.fyi} to look at`;
+  if (loaded) return 'Needs you: nothing';
+  return failed ? 'Needs you: could not check' : 'Needs you: checking';
+}
+
 export default function Bell() {
-  const { items, counts } = useAttention();
+  const attention = useAttention();
+  const { items, counts, loaded, failed } = attention;
   const [open, setOpen] = useState(false);
   const wrapRef = useRef(null);
   const buttonRef = useRef(null);
@@ -42,6 +52,9 @@ export default function Bell() {
     navigate({ pathname: location.pathname, search: search ? `?${search}` : '', hash: location.hash },
       { replace: true, state: location.state });
   }, [pushed, location, navigate]);
+
+  // Opened before the first read, which waits for the screen to draw: ask now.
+  useEffect(() => { if (open && !loaded) refreshAttention(); }, [open, loaded]);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -67,7 +80,7 @@ export default function Bell() {
       <button ref={buttonRef} type="button" className={`shell-settings${open ? ' is-active' : ''}`}
         aria-expanded={open} aria-controls="shell-needs-panel" onClick={() => setOpen((v) => !v)}
         onPointerDown={loadNeedsList} onFocus={loadNeedsList}
-        aria-label={count ? `Needs you: ${count} ${count === 1 ? 'thing' : 'things'}` : 'Needs you: nothing'}
+        aria-label={bellWords(attention)}
         title="What needs you">
         <Icon name="bell" />
         <span className="shell-settings-name">Needs you</span>
@@ -75,7 +88,7 @@ export default function Bell() {
       </button>
       {open && (
         <div className="shell-display-panel shell-needs-panel" id="shell-needs-panel" role="group" aria-label="Needs you">
-          <Suspense fallback={null}><NeedsList items={items} onDone={() => setOpen(false)} /></Suspense>
+          <Suspense fallback={null}><NeedsList items={items} loaded={loaded} failed={failed} onDone={() => setOpen(false)} /></Suspense>
         </div>
       )}
     </div>

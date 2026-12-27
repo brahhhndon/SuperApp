@@ -112,7 +112,7 @@ const streamWords = (s) => `${s.variable ? `about ${usd(s.average)}` : usd(s.las
 export const recurs = (s) => Boolean(s) && s.status !== 'ended' && !['not_one', 'cancelled'].includes(s.answer)
   && (s.answer === 'yes' || s.status === 'established');
 
-/* `focus`: where the sheet opens, from Activity's C key or a row's menu
+/* `focus`: where the sheet opens, from a row's menu, or C on a split
    (roadmap X2): 'category' (its row open, its select in hand), 'private'
    (the form to make it private, or "Make it ordinary"), 'repeats' (the
    "This repeats" form) or 'split' (the split's lines). Empty: the top, with

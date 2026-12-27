@@ -2,6 +2,7 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-li
 import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { money } from '../../shared/api.js';
+import { installShortcuts } from '../../shared/shortcuts.js';
 import { resetFolds } from '../../shared/folds.js';
 import { setViewer } from '../../shared/viewer.js';
 import partnerMoneyActivity from '../../test/fixtures/partner-money-activity.json';
@@ -74,6 +75,41 @@ function setupActivity(items, { needYou = [], summary = { count: items.length, s
     return Promise.resolve({});
   });
 }
+
+describe('C on a row (usability review, Dec 27 2026)', () => {
+  const pressC = async (tx) => {
+    setupActivity([tx]);
+    window.matchMedia = (query) => ({ matches: /hover: hover|pointer: fine/.test(query), media: query, addEventListener() {}, removeEventListener() {} });
+    const stop = installShortcuts();
+    render(<MemoryRouter><Activity /></MemoryRouter>);
+    const row = await waitFor(() => { const el = document.querySelector('button.money-tx'); expect(el).toBeTruthy(); return el; });
+    row.focus();
+    fireEvent.keyDown(row, { key: 'c' });
+    return stop;
+  };
+
+  it('opens the category box: letters look for one, and only Enter saves', async () => {
+    const tx = TX();
+    money.patch.mockResolvedValue({ transaction: { ...tx, category: 'groceries', category_name: 'Groceries' } });
+    const stop = await pressC(tx);
+    const search = await screen.findByRole('combobox', { name: 'Filter categories' });
+    fireEvent.change(search, { target: { value: 'g' } });
+    fireEvent.change(search, { target: { value: 'groc' } });
+    expect(money.patch).not.toHaveBeenCalled();
+    fireEvent.keyDown(search, { key: 'Enter' });
+    await waitFor(() => expect(money.patch).toHaveBeenCalledWith('/transactions/t1', { category: 'groceries' }));
+    expect(money.patch).toHaveBeenCalledTimes(1);
+    await waitFor(() => expect(document.activeElement?.dataset.tx).toBe('t1'));
+    stop();
+  });
+
+  it('a split purchase opens its sheet instead', async () => {
+    const stop = await pressC(TX({ split: true }));
+    await screen.findByRole('dialog');
+    expect(screen.queryByRole('combobox', { name: 'Filter categories' })).toBeNull();
+    stop();
+  });
+});
 
 describe('Wave D1: inline triage', () => {
   it('1-tap checkmark marks an unreviewed purchase looked over and has no nested buttons', async () => {

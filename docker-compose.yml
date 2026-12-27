@@ -534,9 +534,10 @@ services:
       # it chases opening dates and costs a model call per row. Forwarded
       # because it is a scheduled job you can want off, and it was not settable
       # at all: an LLM job running every six hours with no way to stop it from
-      # .env.
+      # .env. Off (0) unless .env gives it hours; the daily run still does its
+      # own share of research.
       DISCOVERY_RESEARCH_ENABLED: "${DISCOVERY_RESEARCH_ENABLED:-true}"
-      DISCOVERY_RESEARCH_INTERVAL_HOURS: "${DISCOVERY_RESEARCH_INTERVAL_HOURS:-6}"
+      DISCOVERY_RESEARCH_INTERVAL_HOURS: "${DISCOVERY_RESEARCH_INTERVAL_HOURS:-0}"
 
       # A push ten minutes before a reservation drop, independent of Google
       # Calendar — which is otherwise the only way an alarm reaches you, and a

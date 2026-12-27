@@ -91,7 +91,7 @@ vitals(id INTEGER PRIMARY KEY, at TEXT, name TEXT, value REAL, route TEXT, displ
 | `POST /api/undo/:id` | Cancels before the push, or writes the inverse patch after (`in_trash` restore for deletes) |
 | `GET /api/events` | Server-sent events: `{seq}` change notices, live-check progress, Send to big screen. Heartbeat comment every 20–30 s (Cloudflare closes idle connections at 125 s); no compression or buffering on this route |
 | `POST /api/capture` | Quick-add from the app and the iPhone Shortcut |
-| `POST /api/vitals`, `POST /api/usage` | Real-use metrics and the friction log, batched with `sendBeacon` |
+| `POST /api/vitals`, `POST /api/usage` | Real-use metrics, how often each section is opened (a number a day, the owner's only) and the friction log, batched with `sendBeacon` |
 | `POST /hooks/notion` | Notion webhook. Bypasses Access; see Security |
 | `GET /api/prefs/searches`, `PUT /api/prefs/searches/{section}` | Saved searches, one section's list at a time (`core/prefs.py`) |
 | `GET /api/prefs/layouts`, `PUT /api/prefs/layouts/{scope}` | An arrangement one device sent for the others to take on request |

@@ -232,3 +232,23 @@ def test_the_bell_never_names_someone_paid_by_app(conn):
         href = i["actions"][0]["href"]
         if "#activity" in href:
             assert "account=" in href and "shop=" not in href
+
+
+# Coming up has the bills a card pays (usability review, Dec 27)
+
+def test_coming_up_has_card_bills_by_their_card_and_leaves_safe_to_spend_alone(conn):
+    login = add_login(conn)
+    chk = add_account(conn, login, "chk", "depository", "checking", current=3000, name="Everyday")
+    card = add_account(conn, login, "amex", "credit", "credit card", current=900, name="Contoso Card")
+    before = views.overview(conn, TODAY)["safe"]
+    due = {"next_date": "2026-11-12", "last_date": "2026-10-12", "kind": "bill"}
+    _stream(conn, card, "e:net", name="Internet", average=60, last_amount=60, **due)
+    _stream(conn, card, "e:phone", name="Phone", average=82, last_amount=95, variable=1, **due)
+    _stream(conn, card, "e:new", name="Not sure yet", status="early", **due)
+    # From checking, and not settled yet: `leaving` leaves it out, so Coming up does too.
+    _stream(conn, chk, "e:power", name="Power", status="early", **due)
+    got = views.overview(conn, TODAY)
+    assert [(c["name"], c["amount"], c["variable"], c["account"], c["on_card"]) for c in got["coming"]
+            if c["source"] == "recurring"] == [
+        ("Internet", 60, False, "Contoso Card", True), ("Phone", 82, True, "Contoso Card", True)]
+    assert got["safe"] == before

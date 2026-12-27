@@ -221,8 +221,9 @@ class Settings(BaseSettings):
     # Research also runs on its own timer, not only at the end of a
     # discovery run — it's the slow, patient half of the pipeline and
     # shouldn't be rationed to once a day. A lock in discoveries.py keeps
-    # the two entry points from overlapping. 0 disables the separate job.
-    discovery_research_interval_hours: int = 6
+    # the two entry points from overlapping. 0 disables the separate job, and
+    # is the default since Dec 27 2026. The daily run still researches its share.
+    discovery_research_interval_hours: int = 0
 
     # Standing "what opened lately" lists, fetched by URL rather than by
     # feed. These are a different animal from news: evergreen guides and

@@ -5,6 +5,7 @@ import { SECTIONS, sectionForPath } from './sections.js';
 import Icon from './Icon.jsx';
 import DisplayMenu from './DisplayMenu.jsx';
 import ConnectionBanner from './ConnectionBanner.jsx';
+import { watchOpens } from './opens.js';
 import { notePageLeft } from './store/status.js';
 import { saysMore, usePageTitle } from './pageTitle.js';
 import Bell, { NowBanner } from './Bell.jsx';
@@ -55,6 +56,14 @@ export default function Shell() {
     if (lastPath.current !== location.pathname) notePageLeft();
     lastPath.current = location.pathname;
   }, [location.pathname]);
+  // Which sections get opened, as numbers on his own server (opens.js).
+  const opens = useRef(null);
+  useEffect(() => {
+    if (partner || !import.meta.env.PROD) return undefined;
+    opens.current = watchOpens();
+    return () => { opens.current.stop(); opens.current = null; };
+  }, [partner]);
+  useEffect(() => { opens.current?.arrive(location.pathname); }, [location.pathname]);
   // A section's tab row tucks away while the page scrolls down (tabsAway.js).
   useTabsAway(location.pathname);
   // Another page opens at its top, with focus on its heading (routeArrival.js).
