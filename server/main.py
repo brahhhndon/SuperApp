@@ -568,6 +568,26 @@ async def access_gate(request: Request, call_next):
     return await _enforce(request, call_next, path, ip, token)
 
 
+# What the browser is told of every answer: not to guess a file's type, not to show the
+# app inside another site's page, and to give another site its name but never a path.
+# Not a full content policy: maps, pictures and Plaid's window come from other hosts.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Content-Security-Policy": "frame-ancestors 'none'; base-uri 'self'",
+    "Referrer-Policy": "strict-origin-when-cross-origin",
+}
+
+
+@app.middleware("http")
+async def security_headers(request: Request, call_next):
+    """Added after the gate, so it is outside it and its refusals carry these too."""
+    response = await call_next(request)
+    for name, value in SECURITY_HEADERS.items():
+        response.headers.setdefault(name, value)
+    return response
+
+
 async def _off_loop(has_token, fn, **kwargs):
     """`fn(**kwargs)`, in a worker thread when a token is to be verified: that may
     fetch Cloudflare's keys over the network (PyJWKClient, urllib), and on the one

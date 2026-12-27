@@ -221,6 +221,17 @@ class TestHealthzReadsTheData:
         response = TestClient(main.app, client=("203.0.113.9", 5000)).get("/healthz")
         assert response.status_code == 200 and response.json() == {"ok": True}
 
+    def test_every_answer_says_how_a_browser_may_treat_it(self, env):
+        import main
+
+        inside = TestClient(main.app, client=("127.0.0.1", 5000))
+        for response in (inside.get("/"), inside.get("/healthz"), inside.get("/api/nothing-here"),
+                         inside.get("/", headers={"Host": "elsewhere.example"})):
+            assert response.headers["X-Content-Type-Options"] == "nosniff"
+            assert response.headers["X-Frame-Options"] == "DENY"
+            assert "frame-ancestors 'none'" in response.headers["Content-Security-Policy"]
+            assert response.headers["Referrer-Policy"] == "strict-origin-when-cross-origin"
+
     def test_a_broken_section_is_degraded_not_a_dead_container(self, local):
         """503 with `"status": "degraded"`, not a cheerful 200 with a broken
         section inside it: readiness, for check-merged.sh and a monitor.

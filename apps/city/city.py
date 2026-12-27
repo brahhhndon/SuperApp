@@ -14,7 +14,6 @@ from fastapi.responses import FileResponse, JSONResponse, Response
 
 import access_gate
 import follows as followlib
-import page_text
 import venue_geo as venuegeo
 # Imported under its full name: `geo` is already a local variable inside
 # _fetch_luma (Luma's geo_address_info blob), and two different things by
@@ -22,6 +21,8 @@ import venue_geo as venuegeo
 from core import clock
 from core import fetch as corefetch
 from core import geo_nyc
+from core import page as corepage
+from core import page_text
 from core.access import UNOBSERVED_PATHS
 from core import access as coreaccess
 from core import cooldown as corecooldown
@@ -37,9 +38,7 @@ import os
 import re
 import base64
 import hashlib
-import ipaddress
 import secrets
-import socket
 import sqlite3
 import asyncio
 import contextvars
@@ -3202,24 +3201,12 @@ def _on_site(host: str, site: str) -> bool:
     return bool(site) and (host == site or host.endswith("." + site))
 
 
-def _resolves_public(host: str) -> bool:
-    """Every address the name resolves to is on the public internet.
-
-    `is_global` is false for private, loopback, link-local, multicast, reserved
-    and the 100.64.0.0/10 shared space the tailnet uses.
-    """
+def _public_addresses(url: str) -> list:
+    """The addresses `url` may be asked at, or `UnsafeURL` (core/page.py)."""
     try:
-        infos = socket.getaddrinfo(host, None)
-    except (socket.gaierror, UnicodeError, ValueError):
-        return False
-    for info in infos:
-        try:
-            addr = ipaddress.ip_address(info[4][0].split("%")[0])
-        except ValueError:
-            return False
-        if not addr.is_global:
-            return False
-    return bool(infos)
+        return corepage.addresses_of(corepage.parse(url))
+    except corepage.PageError as exc:
+        raise UnsafeURL("{}: {}".format(url, exc)) from exc
 
 
 async def _fetch_on_site(url: str, site: str, *, headers: dict, timeout: float) -> str:
@@ -3231,9 +3218,8 @@ async def _fetch_on_site(url: str, site: str, *, headers: dict, timeout: float) 
             raise UnsafeURL("not a web link: {}".format(url))
         if not _on_site(host, site):
             raise UnsafeURL("{} is not on {}".format(host, site))
-        if not await asyncio.to_thread(_resolves_public, host):
-            raise UnsafeURL("{} does not resolve to a public address".format(host))
-        resp = await _http.get_capped(url, max_bytes=_PAGE_MAX_BYTES, headers=headers,
+        addresses = await asyncio.to_thread(_public_addresses, url)
+        resp = await _http.get_capped(url, max_bytes=_PAGE_MAX_BYTES, addresses=addresses, headers=headers,
                                       timeout=timeout, follow_redirects=False)
         location = resp.headers.get("location") if resp.status_code in _REDIRECT_CODES else None
         if location:

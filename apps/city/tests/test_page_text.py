@@ -6,7 +6,7 @@ import time
 import pytest
 
 import city as app
-import page_text
+from core import page_text
 
 
 def test_words_come_out_and_scripts_do_not():
@@ -56,6 +56,17 @@ def test_no_title_or_time_takes_long(piece):
         began = time.process_time()
         read(text)
         assert time.process_time() - began < 2
+
+
+def test_what_a_page_says_of_itself():
+    head = page_text.head(
+        '<title>Soup &amp; more</title><title>Second</title><meta content="A soup" name="Description">'
+        '<meta property="og:title" content="Soup"/><meta property="og:title" content="Other"><meta name="empty">'
+        "<script>var a = '<title>no</title>'</script>"
+        '<script type="application/ld+json">{"a": "<b>"}</script><script type="application/ld+json">{"never": ')
+    assert head.title == "Soup & more"
+    assert head.meta == {"description": "A soup", "og:title": "Soup"}
+    assert head.ld == ['{"a": "<b>"}']
 
 
 def test_a_short_feed_body_sends_it_to_the_page(monkeypatch):

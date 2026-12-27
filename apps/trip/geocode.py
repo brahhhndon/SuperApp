@@ -29,12 +29,12 @@ MAX_RESULTS = 6
 MAX_QUERY = 120
 
 # Euro countries, and the others a trip is likely to go to. A country missing here answers None.
-_EURO = ("AT BE CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK AD MC SM VA ME XK").split()
+_EURO = ("AT BE BG CY DE EE ES FI FR GR HR IE IT LT LU LV MT NL PT SI SK AD MC SM VA ME XK").split()
 CURRENCY: Dict[str, str] = {code: "EUR" for code in _EURO}
 CURRENCY.update({
     "US": "USD", "PR": "USD", "EC": "USD", "SV": "USD", "PA": "PAB", "CA": "CAD", "MX": "MXN",
     "GB": "GBP", "IE": "EUR", "CH": "CHF", "LI": "CHF", "NO": "NOK", "SE": "SEK", "DK": "DKK", "IS": "ISK",
-    "PL": "PLN", "CZ": "CZK", "HU": "HUF", "RO": "RON", "BG": "BGN", "RS": "RSD", "TR": "TRY", "UA": "UAH",
+    "PL": "PLN", "CZ": "CZK", "HU": "HUF", "RO": "RON", "RS": "RSD", "TR": "TRY", "UA": "UAH",
     "JP": "JPY", "KR": "KRW", "CN": "CNY", "HK": "HKD", "TW": "TWD", "SG": "SGD", "MY": "MYR", "TH": "THB",
     "VN": "VND", "ID": "IDR", "PH": "PHP", "IN": "INR", "LK": "LKR", "NP": "NPR", "AE": "AED", "QA": "QAR",
     "SA": "SAR", "IL": "ILS", "JO": "JOD", "EG": "EGP", "MA": "MAD", "TN": "TND", "ZA": "ZAR", "KE": "KES",

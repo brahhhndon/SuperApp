@@ -27,9 +27,12 @@ from __future__ import annotations
 import html as htmllib
 import json
 import re
+from collections import Counter
 from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
+
+from core import page_text
 
 KINDS = ("reservation", "flight", "lodging", "order")
 
@@ -49,6 +52,10 @@ Found = Tuple[str, Dict[str, Any]]
 
 # How much of a message the model is shown.
 MODEL_TEXT_CHARS = 6000
+# How much of a message is read at all. A long newsletter is a tenth of this.
+MAX_CHARS = 1_000_000
+# Properties open inside one another. A booking nests three or four.
+MAX_NESTED = 40
 
 
 # ── HTML ─────────────────────────────────────────────────────────────────────
@@ -87,16 +94,13 @@ def html_to_text(html: str) -> str:
         parser.feed(html)
         parser.close()
     except Exception:                                 # noqa: BLE001 — a broken page still has words
-        return re.sub(r"<[^>]+>", " ", html)
+        return re.sub(r"<[^<>]+>", " ", html)
     text = "".join(parser.parts)
     lines = [re.sub(r"[ \t ]+", " ", line).strip() for line in text.splitlines()]
     return "\n".join(line for line in lines if line)
 
 
 # ── schema.org: JSON-LD ──────────────────────────────────────────────────────
-
-_LD = re.compile(r"<script[^>]*type\s*=\s*[\"']application/ld\+json[\"'][^>]*>(.*?)</script>", re.I | re.S)
-
 
 def _flatten(node: Any) -> Iterable[Dict[str, Any]]:
     if isinstance(node, list):
@@ -111,13 +115,13 @@ def _flatten(node: Any) -> Iterable[Dict[str, Any]]:
 
 def jsonld_objects(html: str) -> List[Dict[str, Any]]:
     out: List[Dict[str, Any]] = []
-    for block in _LD.findall(html or ""):
+    for block in page_text.head(html).ld:
         raw = htmllib.unescape(block.strip())
         # Some senders wrap the JSON in an HTML comment.
         raw = re.sub(r"^\s*<!--|-->\s*$", "", raw).strip()
         try:
             out.extend(_flatten(json.loads(raw)))
-        except ValueError:
+        except (ValueError, RecursionError):
             continue
     return out
 
@@ -135,6 +139,7 @@ class _Microdata(HTMLParser):
         self.items: List[Dict[str, Any]] = []
         self._items: List[Dict[str, Any]] = []          # open itemscopes, innermost last
         self._stack: List[Tuple[str, bool, Optional[list]]] = []
+        self._open: Counter = Counter()                 # how many of each tag are open
         self._captures: List[list] = []
 
     @staticmethod
@@ -168,7 +173,7 @@ class _Microdata(HTMLParser):
                     self._put(self._items[-1], prop, a[attr].strip())
                     break
             else:
-                if tag not in _VOID:
+                if tag not in _VOID and len(self._captures) < MAX_NESTED:
                     capture = [self._items[-1], prop, []]
                     self._captures.append(capture)
         if tag in _VOID:
@@ -176,6 +181,7 @@ class _Microdata(HTMLParser):
                 self._items.pop()
             return
         self._stack.append((tag, opened, capture))
+        self._open[tag] += 1
 
     def handle_startendtag(self, tag, attrs):
         self.handle_starttag(tag, attrs)
@@ -184,6 +190,7 @@ class _Microdata(HTMLParser):
 
     def _close_top(self) -> None:
         tag, opened, capture = self._stack.pop()
+        self._open[tag] -= 1
         if capture is not None:
             item, prop, parts = capture
             self._put(item, prop, re.sub(r"\s+", " ", "".join(parts)).strip())
@@ -192,7 +199,7 @@ class _Microdata(HTMLParser):
             self._items.pop()
 
     def handle_endtag(self, tag):
-        if not any(t == tag for t, _, _ in self._stack):
+        if not self._open[tag]:
             return
         while self._stack:
             top = self._stack[-1][0]
@@ -820,6 +827,7 @@ def extract(sender: str, subject: str, html: str, text: str, received: Optional[
             ask: Optional[Callable[[str], list]] = None) -> Tuple[str, List[Found]]:
     """(source, found): the first reader that finds anything. `ask` is the
     model; None means no model is asked."""
+    html, text = (html or "")[:MAX_CHARS], (text or "")[:MAX_CHARS]
     found = from_schema(jsonld_objects(html))
     if found:
         return "jsonld", found

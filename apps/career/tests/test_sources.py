@@ -12,6 +12,7 @@ on a train, and the parsing is the part worth pinning anyway.
 import pytest
 
 from apps.career import sources
+from core import image_url, page
 
 
 class TestRecognisingYouTube:
@@ -79,9 +80,7 @@ class TestRefusingNonsense:
             sources.read(url)
 
     def test_a_dead_host_is_not_a_malformed_link(self, monkeypatch):
-        def boom(*a, **k):
-            raise sources.SourceError("could not find that host: no such host")
-        monkeypatch.setattr(sources, "_resolve", boom)
+        monkeypatch.setattr(image_url, "addresses", lambda host: [])
 
         with pytest.raises(sources.SourceError) as caught:
             sources.read("https://real-looking-host.example/x")
@@ -95,7 +94,7 @@ class TestOnlyPublicPagesAreFetched:
 
     @staticmethod
     def _dns(monkeypatch, table):
-        monkeypatch.setattr(sources, "_resolve", lambda host, port: table[host])
+        monkeypatch.setattr(image_url, "addresses", lambda host: table[host])
 
     @staticmethod
     def _serve(monkeypatch, handler):
@@ -103,9 +102,11 @@ class TestOnlyPublicPagesAreFetched:
         seen = []
 
         def wrapped(request):
+            # A request goes to the address that was checked; the site is in its Host header.
+            request.url = request.url.copy_with(host=request.headers["host"])
             seen.append(str(request.url))
             return handler(request)
-        monkeypatch.setattr(sources, "_transport", httpx.MockTransport(wrapped))
+        monkeypatch.setattr(page, "_transport", httpx.MockTransport(wrapped))
         return seen
 
     @pytest.mark.parametrize("address", [

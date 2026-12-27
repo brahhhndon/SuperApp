@@ -142,13 +142,58 @@ def quoted(quote: str, source_text: str) -> bool:
     return len(q) >= MIN_QUOTE and q in _plain(source_text)
 
 
+_CLOCK = re.compile(r"(\d{1,2})(?:[:.h](\d{2}))?\s*(a\.?m|p\.?m)?")
+_NOON, _MIDNIGHT = re.compile(r"\bnoon\b|\bmediodia\b"), re.compile(r"\bmidnight\b|\bmedianoche\b")
+_ALL_DAY = re.compile(r"24\s*(?:hours|hrs|horas|h\b|/)")
+
+
+def _clocks(quote: str) -> set:
+    """Every minute of the day the quote may be naming. "7" with no am or pm is both."""
+    said = _plain(quote)
+    out = set()
+    if _NOON.search(said):
+        out.add(720)
+    if _MIDNIGHT.search(said) or _ALL_DAY.search(said):
+        out.add(0)
+    for m in _CLOCK.finditer(said):
+        hour, minute, half = int(m.group(1)), int(m.group(2) or 0), m.group(3)
+        if hour > 24 or minute > 59:
+            continue
+        if hour > 12 or not half:
+            out.add((hour * 60 + minute) % 1440)
+        if hour <= 12:
+            for add in ((0,) if half and half[0] == "a" else (720,) if half else (0, 720)):
+                out.add((hour % 12) * 60 + minute + add)
+    return out
+
+
+def supported(found: str, quote: str) -> bool:
+    """Whether each opening and closing time in `found` is one the quote names. The quote being
+    real is not enough: a real sentence could be handed back with hours it does not say."""
+    said = _clocks(quote)
+    return all(minute % 1440 in said for spans in hours.parse(found).intervals.values()
+               for span in spans for minute in span)
+
+
 # ── Evidence: the parts of a page worth showing a model ──────────────────────
 
 _DAY_WORDS = (r"lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo|diario|"
               r"todos los d[ií]as|mon|tue|wed|thu|fri|sat|sun|daily|weekdays|weekends")
-_HOURS_LINE = re.compile(
-    r"(?i)(\b(" + _DAY_WORDS + r")\w*\b.*\d{1,2}(:\d{2})?\s*(am|pm|hrs?|h\b)?"
-    r"|\b(horario|hours|abierto|open|cerrado|closed)\b.*\d{1,2}(:\d{2}|\s*(am|pm)))")
+_DAY_WORD = re.compile(r"(?i)\b(" + _DAY_WORDS + r")\w*\b")
+_OPEN_WORD = re.compile(r"(?i)\b(horario|hours|abierto|open|cerrado|closed)\b")
+_TIME_LIKE = re.compile(r"(?i)\d(:\d{2}|\s*(am|pm))")
+_DIGIT = re.compile(r"\d")
+
+
+def _says_hours(text: str) -> bool:
+    """A line with a day and then a number, or "open" or "closed" and then a time. Looked for
+    from the first such word on, so a long line is read once and not once for every word in it."""
+    for line in text.splitlines():
+        for word, then in ((_DAY_WORD, _DIGIT), (_OPEN_WORD, _TIME_LIKE)):
+            said = word.search(line)
+            if said and then.search(line, said.end()):
+                return True
+    return False
 
 
 def _lines(text: str, keep: Callable[[str], bool], limit: int) -> str:
@@ -319,7 +364,7 @@ def check_place(place: Dict[str, Any], visits: Sequence[Dict[str, Any]],
             "provider": None, "detail": None}
     queries = ['"{}" {} {}'.format(name, cfg.local_city, cfg.hours_word)] if cfg.local_city and cfg.hours_word else []
     queries.append('"{}" {} hours'.format(name, cfg.city))
-    sources = _gather(queries, lambda line: bool(_HOURS_LINE.search(line)),
+    sources = _gather(queries, _says_hours,
                       per_query=SOURCES_PER_PLACE, pages=PAGES_PER_PLACE, cap=SOURCES_PER_PLACE)
     # No results at all is not "nothing found online". dining's search returns
     # [] when its hourly budget is spent or every backend failed, exactly as it
@@ -332,7 +377,7 @@ def check_place(place: Dict[str, Any], visits: Sequence[Dict[str, Any]],
                                              "hourly limit or failed; this place will be retried"})}
     # Nothing that looks like hours anywhere means nothing for a model to read,
     # and asking anyway is a call spent on an invitation to invent.
-    if not any(_HOURS_LINE.search(s.text) for s in sources):
+    if not any(_says_hours(s.text) for s in sources):
         return {**base, "status": "not-found",
                 "detail": json.dumps({"why": "no source mentioned hours", "sources": len(sources)})}
 
@@ -348,14 +393,18 @@ def check_place(place: Dict[str, Any], visits: Sequence[Dict[str, Any]],
     source = _source(sources, item.get("source"))
     quote = str(item.get("quote") or "")
     if source is None or not quoted(quote, source.text):
-        return {**base, "status": "unsupported", "provider": provider, "found": item.get("hours"),
+        return {**base, "status": "unsupported", "provider": provider, "found": str(item["hours"]),
                 "quote": quote or None,
                 "detail": json.dumps({"why": "the quote it gave is not in the source it named"})}
+
+    if not supported(str(item["hours"]), quote):
+        return {**base, "status": "unsupported", "provider": provider, "found": str(item["hours"]), "quote": quote,
+                "detail": json.dumps({"why": "the quote it gave does not say those hours"})}
 
     status, why = compare(place["hours"], str(item["hours"]), visits)
     return {**base, "status": status, "found": str(item["hours"]), "quote": quote,
             "source_url": source.url, "source_title": source.title,
-            "as_of": item.get("as_of") or None, "provider": provider,
+            "as_of": str(item["as_of"])[:40] if item.get("as_of") else None, "provider": provider,
             "detail": json.dumps({"why": why, "notion": place["hours"]})}
 
 
@@ -452,12 +501,17 @@ def _months_between(start: date, end: date) -> List[int]:
     return out
 
 
+def _years(start: date, end: date) -> str:
+    """"2026", or "2026 2027" for a trip over the New Year."""
+    return " ".join(str(y) for y in range(start.year, end.year + 1))
+
+
 def event_search(start: date, end: date, stops: Sequence[Dict[str, Any]],
                  cfg: trip_config.TripConfig) -> Tuple[List[str], Callable[[str], bool], str]:
     """What an events run searches for, which lines of a page count as dated, and the prompt: Mexico City's
     Día de Muertos program for Mexico City; the Muertos program in the trip's own city for another Mexican
     trip over Oct 31 to Nov 2 (config.muertos_season); and for any other trip, its own city's events."""
-    year = str(start.year)
+    year = _years(start, end)
     if cfg.muertos_season(start, end):
         planned = [s for s in stops if (s.get("kind") or "").lower().startswith("día de muertos")
                    or "muertos" in (s.get("kind") or "").lower()]
@@ -518,22 +572,42 @@ def compare_event(event: Dict[str, Any], stop: Optional[Dict[str, Any]]) -> Tupl
     return "on-plan", "matches the plan"
 
 
+def _names_year(source: Source, year: str) -> bool:
+    return year in source.text or year in source.url or year in source.title
+
+
+def _until(value: Any, start: date) -> Optional[str]:
+    """An event's last day, when it is a day and not before its first."""
+    try:
+        end = date.fromisoformat(value[:10]) if isinstance(value, str) else None
+    except ValueError:
+        return None
+    return end.isoformat() if end and end >= start else None
+
+
+def _hhmm(value: Any) -> Optional[str]:
+    """A time as asked for. Anything else is dropped: these are shown where words can be links."""
+    text = value.strip() if isinstance(value, str) else ""
+    return text if re.fullmatch(r"(?:[01]?\d|2[0-3]):[0-5]\d", text) else None
+
+
 def find_events(start: date, end: date, stops: Sequence[Dict[str, Any]],
                 cfg: Optional[trip_config.TripConfig] = None) -> List[Dict[str, Any]]:
     """The trip's events in the window, verified, matched to the plan: the Día de Muertos program on a trip
     where it falls (event_search), its own city's events on any other."""
     cfg = cfg or trip_config.get()
-    year = str(start.year)
+    years = _years(start, end)
     queries, keep, prompt = event_search(start, end, stops, cfg)
     sources = _gather(queries[:MAX_EVENT_QUERIES], keep, per_query=5, pages=5, cap=10)
     # The year has to be in the source itself. Last year's program is the
     # commonest result for every one of these searches.
-    sources = [s for s in sources if year in s.text or year in s.url or year in s.title]
+    sources = [s for s in sources if any(_names_year(s, y) for y in years.split())]
     if not sources:
         return []
 
     provider, answer = _ask_list(prompt.format(
-        city=cfg.city, start=start.isoformat(), end=end.isoformat(), year=year, sources=_render(sources)))
+        city=cfg.city, start=start.isoformat(), end=end.isoformat(), year=" or ".join(years.split()),
+        sources=_render(sources)))
     out: Dict[str, Dict[str, Any]] = {}
     for item in answer:
         if not isinstance(item, dict) or not item.get("name") or not item.get("date"):
@@ -546,11 +620,11 @@ def find_events(start: date, end: date, stops: Sequence[Dict[str, Any]],
             continue
         source = _source(sources, item.get("source"))
         quote = str(item.get("quote") or "")
-        if source is None or not quoted(quote, source.text):
+        if source is None or not quoted(quote, source.text) or not _names_year(source, str(on.year)):
             continue
-        event = {"name": str(item["name"]).strip(), "date": on.isoformat(),
-                 "end_date": item.get("end_date") or None, "time": item.get("time") or None,
-                 "place": item.get("place") or None}
+        event = {"name": str(item["name"]).strip()[:200], "date": on.isoformat(),
+                 "end_date": _until(item.get("end_date"), on), "time": _hhmm(item.get("time")),
+                 "place": item["place"].strip()[:200] or None if isinstance(item.get("place"), str) else None}
         stop = match_stop(event["name"], stops)
         status, why = compare_event(event, stop)
         key = "{}|{}".format(" ".join(sorted(_norm_words(event["name"]))), event["date"])
@@ -558,7 +632,7 @@ def find_events(start: date, end: date, stops: Sequence[Dict[str, Any]],
             "kind": "event", "subject": key, "name": event["name"], "status": status,
             "found": " ".join(x for x in (event["date"], event["time"] or "") if x),
             "quote": quote, "source_url": source.url, "source_title": source.title,
-            "as_of": year, "provider": provider,
+            "as_of": str(on.year), "provider": provider,
             "detail": json.dumps({"why": why, "event": event,
                                   "stop": stop["name"] if stop else None}, ensure_ascii=False),
         })
@@ -604,11 +678,12 @@ def run_hours(run_id: int, today: date, force: bool = False, trip_id: Optional[s
         for i, (place, visits) in enumerate(todo, 1):
             try:
                 finding = check_place(place, visits, cfg)
+                _store(conn, run_id, finding, trip)
             except Exception as exc:              # noqa: BLE001 — one place must not end the run
                 log.warning("trip research: %s failed: %s", place["name"], exc)
                 finding = {"kind": "hours", "subject": place["id"], "name": place["name"],
                            "status": "error", "detail": json.dumps({"why": str(exc)[:300]})}
-            _store(conn, run_id, finding, trip)
+                _store(conn, run_id, finding, trip)
             counts[finding["status"]] = counts.get(finding["status"], 0) + 1
             _progress(conn, run_id, done=i)
         return ", ".join("{} {}".format(n, s) for s, n in sorted(counts.items())) or "nothing to check"

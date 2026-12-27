@@ -152,3 +152,21 @@ class TestIsBooked:
         assert booking.is_booked({"booking_state": "Booked"}) is True
         assert booking.is_booked({}) is False
 
+
+
+@pytest.mark.parametrize("text", [
+    "Free cancellation up to 7 days before arrival", "Free cancellation 7 days before",
+    "Cancel 2 days ahead for a full refund", "Pay the balance 3 weeks before your stay",
+])
+def test_a_cancellation_term_is_not_a_time_to_book(text):
+    assert booking.read_window(text).kind is None
+
+
+@pytest.mark.parametrize("text, days", [
+    ("Book 3 weeks ahead, free cancellation up to 7 days before arrival", 21),
+    ("Free cancellation up to 7 days before arrival. Fills 4-6 weeks out", 42),
+    ("Book 2 weeks before your visit", 14),
+])
+def test_the_booking_window_beside_one_is_still_read(text, days):
+    found = booking.read_window(text)
+    assert (found.kind, found.days) == ("lead", days)

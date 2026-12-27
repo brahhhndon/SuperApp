@@ -368,15 +368,8 @@ class TestCaptureImageExtraction:
         )
 
     def test_fetch_page_image_url_blocks_private_network(self):
-        class NoClient:
-            def stream(self, *a, **k):
-                raise AssertionError("must not fetch")
-
-            def close(self):
-                pass
-
-        with pytest.raises(capture.CaptureError):
-            capture.fetch_page_image_url("http://127.0.0.1/secret", client=NoClient())
+        with pytest.raises(capture.CaptureError, match="inside the network"):
+            capture.fetch_page_image_url("http://127.0.0.1/secret")
 
 
 class TestNotionSyncPhotoAndCover:

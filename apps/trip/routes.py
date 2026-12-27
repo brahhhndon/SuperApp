@@ -12,7 +12,7 @@ there (see edits.py):
   * `GET  /plan`             — the trip, checked, with any research findings.
   * `POST /research/{kind}`  — start re-checking hours, or finding events.
   * `GET  /research`         — whether research can run, and how runs went.
-  * `GET  /nearby`           — what is near a point, worth going to, open now.
+  * `POST /nearby`           — what is near a point, worth going to, open now.
   * `GET  /digest`           — this morning's message, previewed, not sent.
   * `GET|POST /calendar`     — the trip in Google Calendar: status, on, off.
   * `POST /stops/{id}/booked`, `PATCH /stops/{id}`, `POST /stops`,
@@ -356,12 +356,13 @@ def preview_digest(today: Optional[str] = None) -> dict:
             "title": message[0] if message else None, "body": message[1] if message else None}
 
 
-@api_router.get("/nearby")
-def get_nearby(lat: float, lon: float, date_: Optional[str] = Query(None, alias="date"),
-               minute: Optional[int] = None, kind: str = "all", open_only: bool = False,
-               radius: float = 1500, limit: int = 25) -> dict:
+@api_router.post("/nearby")
+def post_nearby(lat: float = Body(...), lon: float = Body(...), date_: Optional[str] = Body(None, alias="date"),
+                minute: Optional[int] = Body(None), kind: str = Body("all"), open_only: bool = Body(False),
+                radius: float = Body(1500), limit: int = Body(25)) -> dict:
     """Places from the trip's research near a point, with open-now at the
-    caller's own local date and minute (the phone's, not the server's)."""
+    caller's own local date and minute (the phone's, not the server's). A POST
+    like `/transit/leave`: a position goes in the body."""
     from apps.trip import nearby
 
     if not (-90 <= lat <= 90 and -180 <= lon <= 180):

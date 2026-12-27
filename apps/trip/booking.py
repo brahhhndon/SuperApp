@@ -53,6 +53,19 @@ _SAME_DAY = re.compile(r"same[-\s]day", re.I)
 _SELLS_OUT = re.compile(r"sells?\s+out|sold\s+out|very\s+hard\s+to\s+get|book\s+early", re.I)
 
 
+# "Free cancellation up to 7 days before arrival" is about changing a booking, not making one.
+_NOT_BOOKING = re.compile(r"cancel|refund|reschedul|penalt", re.I)
+_OF_THE_STAY = re.compile(r"\s+(?:your\s+|the\s+)?(?:arrival|arriving|check|stay|reservation|visit)", re.I)
+
+
+def _about_booking(text: str, m: "re.Match[str]") -> bool:
+    """Whether a window found in `text` says when to book: not one in a clause about
+    canceling, or counted back from the visit itself ("7 days before arrival")."""
+    clause = re.split(r"[.;,·\n()]", text[:m.start()])[-1] + m.group(0)
+    counted_back = m.group(0).lower().endswith("before") and _OF_THE_STAY.match(text, m.end())
+    return not _NOT_BOOKING.search(clause) and not (counted_back and "book" not in clause.lower())
+
+
 def _count(token: str) -> int:
     token = token.lower().replace(" of", "").strip()
     return int(token) if token.isdigit() else _WORDS.get(token, 1)
@@ -78,13 +91,15 @@ def read_window(*texts: Optional[str]) -> Window:
     m = _RELEASE_WINDOW.search(text)
     if m:
         return Window("release", int(m.group(1)), m.group(0), sells_out)
-    m = _RELEASE_VERB.search(text)
+    m = next((m for m in _RELEASE_VERB.finditer(text) if _about_booking(text, m)), None)
     if m:
         return Window("release", _count(m.group(1)) * _UNIT_DAYS[m.group(2).lower()],
                       m.group(0), sells_out)
 
     best: Optional[Window] = None
     for m in _LEAD.finditer(text):
+        if not _about_booking(text, m):
+            continue
         upper = m.group(2) or m.group(1)
         days = _count(upper) * _UNIT_DAYS[m.group(3).lower()]
         if best is None or days > best.days:

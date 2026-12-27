@@ -7,6 +7,7 @@ not pass for this year's, and that what is found is weighed against the plan.
 """
 
 import json
+import time
 from datetime import date
 
 import pytest
@@ -14,7 +15,7 @@ from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
 from apps.trip import db as trip_db
-from apps.trip import plan, research
+from apps.trip import hours, plan, research
 from apps.trip.routes import api_router
 
 TUE, SAT = date(2026, 10, 27), date(2026, 10, 31)
@@ -394,3 +395,65 @@ class TestRoutes:
         body = client.get("/api/trip/plan?today=2026-10-13").json()
         assert body["research"]["available"]["search"] == ["brave"]
         assert set(body["research"]["runs"]) == {"hours", "events"}
+
+
+class TestWhatASourceMayMakeItSay:
+    """Review, Dec 24: pages and a model's answer about them are somebody else's words."""
+
+    def test_a_real_quote_must_say_the_hours_it_is_given_for(self, world):
+        world(results=[{"title": "T", "url": "https://t.example", "snippet": ""}],
+              pages={"https://t.example": TAVERNA_PAGE},
+              answers=[[{"hours": "Mon-Sun 09:00-23:30", "source": 1, "quote": TAVERNA_QUOTE}]])
+        finding = research.check_place(TAVERNA, DINNER_TUE)
+        assert finding["status"] == "unsupported" and "does not say those hours" in finding["detail"]
+
+    @pytest.mark.parametrize("found, quote, ok", [
+        ("Mon-Sat 13:00-23:00", "Lunes a sábado, 1 a 11 pm", True),
+        ("Mon-Sat 13:00-23:00", "Mon to Sat 1-11", True),
+        ("Daily 12:00-00:00", "Open daily noon to midnight", True),
+        ("Daily 00:00-24:00", "Open 24 hours every day", True),
+        ("Mon-Fri 08:30-17:00", "Mon-Fri 8.30am - 5pm", True),
+        ("Mon-Fri 08:30-17:00", "Mon-Fri 8h30 - 17h", True),
+        ("Closed: Mon", "Closed on Mondays", True),
+        ("Mon-Fri 08:00-17:00", "Mon-Fri 8pm - 5am", False),
+        ("Mon-Fri 10:00-18:00", "Open Monday to Friday", False),
+    ])
+    def test_the_times_a_quote_names(self, found, quote, ok):
+        assert research.supported(found, quote) is ok
+
+    def test_a_trip_over_new_year_keeps_its_january(self, world):
+        w = world(results=[{"title": "Fêtes", "url": "https://paris.example/fetes", "snippet": ""}],
+                  pages={"https://paris.example/fetes": "Fireworks on December 31, 2026. "
+                                                        "The New Year parade is on January 2, 2027."},
+                  answers=[[{"name": "Fireworks", "date": "2026-12-31", "source": 1,
+                             "quote": "Fireworks on December 31, 2026"},
+                            {"name": "New Year parade", "date": "2027-01-02", "source": 1,
+                             "quote": "parade is on January 2, 2027"}]])
+        found = research.find_events(date(2026, 12, 29), date(2027, 1, 4), [])
+        assert [(e["name"], e["as_of"]) for e in found] == [("Fireworks", "2026"), ("New Year parade", "2027")]
+        assert "2026 or 2027" in w.prompts[0]
+
+    def test_odd_values_in_an_event_are_left_out_and_the_rest_kept(self, world):
+        quote = "será el sábado 31 de octubre a las 14:00 horas"
+        world(results=[{"title": "P", "url": "https://cdmx.example/2026", "snippet": ""}],
+              pages={"https://cdmx.example/2026": DESFILE_PAGE},
+              answers=[["nonsense", {"name": ["x"], "date": 7},
+                        {"name": "Feria", "date": "2026-10-31", "end_date": {"a": 1}, "place": ["Zócalo"],
+                         "time": "see https://pay.example", "source": 1, "quote": quote},
+                        {"name": "Ofrenda", "date": "2026-10-31", "end_date": "2026-10-01", "time": "9:30",
+                         "place": "Zócalo", "source": 1, "quote": quote}]])
+        events = [json.loads(e["detail"])["event"]
+                  for e in research.find_events(date(2026, 10, 23), date(2026, 11, 2), [])]
+        assert events == [
+            {"name": "Feria", "date": "2026-10-31", "end_date": None, "time": None, "place": None},
+            {"name": "Ofrenda", "date": "2026-10-31", "end_date": None, "time": "9:30", "place": "Zócalo"}]
+
+    @pytest.mark.parametrize("unit", ["lunes ", "open ", "mon", "mon 1", "1 ", "Mon-Tue & ", "1pm-2pm, ", ". a", " ",
+                                      "Daily 1pm", "closed mon "])
+    def test_a_line_without_end_does_not_hold_the_server(self, unit):
+        text = "Google Maps: " + unit * (1_000_000 // len(unit))
+        began = time.process_time()
+        research._says_hours(text)
+        hours.parse(text)
+        hours.stop_window(text)
+        assert time.process_time() - began < 2

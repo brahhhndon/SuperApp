@@ -27,6 +27,8 @@ from typing import Any, Awaitable, Callable, Dict, Iterable, List, Optional, Seq
 
 import httpx
 
+from core import page
+
 log = logging.getLogger("core.fetch")
 
 T = TypeVar("T")
@@ -45,8 +47,7 @@ DEFAULT_PER_HOST = 6
 DEFAULT_LIMITS = httpx.Limits(max_connections=64, max_keepalive_connections=32)
 
 
-class ResponseTooLarge(Exception):
-    """A capped read went past its limit."""
+ResponseTooLarge = page.TooLarge
 
 
 class AsyncFetcher:
@@ -108,27 +109,47 @@ class AsyncFetcher:
     async def get(self, url: str, **kwargs: Any) -> httpx.Response:
         return await self.request("GET", url, **kwargs)
 
-    async def get_capped(self, url: str, *, max_bytes: int, **kwargs: Any) -> httpx.Response:
+    async def get_capped(self, url: str, *, max_bytes: int, addresses: Sequence[str] = (),
+                         **kwargs: Any) -> httpx.Response:
         """A GET that stops reading once the body passes `max_bytes`.
 
         For a URL that came from someone else's page (a feed's `<link>`): a
         plain `get` reads the whole body into memory, however large. Raises
         `ResponseTooLarge` past the cap; the response returned is fully read.
+
+        `addresses`: the ones the host was checked at (`page.addresses_of`), so
+        the request goes to one of them and not to a second DNS answer.
         """
         async with self._gate(url):
-            async with self._client.stream("GET", url, **kwargs) as resp:
-                body = bytearray()
-                async for chunk in resp.aiter_bytes():
-                    body += chunk
-                    if len(body) > max_bytes:
-                        raise ResponseTooLarge(
-                            "{} passed {} bytes".format(url, max_bytes))
-                # The bytes are decoded already, so the encoding headers go.
-                headers = [(k, v) for k, v in resp.headers.multi_items()
-                           if k.lower() not in ("content-encoding", "content-length",
-                                                "transfer-encoding")]
-                return httpx.Response(resp.status_code, headers=headers,
-                                      content=bytes(body), request=resp.request)
+            for i, address in enumerate(addresses):
+                try:
+                    return await self._get_capped(url, max_bytes, address, kwargs)
+                except (httpx.ConnectError, httpx.ConnectTimeout):
+                    if i == len(addresses) - 1:
+                        raise
+            return await self._get_capped(url, max_bytes, None, kwargs)
+
+    async def _get_capped(self, url: str, max_bytes: int, address: Optional[str],
+                          kwargs: Dict[str, Any]) -> httpx.Response:
+        target: Any = url
+        headers = {**(kwargs.get("headers") or {}), "Accept-Encoding": page.ACCEPT_ENCODING}
+        extensions: Dict[str, str] = {}
+        if address is not None:
+            target, named, extensions = page.pinned(httpx.URL(url), address)
+            headers.update(named)
+        sent: Dict[str, Any] = {**kwargs, "headers": headers, "extensions": extensions}
+        async with self._client.stream("GET", target, **sent) as resp:
+            body = page.Body(resp.headers.get("content-encoding", ""), max_bytes)
+            # As sent, not `aiter_bytes`: that expands a whole chunk before it can be counted.
+            async for chunk in resp.stream:                 # ty: ignore[not-iterable] — an async client's stream is
+                body.feed(chunk)
+            # The bytes are decoded already, so the encoding headers go.
+            kept = [(k, v) for k, v in resp.headers.multi_items()
+                    if k.lower() not in ("content-encoding", "content-length", "transfer-encoding")]
+            whole = httpx.Response(resp.status_code, headers=kept, content=bytes(body.data), request=resp.request)
+            if (whole.charset_encoding or "").lower() in page.NOT_TEXT:
+                whole.encoding = "utf-8"
+            return whole
 
     async def post(self, url: str, **kwargs: Any) -> httpx.Response:
         return await self.request("POST", url, **kwargs)

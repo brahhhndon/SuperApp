@@ -788,6 +788,8 @@ PARTNER_RULES: Tuple[Rule, ...] = _rules(
     # "When should I leave?" with real transit times (2026-11-14): a POST so her location is in the
     # body, never a URL; it answers only for a trip she can see (routes._trip_is_visible).
     ("POST", r"^/api/trip/transit/leave/?$"),
+    # What is near a point: a read, and a POST so the position is in the body.
+    ("POST", r"^/api/trip/nearby/?$"),
     # Trip's AI and research tools (the owner, 2026-11-14: "Let her use the AI budget wherever it is
     # applicable"): Read a menu (a photo, no trip), Re-check hours and Find events, and a place's live
     # check. Each route that names a trip or a page answers a trip hidden from her (a private one) as
