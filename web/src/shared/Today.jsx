@@ -143,8 +143,8 @@ export function overlapNote(planned, saved) {
   return null;
 }
 
-// From nine in the evening a dinner to start is no longer offered.
-const LAST_DINNER_HOUR = 21;
+// A dinner is offered from five in the morning, not a minute past midnight, until nine at night.
+const DINNER_HOURS = [5, 21];
 
 // How long a day fetched on hover is good for: the tap that follows, not the evening.
 const PREFETCH_MS = 60 * 1000;
@@ -340,9 +340,10 @@ export default function Today() {
   const trip = day?.trip?.stops?.length ? day.trip : null;
   const empty = !planned && !block && meals.length === 0 && saved.length === 0 && !trip;
   // No meal, night out, busy evening or trip, all of them read, and still time to cook.
+  const hour = new Date(now).getHours();
   const dinnerOpen = offset === 0 && Boolean(day) && !meals.length && !planned && !block && !trip
     && !['kitchen', 'dining', 'trip'].some((id) => day.errors?.[id])
-    && day.mode?.id !== 'closed' && new Date(now).getHours() < LAST_DINNER_HOUR && shownIds.includes('kitchen');
+    && day.mode?.id !== 'closed' && hour >= DINNER_HOURS[0] && hour < DINNER_HOURS[1] && shownIds.includes('kitchen');
   const overlap = overlapNote(planned, saved);
   const hero = offset === 0 && home?.hero && !home.hero.quiet ? home.hero : null;
   const timelineItems = withoutHero(buildTimelineItems(day, shownIds), hero);

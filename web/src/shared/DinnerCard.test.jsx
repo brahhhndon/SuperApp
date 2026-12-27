@@ -108,8 +108,8 @@ describe('when Today offers one', () => {
     ['a section could not be read', { errors: { dining: 'locked' } }],
   ])('not when %s', async (_, over) => { expect(await today(over)).toBeNull(); });
 
-  it('not from nine in the evening', async () => {
-    vi.setSystemTime(new Date(2026, 11, 28, 21));
+  it.each([21, 0, 4])('not at %i:00', async (hour) => {
+    vi.setSystemTime(new Date(2026, 11, 28, hour));
     expect(await today()).toBeNull();
   });
 });
