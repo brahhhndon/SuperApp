@@ -59,8 +59,7 @@ function RowGain({ h }) {
 export function HoldingRow({ h, onOpen, account = true }) {
   return (
     <li>
-      <button type="button" className="money-row money-row-tight money-hold-open" onClick={() => onOpen(h.security_id)}
-        aria-label={`${h.ticker || h.name}, ${usd(h.value, { whole: true })}: see what you paid and its activity`}>
+      <button type="button" className="money-row money-row-tight money-hold-open" onClick={() => onOpen(h.security_id)}>
         <span className="money-row-main">
           <span className="money-row-name">{h.ticker || h.name}</span>
           <span className="money-row-sub">{holdingLine(h, { account })}</span>
@@ -69,6 +68,7 @@ export function HoldingRow({ h, onOpen, account = true }) {
           <span className="money-row-amount">{usd(h.value, { whole: true })}</span>
           <RowGain h={h} />
         </span>
+        <span className="visually-hidden">, see what you paid and its activity</span>
       </button>
     </li>
   );

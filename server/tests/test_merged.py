@@ -1744,8 +1744,46 @@ class TestCiRunsWhatCheckAllRuns:
 
     def test_a_lockfile_change_builds_the_image(self):
         ci = self._read(".github", "workflows", "ci.yml")
-        pattern = re.search(r"grep -qE '([^']+)'", ci).group(1)
-        assert re.search(pattern, "requirements.lock") and re.search(pattern, "apps/dining/requirements.txt")
+        pattern = re.search(r"- app: super\n.*?inputs: '([^']+)'", ci, re.S).group(1)
+        for path in ("Dockerfile", ".dockerignore", "requirements.lock", "apps/dining/requirements.txt",
+                     "web/package-lock.json", "docker-entrypoint.sh"):
+            assert re.search(pattern, path), path
+        assert not re.search(pattern, "server/main.py")
+
+    def test_an_embedder_change_builds_the_embedder(self):
+        ci = self._read(".github", "workflows", "ci.yml")
+        pattern = re.search(r"- app: embedder\n.*?inputs: '([^']+)'", ci, re.S).group(1)
+        assert re.search(pattern, "embedder/Dockerfile") and not re.search(pattern, "Dockerfile")
+
+    def test_ci_checks_the_size_budgets(self):
+        assert "npm run size" in self._read(".github", "workflows", "ci.yml")
+
+    def test_every_action_is_pinned_by_commit(self):
+        """A tag can be moved to other code; a commit can't. The tag stays beside it, for Dependabot."""
+        folder = os.path.join(REPO, ".github", "workflows")
+        loose = [line.strip() for name in sorted(os.listdir(folder))
+                 for line in self._read(".github", "workflows", name).splitlines()
+                 if re.search(r"\buses:", line) and not re.search(r"uses: \S+@[0-9a-f]{40}  # v\d", line)]
+        assert loose == []
+
+
+class TestTheImageAlone:
+    """What a plain `docker run` gets, which is how CI boots the image."""
+
+    def test_every_data_path_compose_sets_has_a_default(self):
+        """MIRROR_DB_PATH had none, so the change feed opened a file the app's user cannot create and
+        never said hello, while /healthz answered 200 (review Dec 24)."""
+        def read(name):
+            return open(os.path.join(REPO, name), encoding="utf-8").read()
+
+        compose = dict(re.findall(r'^\s+([A-Z_]+):\s*"?(/data/[^\s"]+)"?\s*$', read("docker-compose.yml"), re.M))
+        image = dict(re.findall(r"([A-Z_]+)=(/data/\S+)", read("Dockerfile")))
+        assert "MIRROR_DB_PATH" in compose
+        assert {k: v for k, v in compose.items() if image.get(k) != v} == {}
+
+    def test_the_tests_stay_out_of_it(self):
+        ignored = open(os.path.join(REPO, ".dockerignore"), encoding="utf-8").read().splitlines()
+        assert "**/tests/" in ignored and "**/pytests/" in ignored
 
 
 class TestDockerfileInputsExist:
@@ -1939,11 +1977,11 @@ class TestWhatABrowserIsAllowedToKeep:
 
     def test_a_hashed_asset_is_kept_for_a_year(self, client):
         import glob
-        import os
 
-        assets = glob.glob(os.path.join(REPO, "web", "dist", "assets", "index-*.js"))
-        if not assets:
-            pytest.skip("web/dist is not built in this checkout")
+        import main
+
+        assets = glob.glob(os.path.join(main.STATIC_DIR, "assets", "index-*.js"))
+        assert assets, "no built script in {}".format(main.STATIC_DIR)
         name = os.path.basename(assets[0])
         headers = client.get("/assets/" + name).headers
         assert "immutable" in headers["cache-control"]
@@ -3107,12 +3145,12 @@ class TestTheSchedulesApi:
 
 class TestResponsesAreCompressed:
     """The trip's places reached the phone as 820KB of JSON before the gzip
-    middleware existed (CLAUDE.md, "Responses are compressed"). The published
-    schema is the one body guaranteed large on every build; /healthz is the
-    tiny one that must not pay for a header."""
+    middleware existed (CLAUDE.md, "Responses are compressed"). The shell is
+    large on every build; /healthz is the tiny one that must not pay for a
+    header."""
 
     def test_a_large_answer_is_encoded_when_asked(self, client):
-        response = client.get("/openapi.json", headers={"Accept-Encoding": "gzip"})
+        response = client.get("/", headers={"Accept-Encoding": "gzip"})
         assert response.status_code == 200
         assert response.headers.get("content-encoding") == "gzip"
         assert "accept-encoding" in response.headers.get("vary", "").lower()
@@ -3123,7 +3161,7 @@ class TestResponsesAreCompressed:
         assert "content-encoding" not in response.headers
 
     def test_nothing_is_encoded_unasked(self, client):
-        response = client.get("/openapi.json", headers={"Accept-Encoding": "identity"})
+        response = client.get("/", headers={"Accept-Encoding": "identity"})
         assert "content-encoding" not in response.headers
 
 

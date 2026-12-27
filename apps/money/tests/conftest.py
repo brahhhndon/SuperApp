@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import base64
 import itertools
+import os
+import shutil
 from typing import Any, Dict, Optional
 
 import pytest
@@ -34,11 +36,23 @@ def key(monkeypatch):
     monkeypatch.setenv("MONEY_TOKEN_KEY", base64.urlsafe_b64encode(b"k" * 32).decode())
 
 
+@pytest.fixture(scope="session")
+def migrated(tmp_path_factory):
+    """One empty, migrated database for the run. Replaying every migration for each of 1,500 tests was
+    about half the time they took."""
+    with pytest.MonkeyPatch.context() as patch:
+        patch.setattr(db, "DB_PATH", str(tmp_path_factory.mktemp("money") / "migrated.db"))
+        db.migrate_only()
+        # Closing the last connection folds the -wal file in, so the one file is all of it.
+        assert not os.path.exists(db.DB_PATH + "-wal")
+        return db.DB_PATH
+
+
 @pytest.fixture(autouse=True)
-def database(tmp_path, monkeypatch):
+def database(tmp_path, monkeypatch, migrated):
     monkeypatch.setattr(db, "DB_PATH", str(tmp_path / "money.db"))
     db.reset_for_tests()
-    db.migrate_only()
+    shutil.copyfile(migrated, db.DB_PATH)
     yield
     db.reset_for_tests()
 

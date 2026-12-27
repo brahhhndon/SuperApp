@@ -115,7 +115,7 @@ describe('the Investments card', () => {
 describe('one holding', () => {
   it('shows its cost, gain, share, account and activity newest first', async () => {
     const card = await overview();
-    fireEvent.click(within(card).getByRole('button', { name: /^AAPL, \$2,000/ }));
+    fireEvent.click(within(card).getByRole('button', { name: /^AAPL.*\$2,000/ }));
     expect(money.get).toHaveBeenCalledWith('/holdings/s-aapl');
     const detail = sheet();
     await within(detail).findByText('What you paid');

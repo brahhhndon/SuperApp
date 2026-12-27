@@ -92,7 +92,9 @@ From `web/`:
 | `npm run shots:quick` | The same on one phone (light and dark) and one laptop |
 | `npm run lhci` | Lighthouse CI on the main screens |
 
-Screenshot baselines are generated only in the pinned Playwright Docker image, never on a Mac, because font rendering differs. Updating them is a separate, deliberate commit.
+Screenshot baselines are generated only in the pinned Playwright Docker image, never on a Mac, because font rendering differs. Updating them is a separate, deliberate commit. GitHub compares them every Monday (`playwright.yml`).
+
+`@babel/core` stays on 7: React Compiler passes over any function with a default argument under Babel 8, without an error (`web/src/shared/compiler.test.js`).
 
 ## Git hooks
 

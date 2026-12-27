@@ -169,7 +169,8 @@ ENV DINING_DB_PATH=/data/dining/tracker.db \
     BACKUP_DIR=/data/backups \
     CACHE_DIR=/data/cache \
     SCHEDULES_DB_PATH=/data/schedules.db \
-    PUSH_DB_PATH=/data/push.db
+    PUSH_DB_PATH=/data/push.db \
+    MIRROR_DB_PATH=/data/mirror.db
 
 # Defaults for a bare `docker run`; compose passes the real values.
 ENV PUID=99

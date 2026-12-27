@@ -9,6 +9,9 @@ version: 2
 # because every requirements file caps its majors deliberately, after a rebuild
 # silently pulled Gunicorn 26 and broke startup under a bare uid.
 #
+# `cooldown`: a release waits a week before it is offered, since a hijacked package is usually
+# found and pulled within days. It does not hold back security updates.
+#
 # Rewritten when the per-app deployments were retired. The previous version
 # watched three Dockerfiles and a frontend that no longer exist, and watched
 # neither web/ — the actual frontend — nor the repo root, where core's
@@ -25,6 +28,7 @@ updates:
     directory: /
     schedule: { interval: monthly }
     open-pull-requests-limit: 3
+    cooldown: { default-days: 7 }
     groups:
       core-python:
         patterns: ["*"]
@@ -33,6 +37,7 @@ updates:
     directory: /apps/dining
     schedule: { interval: monthly }
     open-pull-requests-limit: 3
+    cooldown: { default-days: 7 }
     groups:
       dining-python:
         patterns: ["*"]
@@ -41,6 +46,7 @@ updates:
     directory: /apps/kitchen
     schedule: { interval: monthly }
     open-pull-requests-limit: 3
+    cooldown: { default-days: 7 }
     groups:
       kitchen-python:
         patterns: ["*"]
@@ -51,6 +57,7 @@ updates:
     directory: /apps/career
     schedule: { interval: monthly }
     open-pull-requests-limit: 3
+    cooldown: { default-days: 7 }
     groups:
       career-python:
         patterns: ["*"]
@@ -58,6 +65,7 @@ updates:
     directory: /apps/city
     schedule: { interval: monthly }
     open-pull-requests-limit: 3
+    cooldown: { default-days: 7 }
     groups:
       city-python:
         patterns: ["*"]
@@ -70,11 +78,16 @@ updates:
     directory: /web
     schedule: { interval: monthly }
     open-pull-requests-limit: 3
+    cooldown: { default-days: 7 }
     # The screenshot baselines are rendered in the Playwright 1.64.1 image, and
     # src/shared/native.test.js holds the pin to it: move it on purpose, with a
     # baseline refresh, not in a grouped bump (#252, Dec 6).
     ignore:
       - dependency-name: "@playwright/test"
+      # React Compiler 1.0 skips any function with a default argument under Babel 8
+      # (facebook/react#36868), quietly: src/shared/compiler.test.js.
+      - dependency-name: "@babel/core"
+        update-types: ["version-update:semver-major"]
     groups:
       web-npm-minor:
         patterns: ["*"]
@@ -84,6 +97,7 @@ updates:
     directory: /apps/kitchen
     schedule: { interval: monthly }
     open-pull-requests-limit: 3
+    cooldown: { default-days: 7 }
     groups:
       kitchen-npm-minor:
         patterns: ["*"]
@@ -98,9 +112,11 @@ updates:
         patterns: ["*"]
 
   # The only Dockerfile now. The three per-app ones went with the merge.
+  # Weekly, unlike the rest: Debian's fixes (OpenSSL, expat) reach the image only
+  # when this digest moves, and no advisory alert covers them (review Dec 24).
   - package-ecosystem: docker
     directory: /
-    schedule: { interval: monthly }
+    schedule: { interval: weekly }
   # The embedder sidecar's llama.cpp image (added Nov 20). A bump changes the
   # scores: run scripts/meaning-calibrate.py after it deploys.
   - package-ecosystem: docker

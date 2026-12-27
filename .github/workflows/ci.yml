@@ -2,7 +2,9 @@
 #
 #   checks  every Python suite on the image's Python, both JS suites, strict
 #           lint and the build, the same suites as scripts/check-all.sh
-#   images  the Dockerfile, built and booted (below)
+#   images  the app's Dockerfile and the embedder's, built and booted (below)
+#
+# Known advisories in what ships are advisories.yml, on their own weekly run.
 #
 # One Python: the image's (Dockerfile `FROM python:`). The pre-push hook
 # (scripts/git-hooks/pre-push) runs the same suites before a push leaves a
@@ -41,7 +43,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25  # runs take 11-17 minutes; a slow runner once hit 20
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # History to diff a pull request against its base; quoted for the
           # reason given in the images job below.
@@ -77,7 +79,7 @@ jobs:
           fi
 
       - if: steps.scope.outputs.docs_only != 'true'
-        uses: actions/setup-python@v7
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           # Keep in step with the Dockerfile's `FROM python:`.
           python-version: "3.15"
@@ -91,7 +93,7 @@ jobs:
       # the *JavaScript* implementation over a shared corpus and asserts the
       # Python port agrees with it case for case.
       - if: steps.scope.outputs.docs_only != 'true'
-        uses: actions/setup-node@v7
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "26"
           cache: npm
@@ -136,11 +138,15 @@ jobs:
         if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: npm test
         working-directory: web
-      # Before the Python suites: the merged app serves web/dist, and two of its
-      # tests are about the SPA fallback, which skip without a build.
       - name: web · build
         if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
         run: npm run build
+        working-directory: web
+      # The budgets in web/.size-limit.json, on the build above. Pre-push had them and CI did not,
+      # so a pull request from anywhere else could pass any size.
+      - name: web · size budgets
+        if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
+        run: npm run size
         working-directory: web
       - name: kitchen · vitest
         if: ${{ !cancelled() && steps.scope.outputs.docs_only != 'true' }}
@@ -187,7 +193,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          # The only image. The three per-app ones were retired once the
+          # The app. The three per-app images were retired once the
           # merged app had run in production long enough to trust; there is no
           # longer a per-app compose file to roll back to.
           - app: super
@@ -199,14 +205,29 @@ jobs:
             # they collide, and this is the job that would catch it if the
             # Dockerfile's defaults ever stopped being separate.
             flags: -e SEED_ON_STARTUP=true -e BACKUP_ENABLED=false
+            # The files whose change can break this image's build.
+            inputs: '^Dockerfile$|^\.dockerignore$|requirements.*\.(txt|lock)$|^web/package(-lock)?\.json$|^docker-entrypoint\.sh$'
+            every_push: true
+          # The on-server embedder. Dependabot moves its base image and its model is a download, and
+          # until this the deploy was the first thing to build either. Only when embedder/ changes.
+          - app: embedder
+            context: embedder
+            dockerfile: embedder/Dockerfile
+            tag: super-app-embedder:ci
+            port: 8080
+            # As docker-compose.yml runs it.
+            flags: --user 99:100 --read-only --tmpfs /tmp --cap-drop ALL --security-opt no-new-privileges:true
+            inputs: '^embedder/'
+            every_push: false
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           # Needs history to diff a pull request against its base. The values
           # are quoted on purpose: 0 is falsy in an expression, so the unquoted
           # `&& 0 || 1` always gave 1, a shallow clone, and "no merge base" the
-          # first time a pull request had more than one commit.
-          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '1' }}
+          # first time a pull request had more than one commit. Two on a push:
+          # the commit before says what the push changed.
+          fetch-depth: ${{ github.event_name == 'pull_request' && '0' || '2' }}
 
       # This job is by far the most expensive in the workflow — a full image
       # build, minutes rather than seconds — and most pull requests cannot
@@ -219,19 +240,29 @@ jobs:
       # already caught by TestDockerfileInputsExist in the merged suite, which
       # runs on every pull request in seconds.
       #
-      # Pushes to main always build, so main is never unverified.
+      # Pushes to main always build the app, so main is never unverified, and a
+      # manual run builds both.
       - id: scope
         name: Does this change anything the build depends on?
+        env:
+          EVENT: ${{ github.event_name }}
+          BASE: ${{ github.base_ref }}
+          INPUTS: ${{ matrix.inputs }}
+          EVERY_PUSH: ${{ matrix.every_push }}
         run: |
-          if [ "${{ github.event_name }}" != "pull_request" ]; then
+          if [ "$EVENT" = "workflow_dispatch" ] || { [ "$EVENT" = "push" ] && [ "$EVERY_PUSH" = "true" ]; }; then
             echo "build=true" >> "$GITHUB_OUTPUT"
             echo "Not a pull request — building."
             exit 0
           fi
-          git fetch --quiet origin "${{ github.base_ref }}"
-          CHANGED=$(git diff --name-only "origin/${{ github.base_ref }}...HEAD")
+          if [ "$EVENT" = "pull_request" ]; then
+            git fetch --quiet origin "$BASE"
+            CHANGED=$(git diff --name-only "origin/$BASE...HEAD")
+          else
+            CHANGED=$(git diff --name-only HEAD~1 HEAD)
+          fi
           echo "$CHANGED" | sed 's/^/  /'
-          if echo "$CHANGED" | grep -qE '^Dockerfile$|requirements.*\.(txt|lock)$|^web/package(-lock)?\.json$|^docker-entrypoint\.sh$'; then
+          if echo "$CHANGED" | grep -qE "$INPUTS"; then
             echo "build=true" >> "$GITHUB_OUTPUT"
             echo "→ build inputs changed; building."
           else
@@ -245,7 +276,6 @@ jobs:
       - if: steps.scope.outputs.build == 'true'
         uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc  # v7, pinned by commit (third-party)
         with:
-          # All three build from the repo root now: every image ships core/.
           context: ${{ matrix.context }}
           file: ${{ matrix.dockerfile }}
           push: false
@@ -254,7 +284,7 @@ jobs:
           cache-from: type=gha,scope=${{ matrix.app }}
           cache-to: type=gha,mode=max,scope=${{ matrix.app }}
 
-      - if: steps.scope.outputs.build == 'true'
+      - if: steps.scope.outputs.build == 'true' && matrix.app == 'super'
         name: Boot the image and check /healthz
         run: |
           docker run -d --name probe -p ${{ matrix.port }}:${{ matrix.port }} \
@@ -289,6 +319,17 @@ jobs:
           assert pypdf.PdfReader(io.BytesIO(pdf)).pages[0].extract_text().startswith("CI")
           print("PDF round trip ok:", len(pdf), "bytes, weasyprint", render._weasyprint.__version__, "pypdf", pypdf.__version__)
           PY
+              # The change feed's first message. It reads the mirror database, so a data path with
+              # no default in the Dockerfile fails here; /healthz answered 200 all the same.
+              # curl is cut off at 10 s because the stream never ends.
+              feed="$(curl -sN --max-time 10 "http://127.0.0.1:${{ matrix.port }}/api/events" | head -n 1)" || true
+              if [ "$feed" != "event: hello" ]; then
+                echo "/api/events did not say hello; it said: ${feed:-nothing}"
+                docker logs probe 2>&1 | tail -40
+                docker rm -f probe > /dev/null
+                exit 1
+              fi
+              echo "change feed ok"
               docker rm -f probe > /dev/null
               exit 0
             fi
@@ -298,4 +339,24 @@ jobs:
           echo "never came up:"
           docker logs probe
           docker rm -f probe > /dev/null
+          exit 1
+
+      - if: steps.scope.outputs.build == 'true' && matrix.app == 'embedder'
+        name: Boot the embedder and ask it for one embedding
+        run: |
+          docker run -d --name probe -p ${{ matrix.port }}:${{ matrix.port }} ${{ matrix.flags }} ${{ matrix.tag }}
+          for i in $(seq 1 60); do
+            if curl -fsS "http://127.0.0.1:${{ matrix.port }}/health" > /dev/null 2>&1; then
+              echo "healthy after ${i}s"
+              # EmbeddingGemma's vectors have 768 numbers; server/meaning.py stores that many.
+              size="$(curl -fsS "http://127.0.0.1:${{ matrix.port }}/v1/embeddings" \
+                -H 'Content-Type: application/json' -d '{"input": "a quiet dinner"}' \
+                | python3 -c 'import json, sys; print(len(json.load(sys.stdin)["data"][0]["embedding"]))')" || size=""
+              if [ "$size" = "768" ]; then echo "one embedding, 768 numbers"; exit 0; fi
+              echo "the embedding was wrong: '${size}' numbers, not 768"
+              break
+            fi
+            sleep 1
+          done
+          docker logs probe 2>&1 | tail -60
           exit 1

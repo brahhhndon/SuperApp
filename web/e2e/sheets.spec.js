@@ -8,7 +8,10 @@
  *   - nothing past the right edge of the screen, unless it is inside a row
  *     that scrolls
  *   - every button and field 44px tall, as routes.spec.js asks of the pages
+ *   - axe finds nothing in it, on the phone and the laptop: the page checks
+ *     run before anything is open
  */
+import AxeBuilder from '@axe-core/playwright';
 import { ROUTES, calm, expect, open, settled, test } from './fixtures.js';
 
 const route = (name) => ROUTES.find((r) => r.name === name);
@@ -137,4 +140,39 @@ test('Section colors scrolls to its last swatch at the sheet\'s lower height', a
   // was the one measured at GitHub's speed ("lower": false, main ba2d08c).
   expect(await lastOnScreen(page, '[role="dialog"][aria-labelledby="section-colors-title"]'))
     .toEqual({ lastOnScreen: true, lower: true });
+});
+
+async function axe(page, selector) {
+  await settled(page.locator(selector));
+  const results = await new AxeBuilder({ page })
+    .include(selector)
+    .withTags(['wcag2a', 'wcag2aa', 'wcag21aa', 'wcag22aa'])
+    .options({ rules: { 'target-size': { enabled: true } } })
+    .analyze();
+  return results.violations.map((v) =>
+    `${v.id} (${v.impact}): ${v.nodes.length} × ${v.nodes.slice(0, 3).map((n) => n.target.join(' ')).join(' | ')}`);
+}
+
+// One sheet from each section that has one to open in the demo copy.
+const SHEETS = [
+  { name: 'a recipe', path: '/kitchen', opener: '.card-open' },
+  { name: 'a card in Money', path: '/money', opener: '.money-cardrow-top' },
+  { name: 'net worth', path: '/money', opener: '.money-stat-spark' },
+];
+for (const sheet of SHEETS) {
+  test(`${sheet.name}, open: axe finds nothing`, async ({ page }) => {
+    calm.watch(page);
+    await open(page, { path: sheet.path, ready: sheet.opener });
+    await page.locator(sheet.opener).first().click();
+    await page.locator('[role="dialog"]').first().waitFor({ state: 'visible' });
+    await calm(page);
+    expect(await axe(page, '[role="dialog"]')).toEqual([]);
+  });
+}
+
+test('cook mode: axe finds nothing', async ({ page }) => {
+  await openRecipe(page);
+  await page.getByRole('button', { name: /^Cook this/ }).click();
+  await page.locator('.cook').waitFor({ state: 'visible' });
+  expect(await axe(page, '.cook')).toEqual([]);
 });

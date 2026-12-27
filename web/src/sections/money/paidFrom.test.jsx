@@ -55,7 +55,7 @@ beforeEach(() => {
 const SLOW = { timeout: 8000 };
 const openCard = async () => {
   render(<MemoryRouter><Overview status={{ logins: [] }} /></MemoryRouter>);
-  fireEvent.click(await screen.findByRole('button', { name: /^Gold ending 1004: \$1,642\.00, open the card/ }, SLOW));
+  fireEvent.click(await screen.findByRole('button', { name: /^Gold.*1004.*\$1,642\.00.*, open the card$/ }, SLOW));
   return screen.findByRole('dialog', { name: 'Gold ••1004' }, SLOW);
 };
 
@@ -133,7 +133,7 @@ describe('where it shows up', { timeout: 20000 }, () => {
   it('the paying account lists the cards it pays', async () => {
     card = CARD({ paid_from: { id: 'coastal', name: 'Checking', mask: '4821', institution_name: 'Example Credit Union' } });
     render(<MemoryRouter><Overview status={{ logins: [] }} /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: /^Checking ending 4821: \$6,200, open the account/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Checking.*4821.*\$6,200.*, open the account$/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Checking ••4821' });
     expect(within(sheet).getByText('Pays')).toBeTruthy();
     expect(within(sheet).getByText('Gold ••1004')).toBeTruthy();

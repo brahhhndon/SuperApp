@@ -63,6 +63,8 @@
 }
 .section-money .money-label { margin: 0; color: var(--ink-dim); font-size: var(--text-sm); font-weight: var(--weight-medium); }
 .section-money .money-link { color: var(--accent); font-size: var(--text-sm); }
+/* Beside a card's heading it stands alone, so it needs 24px to press (WCAG 2.5.8); in a sentence it doesn't. */
+.section-money .money-card-head > a.money-link { padding-block: var(--space-1); }
 
 .section-money .money-big {
   margin: 0;
@@ -744,6 +746,7 @@
 .section-money .money-rows > .money-cardrow:first-child { border-top: 0; padding-top: var(--space-1); }
 .section-money .money-cardrow-top { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .section-money .money-cardrow-top .money-row-name { min-width: 0; }
+@media (pointer: coarse) { .section-money .money-cardrow-top { min-height: var(--row-h-sm); } }
 .section-money .money-cardrow-balance {
   flex: none;
   font-size: var(--text-lg);
