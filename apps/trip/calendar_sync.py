@@ -40,6 +40,7 @@ from __future__ import annotations
 import hashlib
 import json
 import logging
+import threading
 from datetime import date, datetime, timedelta, timezone
 from typing import Any, Callable, Dict, List, Optional
 
@@ -80,8 +81,20 @@ def _patch(event_id: str, body: Dict[str, Any]) -> None:
     _with_session(lambda s: _client().patch_event(s, event_id, body))
 
 
-def _delete(event_id: str) -> None:
-    _with_session(lambda s: _client().delete_event(s, event_id))
+def _delete(event_id: str, calendar: Optional[str] = None) -> None:
+    """`calendar`: the one the event was written to, when it is not the current write calendar."""
+    where = {"calendar": calendar} if calendar else {}
+    _with_session(lambda s: _client().delete_event(s, event_id, **where))
+
+
+def _calendar() -> str:
+    """The calendar events are written to now (Date Night's setting)."""
+    return _with_session(lambda s: _client().calendar_id(s))
+
+
+def _connection() -> str:
+    """Which Google sign-in the app holds (google_calendar.connection_id)."""
+    return _client().connection_id()
 
 
 def _authorized() -> bool:
@@ -91,6 +104,8 @@ def _authorized() -> bool:
 INSERT = _insert
 PATCH = _patch
 DELETE = _delete
+CALENDAR = _calendar
+CONNECTION = _connection
 AUTHORIZED = _authorized
 
 
@@ -247,6 +262,9 @@ def desired(plan: Dict[str, Any], today: date, trip_id: Optional[str] = None) ->
                 "reminders": _alerts(kind),
                 "transparency": "opaque",
                 "visibility": visibility,
+                # One removed by hand comes back when its stop changes, should Google take the change (dining's
+                # drop alarms do the same).
+                "status": "confirmed",
                 "extendedProperties": {"private": {TAG_KEY: key}},
             }
     for r in plan.get("reminders") or []:
@@ -271,6 +289,7 @@ def desired(plan: Dict[str, Any], today: date, trip_id: Optional[str] = None) ->
             # A note, not a commitment: Date Night must not read it as a busy night.
             "transparency": "transparent",
             "visibility": visibility,
+            "status": "confirmed",
             "extendedProperties": {"private": {TAG_KEY: key}},
         }
     return out
@@ -297,7 +316,66 @@ def _record(conn, trip: Optional[str] = None, **result) -> Dict[str, Any]:
     return result
 
 
+# One run at a time. A sync, an edit and a flight's delay can each ask for one in the same second; two at once
+# both saw a stop with no event and each wrote one, and only the second was on record (review 2026-12-24). The
+# app runs one process, so a lock in it is enough.
+_LOCK = threading.RLock()
+
+
+def _take_off(conn, row: Dict[str, Any], current: str) -> None:
+    """Remove one recorded event, from the calendar it was written to, then its record."""
+    if row["calendar_id"] and row["calendar_id"] != current:
+        DELETE(row["event_id"], calendar=row["calendar_id"])
+    else:
+        DELETE(row["event_id"])
+    conn.execute("DELETE FROM calendar_events WHERE key = ?", (row["key"],))
+    conn.commit()
+
+
+def _check_connection(conn) -> None:
+    """After a new Google sign-in, which may be another account's, every event is written again: one that is
+    not on that calendar is made there (an empty digest matches no body)."""
+    now = CONNECTION()
+    before = _get(conn, "calendar_connection")
+    if not now or now == before:
+        return
+    if before:
+        conn.execute("UPDATE calendar_events SET digest = ''")
+    _set(conn, "calendar_connection", now)
+    conn.commit()
+
+
+def clear_trashed() -> int:
+    """Take the events of trips the app has moved to the trash off the calendar. Run when one is trashed and
+    before each later run, so an event Google would not remove then goes the next time."""
+    from apps.trip import creation
+
+    conn = db.connect()
+    try:
+        with _LOCK:
+            gone = creation.trashed_ids(conn)
+            rows = [dict(r) for r in conn.execute("SELECT * FROM calendar_events") if r["trip_id"] in gone]
+            if not rows or not available()["ok"]:
+                return 0
+            current, removed = CALENDAR(), 0
+            for row in rows:
+                try:
+                    _take_off(conn, row, current)
+                    removed += 1
+                except Exception as exc:                # noqa: BLE001 — its record stays for the next run
+                    log.warning("trip: an event of a trashed trip is still to be removed: %s", type(exc).__name__)
+            return removed
+    finally:
+        conn.close()
+
+
 def reconcile(today: Optional[date] = None, trip_id: Optional[str] = None) -> Dict[str, Any]:
+    """`_reconcile`, one at a time: a run that waited reads what the one before it wrote."""
+    with _LOCK:
+        return _reconcile(today, trip_id)
+
+
+def _reconcile(today: Optional[date] = None, trip_id: Optional[str] = None) -> Dict[str, Any]:
     """Make the calendar hold exactly what one trip's plan says (Mexico City's
     when none is named), and report it. Only that trip's events are compared,
     updated or removed: reconciling one trip never touches another's."""
@@ -316,19 +394,40 @@ def reconcile(today: Optional[date] = None, trip_id: Optional[str] = None) -> Di
         if not p.get("synced"):
             return _record(conn, trip=trip, ok=False, message="nothing has been read from Notion yet")
         want = desired(p, today, trip)
+        _check_connection(conn)
+        current = CALENDAR()
+        conn.execute("UPDATE calendar_events SET calendar_id = ? WHERE calendar_id IS NULL AND trip_id = ?", (current, trip))
+        conn.commit()
         have = {r["key"]: dict(r) for r in conn.execute("SELECT * FROM calendar_events WHERE trip_id = ?", (trip,))}
         created = updated = removed = 0
         try:
             for key, body in want.items():
                 digest = _digest(body)
                 row = have.get(key)
+                if row is not None and row["calendar_id"] != current:
+                    # Written to the calendar he wrote to before: off that one, onto the current one.
+                    _take_off(conn, row, current)
+                    row, moved = None, True
+                else:
+                    moved = False
+                if row is not None and row["digest"] != digest:
+                    try:
+                        PATCH(row["event_id"], body)
+                    except Exception as exc:
+                        if not getattr(exc, "event_gone", False):
+                            raise
+                        # Removed from the calendar by hand. That stopped every later run of this trip; the stop
+                        # has changed since, so it is written again.
+                        conn.execute("DELETE FROM calendar_events WHERE key = ?", (key,))
+                        conn.commit()
+                        row, moved = None, True
                 if row is None:
                     event_id = INSERT(body)
-                    conn.execute("INSERT INTO calendar_events (key, event_id, digest, summary, trip_id) "
-                                 "VALUES (?, ?, ?, ?, ?)", (key, event_id, digest, body["summary"], trip))
-                    created += 1
+                    conn.execute("INSERT INTO calendar_events (key, event_id, digest, summary, trip_id, calendar_id) "
+                                 "VALUES (?, ?, ?, ?, ?, ?)", (key, event_id, digest, body["summary"], trip, current))
+                    created += not moved
+                    updated += moved
                 elif row["digest"] != digest:
-                    PATCH(row["event_id"], body)
                     conn.execute("UPDATE calendar_events SET digest = ?, summary = ?, "
                                  "updated_at = strftime('%Y-%m-%dT%H:%M:%SZ', 'now') WHERE key = ?",
                                  (digest, body["summary"], key))
@@ -339,9 +438,7 @@ def reconcile(today: Optional[date] = None, trip_id: Optional[str] = None) -> Di
                     continue
                 # Gone from the plan, canceled, or in the past: this app made
                 # it, so this app takes it away.
-                DELETE(row["event_id"])
-                conn.execute("DELETE FROM calendar_events WHERE key = ?", (key,))
-                conn.commit()
+                _take_off(conn, row, current)
                 removed += 1
         except Exception as exc:                    # noqa: BLE001 — recorded, and the next sync retries
             log.warning("trip: calendar update stopped: %s", exc)
@@ -371,11 +468,13 @@ def switch(on: bool) -> Dict[str, Any]:
             _set(conn, "calendar_enabled", "0")
             conn.commit()
             removed, failed = 0, []
-            for row in conn.execute("SELECT key, event_id FROM calendar_events").fetchall():
+            with _LOCK:                             # after any run in progress, so what it wrote goes too
+                rows = [dict(r) for r in conn.execute("SELECT * FROM calendar_events").fetchall()]
+                current = CALENDAR() if rows else ""
+            for row in rows:
                 try:
-                    DELETE(row["event_id"])
-                    conn.execute("DELETE FROM calendar_events WHERE key = ?", (row["key"],))
-                    conn.commit()
+                    with _LOCK:
+                        _take_off(conn, row, current)
                     removed += 1
                 except Exception as exc:            # noqa: BLE001 — keep the record so it can be retried
                     failed.append(str(exc))
@@ -407,5 +506,14 @@ def status() -> Dict[str, Any]:
 
 def after_sync(trip_id: Optional[str] = None) -> None:
     if is_enabled():
+        from apps.trip import creation
+
+        clear_trashed()
+        conn = db.connect()
+        try:
+            if scope.resolve(trip_id) in creation.trashed_ids(conn):
+                return                              # nothing of it goes back on the calendar
+        finally:
+            conn.close()
         result = reconcile(trip_id=trip_id)
         log.info("trip: calendar %s", result.get("message"))

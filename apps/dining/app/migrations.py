@@ -284,6 +284,13 @@ def _m21_event_calendar_ids(conn: Connection) -> None:
     add_column(conn, "planned_nights", "calendar_id", "VARCHAR")
 
 
+def _m22_alarm_digests(conn: Connection) -> None:
+    """What each alarm's event was last written with, so a new booking link or
+    name reaches the calendar, and a new connection checks them all (2026-12-24)."""
+    add_column(conn, "drop_alarms", "digest", "VARCHAR")
+    add_column(conn, "partner_drop_alarms", "digest", "VARCHAR")
+
+
 @dataclass(frozen=True)
 class Migration:
     version: int
@@ -313,6 +320,7 @@ MIGRATIONS: List[Migration] = [
     Migration(19, "per_person_stars_and_votes", _m19_per_person_stars_and_votes),
     Migration(20, "board_target_booked_change", _m20_board_target_booked_change),
     Migration(21, "event_calendar_ids", _m21_event_calendar_ids),
+    Migration(22, "alarm_digests", _m22_alarm_digests),
 ]
 
 

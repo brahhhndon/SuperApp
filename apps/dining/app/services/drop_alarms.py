@@ -24,6 +24,7 @@ passed. Re-running changes nothing, which matters because it runs after every
 calendar sync.
 """
 
+import hashlib
 import json
 import logging
 import math
@@ -40,7 +41,7 @@ from core import clock
 
 from app.config import settings
 from app.models import BoardTarget, CalendarBlock, DropAlarm, PartnerDropAlarm, PlannedNight, Restaurant
-from app.services import google_calendar, removals
+from app.services import google_calendar, removals, settings_store
 from app.services.booking_window import fmt_short, has_release_rule, now_local, window_for
 from app.services.google_calendar import ALARM_TAG_VALUE, APP_TAG_KEY, GoogleCalendarError
 
@@ -134,11 +135,18 @@ def _event_body(desired: DesiredAlarm) -> dict:
             ],
         },
         "transparency": "transparent",  # doesn't make you look busy
+        # An alarm removed by hand and still wanted comes back when it changes,
+        # should Google take the change instead of answering that it is gone.
+        "status": "confirmed",
         # Anyone the calendar is shared with sees only that something is there:
         # an alarm can be for a surprise night, and names the restaurant.
         "visibility": "private",
         "extendedProperties": {"private": {APP_TAG_KEY: ALARM_TAG_VALUE}},
     }
+
+
+def _digest(body: dict) -> str:
+    return hashlib.sha256(json.dumps(body, sort_keys=True, ensure_ascii=False).encode("utf-8")).hexdigest()[:16]
 
 
 def booked(night: PlannedNight) -> bool:
@@ -148,6 +156,10 @@ def booked(night: PlannedNight) -> bool:
 
 
 OWNER, PARTNER = "owner", "partner"
+
+# The setting that holds the connection his alarms were last checked under
+# (google_calendar.connection_id).
+CONNECTION_KEY = "alarms_google_connection"
 
 
 def plan_alarms(db: Session, now: Optional[datetime] = None, person: str = OWNER,
@@ -341,6 +353,16 @@ def sync_alarms(db: Session, now: Optional[datetime] = None) -> AlarmSyncResult:
     removals.drain(db, removals.OWNER)
     now = now or now_local()
     desired = {alarm.key: alarm for alarm in plan_alarms(db, now)}
+    connection = google_calendar.connection_id()
+    before = settings_store.get_raw(db, CONNECTION_KEY)
+    if connection and connection != before:
+        # Connected again, perhaps to another account: every alarm is checked
+        # on it (`digest` cleared), in the same commit that says so.
+        if before:
+            for row in db.scalars(select(DropAlarm)).all():
+                row.digest = None
+        settings_store.set_raw(db, CONNECTION_KEY, connection)
+        db.commit()
     return _reconcile(db, desired, DropAlarm, google_calendar.insert_event,
                       google_calendar.patch_event, google_calendar.delete_event,
                       (GoogleCalendarError,), "Google Calendar request failed: {}")
@@ -470,6 +492,7 @@ def _reconcile_locked(db: Session, desired, ledger, insert, patch, delete, known
         for key, alarm in desired.items():
             row = existing.get(key)
             dates_json = json.dumps([d.isoformat() for d in alarm.target_dates])
+            digest = _digest(_event_body(alarm))
 
             if row is None:
                 event_id = insert(db, _event_body(alarm))
@@ -479,6 +502,7 @@ def _reconcile_locked(db: Session, desired, ledger, insert, patch, delete, known
                     drop_at=alarm.drop_at,
                     target_dates=dates_json,
                     calendar_event_id=event_id,
+                    digest=digest,
                 )
                 if keeps_calendar:
                     made.calendar_id = current
@@ -489,11 +513,14 @@ def _reconcile_locked(db: Session, desired, ledger, insert, patch, delete, known
                 # onto the current one.
                 delete(db, row.calendar_event_id, **elsewhere(row))
                 fresh(row, alarm)
-                row.target_dates = dates_json
+                row.target_dates, row.digest = dates_json, digest
                 updated += 1
-            elif row.target_dates != dates_json or not row.calendar_event_id:
-                # The set of free nights this drop unlocks has changed — a night
-                # filled up, or one came free. Same alarm, new contents.
+            elif row.digest != digest or row.target_dates != dates_json or not row.calendar_event_id:
+                # What the alarm says has changed: the free nights this drop
+                # unlocks, or the place's booking link, name or note (until
+                # 2026-12-24 only the nights were compared, so an alarm kept the
+                # old link after a place moved platform). Same alarm, new
+                # contents. No digest: check it is still there.
                 if row.calendar_event_id:
                     try:
                         patch(db, row.calendar_event_id, _event_body(alarm))
@@ -505,7 +532,7 @@ def _reconcile_locked(db: Session, desired, ledger, insert, patch, delete, known
                         fresh(row, alarm)
                 else:
                     fresh(row, alarm)
-                row.target_dates = dates_json
+                row.target_dates, row.digest = dates_json, digest
                 updated += 1
 
         for key, row in existing.items():

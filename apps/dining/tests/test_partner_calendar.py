@@ -213,28 +213,29 @@ class TestHerConsent:
         monkeypatch.setenv("PARTNER_CALENDAR_REDIRECT_URI", "https://other.example/auth/my-calendar/callback")
         assert partner_calendar.redirect_uri() == "https://other.example/auth/my-calendar/callback"
 
-    def test_the_owners_account_is_refused_and_revoked(self, db, clean, google):
+    def test_the_owners_account_is_refused_and_never_revoked(self, db, clean, google):
         google.summary = OWNER_EMAIL.upper()
         with pytest.raises(partner_calendar.PartnerCalendarError) as err:
             connect(db, google)
         assert "owner" in str(err.value)
-        assert google.revoked == ["her-refresh"] and partner_calendar.account(db) is None
+        # It may be his, and Google would end his Calendar and Gmail with it (review 2026-12-24).
+        assert google.revoked == [] and partner_calendar.account(db) is None
 
     @pytest.mark.parametrize("summary", ["", "My calendar"])
-    def test_an_account_that_cannot_be_told_is_refused_and_revoked(self, db, clean, google, summary):
+    def test_an_account_that_cannot_be_told_is_refused_and_never_revoked(self, db, clean, google, summary):
         """2026-11-15: an unreadable probe or a renamed primary calendar left
         the address empty, and the consent was accepted, his account included."""
         google.summary = summary
         with pytest.raises(partner_calendar.PartnerCalendarError) as err:
             connect(db, google)
         assert "which account" in str(err.value)
-        assert google.revoked == ["her-refresh"] and partner_calendar.account(db) is None
+        assert google.revoked == [] and partner_calendar.account(db) is None
 
     def test_a_probe_google_refuses_is_refused(self, db, clean, google):
         google.probe_status = 403
         with pytest.raises(partner_calendar.PartnerCalendarError):
             connect(db, google)
-        assert google.revoked == ["her-refresh"] and partner_calendar.account(db) is None
+        assert google.revoked == [] and partner_calendar.account(db) is None
 
     def test_his_calendar_named_by_address_is_his_too(self, db, clean, google, monkeypatch):
         """His Google account need not be his Access address: the calendar his
@@ -396,6 +397,23 @@ class TestDisconnect:
         assert google.events == {} and google.revoked == ["her-refresh"]
         assert partner_calendar.account(db) is None and db.scalars(select(PartnerDropAlarm)).all() == []
         assert partner_calendar.status(db)["state"] == "not_connected"
+
+    def test_connecting_another_account_writes_her_alarms_there(self, db, clean, google, his_calendar, monkeypatch):
+        """The ledger still named the first account's events, so her panel said all was scheduled and the new
+        calendar was empty (review 2026-12-24)."""
+        place(db).partner_starred = True
+        db.commit()
+        connect(db, google)
+        drop_alarms.sync_partner_alarms(db, NOW)
+        count = len(google.events)
+        assert count and drop_alarms.sync_partner_alarms(db, NOW).updated == 0
+        other = FakeGoogle(summary="her.other@example.invalid", refresh="other-refresh")
+        other.next_id = 500
+        monkeypatch.setattr(partner_calendar, "_client", lambda: httpx.Client(transport=httpx.MockTransport(other)))
+        connect(db, other)
+        assert drop_alarms.sync_partner_alarms(db, NOW).ok and len(other.events) == count
+        before = len(other.writes())
+        assert "up to date" in drop_alarms.sync_partner_alarms(db, NOW).message and len(other.writes()) == before
 
     def test_nothing_to_disconnect(self, db, clean, google):
         assert partner_calendar.disconnect(db) == {"disconnected": False, "removed": 0}

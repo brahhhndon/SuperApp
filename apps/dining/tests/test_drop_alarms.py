@@ -214,6 +214,44 @@ def test_sync_writes_events_and_is_idempotent(db, calendar, clean_alarms):
     assert "up to date" in second.message
 
 
+def test_a_new_booking_link_reaches_the_events_already_written(db, calendar, clean_alarms):
+    """Only the nights were compared, so an alarm kept the old link after a
+    place moved platform (review 2026-12-24)."""
+    restaurant = star(db, "Fausto")
+    before = restaurant.booking_url
+    count = drop_alarms.sync_alarms(db, NOW).created
+    try:
+        restaurant.booking_url = "https://resy.com/cities/new-york-ny/venues/moved"
+        db.commit()
+        result = drop_alarms.sync_alarms(db, NOW)
+        assert (result.created, result.updated) == (0, count)
+        assert all("venues/moved" in str(body) for _, body in calendar.patched)
+    finally:
+        restaurant.booking_url = before
+        db.commit()
+
+
+def test_a_new_sign_in_checks_every_alarm_on_it(db, calendar, clean_alarms, monkeypatch):
+    """Another account holds none of the events the ledger names, and the panel
+    still said all was scheduled (review 2026-12-24)."""
+    monkeypatch.setattr(google_calendar, "connection_id", lambda: "first")
+    star(db, "Fausto")
+    count = drop_alarms.sync_alarms(db, NOW).created
+    old = {event_id for event_id, _ in calendar.inserted}
+    assert drop_alarms.sync_alarms(db, NOW).updated == 0
+
+    def gone(db_, event_id, body):
+        if event_id in old:
+            raise google_calendar.EventGone("not there")
+
+    monkeypatch.setattr(google_calendar, "patch_event", gone)
+    monkeypatch.setattr(google_calendar, "connection_id", lambda: "second")
+    drop_alarms.sync_alarms(db, NOW)
+    now = {row.calendar_event_id for row in db.scalars(select(DropAlarm)).all()}
+    assert len(now) == count and not now & old
+    assert "up to date" in drop_alarms.sync_alarms(db, NOW).message
+
+
 def test_unstarring_removes_the_alarm_and_its_event(db, calendar, clean_alarms):
     restaurant = star(db, "Fausto")
     drop_alarms.sync_alarms(db, NOW)

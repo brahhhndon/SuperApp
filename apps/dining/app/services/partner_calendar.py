@@ -18,9 +18,10 @@ every part:
   associated data, so a blob copied from his Gmail row will not open here, nor
   this one there; a copied dining.db cannot write to her calendar.
 * **Never his account.** A consent that comes back naming one of the owner's
-  addresses (`CF_ACCESS_ALLOWED_EMAILS`) is revoked and refused, so a tap on
-  the wrong Google account on a shared device cannot put her drops on his
-  calendar.
+  addresses (`CF_ACCESS_ALLOWED_EMAILS`) is refused and its token dropped, so
+  a tap on the wrong Google account on a shared device cannot put her drops on
+  his calendar. It is not revoked: Google revokes per account and project, so
+  that would end his own Calendar and Gmail connections (review 2026-12-24).
 * **Her alarms only.** drop_alarms.sync_partner_alarms writes HER drops
   (plan_alarms person="partner": never a surprise's night), and keeps its own ledger
   (PartnerDropAlarm); his sync never sees either.
@@ -203,6 +204,10 @@ def _save(db: Session, refresh_token: str, email: str, scopes: str) -> None:
     row.sealed = seal(refresh_token)
     row.email, row.scopes, row.state, row.error = email, scopes, "connected", ""
     row.connected_at, row.refreshed_at = now_stamp(), None
+    # It may be another account of hers than the events were written with, so the
+    # next sync checks each one there and writes again those it does not find.
+    for alarm in db.scalars(select(PartnerDropAlarm)).all():
+        alarm.digest = None
     db.commit()
 
 
@@ -295,11 +300,13 @@ def finish(db: Session, code: str, verifier: str) -> Dict[str, Any]:
 
     Which account consented is read from her primary calendar's own name
     (an events list carries it, and needs no scope beyond calendar.events).
-    One of the owner's addresses is refused, and the grant revoked. So is a
+    One of the owner's addresses is refused. So is a
     consent whose account can't be told (2026-11-15: this failed open, so a
     probe that was not a 200, or a renamed primary calendar, let any account
     through, his included), and so is any consent while the server knows no
-    address of his to compare it with."""
+    address of his to compare it with. A refused token is dropped here and never
+    revoked at Google, since it may be his: revoking one token ends every
+    connection that account has given this app."""
     with _client() as client:
         response = client.post(TOKEN_URL, data={
             "code": code, "client_id": settings.google_client_id,
@@ -312,8 +319,6 @@ def finish(db: Session, code: str, verifier: str) -> Dict[str, Any]:
         scopes = data.get("scope") or ""
         refresh = data.get("refresh_token") or ""
         if SCOPE not in scopes.split():
-            if refresh:
-                _revoke(refresh)
             raise PartnerCalendarError("Calendar access was not granted (tick the calendar box on Google's "
                                        "consent screen)")
         if not refresh:
@@ -326,16 +331,13 @@ def finish(db: Session, code: str, verifier: str) -> Dict[str, Any]:
             email = (probe.json().get("summary") or "").strip()
     his = owner_accounts(db)
     if not his:
-        _revoke(refresh)
         raise PartnerCalendarError("Your calendar can't be connected yet: the server needs "
                                    "CF_ACCESS_ALLOWED_EMAILS to tell your account from the owner's")
     if "@" not in email:
-        _revoke(refresh)
         raise PartnerCalendarError("Google didn't say which account this is, so it was not connected. If "
                                    "you renamed your main Google calendar, name it back to your address, "
                                    "then press Connect again.")
     if email.lower() in his:
-        _revoke(refresh)
         raise PartnerCalendarError("That Google account is the owner's, and his calendar stays his. "
                                    "Sign in to Google with your own account and press Connect again.")
     _save(db, refresh, email, scopes)

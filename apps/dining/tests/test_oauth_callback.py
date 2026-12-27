@@ -165,3 +165,75 @@ class TestCodeVerifierSurvivesTheRoundTrip:
 
         google_calendar.finish_web_flow("https://x.example/cb?code=a", state="s")
         assert flow.code_verifier == "its-own"
+
+
+# ── What the consent asks for, and what is stored ────────────────────────────
+
+
+class TestOnlyTheCalendarsScopes:
+    """Once Gmail was connected on the same account, `include_granted_scopes`
+    had Google add gmail.readonly to the Calendar's reply, and every reconnect
+    ended in "Scope has changed" (review 2026-12-24)."""
+
+    def _flow(self, monkeypatch, scopes):
+        """The real library's flow, with Google's token reply made up."""
+        import json
+
+        import requests
+
+        monkeypatch.setattr(settings, "google_client_id", "cid.apps.googleusercontent.com")
+        monkeypatch.setattr(settings, "google_client_secret", "secret")
+        monkeypatch.setattr(settings, "oauth_redirect_uri", "https://x.example/auth/google/callback")
+        from app.services import google_calendar
+
+        reply = requests.Response()
+        reply.status_code = 200
+        reply._content = json.dumps({"access_token": "a", "refresh_token": "r", "expires_in": 3599,
+                                     "token_type": "Bearer", "scope": " ".join(scopes)}).encode()
+        reply.request = requests.Request("POST", "https://oauth2.googleapis.com/token").prepare()
+        build = google_calendar.build_web_flow
+
+        def built(state=None):
+            flow = build(state=state)
+            flow.oauth2session.request = lambda *a, **k: reply
+            return flow
+
+        stored = []
+        monkeypatch.setattr(google_calendar, "build_web_flow", built)
+        monkeypatch.setattr(google_calendar, "_write_token", stored.append)
+        return google_calendar, stored
+
+    def _finish(self, google_calendar):
+        google_calendar.finish_web_flow("https://x.example/auth/google/callback?code=c&state=s", state="s",
+                                        code_verifier="v" * 43)
+
+    def test_the_consent_does_not_ask_for_what_was_granted_before(self, monkeypatch):
+        google_calendar, _ = self._flow(monkeypatch, [])
+        assert "include_granted_scopes=false" in google_calendar.web_authorization_url()[0]
+
+    def test_the_calendars_scopes_are_stored(self, monkeypatch):
+        google_calendar, stored = self._flow(monkeypatch, [])
+        google_calendar, stored = self._flow(monkeypatch, reversed(google_calendar.SCOPES))
+        self._finish(google_calendar)
+        assert len(stored) == 1
+
+    def test_a_reply_that_carries_gmail_is_never_stored(self, monkeypatch):
+        import pytest
+
+        from app.services import google_calendar as module
+
+        google_calendar, stored = self._flow(
+            monkeypatch, module.SCOPES + ["https://www.googleapis.com/auth/gmail.readonly"])
+        with pytest.raises(module.GoogleCalendarError, match="more access than the calendar needs"):
+            self._finish(google_calendar)
+        assert stored == []
+
+    def test_an_unticked_box_says_so(self, monkeypatch):
+        import pytest
+
+        from app.services import google_calendar as module
+
+        google_calendar, stored = self._flow(monkeypatch, module.SCOPES[:1])
+        with pytest.raises(module.GoogleCalendarError, match="tick every calendar box"):
+            self._finish(google_calendar)
+        assert stored == []

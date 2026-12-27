@@ -27,7 +27,7 @@ Open **Google Auth Platform > Audience** and read the **Publishing status**.
 - **Testing:** Google ends the Gmail connection **7 days after you connect**, every time. Each week you'd see "The Gmail connection has ended" in the Display menu and have to press Reconnect Gmail. If you stay here, set `MAIL_GOOGLE_TESTING=true` so the menu shows the date it will end.
 - **In production** (recommended): click **Publish app**. Don't submit for verification. Google exempts personal use (an app used only by you, or by fewer than 100 people you know) from verification, so the paid security assessment for restricted scopes shouldn't apply. That last part is the setup research's reading of Google's policy, not something Google states outright. When you connect, you'll get Google's "Google hasn't verified this app" screen: click **Advanced**, then **Go to … (unsafe)**. You'll see it again each time you reconnect. The connection then lasts until you change your Google password, revoke the app, or leave it unused for 6 months.
 
-If your Calendar connection has lasted longer than a week, the project is probably already In production.
+The same goes for the Calendar connection. If your Calendar connection has lasted longer than a week, the project is probably already In production.
 
 ### 3. Gmail: the label and a filter
 
@@ -65,7 +65,7 @@ On the Mac or the phone, open the app, open **Display** in the top bar, find **G
 | Gmail read access was not granted | On Google's consent screen, tick the Gmail box |
 | Google sent no refresh token | Remove the app at myaccount.google.com/permissions, then connect again |
 
-To stop: press **Disconnect** (it revokes at Google and forgets the token), and set `MAIL_ENABLED=false`.
+To stop: press **Disconnect** (it forgets the token, and revokes it at Google when no Google Calendar is connected: Google ends every connection an account has given the app at once, so revoking Gmail would end the Calendar too. To take it off Google's side as well, remove the app at myaccount.google.com/permissions, then connect the Calendar again), and set `MAIL_ENABLED=false`.
 
 ## For the next consumer
 

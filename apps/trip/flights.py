@@ -278,8 +278,13 @@ def tracked(conn: sqlite3.Connection, now: datetime, plans: Optional[Dict[str, D
     """Every flight to keep an eye on, with its key, trip, ident, departure, origin and stop."""
     out: List[Dict[str, Any]] = []
     linked_stops = set()
+    from apps.trip import creation
+
+    trashed = creation.trashed_ids(conn)            # a trashed trip's flights are neither asked about nor told
     for r in conn.execute("SELECT * FROM bookings WHERE kind = 'flight' AND trip_id IS NOT NULL "
                           "AND state IN ('attached', 'added')").fetchall():
+        if r["trip_id"] in trashed:
+            continue
         fields = json.loads(r["fields_json"] or "{}")
         # A booking's stop is never tracked by its name as well, whatever became of the booking: a cancelled
         # flight was still asked about, under the name on its stop (review 2026-12-24).

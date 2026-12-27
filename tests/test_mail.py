@@ -97,7 +97,11 @@ class FakeGoogle:
         if path == "/messages":
             label = request.url.params.get("labelIds")
             ids = [{"id": m["id"]} for m in self.messages.values() if label in m["labelIds"]]
-            return httpx.Response(200, json={"messages": ids, "resultSizeEstimate": len(ids)})
+            size, at = int(request.url.params["maxResults"]), int(request.url.params.get("pageToken") or 0)
+            body = {"messages": ids[at:at + size], "resultSizeEstimate": len(ids)}
+            if at + size < len(ids):
+                body["nextPageToken"] = str(at + size)
+            return httpx.Response(200, json=body)
         if path.startswith("/messages/"):
             return httpx.Response(200, json=self.messages[path.split("/")[-1]])
         return httpx.Response(404, json={"error": {"message": "unknown"}})
@@ -205,10 +209,20 @@ class TestConsent:
 
     def test_disconnect_revokes_and_forgets(self, google):
         connect(google)
-        assert mail.disconnect() is True
+        assert mail.disconnect() == {"disconnected": True, "revoked": True}
         assert mail.account() is None
         assert any(str(r.url).startswith(mail.REVOKE_URL) for r in google.requests)
         assert mail.status()["state"] == "not_connected"
+        assert mail.disconnect() == {"disconnected": False, "revoked": False}
+
+    def test_disconnect_never_ends_the_calendars_connection(self, google, monkeypatch):
+        """Google revokes per account and project: revoking Gmail's token took the
+        Calendar's with it (review 2026-12-24)."""
+        monkeypatch.setattr(mail, "shares_grant", lambda: True)
+        connect(google)
+        assert mail.disconnect() == {"disconnected": True, "revoked": False}
+        assert mail.account() is None and mail.status()["state"] == "not_connected"
+        assert not any(str(r.url).startswith(mail.REVOKE_URL) for r in google.requests)
 
     def test_disconnect_clears_every_kept_body(self, google):
         connect(google)
@@ -304,6 +318,29 @@ class TestOneLabelOnly:
         mail.run_once()
         new = google.api_calls()[before:]
         assert not [r for r in new if "/messages/" in r.url.path]
+
+    def test_an_old_message_behind_a_full_page_of_read_ones_is_found(self, google, monkeypatch):
+        """Listing stopped at the first page with nothing new, so an old email
+        labeled by hand was never read (review 2026-12-24)."""
+        monkeypatch.setattr(mail, "PAGE_SIZE", 2)
+        connect(google)
+        for i in range(4):
+            google.add("m%d" % i, html=RESY_HTML)
+        mail.run_once()
+        google.add("old", html=RESY_HTML)
+        mail.run_once()
+        assert "old" in {r["message_id"] for r in rows()}
+
+    def test_a_long_backlog_is_read_over_several_runs(self, google, monkeypatch):
+        monkeypatch.setattr(mail, "MAX_NEW", 2)
+        connect(google)
+        for i in range(5):
+            google.add("m%d" % i, html=RESY_HTML)
+        for want in (2, 4, 5):
+            mail.run_once()
+            assert len(rows()) == want
+            # Gmail lists the newest (here m0) first: the oldest are read first, across runs too.
+            assert {r["message_id"] for r in rows()} == {"m%d" % i for i in range(5 - want, 5)}
 
     def test_not_connected_is_a_quiet_no(self, google):
         assert mail.run_once() == "Gmail is not connected"
@@ -454,7 +491,126 @@ class TestConsumers:
         connect(google)
         google.add("m1", html=RESY_HTML)
         mail.run_once()
-        assert rows()[0]["status"] == "applied" and "a: failed" in rows()[0]["result"]
+        assert rows()[0]["status"] == "failed"
+        assert "a: failed" in rows()[0]["result"] and "b: ok" in rows()[0]["result"]
+
+    def test_a_failed_handler_is_asked_again_and_the_one_that_worked_is_not(self, google):
+        calls = {"a": 0, "b": 0}
+
+        def flaky(item):
+            calls["a"] += 1
+            if calls["a"] == 1:
+                raise RuntimeError("database is locked")
+            return mail.Outcome("applied", "ok")
+
+        def steady(item):
+            calls["b"] += 1
+            return mail.Outcome("applied", "ok")
+
+        mail.register("reservation", "a", flaky)
+        mail.register("reservation", "b", steady)
+        connect(google)
+        google.add("m1", html=RESY_HTML)
+        mail.run_once()
+        mail.run_once()
+        mail.run_once()
+        assert rows()[0]["status"] == "applied" and calls == {"a": 2, "b": 1}
+
+    def test_a_handler_that_always_fails_is_given_up_on(self, google, monkeypatch):
+        monkeypatch.setattr(mail, "MAX_READ_ATTEMPTS", 3)
+        calls = []
+
+        def boom(item):
+            calls.append(1)
+            raise RuntimeError("x")
+
+        mail.register("reservation", "a", boom)
+        connect(google)
+        google.add("m1", html=RESY_HTML)
+        for _ in range(8):
+            mail.run_once()
+        assert len(calls) == 4 and rows()[0]["status"] == "failed"          # the first, then three more
+
+    def test_two_bookings_in_one_email_each_find_their_night(self, google):
+        """One that matched made the whole email "applied", and the other was
+        never asked about again (review 2026-12-24)."""
+        planned, seen = {"Lilia"}, []
+
+        def handler(item):
+            seen.append(item.fields["restaurant"])
+            return mail.Outcome("applied", item.fields["restaurant"]) if item.fields["restaurant"] in planned \
+                else mail.Outcome("no_match", "no night")
+
+        mail.register("reservation", "dining", handler)
+        connect(google)
+        google.add("m1", html=RESY_HTML + RESY_HTML.replace("Lilia", "Misi"))
+        mail.run_once()
+        assert rows()[0]["status"] == "no_match" and seen == ["Lilia", "Misi"]
+        planned.add("Misi")
+        mail.run_once()
+        assert rows()[0]["status"] == "applied" and seen == ["Lilia", "Misi", "Misi"]
+        assert "Lilia" in rows()[0]["result"] and "Misi" in rows()[0]["result"]
+        found = mail.items()[0]["found"]
+        assert len(found) == 2 and not any("done" in entry for entry in found)
+
+    def test_what_a_half_failed_email_settled_still_counts_as_the_later_word(self, google):
+        def handler(item):
+            if item.fields["restaurant"] == "Misi":
+                raise RuntimeError("x")
+            return mail.Outcome("applied")
+
+        mail.register("reservation", "dining", handler)
+        connect(google)
+        google.add("m1", html=RESY_HTML + RESY_HTML.replace("Lilia", "Misi"))
+        mail.run_once()
+        assert rows()[0]["status"] == "failed"
+        older = mail.Item("m0", "reservation", {}, "jsonld", "", "", "2000-01-01T00:00:00Z", False)
+        assert mail.superseded(older, lambda f: f["restaurant"] == "Lilia")
+        assert not mail.superseded(older, lambda f: f["restaurant"] == "Misi")
+
+    def test_a_message_that_stops_the_app_is_left_alone_after_two_tries(self, google, monkeypatch):
+        """Nothing was written before parsing, so it was read again at every
+        start and stopped the app each time (review 2026-12-24)."""
+        class Killed(BaseException):
+            pass
+
+        tries = []
+
+        def killed(*a, **k):
+            tries.append(1)
+            raise Killed()
+
+        connect(google)
+        google.add("m1", html=RESY_HTML)
+        real = mail._ingest
+        monkeypatch.setattr(mail, "_ingest", killed)
+        for _ in range(2):
+            with pytest.raises(Killed):
+                mail.run_once()
+        google.add("m2", html=RESY_HTML)
+        monkeypatch.setattr(mail, "_ingest", lambda message, *a: killed() if message["id"] == "m1" else real(message, *a))
+        mail.run_once()
+        got = {r["message_id"]: r for r in rows()}
+        assert len(tries) == 2 and got["m1"]["status"] == "failed" and "left alone" in got["m1"]["result"]
+        assert got["m2"]["status"] == "stored"
+
+    def test_a_parse_that_only_fails_is_tried_again(self, google, monkeypatch):
+        connect(google)
+        google.add("m1", html=RESY_HTML)
+        real = mail._ingest
+
+        def error(*a, **k):
+            raise ValueError("x")
+
+        monkeypatch.setattr(mail, "_ingest", error)
+        for _ in range(3):
+            try:
+                mail.run_once()
+            except ValueError:
+                pass
+        monkeypatch.setattr(mail, "_ingest", real)
+        mail.run_once()
+        assert rows()[0]["status"] == "stored"
 
     def test_markup_from_a_spoofed_sender_is_a_draft_not_applied(self, google):
         seen = []

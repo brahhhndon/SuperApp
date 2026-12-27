@@ -191,6 +191,86 @@ class TestKeepingItInStep:
         assert calendar_sync.reconcile(TODAY)["ok"] is True
         assert "Sartoria" in by_summary(google)
 
+    def test_an_event_removed_by_hand_is_written_again_and_stops_nothing(self, trip, google, monkeypatch):
+        """One 404 ended the run, so nothing later on that trip was ever updated (review 2026-12-24)."""
+        calendar_sync.switch(True)
+        gone = next(i for i, b in google.events.items() if b["summary"] == "Sartoria")
+        del google.events[gone]
+
+        class Gone(RuntimeError):
+            event_gone = True
+
+        def patch(event_id, body):
+            if event_id not in google.events:
+                raise Gone("not there")
+            google.patch(event_id, body)
+
+        monkeypatch.setattr(calendar_sync, "PATCH", patch)
+        seed({k: {**v, "Notes": "Changed."} for k, v in STOPS.items()})
+        result = calendar_sync.reconcile(TODAY)
+        assert result["ok"] is True and (result["created"], result["removed"]) == (0, 1)      # the old deadline
+        assert "Changed." in by_summary(google)["Sartoria"]["description"]
+        assert "Changed." in by_summary(google)["Flight home: DL 7976"]["description"]
+
+    def test_a_new_write_calendar_takes_the_events_with_it(self, trip, google, monkeypatch):
+        calendar_sync.switch(True)
+        before = set(google.events)
+        off = []
+        monkeypatch.setattr(calendar_sync, "DELETE",
+                            lambda event_id, calendar=None: off.append((event_id, calendar)) or google.delete(event_id))
+        monkeypatch.setattr(calendar_sync, "CALENDAR", lambda: "other")
+        assert calendar_sync.reconcile(TODAY)["ok"] is True
+        assert {e for e, _ in off} == before and {c for _, c in off} == {"primary"}
+        assert len(google.events) == len(before) and not before & set(google.events)
+        off.clear()
+        assert calendar_sync.reconcile(TODAY)["message"] == "already up to date" and off == []
+
+    def test_after_a_new_sign_in_every_event_is_checked_once(self, trip, google, monkeypatch):
+        monkeypatch.setattr(calendar_sync, "CONNECTION", lambda: "first")
+        calendar_sync.switch(True)
+        google.calls.clear()
+        calendar_sync.reconcile(TODAY)
+        assert google.calls == []
+        monkeypatch.setattr(calendar_sync, "CONNECTION", lambda: "second")
+        calendar_sync.reconcile(TODAY)
+        assert {c for c, _ in google.calls} == {"patch"} and len(google.calls) == len(google.events)
+        google.calls.clear()
+        calendar_sync.reconcile(TODAY)
+        assert google.calls == []
+
+    def test_two_runs_at_once_write_each_event_once(self, trip, google, monkeypatch):
+        import threading
+        import time as clock
+
+        conn = trip_db.connect()
+        conn.execute("INSERT INTO settings (key, value) VALUES ('calendar_enabled', '1')")
+        conn.commit()
+        conn.close()
+
+        def slow(body):
+            clock.sleep(0.02)
+            return google.insert(body)
+
+        monkeypatch.setattr(calendar_sync, "INSERT", slow)
+        runs = [threading.Thread(target=calendar_sync.reconcile, args=(TODAY,)) for _ in range(2)]
+        for t in runs:
+            t.start()
+        for t in runs:
+            t.join(30)
+        assert len(google.events) == len(by_summary(google)) == 5
+
+    def test_a_switch_off_google_refuses_keeps_the_record_and_goes_next_time(self, trip, google, monkeypatch):
+        calendar_sync.switch(True)
+
+        def refuse(event_id, calendar=None):
+            raise RuntimeError("503")
+
+        monkeypatch.setattr(calendar_sync, "DELETE", refuse)
+        assert calendar_sync.switch(False)["ok"] is False
+        assert calendar_sync.status()["events"] == 5
+        monkeypatch.setattr(calendar_sync, "DELETE", google.delete)
+        assert calendar_sync.switch(False)["ok"] is True and google.events == {}
+
     def test_not_connected_says_where_to_connect(self, trip, google):
         google.authorized = False
         result = calendar_sync.switch(True)
