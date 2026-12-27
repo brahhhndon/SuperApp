@@ -109,6 +109,8 @@ describe('Goals', () => {
     money.post.mockResolvedValue({ goal: JAPAN, amount_id: 10 });
     fireEvent.click(await within(sheet).findByRole('button', { name: /^Remove the amount put aside on .*\$300/ }));
     await waitFor(() => expect(money.del).toHaveBeenCalledWith('/goals/1/amounts/7'));
+    // The Put aside message has an Undo too, and stays until this one replaces it.
+    await screen.findByText(/^Removed .*\$300.* from Japan/);
     fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(money.post).toHaveBeenLastCalledWith('/goals/1/amounts', { amount: 300, day: '2026-11-20' }));
   });
