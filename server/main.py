@@ -220,6 +220,10 @@ async def lifespan(merged: FastAPI):
     # Date Night reads booking confirmations from the owner's labeled Gmail (server/mail_nights.py).
     from server import mail_nights as _mail_nights
     _mail_nights.register()
+    # Disconnecting Gmail must not end the Calendar's connection: Google revokes per account, not per token.
+    from app.services import google_calendar as _google_calendar
+    from core import mail as _mail
+    _mail.shares_grant = _google_calendar.token_available
     # Trip reads flight and hotel confirmations from the same label: its Bookings and Unfiled tray (apps/trip/bookings.py).
     from apps.trip import bookings as _trip_bookings
     _trip_bookings.register()

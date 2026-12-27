@@ -484,3 +484,73 @@ def test_sync_reports_failure_instead_of_raising(db, monkeypatch):
     result = google_calendar.sync_calendar(db)
     assert result.ok is False
     assert "quota exceeded" in result.message
+
+
+# ── Review of 2026-12-24 ─────────────────────────────────────────────────────
+
+
+def _http_error(status, event_id="abc404def"):
+    import httplib2
+    from googleapiclient.errors import HttpError
+
+    return HttpError(httplib2.Response({"status": status}), b"{}",
+                     uri="https://www.googleapis.com/calendar/v3/calendars/primary/events/" + event_id)
+
+
+class _Service:
+    def __init__(self, error):
+        self.error = error
+
+    def events(self):
+        return self
+
+    def delete(self, **kwargs):
+        return self
+
+    patch = delete
+
+    def execute(self):
+        raise self.error
+
+
+def test_only_googles_status_says_an_event_is_gone(monkeypatch):
+    """The error's text holds the request's URL, so a 403 on an event whose id
+    contains "404" was read as "already deleted" and the event was stranded."""
+    import pytest
+
+    refused = _http_error(403)
+    assert "404" in str(refused)
+    monkeypatch.setattr(google_calendar, "_service", lambda: _Service(refused))
+    with pytest.raises(type(refused)):
+        google_calendar.delete_event(None, "abc404def")
+    with pytest.raises(type(refused)):
+        google_calendar.patch_event(None, "abc404def", {})
+    for status in (404, 410):
+        monkeypatch.setattr(google_calendar, "_service", lambda s=status: _Service(_http_error(s, "abc")))
+        google_calendar.delete_event(None, "abc")
+        with pytest.raises(google_calendar.EventGone):
+            google_calendar.patch_event(None, "abc", {})
+
+
+def test_a_keyword_is_a_word_of_its_own():
+    matches = google_calendar._matches
+    assert not matches("company giveaway", google_calendar.BUSY_KEYWORDS)
+    assert not matches("stock count at the shop", google_calendar.BOOKED_KEYWORDS)
+    assert not matches("somewhere", google_calendar.BUSY_KEYWORDS)
+    assert matches("away until friday", google_calendar.BUSY_KEYWORDS)
+    assert matches("two weddings", google_calendar.BUSY_KEYWORDS)
+    assert matches("tock: dinner for 2", google_calendar.BOOKED_KEYWORDS)
+
+
+def test_the_connection_is_the_consent_not_the_hourly_refresh(monkeypatch, tmp_path):
+    import json
+
+    path = tmp_path / "token.json"
+    monkeypatch.setattr(google_calendar.settings, "token_path", str(path))
+    assert google_calendar.connection_id() == ""
+    path.write_text(json.dumps({"token": "one", "refresh_token": "r1"}))
+    first = google_calendar.connection_id()
+    path.write_text(json.dumps({"token": "two", "refresh_token": "r1"}))
+    assert first and google_calendar.connection_id() == first and "r1" not in first
+    path.write_text(json.dumps({"token": "two", "refresh_token": "r2"}))
+    assert google_calendar.connection_id() != first

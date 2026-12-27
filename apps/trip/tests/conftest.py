@@ -16,6 +16,15 @@ def no_scheduler(monkeypatch):
 
 
 @pytest.fixture(autouse=True)
+def one_google_calendar(monkeypatch):
+    """The write calendar and the sign-in are Date Night's to say (its database, its token): fixed here."""
+    from apps.trip import calendar_sync
+
+    monkeypatch.setattr(calendar_sync, "CALENDAR", lambda: "primary")
+    monkeypatch.setattr(calendar_sync, "CONNECTION", lambda: "")
+
+
+@pytest.fixture(autouse=True)
 def fresh_trip_config():
     """A trip's settings are kept for half a minute (config.py): not from one test into the next."""
     from apps.trip import config

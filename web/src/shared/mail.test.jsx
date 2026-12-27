@@ -6,7 +6,7 @@ import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
-const replies = vi.hoisted(() => ({ status: {}, items: [] }));
+const replies = vi.hoisted(() => ({ status: {}, items: [], disconnect: {} }));
 
 function answer(url, init = {}) {
   const u = String(url);
@@ -15,6 +15,7 @@ function answer(url, init = {}) {
   else if (u.startsWith('/api/mail/items?')) body = { items: replies.items };
   else if (u.includes('/apply')) body = { status: 'applied' };
   else if (u.startsWith('/api/mail/run')) body = { note: 'label “SuperApp”: nothing new' };
+  else if (u.startsWith('/api/mail/disconnect')) body = replies.disconnect;
   return Promise.resolve({
     ok: true, status: 200, json: async () => body, text: async () => JSON.stringify(body), headers: new Headers(),
     method: init.method,
@@ -57,6 +58,18 @@ describe('Gmail in the Display menu', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('nothing new');
     expect(asked()).toContain('POST /api/mail/run');
     expect(screen.queryByRole('link', { name: /Connect/ })).toBeNull();
+  });
+
+  it.each([
+    [{ disconnected: true, revoked: true }, /can no longer read Gmail/],
+    [{ disconnected: true, revoked: false }, /Google still lists it.*ends the Calendar connection too/],
+  ])('Disconnect says whether Google was told: %o', async (reply, said) => {
+    replies.status = { state: 'connected', enabled: true, message: 'Connected as me.', counts: {} };
+    replies.disconnect = reply;
+    const user = userEvent.setup();
+    render(<MailSettings />);
+    await user.click(await screen.findByRole('button', { name: 'Disconnect' }));
+    expect(await screen.findByRole('status')).toHaveTextContent(said);
   });
 
   it('lists the model’s drafts and applies one only on a press', async () => {

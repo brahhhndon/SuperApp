@@ -42,7 +42,8 @@ handed to the handlers only when the owner presses Apply.
 A kind nobody handles yet is stored, and handed over on the first run after a
 handler for it is registered. A handler that found nothing to change
 (`no_match`, e.g. the booking came before the night was planned) is asked again
-on each run for RETRY_DAYS.
+on each run for RETRY_DAYS. So is one that failed, up to MAX_READ_ATTEMPTS
+times. An email holding two bookings is `applied` once both are.
 
 Registered today: Date Night's `reservation` (server/mail_nights.py), and Trip's
 `flight` and `lodging` (apps/trip/bookings.py: the trip's Bookings, or its Unfiled
@@ -85,8 +86,12 @@ API = "https://gmail.googleapis.com/gmail/v1/users/me"
 # publishing status is Testing (docs/runbooks/gmail.md).
 TESTING_DAYS = 7
 INTERVAL_MINUTES = 15
-PAGE_SIZE = 50
-MAX_PAGES = 4
+# The label is listed whole on every run (ids only, one call per 500), and this many messages not read yet are
+# read per run, the oldest first; the next run goes on from there. It stopped at the first page with nothing new, so
+# an older email labeled by hand, or a first run's backlog, was never read (review 2026-12-24).
+PAGE_SIZE = 500
+MAX_PAGES = 40
+MAX_NEW = 200
 RETRY_DAYS = 14
 RAW_MAX_CHARS = 300_000
 # The longest answer asked for: 20 items at about 35 tokens each (every one its own key/value pair) and the rest of
@@ -104,6 +109,15 @@ STATUSES = ("applied", "draft", "stored", "no_match", "nothing", "ignored", "fai
 # times and within RETRY_DAYS of first sight, then it is `failed` for good
 # (review Nov 15, core F3: the 41st message of a first run was lost).
 MAX_READ_ATTEMPTS = 12
+
+# Written on a message's row before it is parsed, so one that stops the app is known when it starts again. A
+# second try is allowed (a deploy can land mid-read); a message that never finished twice is left alone.
+READING = "being read"
+READING_AGAIN = "being read again"
+
+# Whether another Google connection of the owner's is in use (the Calendar's token.json; server/main sets it).
+# Google revokes per account and project, so revoking Gmail's token would end that one too.
+shares_grant: Callable[[], bool] = lambda: False
 
 # The sections that asked, and what each would do with its kind. Documented
 # here so the next consumer is a `register` call, not a second Gmail reader.
@@ -401,19 +415,29 @@ def access_token(force: bool = False) -> str:
         return _access["token"]
 
 
-def disconnect() -> bool:
-    """Revoke at Google (best effort), forget the token here, and clear every
-    kept body (the read fields stay; the message text does not)."""
+def _others_use_google() -> bool:
+    try:
+        return bool(shares_grant())
+    except Exception:                                 # noqa: BLE001 — not known: leave Google's side alone
+        return True
+
+
+def disconnect() -> Dict[str, bool]:
+    """Forget the token here and clear every kept body (the read fields stay;
+    the message text does not). Revoked at Google too (best effort), unless the
+    Calendar is connected: revoking one ends both (`shares_grant`)."""
     forget_bodies()
     row = account()
     if row is None:
-        return False
-    try:
-        refresh = unseal(row["sealed"])
-        with _client() as client:
-            client.post(REVOKE_URL, data={"token": refresh})
-    except Exception as exc:                          # noqa: BLE001 — forgetting it here matters more
-        log.warning("mail: could not revoke at Google: %s", type(exc).__name__)
+        return {"disconnected": False, "revoked": False}
+    revoked = False
+    if not _others_use_google():
+        try:
+            refresh = unseal(row["sealed"])
+            with _client() as client:
+                revoked = client.post(REVOKE_URL, data={"token": refresh}).status_code == 200
+        except Exception as exc:                      # noqa: BLE001 — forgetting it here matters more
+            log.warning("mail: could not revoke at Google: %s", type(exc).__name__)
     conn = _conn()
     try:
         conn.execute("DELETE FROM mail_account WHERE id = ?", (ACCOUNT_ID,))
@@ -421,7 +445,7 @@ def disconnect() -> bool:
     finally:
         conn.close()
     forget_access()
-    return True
+    return {"disconnected": True, "revoked": revoked}
 
 
 def forget_bodies() -> int:
@@ -462,8 +486,8 @@ def label_id(client: httpx.Client, name: str) -> str:
 
 
 def labeled_ids(client: httpx.Client, label: str, known: Callable[[str], bool]) -> List[str]:
-    """The ids carrying `label`, newest first, stopping at a page that holds
-    nothing new. `labelIds` is the only filter, and there is never a `q`."""
+    """The ids carrying `label` not read yet, newest first: the oldest MAX_NEW of
+    them, so a backlog's change is never read before its booking. `labelIds` is the only filter, and there is never a `q`."""
     out: List[str] = []
     token = None
     for _ in range(MAX_PAGES):
@@ -471,13 +495,11 @@ def labeled_ids(client: httpx.Client, label: str, known: Callable[[str], bool]) 
         if token:
             params["pageToken"] = token
         page = _get(client, "/messages", params)
-        ids = [m["id"] for m in page.get("messages") or [] if m.get("id")]
-        fresh = [i for i in ids if not known(i)]
-        out.extend(fresh)
+        out.extend(m["id"] for m in page.get("messages") or [] if m.get("id") and not known(m["id"]))
         token = page.get("nextPageToken")
-        if not token or not fresh:
+        if not token:
             break
-    return out
+    return out[-MAX_NEW:]
 
 
 def _decode(data: str) -> str:
@@ -576,8 +598,18 @@ def handlers(kind: str) -> List[Tuple[str, Handler]]:
     return list(_handlers.get(kind, []))
 
 
+def _found_in(fields_json: str) -> List[Dict[str, Any]]:
+    """A row's items as they were read, without what became of each (`done`)."""
+    return [{k: v for k, v in entry.items() if k != "done"} for entry in json.loads(fields_json or "[]")]
+
+
 def _dispatch(row: Dict[str, Any], found: List[Dict[str, Any]], confirmed: bool = False) -> Tuple[str, str]:
-    """(status, result) after handing each found item to its kind's handlers."""
+    """(status, result) after handing each found item to its kind's handlers.
+
+    One email can hold two bookings. What each handler settled is kept on its
+    item (`done`, in `found`, which the caller stores), so the message counts
+    as applied only once nothing in it is waiting, and a retry hands over only
+    what is left (review 2026-12-24: one that matched hid one that had not)."""
     notes: List[str] = []
     applied = matched_any_handler = failed = False
     retry = False
@@ -585,6 +617,12 @@ def _dispatch(row: Dict[str, Any], found: List[Dict[str, Any]], confirmed: bool 
         kind = entry.get("kind")
         for name, handler in handlers(kind):
             matched_any_handler = True
+            done = (entry.get("done") or {}).get(name)
+            if done:
+                applied = applied or done[0] == "applied"
+                if done[1]:
+                    notes.append("{}: {}".format(name, done[1]))
+                continue
             item = Item(row["message_id"], kind, dict(entry.get("fields") or {}), row.get("source") or "",
                         row.get("sender") or "", row.get("subject") or "", row.get("received_at") or "", confirmed)
             try:
@@ -596,16 +634,18 @@ def _dispatch(row: Dict[str, Any], found: List[Dict[str, Any]], confirmed: bool 
                 continue
             applied = applied or outcome.status == "applied"
             retry = retry or outcome.status == "no_match"
+            if outcome.status != "no_match":
+                entry.setdefault("done", {})[name] = [outcome.status, outcome.note]
             if outcome.note:
                 notes.append("{}: {}".format(name, outcome.note))
-    if applied:
-        status = "applied"
-    elif failed:
+    if failed:
         status = "failed"
-    elif not matched_any_handler:
-        status = "stored"
     elif retry:
         status = "no_match"
+    elif applied:
+        status = "applied"
+    elif not matched_any_handler:
+        status = "stored"
     else:
         status = "nothing"
     return status, "; ".join(notes)[:1000]
@@ -640,15 +680,47 @@ def _received_day(received: Optional[datetime]) -> Optional[date]:
     return received.astimezone(mail_extract.local_zone()).date()
 
 
+def _start(message: Dict[str, Any], before: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+    """Write that this message is about to be read. The row says `failed`, and
+    is not read again, when the last two reads never came back."""
+    tried = (before or {}).get("result") or ""
+    row = {
+        "message_id": message["id"], "received_at": stamp(message["received"]) if message.get("received") else "",
+        "sender": message.get("sender", "")[:200], "subject": message.get("subject", "")[:300],
+        "kind": "", "source": "", "fields_json": "[]", "raw": None, "raw_until": "",
+        "read_attempts": int((before or {}).get("read_attempts") or 0),
+        "status": "unread", "result": READING_AGAIN if tried == READING else READING,
+    }
+    if tried == READING_AGAIN:
+        row.update(status="failed", result="the app stopped twice while reading this, so it is left alone")
+    _write(row)
+    return row
+
+
 def ingest(message: Dict[str, Any], ask: Optional[Callable[[str], list]] = None,
            reread: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Read one message, store what was found, and hand it to the handlers.
 
     `reread`: the stored row, when this is a reparse of its kept body (`reparse`)."""
+    if reread is not None:
+        return _ingest(message, ask, reread, reread)
+    before = item(message["id"])
+    started = _start(message, before)
+    if started["status"] == "failed":
+        return started
+    try:
+        return _ingest(message, ask, before)
+    except Exception:
+        # The app is still here, so this is not the message that stops it.
+        _set_status(message["id"], "unread", "not read yet: tried again next run")
+        raise
+
+
+def _ingest(message: Dict[str, Any], ask: Optional[Callable[[str], list]], before: Optional[Dict[str, Any]],
+            reread: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     from core.llm import AnswerCutOff, ClaudeRefusal, ProviderError, SpendCapReached
 
     received = message.get("received")
-    before = reread or item(message["id"])
     attempts = int((before or {}).get("read_attempts") or 0)
     unread = False
     cut = False
@@ -715,12 +787,14 @@ def ingest(message: Dict[str, Any], ask: Optional[Callable[[str], list]] = None,
             status, result = _dispatch(row, entries)
         else:
             status, result = "draft", why
-    if (reread is not None and not error and row["fields_json"] == (reread.get("fields_json") or "")
+    row["fields_json"] = json.dumps(entries, sort_keys=True)          # with what became of each
+    if (reread is not None and not error and _found_in(row["fields_json"]) == _found_in(reread.get("fields_json") or "")
             and reread.get("status") not in ("failed", "unread")):
         # A reparse that finds what was found before changes nothing: an applied
         # booking stays applied rather than becoming a draft because a reparse has
         # no headers to verify (BRIEF Nov 15).
         status, result = reread["status"], reread.get("result") or ""
+        row["fields_json"] = reread["fields_json"]
     row.update(status=status, result=result)
     _write(row)
     return row
@@ -742,9 +816,14 @@ def _write(row: Dict[str, Any]) -> None:
         conn.close()
 
 
-def _set_status(message_id: str, status: str, result: str) -> None:
+def _set_status(message_id: str, status: str, result: str, found: Optional[List[Dict[str, Any]]] = None,
+                attempts: int = 0) -> None:
+    """`found`: the items as `_dispatch` left them, when it ran; `attempts`: failed tries to add."""
     conn = _conn()
     try:
+        if found is not None:
+            conn.execute("UPDATE mail_messages SET fields_json = ?, read_attempts = read_attempts + ? "
+                         "WHERE message_id = ?", (json.dumps(found, sort_keys=True), attempts, message_id))
         conn.execute("UPDATE mail_messages SET status = ?, result = ?, updated_at = ? WHERE message_id = ?",
                      (status, result[:1000], stamp(), message_id))
         conn.commit()
@@ -752,15 +831,14 @@ def _set_status(message_id: str, status: str, result: str) -> None:
         conn.close()
 
 
-def _known(message_id: str) -> bool:
-    """Read already: any row but an `unread` one from the last RETRY_DAYS, which
-    the next run reads again from Gmail (headers and all)."""
+def _known() -> set:
+    """The ids read already: any row but an `unread` one from the last RETRY_DAYS,
+    which the next run reads again from Gmail (headers and all)."""
     since = stamp(now() - timedelta(days=RETRY_DAYS))
     conn = _conn()
     try:
-        return conn.execute("SELECT 1 FROM mail_messages WHERE message_id = ? "
-                            "AND NOT (status = 'unread' AND created_at >= ?)",
-                            (message_id, since)).fetchone() is not None
+        return {r[0] for r in conn.execute("SELECT message_id FROM mail_messages "
+                                           "WHERE NOT (status = 'unread' AND created_at >= ?)", (since,))}
     finally:
         conn.close()
 
@@ -781,23 +859,26 @@ def superseded(item: Item, same: Callable[[Dict[str, Any]], bool]) -> bool:
     """Whether a later email about the same booking (`same`, given its fields)
     has been handled: an older one waiting for its night must not undo it. One
     still waiting for a yes, left alone or unread doesn't count, and a press
-    of Confirm on this one is the owner's word."""
+    of Confirm on this one is the owner's word. In an email where another item
+    failed, only what was settled (`done`) counts."""
     if item.confirmed or not item.received_at:
         return False
     conn = _conn()
     try:
-        rows = conn.execute("SELECT fields_json FROM mail_messages WHERE received_at > ? AND message_id != ? "
-                            "AND status IN ('applied', 'nothing', 'no_match')",
+        rows = conn.execute("SELECT fields_json, status FROM mail_messages WHERE received_at > ? AND message_id != ? "
+                            "AND status IN ('applied', 'nothing', 'no_match', 'failed')",
                             (item.received_at, item.message_id)).fetchall()
     finally:
         conn.close()
     return any(entry.get("kind") == item.kind and same(dict(entry.get("fields") or {}))
-               for row in rows for entry in json.loads(row[0] or "[]"))
+               for row in rows for entry in json.loads(row[0] or "[]")
+               if row[1] != "failed" or entry.get("done"))
 
 
 def retry(skip: Iterable[str] = ()) -> int:
-    """Hand over again what waited: a kind that has a handler now, and a
-    no_match from the last RETRY_DAYS (the night may have been planned since).
+    """Hand over again what waited: a kind that has a handler now, a no_match
+    from the last RETRY_DAYS (the night may have been planned since), and an item
+    whose handler failed, at most MAX_READ_ATTEMPTS times.
     `skip`: the ids this run has just read, already asked once."""
     skip = set(skip)
     since = stamp(now() - timedelta(days=RETRY_DAYS))
@@ -810,8 +891,9 @@ def retry(skip: Iterable[str] = ()) -> int:
         conn.commit()
         rows = [dict(r) for r in conn.execute(
             "SELECT * FROM mail_messages WHERE status = 'stored' OR (status = 'no_match' AND created_at >= ?) "
+            "OR (status = 'failed' AND fields_json != '[]' AND created_at >= ? AND read_attempts < ?) "
             "ORDER BY received_at",
-            (since,))]
+            (since, since, MAX_READ_ATTEMPTS))]
     finally:
         conn.close()
     changed = 0
@@ -822,8 +904,9 @@ def retry(skip: Iterable[str] = ()) -> int:
         if not any(handlers(e.get("kind")) for e in found):
             continue
         status, result = _dispatch(row, found)
-        if status != row["status"] or result != row["result"]:
-            _set_status(row["message_id"], status, result)
+        if (status != row["status"] or result != row["result"] or status == "failed"
+                or found != json.loads(row["fields_json"] or "[]")):
+            _set_status(row["message_id"], status, result, found, attempts=status == "failed")
             changed += status == "applied"
     return changed
 
@@ -846,7 +929,7 @@ def apply_draft(message_id: str) -> Dict[str, Any]:
         return public(row)
     found = json.loads(row["fields_json"] or "[]")
     status, result = _dispatch(row, found, confirmed=True)
-    _set_status(message_id, status, result or "confirmed by the owner")
+    _set_status(message_id, status, result or "confirmed by the owner", found)
     return public(item(message_id) or row)
 
 
@@ -874,7 +957,7 @@ def public(row: Dict[str, Any]) -> Dict[str, Any]:
     """A row as the owner's screen gets it: never the kept body."""
     return {"id": row["message_id"], "received_at": row["received_at"], "sender": row["sender"],
             "subject": row["subject"], "kind": row["kind"], "source": row["source"],
-            "found": json.loads(row["fields_json"] or "[]"), "status": row["status"], "result": row["result"]}
+            "found": _found_in(row["fields_json"]), "status": row["status"], "result": row["result"]}
 
 
 def items(status: str = "", limit: int = 50) -> List[Dict[str, Any]]:
@@ -919,7 +1002,7 @@ def run_once() -> str:
         with _client() as client:
             lid = label_id(client, label)
             # Oldest first: a booking and its change read in one pass must end on the change.
-            for message_id in reversed(labeled_ids(client, lid, _known)):
+            for message_id in reversed(labeled_ids(client, lid, _known().__contains__)):
                 try:
                     message = read_message(client, message_id, lid)
                     if message is None:
@@ -928,7 +1011,7 @@ def run_once() -> str:
                 except TokenExpired:
                     raise
                 except Exception as exc:              # noqa: BLE001 — one message must not stop the pass
-                    # Not written, so the next run tries it again. The id and the error's type only.
+                    # Not read, so the next run tries it again. The id and the error's type only.
                     log.warning("mail: skipped message %s: %s", message_id, type(exc).__name__)
                     unread += 1
                     continue

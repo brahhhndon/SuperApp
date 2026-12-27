@@ -7,6 +7,7 @@ on an edit of something already in the trash, a 100-option limit on a select, bl
 
 from __future__ import annotations
 
+import json
 import threading
 from datetime import date
 
@@ -251,6 +252,43 @@ class TestTrash:
         assert got["trashed"] is True
         assert fake.pages[out["id"]]["in_trash"] is True
         assert all(d["in_trash"] for d in fake.databases.values() if d["parent"].get("page_id") == out["id"])
+
+    def test_its_events_come_off_the_calendar_and_its_flights_are_let_go(self, fake, conn, monkeypatch):
+        """A trashed trip kept its events, and its flights were still asked about and pushed (review 2026-12-24)."""
+        from datetime import datetime, timezone
+
+        from apps.trip import calendar_sync, flights
+
+        out, _ = make(fake)
+        other = "cccccccc-1111-2222-3333-444444444444"
+        conn.execute("INSERT INTO settings (key, value) VALUES ('calendar_enabled', '1')")
+        for key, trip in (("stop:a", out["id"]), ("stop:b", out["id"]), ("stop:c", other)):
+            conn.execute("INSERT INTO calendar_events (key, event_id, digest, trip_id) VALUES (?, ?, 'd', ?)",
+                         (key, "ev-" + key, trip))
+        conn.execute("INSERT INTO bookings (message_id, kind, natural, fields_json, source, trip_id, state) VALUES "
+                     "('m1', 'flight', 'n1', ?, 'jsonld', ?, 'attached')",
+                     (json.dumps({"flight_number": "TP202", "from": "JFK", "to": "LIS",
+                                  "departs": "2027-03-01T19:00"}), out["id"]))
+        conn.commit()
+        now = datetime(2027, 2, 28, 12, 0, tzinfo=timezone.utc)
+        assert len(flights.tracked(conn, now, {})) == 1
+        off = []
+
+        def delete(event_id, calendar=None):
+            if event_id == "ev-stop:b" and not off.count("refused"):
+                off.append("refused")
+                raise RuntimeError("503")
+            off.append(event_id)
+
+        monkeypatch.setattr(calendar_sync, "AUTHORIZED", lambda: True)
+        monkeypatch.setattr(calendar_sync, "DELETE", delete)
+        monkeypatch.setattr(calendar_sync, "reconcile", lambda *a, **k: {"message": ""})
+        creation.trash(fake, out["id"])
+        assert sorted(off) == ["ev-stop:a", "refused"]
+        calendar_sync.after_sync(other)                                          # any later run finishes it
+        assert "ev-stop:b" in off and "ev-stop:c" not in off
+        assert [r["key"] for r in conn.execute("SELECT key FROM calendar_events")] == ["stop:c"]
+        assert flights.tracked(conn, now, {}) == []
 
     def test_it_says_what_it_trashed(self, fake, conn):
         out, _ = make(fake)

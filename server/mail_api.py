@@ -5,7 +5,7 @@
     GET  /api/mail/items?status=draft  what was read (never a body)
     POST /api/mail/items/{id}/apply    a model-read draft, confirmed
     POST /api/mail/items/{id}/ignore
-    POST /api/mail/disconnect          revoke and forget the token
+    POST /api/mail/disconnect          forget the token (and revoke it, unless Calendar shares it)
     GET  /auth/gmail/start             Google's consent, for gmail.readonly only
     GET  /auth/gmail/callback          its return; registered with Google
 
@@ -87,7 +87,7 @@ def mail_ignore(message_id: str) -> Dict[str, Any]:
 
 @router.post("/disconnect")
 def mail_disconnect() -> Dict[str, Any]:
-    return {"disconnected": mail.disconnect(), "status": mail.status()}
+    return {**mail.disconnect(), "status": mail.status()}
 
 
 @oauth_router.get("/start")

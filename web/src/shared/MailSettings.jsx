@@ -96,7 +96,12 @@ export default function MailSettings({ reveal = false }) {
         )}
         {(state === 'connected' || state === 'expired') && (
           <button type="button" className="shell-display-option" disabled={Boolean(busy)}
-            onClick={() => act('disconnect', () => api.post('/disconnect'), 'Disconnected. The app can no longer read Gmail.')}>
+            onClick={() => act('disconnect', async () => {
+              const r = await api.post('/disconnect');
+              setMessage(r?.revoked === false && r?.disconnected
+                ? 'Disconnected. The app has forgotten its Gmail access. Google still lists it under your account’s connections; removing it there ends the Calendar connection too.'
+                : 'Disconnected. The app can no longer read Gmail.');
+            })}>
             Disconnect
           </button>
         )}

@@ -1559,7 +1559,18 @@ planning lists drop below. Before the trip the order is the planning one.
   carry `superAppTrip`, never dining's tag — dining reads its own tag back.
   Deadlines are `transparent` so Date Night does not count them as busy
   nights. Alerts: flight 180/60, booking 60/15, timed 15, deadline 0 and 14h.
-  Off by default; turning it off removes exactly what it added.
+  Off by default; turning it off removes exactly what it added. One run at a
+  time (a lock); each event keeps the calendar it was written to, so a new
+  write calendar moves them; a trashed trip's come off, and its flights are no
+  longer followed (2026-12-24).
+- **One Google account, three connections** (2026-12-24). Calendar, Gmail and
+  the partner's calendar share one Google project. Google adds earlier grants to
+  a new token when `include_granted_scopes` is on, and revoking any token ends
+  every grant that account gave the project. So all three consents have it off,
+  Gmail's Disconnect revokes only when no Calendar is connected, and a refused
+  partner consent is dropped, never revoked. A new sign-in is noticed by
+  `google_calendar.connection_id()` (a hash of the refresh token): the alarm and
+  trip ledgers then check every event once, and write again those not there.
 
 ### Browsing, booking links and iPhone apps (2026-10-18)
 

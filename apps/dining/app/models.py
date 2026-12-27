@@ -522,6 +522,8 @@ class DropAlarm(Base):
     calendar_event_id: Mapped[Optional[str]] = mapped_column(String)
     # The calendar the event was written to; NULL: the current write calendar.
     calendar_id: Mapped[Optional[str]] = mapped_column(String)
+    # What was last written to the event (drop_alarms._digest); NULL: check it.
+    digest: Mapped[Optional[str]] = mapped_column(String)
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime, default=now_stamp)
     updated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime, default=now_stamp, onupdate=now_stamp
@@ -674,6 +676,8 @@ class PartnerDropAlarm(Base):
     drop_at: Mapped[datetime] = mapped_column(DateTime, nullable=False, index=True)
     target_dates: Mapped[str] = mapped_column(Text, nullable=False, default="[]")
     calendar_event_id: Mapped[Optional[str]] = mapped_column(String)
+    # What was last written to the event (drop_alarms._digest); NULL: check it.
+    digest: Mapped[Optional[str]] = mapped_column(String)
     created_at: Mapped[Optional[datetime]] = mapped_column(DateTime, default=now_stamp)
     updated_at: Mapped[Optional[datetime]] = mapped_column(
         DateTime, default=now_stamp, onupdate=now_stamp

@@ -198,6 +198,19 @@ def record(conn: sqlite3.Connection, trip_id: str) -> Optional[Dict[str, Any]]:
         return None
 
 
+def trashed_ids(conn: sqlite3.Connection) -> set:
+    """The trips the app has moved to Notion's trash (`trash`) and not set up again since: nothing of theirs
+    belongs on the calendar, and their flights are not followed."""
+    out = set()
+    for row in conn.execute("SELECT id, setup FROM trips WHERE setup IS NOT NULL").fetchall():
+        try:
+            if (json.loads(row["setup"]) or {}).get("state") == "trashed":
+                out.add(row["id"])
+        except (ValueError, AttributeError):
+            continue
+    return out
+
+
 def _save(conn: sqlite3.Connection, trip_id: str, state: Dict[str, Any]) -> None:
     state["updated_at"] = _now()
     conn.execute("UPDATE trips SET setup = ? WHERE id = ?", (json.dumps(state, ensure_ascii=False), trip_id))
@@ -1061,6 +1074,9 @@ def trash(client: Client, trip_id: str, person: str = "me") -> Dict[str, Any]:
             conn.execute("UPDATE trips SET itinerary_ds = NULL, places_ds = NULL, kind = 'idea', modules = NULL WHERE id = ?", (trip_id,))
         state["state"] = "trashed"
         _save(conn, trip_id, state)
+        # Its events come off the calendar now; what Google refuses is tried again with the next run.
+        from apps.trip import edits
+        edits._follow(trip_id)
         return {"id": trip_id, "trashed": True, "row_kept": not state["created"].get("page"), "what": what}
     finally:
         conn.close()

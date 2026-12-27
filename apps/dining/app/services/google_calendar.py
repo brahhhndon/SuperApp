@@ -18,9 +18,11 @@ source='google_sync' and are the only rows sync will ever modify or delete —
 anything you entered by hand is left exactly as you left it.
 """
 
+import hashlib
 import json
 import logging
 import os
+import re
 import tempfile
 from datetime import date as date_type
 from datetime import datetime, timedelta
@@ -99,6 +101,22 @@ def _require_libraries():
 
 def token_available() -> bool:
     return os.path.exists(settings.token_path)
+
+
+def connection_id() -> str:
+    """Which consent the stored token came from: a short hash of its refresh
+    token, which Google's hourly refreshes keep. "" when there is none.
+
+    A new consent may be another Google account, where none of the events the
+    app has written exist. The ledgers (drop alarms, the trip) keep the
+    connection they were last checked under, and check every event again when
+    it changes, whichever way the token arrived (in the app, or copied over)."""
+    try:
+        with open(settings.token_path, encoding="utf-8") as fh:
+            token = json.load(fh).get("refresh_token") or ""
+    except (OSError, ValueError, AttributeError):
+        return ""
+    return hashlib.sha256(token.encode("utf-8")).hexdigest()[:16] if token else ""
 
 
 def _write_token(credentials) -> None:
@@ -321,9 +339,12 @@ def web_authorization_url() -> Tuple[str, str, str]:
     """
     flow = build_web_flow()
     # offline + consent: we need a refresh token, and Google only re-issues one
-    # when consent is forced.
+    # when consent is forced. include_granted_scopes is off, as in the Gmail and
+    # partner flows: with it on, Google adds what the same account granted those
+    # (gmail.readonly) to this token, and the exchange then refuses the reply as
+    # "Scope has changed", every time (review 2026-12-24).
     url, state = flow.authorization_url(
-        access_type="offline", include_granted_scopes="true", prompt="consent"
+        access_type="offline", include_granted_scopes="false", prompt="consent"
     )
     return url, state, flow.code_verifier
 
@@ -339,7 +360,21 @@ def finish_web_flow(
         # consent URL was built. Assigned rather than passed to fetch_token
         # because that is where the library reads it from.
         flow.code_verifier = code_verifier
-    flow.fetch_token(authorization_response=authorization_response_url)
+    try:
+        flow.fetch_token(authorization_response=authorization_response_url)
+    except Warning as exc:
+        # Not the permissions asked for. Never stored: token.json is not sealed,
+        # so it must not carry more than the calendar's.
+        granted = set(getattr(exc, "new_scope", None) or [])
+        if set(SCOPES) - granted:
+            raise GoogleCalendarError(
+                "Calendar access was not granted in full. Connect again and tick every "
+                "calendar box on Google's screen."
+            ) from None
+        raise GoogleCalendarError(
+            "Google sent back more access than the calendar needs, so nothing was "
+            "stored. Connect again."
+        ) from None
     _write_token(flow.credentials)
 
 
@@ -366,7 +401,9 @@ def _parse_event_dates(event: Dict[str, Any]) -> Tuple[Optional[datetime], Optio
 
 
 def _matches(text: str, keywords) -> bool:
-    return any(word in text for word in keywords)
+    """A keyword as a word of its own, or its plural: "away" is not in
+    "giveaway", nor "tock" in "stock" (review 2026-12-24)."""
+    return any(re.search(r"\b{}(?:e?s)?\b".format(re.escape(word)), text) for word in keywords)
 
 
 def classify_event(event: Dict[str, Any]) -> Optional[Tuple[List[date_type], str, str]]:
@@ -615,8 +652,9 @@ class EventGone(GoogleCalendarError):
 
 
 def _gone(exc: Exception) -> bool:
-    status = getattr(getattr(exc, "resp", None), "status", None)
-    return status in (404, 410) or "404" in str(exc) or "410" in str(exc)
+    """Google's own status code, never the error's text: that holds the
+    request's URL, and an event or calendar id can contain "404"."""
+    return getattr(getattr(exc, "resp", None), "status", None) in (404, 410)
 
 
 def insert_event(db: Optional[Session], body: Dict[str, Any]) -> str:
@@ -653,7 +691,7 @@ def delete_event(db: Optional[Session], event_id: str, calendar: Optional[str] =
     try:
         service.events().delete(calendarId=calendar or calendar_id(db), eventId=event_id).execute()
     except Exception as exc:
-        if "404" in str(exc) or "410" in str(exc):
+        if _gone(exc):
             log.info("event %s was already gone from Google Calendar", event_id)
             return
         raise

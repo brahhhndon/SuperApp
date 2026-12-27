@@ -158,6 +158,7 @@ def test_the_payloads_are_what_they_were_before_trips_had_an_id(snapshot):
     # snapshot's trip is not private, so each says "default", and the rest of each body is as recorded.
     for body in got["calendar_desired"].values():
         assert body.pop("visibility") == "default"
+        assert body.pop("status") == "confirmed"                # 2026-12-24: one removed by hand can come back
     if os.environ.get("GOLDEN_RECORD") == "1":
         os.makedirs(os.path.dirname(GOLDEN), exist_ok=True)
         with open(GOLDEN, "w", encoding="utf-8") as f:
