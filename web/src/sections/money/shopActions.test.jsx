@@ -343,7 +343,7 @@ describe('tags a shop puts on new purchases (Nov 9)', () => {
     const { setFolded } = await import('../../shared/folds.js');
     setFolded('money:changes-notes', false);
     money.del.mockResolvedValue({ ok: true, undo: 66 });
-    get['/changes'] = { locked: true, count: 1, groups: [{ id: 'notes', title: 'Splits, notes and tags', count: 1, parts: [
+    get['/changes'] = { locked: true, count: 1, groups: [{ id: 'notes', title: 'Splits, notes, tags and work', count: 1, parts: [
       { id: 'shop_tags', title: 'Tagged as they arrive', count: 1, hidden: 1, items: [
         { type: 'shop_tag', id: 3, title: 'Blue Bottle', tag: 'work', sub: 'Tags each new purchase “work”' }] }] }] };
     render(<MemoryRouter><YourChanges /></MemoryRouter>);

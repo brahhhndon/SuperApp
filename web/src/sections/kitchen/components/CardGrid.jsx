@@ -8,7 +8,17 @@ import Fold from '../../../shared/Fold.jsx';
 import SavedSearches from '../../../shared/SavedSearches.jsx';
 import WordsHint from '../../../shared/WordsHint.jsx';
 
+const wordsOf = (q) => String(q || '').toLowerCase().split(/\s+/).filter(Boolean);
+const titleHas = (r, words) => { const t = String(r.title || '').toLowerCase(); return words.every((w) => t.includes(w)); };
+
+/**
+ * The recipes that pass every filter, in the order chosen. The search box finds each word
+ * on its own, anywhere in the recipe, its ingredients included ("salmon miso" finds the
+ * salmon with miso in it), and those with every word in the title come first
+ * (review, Dec 24 2026).
+ */
 function visible(recipes, f, pantry) {
+  const words = wordsOf(f.q);
   let out = recipes.filter((r) => {
     if (f.cat !== 'All' && r.cat !== f.cat) return false;
     if (f.status && r.status !== f.status) return false;
@@ -16,9 +26,9 @@ function visible(recipes, f, pantry) {
     if (f.protein && r.protein !== f.protein) return false;
     if (f.equip && !(r.equipment || []).includes(f.equip)) return false;
     if (f.favOnly && !r.fav) return false;
-    if (f.q) {
-      const hay = (r.title + ' ' + r.cuisine + ' ' + r.protein + ' ' + r.notes + ' ' + r.swaps + ' ' + r.cat).toLowerCase();
-      if (!hay.includes(f.q.toLowerCase())) return false;
+    if (words.length) {
+      const hay = [r.title, r.cuisine, r.protein, r.notes, r.swaps, r.cat, r.ingredients].filter(Boolean).join(' ').toLowerCase();
+      if (!words.every((w) => hay.includes(w))) return false;
     }
     return true;
   });
@@ -32,7 +42,8 @@ function visible(recipes, f, pantry) {
         : s === 'rating' ? (b.rating || 0) - (a.rating || 0)
           : s === 'coverage' ? coveragePct(b) - coveragePct(a)
             : (b.added || 0) - (a.added || 0));
-  return out;
+  if (!words.length) return out;
+  return [...out.filter((r) => titleHas(r, words)), ...out.filter((r) => !titleHas(r, words))];
 }
 
 export default function CardGrid({ recipes, filters, setFilters, onOpen, onToggleFav, onAdd, onPickOne, pantry }) {

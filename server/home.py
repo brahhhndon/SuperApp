@@ -113,6 +113,16 @@ def _ends(stop: Dict[str, Any]) -> int:
     return stop["ends"] if stop.get("ends") is not None else stop["starts"] + 60
 
 
+def running_late(built: Dict[str, Any], today: date) -> List[Dict[str, Any]]:
+    """Last night's stops that run past midnight, on today's clock (a bar from 11pm to
+    2am starts at -60 and ends at 120). They were yesterday's, so at 12:00am the bar you
+    were in left the card (review, Dec 24 2026)."""
+    was = (today - timedelta(days=1)).isoformat()
+    found = next((d for d in built.get("days") or [] if d.get("date") == was), {})
+    return [dict(s, starts=s["starts"] - 1440, ends=_ends(s) - 1440) for s in found.get("stops") or []
+            if s.get("starts") is not None and _ends(s) > 1440]
+
+
 def now_and_next(stops: List[Dict[str, Any]], minute: int):
     """(now, next, after), the Trip screen's own rule (nowAndNext in
     web/src/sections/trip/lib.js) so the two never disagree: by the clock,
@@ -426,7 +436,9 @@ def hero(*, built: Dict[str, Any], today: date, minute: int, attention: Optional
     phase = trip_phase(built, today)
     if phase == "active":
         day = trip_day(built, today)
-        now, nxt, after = now_and_next(day["stops"], minute)
+        # Less any already over, so "next" still follows today's own order.
+        late = [s for s in running_late(built, today) if s["ends"] > minute]
+        now, nxt, after = now_and_next(late + day["stops"], minute)
         stop = now or nxt
         if stop:
             out = {"kind": "trip", "label": "Now" if now else "Next", "title": stop.get("name") or "Stop",

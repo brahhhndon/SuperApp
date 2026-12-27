@@ -178,6 +178,7 @@ export default function TransactionSheet({
   const [splitDirty, setSplitDirty] = useState(false);
   const [tagsDirty, setTagsDirty] = useState(false);
   // "Discard changes?" while it asks: { then }, what to do on Discard.
+  const leaving = useRef(false);
   const [confirm, setConfirm] = useState(null);
   const keepRef = useRef(null);
 
@@ -309,14 +310,14 @@ export default function TransactionSheet({
   // Saved only once the server has it: a failed save stays Unsaved and is tried again on the
   // next blur, and Undo puts the field back with the server's note (review Nov 15).
   const saveNote = async () => {
-    if (note === savedNote) return;
+    if (note === savedNote) return true;
     const before = savedNote;
     const typed = note;
     setSavedNote(typed);
     const answer = await patch({ note: typed }, null, null, 'note');
     if (!answer) {
       setSavedNote(before);
-      return;
+      return false;
     }
     setSaid({
       text: 'Note saved',
@@ -327,6 +328,18 @@ export default function TransactionSheet({
         setSavedNote(before);
       },
     });
+    return true;
+  };
+  // Going, with a note not saved yet: go once the server has it. It was sent as the sheet
+  // closed, so one that failed was lost with nothing said (review, Dec 24 2026). A failure
+  // keeps the sheet, says why, and asks before the words are dropped.
+  const saveNoteThen = async (then) => {
+    if (leaving.current) return;
+    leaving.current = true;
+    const saved = await saveNote();
+    leaving.current = false;
+    if (saved) then();
+    else { setOpenRow('note'); setConfirm({ then, words: 'The note could not be saved.' }); }
   };
 
   // One row open at a time. Opening one closes the last, and what was being
@@ -376,13 +389,18 @@ export default function TransactionSheet({
       setConfirm({ then: () => onClose() });
       return;
     }
-    if (note !== savedNote) saveNote();
+    if (note !== savedNote) {
+      details?.cancel?.();
+      back?.cancel?.();
+      saveNoteThen(() => onClose());
+      return;
+    }
     onClose(details);
   };
   // Leaving for another purchase (inline only): the same rule as closing.
   const leaveFor = (then) => {
     if (unsavedRow) { setConfirm({ then }); return; }
-    if (note !== savedNote) saveNote();
+    if (note !== savedNote) { saveNoteThen(then); return; }
     then();
   };
   const onInlineKey = (e) => {
@@ -772,7 +790,7 @@ export default function TransactionSheet({
         {confirm && (
           <div className="money-discard" role="alertdialog" aria-labelledby="money-discard-h" aria-describedby="money-discard-p">
             <p className="money-discard-h" id="money-discard-h">Discard changes?</p>
-            <p className="money-why" id="money-discard-p">{UNSAVED_WORDS[unsavedRow] || 'A change here isn’t saved.'}</p>
+            <p className="money-why" id="money-discard-p">{confirm.words || UNSAVED_WORDS[unsavedRow] || 'A change here isn’t saved.'}</p>
             <div className="money-actions">
               <button type="button" ref={keepRef} className="btn btn-primary" onClick={() => setConfirm(null)}>Keep editing</button>
               <button type="button" className="btn btn-danger" onClick={discard}>Discard</button>

@@ -644,6 +644,7 @@ function FollowUpChain({ followUps, roleId, onDone }) {
       <textarea
         rows={2}
         value={answer}
+        aria-label="Your answer"
         placeholder="A sentence is plenty."
         onChange={(e) => { setAnswer(e.target.value); setError(''); }}
       />

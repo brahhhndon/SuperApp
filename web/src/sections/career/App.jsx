@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useBackOnline } from '../../shared/store/status.js';
 import { career } from '../../shared/api.js';
 import SectionTabs, { useHashTab } from '../../shared/SectionTabs.jsx';
 import { tabsOf } from '../../shared/sections.js';
@@ -72,6 +73,7 @@ export default function CareerApp() {
   };
   const choosePage = (id) => setTab(id);
 
+  const drawn = useRef(false);
   const load = useCallback(async () => {
     try {
       const [profile, counts] = await Promise.all([
@@ -83,13 +85,16 @@ export default function CareerApp() {
       const record = profile && typeof profile === 'object' && !Array.isArray(profile) ? profile : {};
       setData({ ...record, roles: Array.isArray(record.roles) ? record.roles : [] });
       setStats(counts);
+      drawn.current = true;
       setError('');
     } catch (err) {
-      setError(err.message || 'Could not load the profile.');
+      // A refresh that failed leaves what is on screen; the banner says it is not new.
+      if (!drawn.current) setError(err.message || 'Could not load the profile.');
     }
   }, []);
 
   useEffect(() => { load(); }, [load]);
+  useBackOnline(load);
 
   if (error) {
     return (

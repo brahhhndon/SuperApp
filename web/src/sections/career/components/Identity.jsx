@@ -139,6 +139,7 @@ function SummarySlot({ slot, body, onChanged }) {
       <textarea
         rows={4}
         value={draft}
+        aria-label={slot.label}
         placeholder={slot.key ? 'An opening pitched at this kind of role…' : 'The default opening…'}
         onChange={(e) => setDraft(e.target.value)}
       />

@@ -57,7 +57,8 @@ function install() {
     const path = u.pathname.replace('/api/trip', '');
     const asked = u.searchParams.get('trip');
     calls.push({ method, path, trip: asked });
-    const reply = (body, status = 200) => ({ ok: status < 400, status, statusText: status < 400 ? 'OK' : 'Error', json: async () => body });
+    const reply = (body, status = 200) => ({ ok: status < 400, status, statusText: status < 400 ? 'OK' : 'Error',
+      headers: new Headers({ 'Content-Type': 'application/json' }), json: async () => body });
     // The real dependency: a trip the section does not have (or has trashed) is a 404 on any request that names it.
     if (asked && (state.hidden.has(asked) || !state.list.trips.some((t) => t.id === asked))) return reply({ detail: 'No such trip.' }, 404);
     if (method === 'GET' && path === '/trips') {

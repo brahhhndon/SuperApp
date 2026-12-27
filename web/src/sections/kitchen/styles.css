@@ -846,6 +846,7 @@
 .section-kitchen .cook-factor{min-width:44px;min-height:44px;padding:0 var(--space-3);border:1px solid var(--k-rule);border-radius:var(--radius-pill);background:none;color:var(--k-text);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;}
 .section-kitchen .cook-factor.is-on{border-color:var(--k-accent);color:var(--k-accent);font-weight:var(--weight-strong);}
 .section-kitchen .cook-scaled{color:var(--k-accent);}
+.section-kitchen .cook-original{margin:0;color:var(--k-muted);font-size:var(--text-md);}
 /* The step's own ingredients, scaled, under it (Crouton's idea). */
 .section-kitchen .cook-uses{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0;padding:0;list-style:none;}
 .section-kitchen .cook-uses li{padding:var(--space-1) var(--space-2-5);border-radius:var(--radius-pill);background:var(--surface-inset);color:var(--k-text);font-size:var(--text-md);}
@@ -870,6 +871,7 @@
 /* The other cook's own rating and favorite, under one's own. */
 .section-kitchen .othermarks{color:var(--k-muted);font-size:var(--text-sm);margin:var(--space-1) 0 0;}
 .section-kitchen .cooklog-who{color:var(--k-muted);}
+.section-kitchen .cooklog-error{margin:var(--space-2) 0 0;color:var(--k-critical);font-size:var(--text-sm);}
 
 /* ── This week: servings and the way to the List ─────────────────────────── */
 

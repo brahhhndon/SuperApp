@@ -81,10 +81,10 @@ const numberOrNull = (value) => (value === "" || value === null ? null : Number(
 
 function Field({ label, children }) {
   return (
-    <div className="dn-field">
+    <label className="dn-field">
       <span className="dn-label">{label}</span>
       {children}
-    </div>
+    </label>
   );
 }
 

@@ -162,7 +162,7 @@ describe('the bell', () => {
 describe('the connection notes', () => {
   it('say offline and back once, plainly', () => {
     const { rerender } = render(<ConnectionBannerView network="offline" />);
-    expect(screen.getByRole('status')).toHaveTextContent('You’re offline. Changes will sync when you’re back.');
+    expect(screen.getByRole('status')).toHaveTextContent('You’re offline. Changes won’t save until you’re back.');
     rerender(<ConnectionBannerView network="back" />);
     expect(screen.getByRole('status')).toHaveTextContent('Back online.');
     rerender(<ConnectionBannerView network="online" />);

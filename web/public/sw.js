@@ -5,7 +5,8 @@
  * serving a broken page long after the fix has shipped. So the strategy here is
  * deliberately the timid one.
  *
- *   navigation      network first; the cached shell only if the network fails
+ *   navigation      network first; the cached shell only if the network fails,
+ *                   hangs for four seconds, or answers "server not reachable"
  *   /assets/*       cache first — content-hashed, so a hit is always correct
  *   /api/*          never touched: the app keeps its own copy of the data in
  *                   IndexedDB (src/shared/data, phase 2.4), and a worker
@@ -58,7 +59,12 @@ self.addEventListener('install', (event) => {
       // `reload`, so installing does not populate the cache from whatever the
       // HTTP cache happens to be holding — which on an update is the previous
       // shell, the exact thing this is supposed to stop pinning.
-      .then((cache) => cache.addAll(PRECACHE.map((url) => new Request(url, { cache: 'reload' }))))
+      // A shell already kept stays: this worker's update arrives with a deploy, and
+      // the new shell without its sections is what keepShell exists to prevent.
+      .then(async (cache) => {
+        const wanted = (await cache.match('/')) ? PRECACHE.filter((url) => url !== '/') : PRECACHE;
+        return cache.addAll(wanted.map((url) => new Request(url, { cache: 'reload' })));
+      })
       // A precache miss must not fail the install. One unreachable icon would
       // otherwise leave the app with no worker at all, and the failure is
       // invisible until someone goes offline and finds nothing there.
@@ -112,46 +118,62 @@ const SERVER_PAGES = /^\/(auth\/|whoami$|livez$|healthz$)/;
  * A page load. Network first; what it answers is kept once, as the shell under '/'
  * (every client route is the same index.html), never under its own address, and only
  * when it is a page: a tab opened on an icon must not become the shell.
+ *
+ * "The network failed" is also a connection that hangs (a phone in the subway: the
+ * browser waits a minute on a white screen) and Cloudflare's own page for a server it
+ * cannot reach. The kept shell is shown for both, if there is one (review, Dec 24 2026).
  */
+const HUNG_MS = 4000;
+const unreachable = (status) => status === 502 || status === 504 || (status >= 520 && status <= 530);
+
 async function navigation(request, event) {
+  // What the cache held before this load: the old shell, and the assets kept
+  // under it. Read first, so an asset the new page fetches meanwhile is never
+  // among those pruned.
+  const held = await shellAndAssets();
+  const asked = fetch(request);
+  // Beside the answer, not before it: the page never waits for the next offline copy.
+  const keeping = asked.then((response) => keepShell(held, response.clone(), response)).catch(() => {});
+  if (event && event.waitUntil) event.waitUntil(keeping);
+  const kept = () => caches.match('/');
+  let timer;
+  const hung = new Promise((resolve) => {
+    timer = setTimeout(async () => { const shell = await kept(); if (shell) resolve(shell); }, HUNG_MS);
+  });
   try {
-    // What the cache held before this load: the old shell, and the assets kept
-    // under it. Read first, so an asset the new page fetches meanwhile is never
-    // among those pruned.
-    const before = await shellAndAssets();
-    const response = await fetch(request);
-    const type = (response && response.headers && response.headers.get && response.headers.get('Content-Type')) || '';
-    // Not a redirected answer either: that is some other page (a sign-in), not the shell.
-    if (type.includes('text/html') && !response.redirected) {
-      const html = response.clone().text ? await response.clone().text().catch(() => null) : null;
-      await remember(SHELL, '/', response);
-      // Only a shell that was kept says which build is current: a 403 or a
-      // sign-in page names no assets and must not empty the cache.
-      const kept = response.ok && response.type !== 'opaque';
-      const pruning = kept ? pruneAssets(before, html) : Promise.resolve();
-      if (event && event.waitUntil) event.waitUntil(pruning);
-      else await pruning;
-    }
+    const response = await Promise.race([asked, hung]);
+    if (unreachable(response.status)) return (await kept()) || response;
     return response;
   } catch (err) {
-    const shell = await caches.match('/');
-    return shell || Response.error();
+    return (await kept()) || Response.error();
+  } finally {
+    clearTimeout(timer);
   }
 }
 
-/* Old builds' assets (review, 2026-11-20). /assets/* is cached first and
- * content-hashed, so each deploy added its chunks beside the last one's and
- * nothing removed them until VERSION changed: a phone held every past Trip,
- * MapLibre and Date Night chunk it had opened, against the origin's quota,
- * and under pressure Safari evicts the whole origin, offline copies included.
- * When a page load brings a shell that names different assets from the one
- * kept, the build changed: the assets cached under the old one go, except
- * any the new shell names. The shell names the whole build, lazy chunks
- * included, in its `superapp-assets` meta tag (build/section-preload.js), so
- * an unchanged chunk survives a deploy (second review, 2026-11-20); a changed
- * one is cached again as it is opened. */
+/* A new build, kept whole or not at all (review, Dec 24 2026).
+ *
+ * /assets/* is cached first and content-hashed, so each deploy added its chunks
+ * beside the last one's and nothing removed them: a phone held every past chunk
+ * it had opened, against the origin's quota, and under pressure Safari evicts the
+ * whole origin (review, 2026-11-20). So the assets kept under the old shell go when
+ * a new one replaces it, except any the new shell names. The shell names the whole
+ * build, lazy chunks included, in its `superapp-assets` meta tag
+ * (build/section-preload.js).
+ *
+ * But the new shell was kept at once and the old chunks dropped with it, so a phone
+ * that opened the app after a deploy and then lost its connection had a shell whose
+ * sections it had never fetched: every one failed. Now, in order: read the new page;
+ * fetch the new version of each section this device had kept, and what those import;
+ * then keep the new shell; then drop the old assets. If any of it fails, the old shell
+ * and its assets stay, a whole older app, and the next load tries again. Only what this
+ * device had opened is fetched, never the whole build. */
 const ASSET = /\/assets\/[^"'\s)>]+/g;
 const namedIn = (html) => new Set(String(html || '').match(ASSET) || []);
+const pathOf = (key) => new URL(key.url || key, self.location.origin).pathname;
+/** "/assets/Trip-Ab12Cd34.js" → "/assets/Trip.js": the file, whichever build it is from. */
+const stem = (name) => name.replace(/.{9}(\.[a-z0-9]+)$/i, '$1');
+const STATIC_IMPORT = /(?:from|import)\s*["']\.\/([^"']+)["']/g;
 
 async function shellAndAssets() {
   try {
@@ -159,27 +181,49 @@ async function shellAndAssets() {
     const shell = await cache.match('/');
     const html = shell && shell.text ? await shell.clone().text().catch(() => null) : null;
     const keys = cache.keys ? await cache.keys() : [];
-    const assets = keys.filter((key) => new URL(key.url || key, self.location.origin).pathname.startsWith('/assets/'));
-    return { html, assets };
+    return { html, assets: keys.filter((key) => pathOf(key).startsWith('/assets/')) };
   } catch (err) {
     return { html: null, assets: [] };
   }
 }
 
-async function pruneAssets(before, html) {
-  if (before.html == null || html == null) return;   // nothing to compare: keep everything
-  const was = namedIn(before.html);
+async function keepShell(held, copy, response) {
+  const type = (response.headers && response.headers.get && response.headers.get('Content-Type')) || '';
+  // Only a page the server gave us says which build is current: not a redirected
+  // answer (a sign-in), a 403, or a tab opened on a file.
+  if (!type.includes('text/html') || response.redirected || !response.ok || response.type === 'opaque') return;
+  const html = await copy.clone().text();
+  const was = namedIn(held.html);
   const now = namedIn(html);
-  if (!now.size) return;   // a page that names no assets is not a build to keep to
-  if (was.size === now.size && [...was].every((name) => now.has(name))) return;   // the same build
-  try {
-    const cache = await caches.open(SHELL);
-    await Promise.all(before.assets
-      .filter((key) => !now.has(new URL(key.url || key, self.location.origin).pathname))
-      .map((key) => cache.delete(key)));
-  } catch (err) {
-    // A cache that cannot be pruned now is pruned at the next deploy.
+  const sameBuild = was.size === now.size && [...was].every((name) => now.has(name));
+  if (held.html == null || !now.size || sameBuild) {
+    await remember(SHELL, '/', copy);
+    return;
   }
+  const cache = await caches.open(SHELL);
+  const had = new Set(held.assets.map(pathOf));
+  const stems = new Set([...had].map(stem));
+  // What the page itself starts with (named outside the list), and the new version of each kept file.
+  const outside = namedIn(html.replace(/<meta[^>]*superapp-assets[^>]*>/, ''));
+  const queue = [...now].filter((name) => outside.has(name) || stems.has(stem(name)));
+  const seen = new Set(queue);
+  for (let n = 0; n < queue.length; n += 1) {
+    const name = queue[n];
+    let file = await cache.match(name);
+    if (!file) {
+      file = await fetch(name);
+      if (!file.ok) throw new Error(`${name} answered ${file.status}`);
+      await cache.put(name, file.clone());
+    }
+    if (name.endsWith('.js')) {
+      for (const [, needs] of (await file.clone().text()).matchAll(STATIC_IMPORT)) {
+        const path = `/assets/${needs}`;
+        if (now.has(path) && !seen.has(path)) { seen.add(path); queue.push(path); }
+      }
+    }
+  }
+  await cache.put('/', copy);
+  await Promise.all(held.assets.filter((key) => !now.has(pathOf(key))).map((key) => cache.delete(key)));
 }
 
 async function cacheFirst(request, cacheName) {
@@ -205,6 +249,8 @@ self.addEventListener('fetch', (event) => {
   // never land in this cache.
   if (url.pathname.startsWith('/api/')) return;
   if (SERVER_PAGES.test(url.pathname)) return;
+  // The open app asking which build is current (updateReload.js): the network or nothing.
+  if (url.pathname === '/index.html' && request.mode !== 'navigate') return;
 
   // A reload on /dining must land on the shell when offline, and the shell is
   // cached under '/' rather than under every client-side route.

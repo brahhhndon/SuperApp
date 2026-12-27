@@ -1,5 +1,6 @@
 import { get, set } from 'idb-keyval';
 import { viewerKey } from '../viewer.js';
+import { DATA_VERSION } from './version.js';
 
 /**
  * The device's copy of what the server answered, for when there is no
@@ -17,8 +18,8 @@ import { viewerKey } from '../viewer.js';
  *   * a copy goes a week after it was saved, and the store keeps the 300 most
  *     recent, so URLs that are new every time (Around me's lat/lon) cannot
  *     pile up;
- *   * thrown away when the build changes, like a new response shape would
- *     need.
+ *   * kept across a deploy, and thrown away only when DATA_VERSION
+ *     (version.js) says the answers changed shape.
  */
 
 const KEY = viewerKey('superapp-copies');
@@ -26,7 +27,6 @@ export const KEEP_MS = 1000 * 60 * 60 * 24 * 7;
 export const MAX_COPIES = 300;
 const SAVE_MS = 3000;
 const hasIndexedDB = typeof indexedDB !== 'undefined';
-const BUILD = typeof __BUILD_ID__ === 'undefined' ? 'dev' : __BUILD_ID__;
 
 let copies = new Map();
 let started = false;
@@ -42,7 +42,7 @@ export function restoreCopies(now = Date.now()) {
   started = true;
   (hasIndexedDB ? get(KEY) : Promise.resolve(undefined))
     .then((saved) => {
-      if (!saved || saved.build !== BUILD || !Array.isArray(saved.entries)) return;
+      if (!saved || saved.version !== DATA_VERSION || !Array.isArray(saved.entries)) return;
       for (const [url, copy] of saved.entries) {
         // A read made since launch is newer than the saved one.
         if (!copies.has(url) && copy && now - copy.at <= KEEP_MS) copies.set(url, copy);
@@ -76,7 +76,7 @@ function whenIdle(fn) {
 function write() {
   if (stopped) return Promise.resolve();
   prune(Date.now());
-  return set(KEY, { build: BUILD, entries: [...copies] }).catch(() => {});
+  return set(KEY, { version: DATA_VERSION, entries: [...copies] }).catch(() => {});
 }
 
 function saveSoon() {

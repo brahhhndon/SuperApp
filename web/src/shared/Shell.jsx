@@ -5,6 +5,7 @@ import { SECTIONS, sectionForPath } from './sections.js';
 import Icon from './Icon.jsx';
 import DisplayMenu from './DisplayMenu.jsx';
 import ConnectionBanner from './ConnectionBanner.jsx';
+import { notePageLeft } from './store/status.js';
 import { saysMore, usePageTitle } from './pageTitle.js';
 import Bell, { NowBanner } from './Bell.jsx';
 import HandoffHost, { sendHandoff } from './Handoff.jsx';
@@ -48,6 +49,12 @@ export default function Shell() {
   // His partner has no Add (capture is the owner's) and no Schedules (viewer.js).
   const partner = isPartner();
   const location = useLocation();
+  // What the last page drew from this device's copy says nothing about this one (status.js).
+  const lastPath = useRef(location.pathname);
+  useEffect(() => {
+    if (lastPath.current !== location.pathname) notePageLeft();
+    lastPath.current = location.pathname;
+  }, [location.pathname]);
   // A section's tab row tucks away while the page scrolls down (tabsAway.js).
   useTabsAway(location.pathname);
   // Another page opens at its top, with focus on its heading (routeArrival.js).

@@ -89,6 +89,26 @@ describe('Merge with… on a shop’s sheet', () => {
     await waitFor(() => expect(money.post).toHaveBeenCalledWith('/shop-merges', { merchant_key: 'e:bb', into: 'e:bbc' }));
   });
 
+  it('merged away, the sheet of the shop it became still says so and has the Undo (review, Dec 24 2026)', async () => {
+    money.get.mockImplementation((path) => Promise.resolve(path === '/spending/shops' ? { items: [
+      { name: 'Blue Bottle', spent: 13, count: 2, private: false, key: 'e:bb' },
+    ] } : path === '/shops/e%3Abbc' ? SHOP({ key: 'e:bbc', name: 'Blue Bottle Coffee Inc' }) : path === '/shops/e%3Abb' ? shop : null));
+    const find = money.post.getMockImplementation();
+    money.post.mockImplementation((path, body) => (path === '/shop-merges'
+      ? Promise.resolve({ ok: true, into: 'e:bbc', name: 'Blue Bottle Coffee Inc', undo: UNDO }) : find(path, body)));
+    render(<MemoryRouter><TopShops month="2026-11" /></MemoryRouter>);
+    fireEvent.click(await screen.findByRole('button', { name: /^Blue Bottle: \$13/ }));
+    const first = await screen.findByRole('dialog', { name: 'Blue Bottle' });
+    fireEvent.click(await within(first).findByRole('button', { name: 'Merge with…' }));
+    fireEvent.click(await within(first).findByRole('button', { name: /Blue Bottle Coffee Inc/ }));
+    fireEvent.click(within(first).getByRole('button', { name: 'Keep “Blue Bottle Coffee Inc”' }));
+    const became = await screen.findByRole('dialog', { name: 'Blue Bottle Coffee Inc' });
+    expect(await within(became).findByText(/are one shop now/)).toBeTruthy();
+    fireEvent.click(within(became).getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(money.post).toHaveBeenCalledWith('/shop-merges/undo', { before: UNDO }));
+    expect(await screen.findByRole('dialog', { name: 'Blue Bottle' })).toBeTruthy();
+  });
+
   it('a merged one is unmerged from the sheet, with Undo', async () => {
     shop = SHOP({ merged: [{ key: 'e:bbc', name: 'Blue Bottle Coffee Inc' }] });
     render(<MemoryRouter><TopShops month="2026-11" /></MemoryRouter>);

@@ -98,6 +98,17 @@ describe('the Work expenses tile', () => {
     expect(await screen.findByText('1 purchase marked as work expenses on Chicago offsite')).toBeTruthy();
   });
 
+  it('says which trip a suggested purchase is on now, before a tick moves it here (review, Dec 24 2026)', async () => {
+    answers['/work'] = SUMMARY({ trips: [TRIP(), TRIP({ id: 4, name: 'Denver', count: 1, total: 412, owed: 412 })] });
+    answers['/work/trips/3/suggest'] = { trip: TRIP(), more: false, items: [
+      { id: 'a', date: '2026-10-12', amount: 412, name: 'United', kind: 'airline', score: 4, why: ['airline'], flagged: true, on_trip: 4 },
+    ] };
+    await tile();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Find purchases' })[0]);
+    expect(await screen.findByText('On Denver now; ticking it moves it here')).toBeTruthy();
+    expect(screen.getByRole('checkbox', { name: /United.*On Denver now/ })).toBeTruthy();
+  });
+
   it('adds a trip the calendar suggested only when asked, with where it came from', async () => {
     answers['/work/calendar/suggest'] = { source: 'calendar', items: [
       { name: 'Denver', start: '2026-11-03', end: '2026-11-05', city: 'Denver', event_ids: ['e1', 'e2'], why: ['flight', 'stay'], confidence: 'likely' }] };

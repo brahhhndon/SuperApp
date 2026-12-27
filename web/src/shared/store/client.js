@@ -3,6 +3,7 @@ import { persistQueryClientRestore, persistQueryClientSubscribe } from '@tanstac
 import { del, get, set } from 'idb-keyval';
 import { viewerKey } from '../viewer.js';
 import { alsoStopSaving } from './copies.js';
+import { DATA_VERSION } from './version.js';
 
 /**
  * The app's data on this device (phase 2.4; docs/ARCHITECTURE.md §2, Client sync).
@@ -17,8 +18,8 @@ import { alsoStopSaving } from './copies.js';
  * every screen's path.
  *
  * Paused mutations (edits made offline) are kept too, and resume when the
- * connection is back. The copy is thrown away when the build changes
- * (`buster`), so a new response shape never meets an old saved one.
+ * connection is back. The copy outlives a deploy, and is thrown away when
+ * DATA_VERSION (version.js) changes (`buster`).
  */
 
 export const MAX_AGE = 1000 * 60 * 60 * 24 * 30;      // a month: a trip's worth of offline
@@ -82,7 +83,7 @@ export const persister = {
   removeClient: () => (hasIndexedDB ? del(KEY) : Promise.resolve()),
 };
 
-const buster = typeof __BUILD_ID__ === 'undefined' ? 'dev' : __BUILD_ID__;
+const buster = `v${DATA_VERSION}`;
 const options = { queryClient, persister, maxAge: MAX_AGE, buster };
 
 /**

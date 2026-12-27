@@ -244,55 +244,109 @@ describe('how it answers', () => {
   });
 });
 
-describe('old builds\' assets (review, 2026-11-20)', () => {
-  /* /assets/* is cache-first and hashed, so every deploy added its chunks and
-     nothing removed them until VERSION changed: on iOS that counts against
-     the quota, and Safari under pressure evicts the whole origin. */
-  const shell = (...assets) => reply(`<html><script type="module" src="${assets[0]}"></script>`
-    + assets.slice(1).map((a) => `<link rel="modulepreload" href="${a}">`).join('') + '</html>');
+describe('a new build, kept whole or not at all (reviews, 2026-11-20 and 2026-12-24)', () => {
+  /* /assets/* is cache-first and hashed, so every deploy added its chunks and nothing removed
+     them; and then a deploy kept the new shell and threw the old sections away before the new
+     ones had been fetched, so the first time underground after a deploy, no section opened. */
+  const page = (entry, all) => `<html><meta name="superapp-assets" content="${all.join(' ')}"><script type="module" src="${entry}"></script></html>`;
   const cached = (worker) => [...(worker.store.get('shell-v4')?.keys() || [])]
     .map((url) => new URL(url).pathname).filter((p) => p.startsWith('/assets/')).sort();
+  const shellText = async (worker) => worker.store.get('shell-v4').get(`${ORIGIN}/`).text();
 
-  async function visit(worker, html, assets) {
-    worker.fetchMock.mockResolvedValueOnce(html);
+  /** A server holding one build: its page, and its files (by name, their text). */
+  function serve(worker, html, files, { missing = [] } = {}) {
+    worker.fetchMock.mockImplementation(async (request) => {
+      const path = new URL(request.url || request, ORIGIN).pathname;
+      if (!path.startsWith('/assets/')) return reply(html);
+      if (missing.includes(path) || !(path in files)) return reply('', { ok: false, status: 404 });
+      return reply(files[path], { contentType: 'text/javascript' });
+    });
+  }
+  const A = { '/assets/index-aaaaaaaa.js': 'a', '/assets/Trip-aaaaaaaa.js': 'trip a', '/assets/vendor-11111111.js': 'v' };
+  const B = { '/assets/index-bbbbbbbb.js': 'b', '/assets/Trip-bbbbbbbb.js': 'import{x}from"./maps-bbbbbbbb.js";', '/assets/maps-bbbbbbbb.js': 'm',
+    '/assets/vendor-11111111.js': 'v', '/assets/Career-bbbbbbbb.js': 'never opened here' };
+  const pageA = page('/assets/index-aaaaaaaa.js', Object.keys(A));
+  const pageB = page('/assets/index-bbbbbbbb.js', Object.keys(B));
+
+  async function openA(worker) {
+    serve(worker, pageA, A);
     await handle(worker, get('/', { mode: 'navigate' }));
-    for (const asset of assets) {
-      worker.fetchMock.mockResolvedValueOnce(reply(asset, { contentType: 'text/javascript' }));
-      await handle(worker, get(asset));
-    }
+    for (const name of Object.keys(A)) await handle(worker, get(name));
   }
 
-  it('a new build\'s shell drops the last build\'s assets, and keeps any it still names', async () => {
+  it('fetches the new version of every kept file, and what those import, before the old ones go', async () => {
     const worker = load();
-    await visit(worker, shell('/assets/index-a.js', '/assets/vendor-1.js'), ['/assets/index-a.js', '/assets/vendor-1.js', '/assets/trip-a.js']);
-    expect(cached(worker)).toEqual(['/assets/index-a.js', '/assets/trip-a.js', '/assets/vendor-1.js']);
-    await visit(worker, shell('/assets/index-b.js', '/assets/vendor-1.js'), ['/assets/index-b.js']);
-    expect(cached(worker)).toEqual(['/assets/index-b.js', '/assets/vendor-1.js']);
+    await openA(worker);
+    serve(worker, pageB, B);
+    await handle(worker, get('/', { mode: 'navigate' }));
+    // Career was never opened on this device, so it is not fetched.
+    expect(cached(worker)).toEqual(['/assets/Trip-bbbbbbbb.js', '/assets/index-bbbbbbbb.js', '/assets/maps-bbbbbbbb.js', '/assets/vendor-11111111.js']);
+    expect(await shellText(worker)).toBe(pageB);
   });
 
-  it('keeps an unchanged lazy chunk the new build names in its asset list (second review, 2026-11-20)', async () => {
+  it('keeps the old build, shell and all, when one of the new files cannot be fetched', async () => {
     const worker = load();
-    const withList = (entry, ...all) => reply(`<html><meta name="superapp-assets" content="${all.join(' ')}">`
-      + `<script type="module" src="${entry}"></script></html>`);
-    await visit(worker, withList('/assets/index-a.js', '/assets/index-a.js', '/assets/Explore-1.js', '/assets/TripMap-1.js'),
-      ['/assets/index-a.js', '/assets/Explore-1.js', '/assets/TripMap-1.js']);
-    await visit(worker, withList('/assets/index-b.js', '/assets/index-b.js', '/assets/Explore-1.js', '/assets/TripMap-2.js'), []);
-    expect(cached(worker)).toEqual(['/assets/Explore-1.js']);
+    await openA(worker);
+    serve(worker, pageB, B, { missing: ['/assets/Trip-bbbbbbbb.js'] });
+    expect((await handle(worker, get('/', { mode: 'navigate' }))).body).toBe(pageB);      // the page itself is the new one
+    expect(await shellText(worker)).toBe(pageA);
+    for (const name of Object.keys(A)) expect(cached(worker)).toContain(name);
+    // Offline now: the last build, whole.
+    worker.fetchMock.mockRejectedValue(new Error('offline'));
+    expect((await handle(worker, get('/trip', { mode: 'navigate' }))).body).toBe(pageA);
+    expect((await handle(worker, get('/assets/Trip-aaaaaaaa.js'))).body).toBe('trip a');
   });
 
-  it('the same build loaded again keeps every asset, a section chunk the shell does not name included', async () => {
+  it('the same build loaded again keeps every asset', async () => {
     const worker = load();
-    await visit(worker, shell('/assets/index-a.js'), ['/assets/index-a.js', '/assets/trip-a.js']);
-    await visit(worker, shell('/assets/index-a.js'), []);
-    expect(cached(worker)).toEqual(['/assets/index-a.js', '/assets/trip-a.js']);
+    await openA(worker);
+    await handle(worker, get('/', { mode: 'navigate' }));
+    expect(cached(worker)).toEqual(Object.keys(A).sort());
   });
 
   it('a page that is not the shell prunes nothing', async () => {
     const worker = load();
-    await visit(worker, shell('/assets/index-a.js'), ['/assets/index-a.js', '/assets/trip-a.js']);
-    worker.fetchMock.mockResolvedValueOnce(reply('sign in', { ok: false, status: 403 }));
+    await openA(worker);
+    worker.fetchMock.mockImplementation(async () => reply('sign in', { ok: false, status: 403 }));
     await handle(worker, get('/dining', { mode: 'navigate' }));
-    expect(cached(worker)).toEqual(['/assets/index-a.js', '/assets/trip-a.js']);
+    expect(cached(worker)).toEqual(Object.keys(A).sort());
+  });
+});
+
+describe('a server that is not there (review, 2026-12-24)', () => {
+  const opened = async () => {
+    const worker = load();
+    worker.fetchMock.mockResolvedValue(reply('shell'));
+    await handle(worker, get('/', { mode: 'navigate' }));
+    return worker;
+  };
+
+  it('Cloudflare’s own error page gives way to the kept shell; the app’s 500 does not', async () => {
+    const worker = await opened();
+    worker.fetchMock.mockResolvedValue(reply('Web server is down', { ok: false, status: 521 }));
+    expect((await handle(worker, get('/trip', { mode: 'navigate' }))).body).toBe('shell');
+    worker.fetchMock.mockResolvedValue(reply('broken', { ok: false, status: 500 }));
+    expect((await handle(worker, get('/trip', { mode: 'navigate' }))).body).toBe('broken');
+  });
+
+  it('a page load that hangs shows the kept shell after four seconds', async () => {
+    const worker = await opened();
+    vi.useFakeTimers();
+    try {
+      worker.fetchMock.mockImplementation(() => new Promise(() => {}));
+      let answer;
+      worker.listeners.fetch({ request: get('/trip', { mode: 'navigate' }), waitUntil: () => {},
+        respondWith: (p) => { p.then((r) => { answer = r; }); } });
+      await vi.advanceTimersByTimeAsync(3900);
+      expect(answer).toBeUndefined();
+      await vi.advanceTimersByTimeAsync(200);
+      expect(answer.body).toBe('shell');
+    } finally { vi.useRealTimers(); }
+  });
+
+  it('never answers the app’s question about the newest build from the cache', async () => {
+    const worker = await opened();
+    expect(await handle(worker, get('/index.html'))).toBeUndefined();
   });
 });
 

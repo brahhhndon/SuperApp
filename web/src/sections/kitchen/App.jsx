@@ -7,6 +7,7 @@ import ArrangeButton from '../../shared/ArrangeButton.jsx';
 import MenuActions from '../../shared/MenuActions.jsx';
 import { useArrangement } from '../../shared/arrange.js';
 import PullToRefresh from '../../shared/PullToRefresh.jsx';
+import { useBackOnline } from '../../shared/store/status.js';
 import CardGrid from './components/CardGrid.jsx';
 import DetailSheet from './components/DetailSheet.jsx';
 import RecipeForm from './components/RecipeForm.jsx';
@@ -60,8 +61,9 @@ export default function App() {
 
   const load = () => Promise.all([api.listRecipes(), api.getPantry()])
     .then(([r, p]) => { setRecipes(r); setPantry(p); setLoadError(null); })
-    .catch((err) => setLoadError(String(err)));
+    .catch((err) => setLoadError(err?.message || String(err)));
   useEffect(() => { load(); loadFamilies(); }, []);
+  useBackOnline(load);
 
   // Stable, because the week reads again whenever it changes: a new toast
   // each render meant one failed read showed a toast, the toast re-rendered,
@@ -73,6 +75,19 @@ export default function App() {
     clearTimeout(toastTimer.current);
     toastTimer.current = setTimeout(() => { setToastMsg(''); setToastAction(null); }, action ? 8000 : 2200);
   }, []);
+
+  // An Undo that failed changed nothing, so it is offered again with why. It was thrown
+  // away: the message left as you tapped, whatever became of it (review, Dec 24 2026).
+  const runToastAction = async (action) => {
+    clearTimeout(toastTimer.current);
+    setToastMsg('');
+    setToastAction(null);
+    try {
+      await action.run();
+    } catch (err) {
+      toast(`${action.label === 'Undo' ? 'Could not undo that' : 'That did not work'}: ${err?.message || 'try again'}`, action);
+    }
+  };
 
   // The recipe, the form and the audit open in the shared Sheet (CLAUDE.md
   // rule 1), which closes on Back, the iOS edge swipe, Escape, a drag down
@@ -279,12 +294,15 @@ export default function App() {
     }
   };
 
+  const bringBack = async (id) => {
+    const back = await api.restoreRecipe(id);
+    setRecipes((all) => [back, ...all.filter((x) => x.id !== id)]);
+    toast(`Restored "${back.title}"`);
+    return back;
+  };
   const restoreRecipe = async (id) => {
     try {
-      const back = await api.restoreRecipe(id);
-      setRecipes((all) => [back, ...all.filter((x) => x.id !== id)]);
-      toast(`Restored "${back.title}"`);
-      return back;
+      return await bringBack(id);
     } catch (err) {
       toast(`Could not restore it: ${err.message}`);
       return null;
@@ -300,7 +318,7 @@ export default function App() {
       await api.deleteRecipe(id);
       setRecipes((all) => all.filter((x) => x.id !== id));
       closeSheet();
-      toast(`Deleted "${r.title}"`, { label: 'Undo', run: () => restoreRecipe(id) });
+      toast(`Deleted "${r.title}"`, { label: 'Undo', run: () => bringBack(id) });
     } catch (err) {
       toast(err.status === 403 ? err.message : 'Could not delete that recipe');
     }
@@ -347,8 +365,15 @@ export default function App() {
 
   const openAudit = () => setSheet({ kind: 'audit' });
 
-  if (loadError) {
-    return <div className="wrap"><p style={{ color: 'var(--k-critical)', marginTop: 40 }}>Could not load the recipe box: {loadError}</p></div>;
+  // Only when there is nothing to show: a refresh that failed used to take the whole box,
+  // and the recipe you were cooking from, off the screen (review, Dec 24 2026).
+  if (loadError && (!recipes || !pantry)) {
+    return (
+      <div className="wrap">
+        <p role="alert" style={{ color: 'var(--k-critical)', marginTop: 40 }}>Could not load the recipe box: {loadError}</p>
+        <button type="button" className="btn" onClick={load}>Try again</button>
+      </div>
+    );
   }
   if (!recipes || !pantry) {
     return <div className="wrap"><p className="loading">Loading…</p></div>;
@@ -395,6 +420,13 @@ export default function App() {
           </div>
         </div>
       </header>
+
+      {loadError && (
+        <p className="week-strip-error" role="alert">
+          Could not refresh, so this is how it was: {loadError}{' '}
+          <button type="button" className="btn" onClick={load}>Try again</button>
+        </p>
+      )}
 
       {tab === 'week' ? (
         <WeekTab recipes={recipes} pantry={pantry} onOpenRecipe={openDetail} toast={toast}
@@ -494,7 +526,7 @@ export default function App() {
         {toastMsg}
         {toastAction && (
           <button type="button" className="toast-action"
-                  onClick={() => { const { run } = toastAction; setToastMsg(''); setToastAction(null); run(); }}>
+                  onClick={() => runToastAction(toastAction)}>
             {toastAction.label}
           </button>
         )}

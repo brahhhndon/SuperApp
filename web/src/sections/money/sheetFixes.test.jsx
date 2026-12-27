@@ -60,10 +60,27 @@ describe('a save that answers after the sheet closed', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Your note, Add' }));
     fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Gift' } });
     fireEvent.click(screen.getByRole('button', { name: 'Close purchase' }));
-    await waitFor(() => expect(screen.queryByLabelText('Your note')).toBeNull());
+    // Open until the note is saved, then gone for good.
+    expect(screen.getByLabelText('Your note')).toBeTruthy();
     await act(async () => { answer({ transaction: TX({ note: 'Gift' }) }); });
     await new Promise((ok) => { setTimeout(ok, 20); });
     expect(screen.queryByRole('button', { name: 'Close purchase' })).toBeNull();
+  });
+});
+
+describe('a note that could not be saved on the way out (review, Dec 24 2026)', () => {
+  it('keeps the sheet and the words, says why, and closes only when told to', async () => {
+    const onClose = vi.fn();
+    money.patch.mockRejectedValue(new Error('No connection'));
+    sheet(TX(), { onClose });
+    fireEvent.click(await screen.findByRole('button', { name: 'Your note, Add' }));
+    fireEvent.change(screen.getByLabelText('Your note'), { target: { value: 'Gift' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Close purchase' }));
+    expect(await screen.findByText(/The note could not be saved\./)).toBeTruthy();
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Your note').value).toBe('Gift');
+    fireEvent.click(screen.getByRole('button', { name: /^Discard/ }));
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
   });
 });
 

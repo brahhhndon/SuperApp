@@ -14,8 +14,9 @@
 //     than a login page; a 401 raises the shell's "Sign in again" banner;
 //   * keeps every GET's answer in the device's copy (`store/copies.js`);
 //   * answers a GET from that copy when the network is not there at all, and
-//     says so through the shell's banner ("Updated 2 h ago"). Only a network
-//     failure falls back: an error the server returned is the server's answer.
+//     says so through the shell's banner ("Updated 2 h ago"). Cloudflare's own
+//     error page (the server restarting) and a request that hangs count as no
+//     network; an error the server itself returned is the server's answer.
 //
 // Note what is deliberately absent: any call to a reservation platform.
 // Availability only ever enters dining through a human-run scan (SPEC §6), and
@@ -56,18 +57,20 @@ export async function apiFetch(url, init = {}, { keep = true } = {}) {
   const method = (init.method || 'GET').toUpperCase();
   let response;
   try {
-    response = await ((method === 'GET' && takeEarly(url)) || fetch(url, {
+    const asked = (method === 'GET' && takeEarly(url)) || fetch(url, {
       ...init,
       headers: { ...XHR_HEADER, ...(init.headers || {}) },
       credentials: 'same-origin',
-    }));
+    });
+    response = await (keep && method === 'GET' ? orHung(asked, url) : asked);
+    if (keep && method === 'GET' && fromTheGateway(response) && recallCopy(url)) throw new Error('No answer from the server');
   } catch (err) {
     if (err?.name === 'AbortError') throw err;
     // The copy may still be loading on a launch with no network.
     if (keep && method === 'GET') await whenRestored();
     const saved = keep && method === 'GET' ? recallCopy(url) : null;
     if (saved) {
-      noteServedFromCopy(saved.at);
+      noteServedFromCopy(saved.at, url);
       return new Response(JSON.stringify(replayed(saved.data)), {
         status: 200, headers: { 'Content-Type': 'application/json', 'X-Served-From': 'device' },
       });
@@ -81,7 +84,7 @@ export async function apiFetch(url, init = {}, { keep = true } = {}) {
   }
   if (response.status === 401) noteSignedOut();
   if (response.ok) {
-    noteOnline();
+    noteOnline(method === 'GET' ? url : '');
     if (keep && method === 'GET' && typeof response.json === 'function') {
       // The copy comes from the parse the caller does anyway. A clone parsed
       // a second time — the trip's places are most of a megabyte — cost the
@@ -105,6 +108,27 @@ export async function apiFetch(url, init = {}, { keep = true } = {}) {
     }
   }
   return response;
+}
+
+/**
+ * How long a read may hang before this device's copy is shown instead: a phone in
+ * the subway keeps its connection and hears nothing, and the browser waits a minute.
+ * Only when there is a copy to show; without one, the wait goes on.
+ */
+const HUNG_MS = 15000;
+
+function orHung(asked, url) {
+  let timer;
+  const hung = new Promise((_, reject) => {
+    timer = setTimeout(() => { if (recallCopy(url)) reject(new Error('No answer in time')); }, HUNG_MS);
+  });
+  return Promise.race([asked, hung]).finally(() => clearTimeout(timer));
+}
+
+/** Cloudflare's or a proxy's own "server not reachable" page, never the app's JSON. */
+function fromTheGateway(response) {
+  if (![502, 503, 504].includes(response.status) && !(response.status >= 520 && response.status <= 530)) return false;
+  return !String(response.headers?.get?.('Content-Type') || '').includes('json');
 }
 
 /**

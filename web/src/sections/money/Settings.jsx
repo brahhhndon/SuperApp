@@ -119,7 +119,7 @@ const GROUP_PLACES = {
   private: ['Private', 'private secret hidden surprise shop vendor purchase just this every purchase from this shop face id'],
   names: ['Names', 'renamed shops purchases merged names'],
   sorting: ['Sorting', 'rules sorted by hand category kind what it is recurring not recurring cancelled count as one bill'],
-  notes: ['Splits, notes and tags', 'split splits note notes tag tags tagged'],
+  notes: ['Splits, notes, tags and work', 'split splits note notes tag tags tagged work expense expenses'],
   other: ['Hidden, targets and alerts', 'hidden accounts categories targets dismissed alerts'],
 };
 // Where a row in "Your changes" takes you to edit it.

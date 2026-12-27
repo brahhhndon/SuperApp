@@ -402,6 +402,10 @@ export default function States() {
         <State name="error (signed out)"><ConnectionBannerView signedOut onSignIn={() => {}} /></State>
         <State name="offline, nothing read from the copy yet"><ConnectionBannerView network="offline" /></State>
         <State name="back online"><ConnectionBannerView network="back" /></State>
+        <State name="back online, part of the screen still saved">
+          <ConnectionBannerView savedAt={Date.parse('2026-10-22T18:00:00Z')} now={Date.parse('2026-10-22T20:05:00Z')} reached onRefresh={() => {}} />
+        </State>
+        <State name="a new version is ready"><ConnectionBannerView update onRefresh={() => {}} /></State>
       </section>
 
       <section aria-labelledby="states-needs">

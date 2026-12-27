@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { money } from '../../shared/api.js';
 import Fold from '../../shared/Fold.jsx';
 import { setFolded } from '../../shared/folds.js';
@@ -143,7 +143,7 @@ function payload(form, { saved = true } = {}) {
   };
 }
 
-function GoalSheet({ goal, accounts, onClose, act }) {
+function GoalSheet({ goal, accounts, onClose, act, busy }) {
   const [editing, setEditing] = useState(false);
   const [amount, setAmount] = useState('');
   const [allNotes, setAllNotes] = useState(false);
@@ -158,6 +158,11 @@ function GoalSheet({ goal, accounts, onClose, act }) {
         undo: () => money.del(`/goals/${g.id}/amounts/${r.amount_id}`) };
     });
   };
+  const removeNote = (n) => act(async () => {
+    await money.del(`/goals/${g.id}/amounts/${n.id}`);
+    return { text: `Removed ${n.amount < 0 ? '−' : '+'}${usd(Math.abs(n.amount))} from ${g.name}`,
+      undo: () => money.post(`/goals/${g.id}/amounts`, { amount: n.amount, day: n.day }) };
+  });
   const notes = allNotes ? g?.amounts || [] : (g?.amounts || []).slice(0, SHOWN_NOTES);
   return (
     <Sheet open={Boolean(g)} onClose={onClose} title={g?.name || 'Goal'} titleId="money-goal-title" scope="section-money">
@@ -183,8 +188,8 @@ function GoalSheet({ goal, accounts, onClose, act }) {
               <div className="money-actions">
                 <input id="money-goal-amount" className="money-input money-input-small" inputMode="decimal"
                   value={amount} placeholder="100" autoComplete="off" onChange={(e) => setAmount(e.target.value)} />
-                <button type="button" className="btn btn-primary" onClick={() => note(1)}>Put aside</button>
-                <button type="button" className="btn" onClick={() => note(-1)}>Took out</button>
+                <button type="button" className="btn btn-primary" disabled={busy} onClick={() => note(1)}>Put aside</button>
+                <button type="button" className="btn" disabled={busy} onClick={() => note(-1)}>Took out</button>
               </div>
             </div>
           )}
@@ -196,6 +201,8 @@ function GoalSheet({ goal, accounts, onClose, act }) {
                   <li className="money-row money-row-tight" key={n.id}>
                     <span className="money-row-main"><span className="money-row-name">{shortDate(n.day)}</span></span>
                     <span className="money-row-amount">{n.amount < 0 ? '−' : '+'}{usd(n.amount)}</span>
+                    <button type="button" className="money-link" disabled={busy} onClick={() => removeNote(n)}
+                      aria-label={`Remove ${n.amount < 0 ? 'the amount taken out' : 'the amount put aside'} on ${shortDate(n.day)}, ${usd(n.amount)}`}>Remove</button>
                   </li>
                 ))}
               </ul>
@@ -249,7 +256,11 @@ export default function Goals() {
   }, []);
 
   // Every change: do it, say what changed with its Undo, read the list again.
+  // One at a time: a double tap on Put aside noted the amount twice (review, Dec 24 2026).
+  const acting = useRef(false);
   const act = async (fn) => {
+    if (acting.current) return;
+    acting.current = true;
     setBusy(true);
     try {
       const told = await fn();
@@ -258,6 +269,7 @@ export default function Goals() {
     } catch (err) {
       setError(err.message || 'Could not save that.');
     } finally {
+      acting.current = false;
       setBusy(false);
       await load().catch(() => {});
     }
@@ -314,7 +326,7 @@ export default function Goals() {
           ))}
         </ul>
       )}
-      <GoalSheet key={openId ?? 'none'} goal={opened} accounts={accounts} onClose={() => setOpenId(null)} act={act} />
+      <GoalSheet key={openId ?? 'none'} goal={opened} accounts={accounts} onClose={() => setOpenId(null)} act={act} busy={busy} />
     </Fold>
   );
 }

@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useEffectEvent, useState } from 'react';
+import { useCallback, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { useBackOnline } from '../../shared/store/status.js';
 import { useLocation, useNavigate } from 'react-router';
 import { money } from '../../shared/api.js';
 import SectionTabs, { useHashTab } from '../../shared/SectionTabs.jsx';
@@ -44,19 +45,24 @@ export default function MoneyApp() {
   // the app is in the background.
   const [hidden, toggleHidden] = useHideAmounts();
 
+  const drawn = useRef(false);
   const load = useCallback(async () => {
     try {
       const next = await money.get('/status');
       // The partner's name (Settings), before any tab writes it.
       setPartnerName(next?.partner_name);
       setStatus(next);
+      drawn.current = true;
       setError('');
     } catch (err) {
-      setError(err.message || 'Could not reach Money.');
+      // Only when there is nothing to show: a refresh that failed leaves the page as it was.
+      if (!drawn.current) setError(err.message || 'Could not reach Money.');
     }
   }, []);
 
   useEffect(() => { load(); }, [load, version]);
+  // The connection is back: every tab reads again.
+  useBackOnline(() => setVersion((v) => v + 1));
 
   // A bank's OAuth sign-in comes back here with ?oauth_state_id=: finish the
   // connection it was for, then take the query off the address (review Nov 15).

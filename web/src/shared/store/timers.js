@@ -71,6 +71,15 @@ function disarm(id) {
   apiFetch(`/api/timers/${encodeURIComponent(id)}`, { method: 'DELETE' }, { keep: false }).catch(() => {});
 }
 
+/** "20 min", "1 hr 10 min", "45 sec". */
+export function shortLength(seconds) {
+  if (seconds < 60) return `${seconds} sec`;
+  const h = Math.floor(seconds / 3600);
+  const m = Math.round((seconds % 3600) / 60);
+  if (!h) return `${m} min`;
+  return m ? `${h} hr ${m} min` : `${h} hr`;
+}
+
 // ── Changes ─────────────────────────────────────────────────────────────────
 
 function change(id, fn) {
@@ -83,12 +92,19 @@ function change(id, fn) {
   return changed;
 }
 
-/** Start a named timer. The same name already running is that timer, not a second. */
+/**
+ * Start a named timer. The same name and length from the same place, still running,
+ * is that timer (a double tap), not a second. The same name at another length is
+ * another timer: "Rest" for 5 minutes and later "Rest" for 20 are two, and the second
+ * never started (review, Dec 24 2026). It says its length, so the tray tells them apart.
+ */
 export function startTimer({ name, seconds, url = '/kitchen', at = now() }) {
-  const same = timers.find((t) => t.name === name && !t.done);
+  const running = timers.filter((t) => !t.done && (t.base || t.name) === name);
+  const same = running.find((t) => t.total === seconds && (t.url || '/kitchen') === url);
   if (same) return same.id;
   const id = `t${at.toString(36)}${Math.random().toString(36).slice(2, 6)}`;
-  const timer = { id, name, url, total: seconds, endsAt: at + seconds * 1000, left: seconds, done: false };
+  const shown = running.length ? `${name} (${shortLength(seconds)})` : name;
+  const timer = { id, name: shown, base: name, url, total: seconds, endsAt: at + seconds * 1000, left: seconds, done: false };
   publish([...timers, timer]);
   arm(timer);
   return id;

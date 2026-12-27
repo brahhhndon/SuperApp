@@ -2,7 +2,7 @@
  * Goals and money set aside (roadmap X10): progress, a month needed and
  * on-track words; add, note an amount and remove, each with Undo.
  */
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { money } from '../../shared/api.js';
 import { resetFolds } from '../../shared/folds.js';
@@ -91,6 +91,28 @@ describe('Goals', () => {
     expect(sheet.textContent).toContain('Funded by High yield ••0042: its balance');
     expect(sheet.textContent).toContain('Read only.');
     expect(within(sheet).queryByLabelText('An amount')).toBeNull();
+  });
+
+  it('Put aside sends once for a double tap, and a noted amount can be removed, with Undo (review, Dec 24 2026)', async () => {
+    let answer;
+    money.post.mockImplementationOnce(() => new Promise((ok) => { answer = ok; }));
+    money.del.mockResolvedValue(JAPAN);
+    render(<Goals />);
+    fireEvent.click(await screen.findByRole('button', { name: /^Japan:/ }, { timeout: 5000 }));
+    const sheet = await screen.findByRole('dialog', {}, { timeout: 5000 });
+    fireEvent.change(within(sheet).getByLabelText('An amount'), { target: { value: '50' } });
+    const put = within(sheet).getByRole('button', { name: 'Put aside' });
+    fireEvent.click(put);
+    fireEvent.click(put);
+    expect(money.post).toHaveBeenCalledTimes(1);
+    await act(async () => { answer({ goal: JAPAN, amount_id: 9 }); });
+    money.post.mockResolvedValue({ goal: JAPAN, amount_id: 10 });
+    fireEvent.click(await within(sheet).findByRole('button', { name: /^Remove the amount put aside on .*\$300/ }));
+    await waitFor(() => expect(money.del).toHaveBeenCalledWith('/goals/1/amounts/7'));
+    // The Put aside message has an Undo too, and stays until this one replaces it.
+    await screen.findByText(/^Removed .*\$300.* from Japan/);
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(money.post).toHaveBeenLastCalledWith('/goals/1/amounts', { amount: 300, day: '2026-11-20' }));
   });
 
   it('a goal whose account is hidden now says so, and a name-only edit sends the account back as it was', async () => {

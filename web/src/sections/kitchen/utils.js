@@ -71,7 +71,15 @@ const VULGAR = { '¼': 0.25, '½': 0.5, '¾': 0.75, '⅓': 1 / 3, '⅔': 2 / 3, 
 // "1-1/2" is a mixed number (1½), tried first so it is not read as a range
 // from 1 to ½; "2-3", with no fraction after the hyphen, is still a range.
 const NUM = '(?:\\d+-\\d+/\\d+|\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?\\s*[¼½¾⅓⅔⅛⅜⅝⅞]|\\d+(?:\\.\\d+)?|[¼½¾⅓⅔⅛⅜⅝⅞])';
-const LEADING = new RegExp(`^(\\s*)(${NUM})(?:\\s*(?:-|–|to)\\s*(${NUM}))?`);
+const LEADING = new RegExp(`^(\\s*)(${NUM})(?:\\s*(?:-|–|—|to)\\s*(${NUM}))?`);
+
+const MEASURE = '(?:cups?|c|tablespoons?|tbsps?|tbs|teaspoons?|tsps?|pounds?|lbs?|ounces?|oz|fl oz|grams?|g|kilograms?|kg|milliliters?|ml|liters?|l|quarts?|qts?|pints?|pts?|gallons?|sticks?)';
+// "(240 g)", "/ 240 ml", "plus 2 tablespoons": the same amount again, or more of it.
+const ALSO = new RegExp(`(\\(\\s*(?:about\\s+)?|/\\s*|\\+\\s*|\\bplus\\s+)(${NUM})(?:\\s*(?:-|–|—|to)\\s*(${NUM}))?(?=\\s*-?${MEASURE}\\b(?!\\.?\\s*each))`, 'gi');
+const AMOUNT_IN_STEP = new RegExp(`${NUM}\\s*-?${MEASURE}\\b`, 'i');
+
+/** Whether a step's own words name a measured amount ("add 2 cups stock"), which scaling does not change. */
+export const namesAnAmount = (step) => AMOUNT_IN_STEP.test(String(step || ''));
 
 /** "1 1/2" and "1-1/2" → 1.5, "½" → 0.5, "2½" → 2.5, "0.75" → 0.75; NaN when it is not a number. */
 export function parseAmount(text) {
@@ -100,6 +108,9 @@ export function formatAmount(n) {
  * An ingredient line with its leading amount scaled: ("1 1/2 cups flour", 2)
  * → "3 cups flour", ("2-3 cloves garlic", ½) → "1–1½ cloves garlic". A line
  * with no leading amount ("Salt to taste", a "Sauce:" header) is unchanged.
+ * A second measure of a measured amount goes with it: "2 cups (240 g) flour" and
+ * "1 cup plus 2 tbsp" doubled the first number alone (review, Dec 24 2026). A
+ * package's size does not: "2 (14 oz) cans", "3 cans (14 oz)".
  */
 export function scaleLine(line, factor) {
   if (!factor || factor === 1) return line;
@@ -107,10 +118,12 @@ export function scaleLine(line, factor) {
   if (!m) return line;
   const a = parseAmount(m[2]);
   if (!Number.isFinite(a)) return line;
-  const scaled = m[3] && Number.isFinite(parseAmount(m[3]))
-    ? `${formatAmount(a * factor)}–${formatAmount(parseAmount(m[3]) * factor)}`
-    : formatAmount(a * factor);
-  return `${m[1]}${scaled}${line.slice(m[0].length)}`;
+  const times = (low, high) => (high && Number.isFinite(parseAmount(high))
+    ? `${formatAmount(parseAmount(low) * factor)}–${formatAmount(parseAmount(high) * factor)}`
+    : formatAmount(parseAmount(low) * factor));
+  const rest = line.slice(m[0].length);
+  const measured = new RegExp(`^\\s*-?${MEASURE}\\b`, 'i').test(rest);
+  return `${m[1]}${times(m[2], m[3])}${measured ? rest.replace(ALSO, (_, before, low, high) => before + times(low, high)) : rest}`;
 }
 
 const FILLER = new Set(['for', 'about', 'around', 'until', 'then', 'and', 'or', 'to', 'another', 'approximately',

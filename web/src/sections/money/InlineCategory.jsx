@@ -154,7 +154,7 @@ export default function InlineCategory({ tx, categories = [], anchor = null, onC
                         onClick={() => choose(cat)}
                       >
                         <span>{cat.label}</span>
-                        {saving === cat.id ? <span>Saving…</span> : current ? <span aria-hidden="true">✓</span> : null}
+                        {saving === cat.id ? <span>Saving…</span> : current ? <span><span aria-hidden="true">✓</span><span className="money-sr"> (its category now)</span></span> : null}
                       </button>
                     );
                   })}

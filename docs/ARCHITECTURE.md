@@ -110,18 +110,20 @@ Before each PATCH the worker re-reads the page. (As built, "the base" is per edi
 
 ### Client sync
 
-- Restore the persisted cache before the first render (`PersistQueryClientProvider`, raise `maxAge`, `gcTime ≥ maxAge`, `buster` = build ID).
+- Restore the persisted cache before the first render (`PersistQueryClientProvider`, raise `maxAge`, `gcTime ≥ maxAge`, `buster` = the data version, below).
 - On launch, `visibilitychange` to visible, and `online`: call `/api/sync?since`, then `resumePausedMutations()`. iOS has no Background Sync.
 - `navigator.storage.persist()` once; handle `QuotaExceededError`.
 - The Mac Dock app starts with an empty copy (only cookies are copied at install); first launch fills it.
 
 **As built (phase 2.4):** `web/src/shared/store/` holds the device side.
-- `client.js`: one TanStack Query client, persisted to IndexedDB through idb-keyval. It is restored before the first render (capped at 400 ms), written at most once a second, and thrown away when the build id changes. `gcTime` is `Infinity`: TanStack's `setTimeout` cannot wait past 2³¹ ms, and a month overflowed and emptied the cache as it filled. The persister's `maxAge` (30 days) bounds the copy instead.
-- `apiFetch` in `shared/api.js` sits under all four API clients, including city, dining and kitchen's own. It sends `X-Requested-With` and `credentials: 'same-origin'`, raises the "Sign in again" banner on a 401, and keeps every GET's JSON answer. When there is no network at all, it answers a GET from that copy and says how old it is (`ConnectionBanner`). An error the server returned is never replaced by the copy.
+- `client.js`: one TanStack Query client, persisted to IndexedDB through idb-keyval. It is restored before the first render (capped at 400 ms), written at most once a second, and thrown away when `DATA_VERSION` (`version.js`) changes. It was the build id until 2026-12-24: every deploy emptied the copy, so the first time underground after one, there was nothing to show. **Raise `DATA_VERSION` when a saved answer's shape changes so that the new code could not draw the old one.** `gcTime` is `Infinity`: TanStack's `setTimeout` cannot wait past 2³¹ ms, and a month overflowed and emptied the cache as it filled. The persister's `maxAge` (30 days) bounds the copy instead.
+- `apiFetch` in `shared/api.js` sits under all four API clients, including city, dining and kitchen's own. It sends `X-Requested-With` and `credentials: 'same-origin'`, raises the "Sign in again" banner on a 401, and keeps every GET's JSON answer. When there is no network at all, it answers a GET from that copy and says how old it is (`ConnectionBanner`). Cloudflare's own error page (502, 503, 504, 520–530, never JSON) and a read with no answer in 15 seconds count as no network when there is a copy. An error the app's server returned is never replaced by the copy.
+- `status.js`: which addresses on screen were answered from the copy. The line stays until those are answered live or the page is left; when the server answers again, a screen that calls `useBackOnline(reload)` reads itself again (at most once a minute).
+- `updateReload.js`: a missing section file after a deploy reloads the page, except over an open sheet or a field being typed in, where the banner offers Update. Coming back to the app asks `/index.html` which build is current, at most every ten minutes.
 - `sync.js`: `/api/sync` on launch, on returning to the foreground and on coming back online, plus `/api/events` while visible. Each catch-up notes the server clock and resumes paused edits.
 - `mutations.js`: `useMirrorEdit` (optimistic, marked pending, paused offline with a fixed idempotency key) and `undoEdit`.
 - `clock.js`: `useNow()`, one shared one-second tick that runs only while something reads it and the page is visible. Date Night's launch pad, the trip's clock and Recipe Box's cook timer read it; the cook timer now keeps its end time, so a locked phone no longer loses minutes.
-- The service worker (`public/sw.js` v2) no longer touches `/api`; activating it deletes v1's API cache.
+- The service worker (`public/sw.js`) does not touch `/api`. It keeps one build whole: a new shell is saved only after the new version of every kept section file has been fetched, and until then the last build stays. A page load with no answer in 4 seconds, or answered by Cloudflare's error page, shows the kept shell.
 - The folder is `store/`, not `data/`: `.gitignore` ignores every `data/`, which is right for the servers' database folders.
 
 **As built (phase 2.7, Needs-you):** `server/attention.py` collects one list from every source, each asked separately so one failure never empties it, and keeps it for 30 s.

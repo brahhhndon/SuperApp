@@ -140,8 +140,10 @@ export default function ListTab({ toast, weekOffset = null }) {
     };
   }, [read]);
 
-  const write = async (call, { optimistic, failed } = {}) => {
+  // `again`: an Undo, whose failure goes to the toast, which offers it again.
+  const write = async (call, { optimistic, failed, again = false } = {}) => {
     startWrite();
+    let reread = false;
     if (optimistic) setListing((l) => (l ? optimistic(l) : l));
     try {
       const body = await call();
@@ -152,12 +154,16 @@ export default function ListTab({ toast, weekOffset = null }) {
         take(err.body);                       // the list as it is now
         toast?.(err.status === 404 ? 'That was already taken off the list.' : 'Changed on the other phone. Showing it as it is now.');
       } else {
+        reread = true;
+        if (again) throw err;
         toast?.(err.message || failed || 'Could not save that');
-        read();
       }
       return null;
     } finally {
       endWrite();
+      // Once the write is over: a read asked for during it did nothing, so the tick that
+      // failed stayed on screen until the next poll (review, Dec 24 2026).
+      if (reread) read();
     }
   };
 
@@ -172,7 +178,7 @@ export default function ListTab({ toast, weekOffset = null }) {
     const done = await write(() => api.removeShoppingItem(item.id), {
       optimistic: (l) => ({ ...l, items: l.items.filter((i) => i.id !== item.id) }),
     });
-    if (done) toast?.(words, { label: 'Undo', run: () => write(() => api.restoreShopping([item.id])) });
+    if (done) toast?.(words, { label: 'Undo', run: () => write(() => api.restoreShopping([item.id]), { again: true }) });
   };
 
   const moveAisle = (item, aisle) => write(
@@ -200,7 +206,7 @@ export default function ListTab({ toast, weekOffset = null }) {
     });
     if (done) {
       const n = done.cleared ?? ids.length;
-      toast?.(`Cleared ${n} checked item${n === 1 ? '' : 's'}`, { label: 'Undo', run: () => write(() => api.restoreShopping(ids)) });
+      toast?.(`Cleared ${n} checked item${n === 1 ? '' : 's'}`, { label: 'Undo', run: () => write(() => api.restoreShopping(ids), { again: true }) });
     }
   };
 

@@ -154,7 +154,7 @@ export function WorkExpenses({ include, setInclude, onChanged }) {
 
       <ul className="money-rows">
         {data.trips.map((t) => (
-          <TripRow key={t.id} trip={t} partner={partner} busy={busy} act={act} />
+          <TripRow key={t.id} trip={t} trips={data.trips} partner={partner} busy={busy} act={act} />
         ))}
         {data.unattached.count > 0 && (
           <li className="money-row money-work-trip">
@@ -174,7 +174,7 @@ export function WorkExpenses({ include, setInclude, onChanged }) {
   );
 }
 
-function TripRow({ trip: t, partner, busy, act }) {
+function TripRow({ trip: t, trips = [], partner, busy, act }) {
   const [asking, setAsking] = useState(false);
   const [amount, setAmount] = useState('');
   const [finding, setFinding] = useState(null);       // { items, ticked } while the suggestions are open
@@ -190,6 +190,9 @@ function TripRow({ trip: t, partner, busy, act }) {
       setFailed(err.message || 'Could not look for purchases.');
     }
   };
+  // Marking one moves it here, so it says which trip it is on now (review, Dec 24 2026).
+  const onNow = (i) => (i.on_trip == null || i.on_trip === t.id ? ''
+    : `On ${trips.find((x) => x.id === i.on_trip)?.name || 'another trip'} now; ticking it moves it here`);
   const tick = (id) => setFinding((f) => {
     const ticked = new Set(f.ticked);
     if (ticked.has(id)) ticked.delete(id); else ticked.add(id);
@@ -265,10 +268,11 @@ function TripRow({ trip: t, partner, busy, act }) {
                     <li className="money-row" key={i.id}>
                       <label className="money-work-pick">
                         <input type="checkbox" checked={ticked.has(i.id)} onChange={() => tick(i.id)}
-                          aria-label={`${i.name}, ${usd(i.amount)}, ${shortDate(i.date)}`} />
+                          aria-label={[i.name, usd(i.amount), shortDate(i.date), onNow(i)].filter(Boolean).join(', ')} />
                         <span className="money-row-main">
                           <span className="money-row-name">{i.name}</span>
                           <span className="money-row-sub">{shortDate(i.date)} · {i.why.join(', ')}</span>
+                          {onNow(i) && <span className="money-row-sub"><strong>{onNow(i)}</strong></span>}
                         </span>
                       </label>
                       <span className="money-row-amount">{usd(i.amount)}</span>
