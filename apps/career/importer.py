@@ -31,11 +31,33 @@ import json
 import logging
 import os
 import sqlite3
-from typing import Any, Dict
+from typing import Any, Dict, Iterable
 
 log = logging.getLogger("career.importer")
 
 SUPPORTED_VERSION = 1
+
+# Every key a file may carry, by where it appears. The importer knew only the
+# first migration's columns and dropped the rest without a word, so a file that
+# held team sizes and talk dates imported "successfully" without them. A key
+# not here is refused by name; a table column not here fails a test
+# (`test_importer.TestNoColumnIsLeftBehind`). A key starting with "_" is a
+# comment.
+KEYS = {
+    "file": ("version", "profile", "summaries", "roles", "talks", "education", "exclusions"),
+    "profile": ("full_name", "email", "phone", "location", "linkedin"),
+    "summaries": ("target_key", "body", "archived"),
+    "roles": ("company", "title", "presented_as", "location", "started_on", "ended_on",
+              "archived", "notes", "sort", "reported_to", "team_direct", "team_indirect",
+              "technologies", "scope", "achievements"),
+    "achievements": ("body", "confidence", "sensitivity", "as_of", "archived", "sort",
+                     "origin", "targets"),
+    "talks": ("title", "venue", "kind", "happened_on", "through", "times", "regions", "url",
+              "archived", "sort", "transcript"),
+    "education": ("institution", "credential", "location", "started_on", "ended_on", "notes", "sort"),
+    "exclusions": ("phrase", "reason", "active"),
+}
+ORIGINS = ("imported", "typed", "answered", "accepted")
 
 
 class ImportError_(RuntimeError):
@@ -60,6 +82,33 @@ def _text(row: Dict[str, Any], key: str, where: str, required: bool = False) -> 
     return value
 
 
+def _known(row: Dict[str, Any], table: str, where: str) -> None:
+    unknown = sorted(k for k in row if k not in KEYS[table] and not k.startswith("_"))
+    _require(not unknown, "{}: unknown {} {} — this build reads {}".format(
+        where, "key" if len(unknown) == 1 else "keys", ", ".join(unknown), ", ".join(KEYS[table])))
+
+
+def _number(row: Dict[str, Any], key: str, where: str, default: int = 0) -> int:
+    value = row.get(key)
+    if value is None or value == "":
+        return default
+    if isinstance(value, float) or not str(value).lstrip("-").isdigit():
+        raise ImportError_("{}: {} must be a whole number, got {!r}".format(where, key, value))
+    return int(value)
+
+
+def _insert(conn: sqlite3.Connection, table: str, row: Dict[str, Any]) -> int:
+    """`table` and the column names are this module's own, never the file's."""
+    cursor = conn.execute(
+        "INSERT INTO {} ({}) VALUES ({})".format(table, ", ".join(row), ", ".join("?" for _ in row)),
+        tuple(row.values()))
+    return int(cursor.lastrowid or 0)
+
+
+def _texts(row: Dict[str, Any], keys: Iterable[str], where: str) -> Dict[str, str]:
+    return {key: _text(row, key, where) for key in keys}
+
+
 def is_empty(conn: sqlite3.Connection) -> bool:
     """True when no history has been imported yet.
 
@@ -82,6 +131,7 @@ def import_payload(conn: sqlite3.Connection, data: Dict[str, Any]) -> Dict[str, 
         version == SUPPORTED_VERSION,
         "unsupported version {!r} — this build imports version {}".format(version, SUPPORTED_VERSION),
     )
+    _known(data, "file", "the file")
     _require(is_empty(conn), "career.db already has roles in it; refusing to import on top")
 
     known_targets = {row[0] for row in conn.execute("SELECT key FROM targets")}
@@ -90,6 +140,7 @@ def import_payload(conn: sqlite3.Connection, data: Dict[str, Any]) -> Dict[str, 
     # ── profile ──────────────────────────────────────────────────────────────
     profile = data.get("profile") or {}
     _require(isinstance(profile, dict), "profile must be an object")
+    _known(profile, "profile", "profile")
     # REPLACE, not INSERT. Emptiness is keyed on `roles`, so a database with no
     # history can still hold a profile row — someone opens the editor on a
     # fresh box, types their name, saves, and only then drops the import file
@@ -115,6 +166,7 @@ def import_payload(conn: sqlite3.Connection, data: Dict[str, Any]) -> Dict[str, 
     for i, row in enumerate(data.get("summaries") or []):
         where = "summaries[{}]".format(i)
         _require(isinstance(row, dict), where + " must be an object")
+        _known(row, "summaries", where)
         key = row.get("target_key")
         if key is not None:
             _require(
@@ -124,8 +176,8 @@ def import_payload(conn: sqlite3.Connection, data: Dict[str, Any]) -> Dict[str, 
                 ),
             )
         conn.execute(
-            "INSERT INTO summaries (target_key, body) VALUES (?, ?)",
-            (key, _text(row, "body", where, required=True)),
+            "INSERT INTO summaries (target_key, body, archived) VALUES (?, ?, ?)",
+            (key, _text(row, "body", where, required=True), 1 if row.get("archived") else 0),
         )
         counts["summaries"] += 1
 
@@ -136,41 +188,37 @@ def import_payload(conn: sqlite3.Connection, data: Dict[str, Any]) -> Dict[str, 
         company = _text(role, "company", where, required=True)
         where = "{} ({})".format(where, company)
 
-        cursor = conn.execute(
-            "INSERT INTO roles (company, title, presented_as, location, started_on, ended_on, archived, notes, sort) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                company,
-                _text(role, "title", where, required=True),
-                _text(role, "presented_as", where),
-                _text(role, "location", where),
-                _text(role, "started_on", where, required=True),
-                _text(role, "ended_on", where),
-                1 if role.get("archived") else 0,
-                _text(role, "notes", where),
-                int(role.get("sort") or 0),
-            ),
-        )
-        role_id = cursor.lastrowid
+        _known(role, "roles", where)
+        role_id = _insert(conn, "roles", {
+            "company": company,
+            "title": _text(role, "title", where, required=True),
+            "started_on": _text(role, "started_on", where, required=True),
+            **_texts(role, ("presented_as", "location", "ended_on", "notes",
+                            "reported_to", "technologies", "scope"), where),
+            "team_direct": _number(role, "team_direct", where),
+            "team_indirect": _number(role, "team_indirect", where),
+            "archived": 1 if role.get("archived") else 0,
+            "sort": _number(role, "sort", where),
+        })
         counts["roles"] += 1
 
         for j, ach in enumerate(role.get("achievements") or []):
             spot = "{} achievement[{}]".format(where, j)
             _require(isinstance(ach, dict), spot + " must be an object")
-            cursor = conn.execute(
-                "INSERT INTO achievements (role_id, body, confidence, sensitivity, as_of, archived, sort) "
-                "VALUES (?, ?, ?, ?, ?, ?, ?)",
-                (
-                    role_id,
-                    _text(ach, "body", spot, required=True),
-                    ach.get("confidence") or "documented",
-                    ach.get("sensitivity") or "public",
-                    _text(ach, "as_of", spot),
-                    1 if ach.get("archived") else 0,
-                    int(ach.get("sort") or j),
-                ),
-            )
-            achievement_id = cursor.lastrowid
+            _known(ach, "achievements", spot)
+            origin = ach.get("origin") or "imported"
+            _require(origin in ORIGINS, "{}: unknown origin {!r} — known origins are {}".format(
+                spot, origin, ", ".join(ORIGINS)))
+            achievement_id = _insert(conn, "achievements", {
+                "role_id": role_id,
+                "body": _text(ach, "body", spot, required=True),
+                "confidence": ach.get("confidence") or "documented",
+                "sensitivity": ach.get("sensitivity") or "public",
+                "as_of": _text(ach, "as_of", spot),
+                "archived": 1 if ach.get("archived") else 0,
+                "sort": _number(ach, "sort", spot, default=j),
+                "origin": origin,
+            })
             counts["achievements"] += 1
 
             targets = ach.get("targets") or {}
@@ -192,50 +240,38 @@ def import_payload(conn: sqlite3.Connection, data: Dict[str, Any]) -> Dict[str, 
     for i, row in enumerate(data.get("talks") or []):
         where = "talks[{}]".format(i)
         _require(isinstance(row, dict), where + " must be an object")
-        conn.execute(
-            "INSERT INTO talks (title, venue, kind, happened_on, regions, url, archived, sort) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
-            (
-                _text(row, "title", where, required=True),
-                _text(row, "venue", where),
-                row.get("kind") or "talk",
-                _text(row, "happened_on", where),
-                int(row.get("regions") or 0),
-                _text(row, "url", where),
-                1 if row.get("archived") else 0,
-                int(row.get("sort") or i),
-            ),
-        )
+        _known(row, "talks", where)
+        _insert(conn, "talks", {
+            "title": _text(row, "title", where, required=True),
+            "kind": row.get("kind") or "talk",
+            **_texts(row, ("venue", "happened_on", "through", "url", "transcript"), where),
+            "times": _number(row, "times", where, default=1),
+            "regions": _number(row, "regions", where),
+            "archived": 1 if row.get("archived") else 0,
+            "sort": _number(row, "sort", where, default=i),
+        })
         counts["talks"] += 1
 
     for i, row in enumerate(data.get("education") or []):
         where = "education[{}]".format(i)
         _require(isinstance(row, dict), where + " must be an object")
-        conn.execute(
-            "INSERT INTO education (institution, credential, location, started_on, ended_on, notes, sort) "
-            "VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (
-                _text(row, "institution", where, required=True),
-                _text(row, "credential", where),
-                _text(row, "location", where),
-                _text(row, "started_on", where),
-                _text(row, "ended_on", where),
-                _text(row, "notes", where),
-                int(row.get("sort") or i),
-            ),
-        )
+        _known(row, "education", where)
+        _insert(conn, "education", {
+            "institution": _text(row, "institution", where, required=True),
+            **_texts(row, ("credential", "location", "started_on", "ended_on", "notes"), where),
+            "sort": _number(row, "sort", where, default=i),
+        })
         counts["education"] += 1
 
     for i, row in enumerate(data.get("exclusions") or []):
         where = "exclusions[{}]".format(i)
         _require(isinstance(row, dict), where + " must be an object")
-        conn.execute(
-            "INSERT INTO exclusions (phrase, reason) VALUES (?, ?)",
-            (
-                _text(row, "phrase", where, required=True),
-                _text(row, "reason", where),
-            ),
-        )
+        _known(row, "exclusions", where)
+        _insert(conn, "exclusions", {
+            "phrase": _text(row, "phrase", where, required=True),
+            "reason": _text(row, "reason", where),
+            "active": 0 if row.get("active") in (0, False) else 1,
+        })
         counts["exclusions"] += 1
 
     return counts

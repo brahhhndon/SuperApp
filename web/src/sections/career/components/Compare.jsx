@@ -54,6 +54,9 @@ export default function Compare({ data, onChanged }) {
   useEffect(() => { load(); }, [load]);
 
   const roles = (data.roles || []).filter((r) => !r.archived);
+  // Archived roles too: a claim that was accepted is in the record wherever it sits.
+  const record = (data.roles || []).flatMap(
+    (r) => (r.achievements || []).map((a) => ({ id: a.id, body: a.body, role_id: r.id })));
 
   return (
     <section className="career-panel">
@@ -83,6 +86,7 @@ export default function Compare({ data, onChanged }) {
         <Review
           importId={openId}
           roles={roles}
+          record={record}
           onChanged={async () => { await load(); await onChanged(); }}
         />
       )}
@@ -215,7 +219,7 @@ function RunRow({ run, open, onToggle, onChanged }) {
   );
 }
 
-function Review({ importId, roles, onChanged }) {
+function Review({ importId, roles, record, onChanged }) {
   const [run, setRun] = useState(null);
   const [showing, setShowing] = useState('open');
   const [error, setError] = useState('');
@@ -276,7 +280,7 @@ function Review({ importId, roles, onChanged }) {
       ) : (
         <ul className="career-list">
           {shown.map((claim) => (
-            <ClaimRow key={claim.id} claim={claim} roles={roles} onChanged={refresh} />
+            <ClaimRow key={claim.id} claim={claim} roles={roles} record={record} onChanged={refresh} />
           ))}
         </ul>
       )}
@@ -305,11 +309,20 @@ function Chip({ on, onClick, children }) {
  * record is the string in this box, not a regeneration of it and not the
  * original if you changed it.
  */
-function ClaimRow({ claim, roles, onChanged }) {
+function ClaimRow({ claim, roles, record, onChanged }) {
+  // What accepting this row wrote, if that is still in the record.
+  const madeId = Number((claim.promoted_to || '').split(':')[1]) || null;
+  const made = madeId ? record.find((a) => a.id === madeId) : null;
+  const matched = record.find((a) => a.id === claim.matched_id);
+
   const [open, setOpen] = useState(false);
-  const [body, setBody] = useState(claim.text);
-  const [roleId, setRoleId] = useState(() => (roles[0] ? String(roles[0].id) : ''));
+  const [body, setBody] = useState(made?.body || claim.text);
+  // The role of the claim it resembles, else a question. It was the first role
+  // on the list, so a 2015 line went under this year's job unless you noticed.
+  const [roleId, setRoleId] = useState(() => (
+    roles.some((r) => r.id === matched?.role_id) ? String(matched.role_id) : ''));
   const [busy, setBusy] = useState(false);
+  const [confirming, setConfirming] = useState(false);
   const [error, setError] = useState('');
 
   const reviewed = claim.status !== 'pending';
@@ -328,6 +341,11 @@ function ClaimRow({ claim, roles, onChanged }) {
 
   const accept = (payload) =>
     act(() => career.post(`/compare/claims/${claim.id}/accept`, { body, ...payload }));
+  async function remove() {
+    await act(() => career.del(`/achievements/${made.id}`));
+    setConfirming(false);
+    setBusy(false);
+  }
   const setStatus = (status) =>
     act(() => career.put(`/compare/claims/${claim.id}`, { status }));
 
@@ -355,10 +373,18 @@ function ClaimRow({ claim, roles, onChanged }) {
               />
             </label>
 
-            {roles.length > 0 && (
+            {made && (
+              <p className="career-note">
+                Already in your record as “{made.body}”. Update it, or remove it
+                to file the line somewhere else.
+              </p>
+            )}
+
+            {!made && roles.length > 0 && (
               <label className="career-field">
                 <span>Under which role</span>
                 <select value={roleId} onChange={(e) => setRoleId(e.target.value)}>
+                  <option value="">Which role?</option>
                   {roles.map((r) => (
                     <option key={r.id} value={r.id}>
                       {r.company} — {r.presented_as || r.title}
@@ -369,19 +395,48 @@ function ClaimRow({ claim, roles, onChanged }) {
             )}
 
             <div className="career-actions">
-              <button
-                type="button"
-                className="btn btn-primary"
-                disabled={busy || !body.trim() || !roleId}
-                onClick={() => accept({ role_id: Number(roleId) })}
-              >
-                {busy ? 'Saving…' : 'Add as a new claim'}
-              </button>
+              {made ? (
+                <>
+                  <button
+                    type="button"
+                    className="btn btn-primary"
+                    disabled={busy || !body.trim()}
+                    onClick={() => accept({ replace_id: made.id })}
+                  >
+                    {busy ? 'Saving…' : 'Update that claim'}
+                  </button>
+                  {/* Never the claim it matched: that one was yours before this
+                      review, and removing it would lose more than the line. */}
+                  {made.id !== claim.matched_id && (confirming ? (
+                    <>
+                      <button type="button" className="btn btn-danger" disabled={busy} onClick={remove}>
+                        Remove it from the record
+                      </button>
+                      <button type="button" className="btn" onClick={() => setConfirming(false)}>
+                        Keep it
+                      </button>
+                    </>
+                  ) : (
+                    <button type="button" className="btn" onClick={() => setConfirming(true)}>
+                      Remove
+                    </button>
+                  ))}
+                </>
+              ) : (
+                <button
+                  type="button"
+                  className="btn btn-primary"
+                  disabled={busy || !body.trim() || !roleId}
+                  onClick={() => accept({ role_id: Number(roleId) })}
+                >
+                  {busy ? 'Saving…' : 'Add as a new claim'}
+                </button>
+              )}
 
               {/* Only where there is something to replace. Correcting a
                   figure means editing the claim you have, not adding a second
                   one that says something different about the same work. */}
-              {claim.matched_id && (
+              {!made && claim.matched_id && (
                 <button
                   type="button"
                   className="btn"

@@ -326,3 +326,22 @@ class TestTheLayouts:
 
     def test_the_old_constant_still_names_the_default(self):
         assert render.STYLES == render.styles_for(render.DEFAULT_TEMPLATE)
+
+
+class TestTheWordsOnThePage:
+    def test_they_are_everything_that_prints_a_line_at_a_time(self):
+        profile = {
+            "profile": {"full_name": "Alex Rivera", "email": "alex@example.com"},
+            "roles": [{"id": 1, "company": "Smith & Sons", "title": "Architect", "location": "Leeds",
+                       "started_on": "2020-01", "ended_on": "",
+                       "achievements": [{"id": 5, "body": "Built it."}]}],
+            "education": [{"credential": "BA", "institution": "State"}],
+        }
+        page = render.to_html(
+            {"summary": "An\nopening.", "target": "field-cto", "bullets": [{"achievement_id": 5, "text": "Built it."}]},
+            profile, headline="Field CTO", talks=[{"title": "World Tour", "venue": "Expo", "happened_on": "2024"}])
+        lines = render.printed_text(page).split("\n")
+        for line in ("Alex Rivera", "Field CTO", "alex@example.com", "An opening.", "Smith & Sons · Leeds",
+                     "Built it.", "World Tour — Expo (2024)", "BA — State"):
+            assert line in lines
+        assert not any("font" in line or "field-cto" in line for line in lines)

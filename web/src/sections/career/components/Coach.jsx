@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { career } from '../../../shared/api.js';
 import DropFile from './DropFile.jsx';
 import FactsFrom from './FactsFrom.jsx';
+import { TalkEditor, talkFrom } from './Talks.jsx';
 import Fold from '../../../shared/Fold.jsx';
 import InfoHint from '../../../shared/InfoHint.jsx';
 import { dayDate } from '../../../shared/time.js';
@@ -279,6 +280,7 @@ function Source({ roles, onDone }) {
   const [error, setError] = useState('');
   const [url, setUrl] = useState('');
   const [found, setFound] = useState(null);
+  const [filing, setFiling] = useState(false);
   const [filed, setFiled] = useState(false);
 
   /** Fetch one page and show what is on it. Costs a request, not a model call
@@ -288,6 +290,7 @@ function Source({ roles, onDone }) {
     setBusy(true);
     setError('');
     setFound(null);
+    setFiling(false);
     setFiled(false);
     try {
       const f = await career.post('/sources/read', { url });
@@ -300,21 +303,15 @@ function Source({ roles, onDone }) {
     }
   }
 
-  /** File it as a talk. Separate from reading it, because a piece is worth
-   *  recording whether or not there is a transcript to mine. */
-  async function fileIt() {
+  /** File it as a talk, as corrected in the same editor Talks uses. Separate
+   *  from reading it, because a piece is worth recording whether or not there
+   *  is a transcript to mine. */
+  async function fileIt(draft) {
     setBusy(true);
+    setError('');
     try {
-      await career.post('/talks', {
-        title: found.title,
-        venue: found.venue,
-        kind: found.kind,
-        happened_on: found.happened_on,
-        url: found.url,
-        // Kept with the row rather than left in the box above it. The text is
-        // the reason the row is worth anything, and it was being dropped.
-        transcript: found.text || '',
-      });
+      await career.post('/talks', draft);
+      setFiling(false);
       setFiled(true);
       await onDone();
     } catch (err) {
@@ -374,12 +371,15 @@ function Source({ roles, onDone }) {
           <div className="career-actions">
             {found.already_recorded ? (
               <span className="career-note">Already in your talks.</span>
-            ) : (
-              <button type="button" className="btn btn-primary" disabled={busy || filed} onClick={fileIt}>
+            ) : !filing && (
+              <button type="button" className="btn btn-primary" disabled={busy || filed} onClick={() => setFiling(true)}>
                 {filed ? 'Filed' : 'Add to talks'}
               </button>
             )}
           </div>
+          {filing && (
+            <TalkEditor talk={talkFrom(found)} roles={roles} busy={busy} onSave={fileIt} saveLabel="Add it" fromPage />
+          )}
         </div>
       )}
 
@@ -737,10 +737,29 @@ function Notes({ notes, roles, onDone }) {
 
 function Note({ note, roles, onDone }) {
   const [result, setResult] = useState(null);
-  const [chosen, setChosen] = useState('');
+  // The note's own words to begin with: a note already worth keeping should not
+  // need a model call before it can be kept.
+  const [chosen, setChosen] = useState(note.body);
+  // Whether the box holds a model's sentence, edited since or not: a suggestion,
+  // or a note that was itself drawn out of a document.
+  const drawn = note.words_from === 'document';
+  const [suggested, setSuggested] = useState(drawn);
+  const [confidence, setConfidence] = useState('remembered');
   const [roleId, setRoleId] = useState(note.role_id ? String(note.role_id) : '');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  function pick(text) {
+    setChosen(text);
+    setSuggested(drawn || text !== note.body);
+  }
+
+  function type(text) {
+    setChosen(text);
+    // Emptied and started over, or put back to the note.
+    if (!text.trim()) setSuggested(false);
+    else if (text === note.body) setSuggested(drawn);
+  }
 
   async function rewrite() {
     setBusy(true);
@@ -748,7 +767,7 @@ function Note({ note, roles, onDone }) {
     try {
       const r = await career.post(`/notes/${note.id}/propose`, { role_id: note.role_id });
       setResult(r);
-      setChosen(r.candidates[0] || '');
+      if (r.candidates[0]) pick(r.candidates[0]);
     } catch (err) {
       setError(err.message || 'Could not rewrite that.');
     } finally {
@@ -764,8 +783,10 @@ function Note({ note, roles, onDone }) {
         body: chosen,
         role_id: Number(roleId),
         // Said rather than inferred: whether the sentence being stored came
-        // from a model or from you is a fact about the record, not a guess.
-        origin: result && result.candidates.includes(chosen) ? 'accepted' : 'typed',
+        // from a model or from you is a fact about the record, not a guess. A
+        // suggestion you then edited still came from one.
+        origin: suggested ? 'accepted' : 'typed',
+        confidence,
       });
       await onDone();
     } catch (err) {
@@ -781,17 +802,18 @@ function Note({ note, roles, onDone }) {
       {result && (
         <>
           <p className="career-badge-label">Pick one, or edit it</p>
+          {result.cut && <p className="career-note career-found-note">{result.cut}</p>}
           <ul className="career-candidates">
-            {result.candidates.map((c) => (
-              <li key={c}>
+            {[...result.candidates, note.body].map((c, i) => (
+              <li key={i}>
                 <label>
                   <input
                     type="radio"
                     name={`c-${note.id}`}
                     checked={chosen === c}
-                    onChange={() => setChosen(c)}
+                    onChange={() => pick(c)}
                   />
-                  <span>{c}</span>
+                  <span>{i === result.candidates.length ? 'The note as it is' : c}</span>
                 </label>
               </li>
             ))}
@@ -809,14 +831,14 @@ function Note({ note, roles, onDone }) {
               </ul>
             </details>
           )}
-          <textarea
-            rows={2}
-            value={chosen}
-            onChange={(e) => setChosen(e.target.value)}
-            aria-label="The sentence that will be stored"
-          />
         </>
       )}
+      <textarea
+        rows={2}
+        value={chosen}
+        onChange={(e) => type(e.target.value)}
+        aria-label="The sentence that will be stored"
+      />
 
       <div className="career-actions">
         {!result && (
@@ -829,6 +851,12 @@ function Note({ note, roles, onDone }) {
           {roles.filter((r) => !r.archived).map((r) => (
             <option key={r.id} value={r.id}>{r.company} — {r.presented_as || r.title}</option>
           ))}
+        </select>
+        {/* Asked, because the answer decides whether the line may open a résumé. */}
+        <select value={confidence} onChange={(e) => setConfidence(e.target.value)} aria-label="What backs it up">
+          <option value="remembered">remembered</option>
+          <option value="estimated">estimated</option>
+          <option value="documented">documented</option>
         </select>
         <button
           type="button"

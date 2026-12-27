@@ -155,7 +155,9 @@ def run_review() -> str:
         raise ReviewFailed("could not build the review: {}".format(exc)) from exc
 
     if not notify.configured():
-        log.info("career review (no notify channel configured):\n%s", body)
+        # Not the digest itself: it names employers, and a container's log is
+        # read, copied and kept by more than the person it is about.
+        log.info("career review not sent: no notify channel configured (read it at /api/career/review)")
         return "not sent — no channel configured"
 
     # The digest names an employer and the coach's questions about the record:

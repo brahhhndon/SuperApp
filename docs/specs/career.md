@@ -22,7 +22,18 @@ As built (2026-11-06): History (the record) · Tailor · Coach · Talks · More,
 - **Held back:** what the job asks for that no record supports, each with "Add a record?" handing off to Coach.
 - **Output:** a named copy; the base never changes. Any score is labeled "keyword coverage", not an ATS score.
 
+### What "verified" checks (as built)
+
+`apps/career/verify.py`, run when a résumé is tailored and again when it is saved:
+
+- **What leads.** A remembered or estimated claim may not be among the first three lines *as printed*: newest role first, then the chosen order within a role. The Selected list, the page and this check share one order (`verify.printed_order`).
+- **Never-emit phrases** are looked for in every word on the page, read back from the page itself (`render.printed_text`): the title under the name, contact line, companies and job titles, talks and education as well as the document's own text. A stored résumé is drawn with today's talks and contact details, so a change to those after saving is not re-checked.
+- **Figures in the opening** may come from anywhere in the record: achievements, a role's scope, notes, technologies and team sizes, talk counts, education, and the years the role dates span.
+- A line written by the model may state no figure or name its source doesn't, however it is spelled ("tripled", "ten million dollars"). When a posting or document is longer than what was read, the screen says how much was.
+
 ## Coach
+
+As built: a note's own words are in the box from the start and "Suggest bullets" is optional. An accepted note is marked remembered unless you say otherwise, and an edited suggestion is still recorded as having come from one. A talk found from a link opens in the talk editor first, with its kind and date marked as guesses.
 
 Conversation for drafting new records: anything it proposes lands as an unverified draft that the owner confirms before it becomes a record.
 

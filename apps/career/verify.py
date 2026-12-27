@@ -17,13 +17,14 @@ Five checks, in the order they matter:
      archived, and says exactly what the row says. This is the one that makes
      "it cannot invent a metric" true rather than merely intended.
   2. **Exclusions.** No active never-emit phrase appears anywhere in the
-     rendered text. Literal, case-insensitive substring — not a regex, because
+     page as printed: the document's own words, and everything the renderer
+     adds around them (`printed`, from `render.printed_text`). Literal, case-insensitive substring — not a regex, because
      a regex that is slightly wrong fails open and the failure mode here is
      publishing something meant to be withheld.
   3. **Sensitivity.** An `internal` claim needs an explicit opt-in per
      document, never a default.
   4. **Evidence.** A `remembered` or `estimated` figure may appear, but not in
-     the opening bullets and never in a cover letter — the places a reader
+     the opening bullets *as printed* (`printed_order`) and never in a cover letter — the places a reader
      takes as the strongest thing you have.
   5. **Unsourced numbers.** For prose the model really did write, every number
      must appear in a cited row. This is the cover-letter check, and it is the
@@ -35,6 +36,7 @@ the rows it claims to be built from, and returns problems.
 
 from __future__ import annotations
 
+import datetime
 import re
 import unicodedata
 from typing import Any, Dict, Iterable, List, Optional
@@ -87,18 +89,60 @@ def normalize(text: str) -> str:
 
 # A number as a reader would recognize one: 25, 25%, 2.5, $9.5M, 40+, 1,200.
 # Deliberately greedy about suffixes so "$9.5M" is one number rather than
-# "9.5" — the claim is the whole token.
-_NUMBER = re.compile(
-    r"[$€£]?\d[\d,]*(?:\.\d+)?\s*(?:%|[kKmMbB]\b|\+)?"
-)
+# "9.5" — the claim is the whole token. A scale written out is part of it too:
+# read as "$9.5", "$9.5 billion" was vouched for by a row saying "$9.5 million".
+NUMBER = re.compile(
+    r"(?P<currency>[$€£])?(?P<digits>\d[\d,]*(?:\.\d+)?)\s*"
+    r"(?P<scale>%|percent\b|(?:thousand|million|billion|trillion|mm|bn|[kmb])\b|\+)?"
+    r"(?P<dollars>\s+dollars?\b)?",
+    re.IGNORECASE)
+_SCALES = {"percent": "%", "thousand": "k", "million": "m", "mm": "m",
+           "billion": "b", "bn": "b", "trillion": "t"}
 
 
 def numbers_in(text: str) -> List[str]:
-    """Every numeric claim in a string, normalized for comparison."""
-    return [normalize(m.group()).replace(" ", "") for m in _NUMBER.finditer(text or "")]
+    """Every numeric claim in a string, in one spelling: "$9.5M", "$9.5 million"
+    and "9.5 million dollars" are all "$9.5m"."""
+    out = []
+    for m in NUMBER.finditer(text or ""):
+        scale = (m["scale"] or "").lower()
+        currency = m["currency"] or ("$" if m["dollars"] else "")
+        out.append(currency + m["digits"].rstrip(",") + _SCALES.get(scale, scale))
+    return out
 
 
 # ── the checks ───────────────────────────────────────────────────────────────
+
+
+def printed_order(
+    bullets: Iterable[Dict[str, Any]], roles: Iterable[Dict[str, Any]],
+) -> List[Dict[str, Any]]:
+    """The bullets in the order the page prints them: grouped by role, the most
+    recently started role first, and the order given within each role.
+
+    The one definition, used by the renderer, the tailor and the lead check
+    below. The check used to read the model's order while the page was drawn in
+    this one, so a remembered figure ranked fourth could still open the page.
+
+    A bullet whose achievement is in no role keeps its place at the end: the
+    renderer does not draw it, and the checks still have to see it.
+    """
+    placed = {
+        achievement["id"]: role
+        for role in roles for achievement in role.get("achievements") or []
+    }
+    groups: Dict[Any, List[Dict[str, Any]]] = {}
+    started: Dict[Any, str] = {}
+    adrift: List[Dict[str, Any]] = []
+    for bullet in bullets:
+        role = placed.get(bullet.get("achievement_id"))
+        if role is None:
+            adrift.append(bullet)
+            continue
+        groups.setdefault(role["id"], []).append(bullet)
+        started[role["id"]] = role.get("started_on") or ""
+    ordered = sorted(groups, key=lambda role_id: started[role_id], reverse=True)
+    return [b for role_id in ordered for b in groups[role_id]] + adrift
 
 
 def _achievements_by_id(rows: Iterable[Dict[str, Any]]) -> Dict[int, Dict[str, Any]]:
@@ -147,11 +191,11 @@ def check_provenance(document: Dict[str, Any], sources: Dict[int, Dict[str, Any]
 def check_exclusions(rendered: str, exclusions: Iterable[Dict[str, Any]]) -> List[Problem]:
     """No never-emit phrase survives into the finished text.
 
-    Run against everything the reader will see, joined — a phrase split across
-    a summary and a bullet is not a match, and should not be: the rule is about
-    what appears, not about what could be assembled.
+    Run against everything the reader will see, a line at a time — a phrase
+    split across a summary and a bullet is not a match, and should not be: the
+    rule is about what appears, not about what could be assembled.
     """
-    haystack = normalize(rendered)
+    haystack = "\n".join(normalize(line) for line in (rendered or "").split("\n"))
     problems: List[Problem] = []
     for row in exclusions:
         if not row.get("active", 1):
@@ -197,6 +241,9 @@ def check_evidence(
     position: the opening bullets are read as the strongest thing you have, and
     a cover letter asserts in the first person — neither is the place for a
     number nobody can produce a record for.
+
+    Position means position on the page, so `check` passes the bullets in
+    `printed_order`.
     """
     problems: List[Problem] = []
     is_letter = document.get("kind") == "cover_letter"
@@ -225,11 +272,31 @@ def check_evidence(
 # exists for.
 _YEARS = frozenset(str(y) for y in range(1990, 2101))
 
+# "20 years", "15+ years", "over 20 years": how long, which the role dates answer.
+_YEARS_OF = re.compile(
+    r"(?P<over>\b(?:over|more than)\s+)?\b(?P<n>\d{1,2})(?P<plus>\+)?[\s-]+(?:years?|yrs?)\b", re.IGNORECASE)
+# "20+ years" is a fair way to say 23 and a strange way to say 40.
+_YEARS_SLACK = 5
+
+
+def _years_said_truly(text: str, years: Optional[int]) -> List[str]:
+    """The figures in `text` that state a length of time the role dates support."""
+    if years is None:
+        return []
+    out = []
+    for m in _YEARS_OF.finditer(text or ""):
+        said = int(m["n"])
+        rounded_down = (m["plus"] or m["over"]) and years - _YEARS_SLACK <= said <= years
+        if said == years or rounded_down:
+            out.append(m["n"] + (m["plus"] or ""))
+    return out
+
 
 def check_unsourced_numbers(
     document: Dict[str, Any],
     sources: Dict[int, Dict[str, Any]],
     record: Optional[Iterable[str]] = None,
+    years: Optional[int] = None,
 ) -> List[Problem]:
     """Every number must be traceable — to a *different* standard per field.
 
@@ -249,9 +316,10 @@ def check_unsourced_numbers(
 
     So a summary's numbers are checked against the whole record — `record`
     carries anything beyond the achievements that a summary may legitimately
-    draw on, which in practice is the talks. That mattered immediately: the
-    real opening cites "30+ conference appearances", a figure that lives in
-    the talks and in no achievement at all.
+    draw on (`record_facts`: each role's own fields, the talks, education), and
+    `years` how long the role dates span. That mattered immediately: the real
+    opening cites "30+ conference appearances", a figure that lives in the
+    talks and in no achievement at all.
 
     A figure that appears nowhere is still caught, which is the case worth
     catching: the record changed and the opening paragraph did not.
@@ -276,6 +344,8 @@ def check_unsourced_numbers(
     for field in ("summary", "body"):
         text = document.get(field) or ""
         allowed = thresholds[field]
+        if field == "summary":
+            allowed = allowed | set(_years_said_truly(text, years))
         for number in numbers_in(text):
             if number in allowed:
                 continue
@@ -286,16 +356,61 @@ def check_unsourced_numbers(
     return problems
 
 
+def _count_said(n: int) -> List[str]:
+    """The ways a person truthfully writes a count: 34, 34+, 30+."""
+    if n <= 0:
+        return []
+    return [str(n), "{}+".format(n)] + ["{}+".format(n // step * step) for step in (5, 10) if n >= step]
+
+
+def record_facts(profile: Dict[str, Any]) -> List[str]:
+    """What the record says outside its achievements, for `check`'s `record`.
+
+    Both the tailor and the save use this. Each used to pass the talk titles
+    and nothing else, so an opening that said how large a team was, from the
+    role's own field, was reported as a figure "nowhere in the record".
+    """
+    out: List[str] = []
+    for role in profile.get("roles") or []:
+        out += [role.get(k) or "" for k in ("title", "presented_as", "scope", "notes", "technologies")]
+        direct, indirect = int(role.get("team_direct") or 0), int(role.get("team_indirect") or 0)
+        for n in (direct, indirect, direct + indirect):
+            out += _count_said(n)
+    talks = [t for t in profile.get("talks") or [] if not t.get("archived")]
+    for talk in talks:
+        out += [talk.get("title") or "", talk.get("venue") or ""]
+        out += _count_said(int(talk.get("times") or 1)) + _count_said(int(talk.get("regions") or 0))
+    out += _count_said(len(talks)) + _count_said(sum(int(t.get("times") or 1) for t in talks))
+    for row in profile.get("education") or []:
+        out += [row.get(k) or "" for k in ("institution", "credential", "notes")]
+    return [s for s in out if s]
+
+
+def years_in_roles(profile: Dict[str, Any], today: str = "") -> Optional[int]:
+    """Whole years from the first role's start to the last one's end (or now)."""
+    def months(value: str) -> int:
+        return int(value[:4]) * 12 + int(value[5:7])
+
+    roles = [r for r in profile.get("roles") or [] if r.get("started_on")]
+    if not roles:
+        return None
+    now = today or datetime.date.today().strftime("%Y-%m")
+    first = min(months(r["started_on"]) for r in roles)
+    last = max(months(r.get("ended_on") or now) for r in roles)
+    return max(0, last - first) // 12
+
+
 # ── the whole thing ──────────────────────────────────────────────────────────
 
 
 def rendered_text(document: Dict[str, Any]) -> str:
-    """Everything a reader will see, joined. What exclusions are checked against."""
+    """The document's own words, one field to a line. `check` adds what the
+    renderer prints around them."""
     parts = [document.get("summary") or "", document.get("body") or ""]
     parts += [b.get("text") or "" for b in document.get("bullets") or []]
     parts += [t.get("text") or "" for t in document.get("talks") or []]
     parts += [document.get("headline") or ""]
-    return "\n".join(p for p in parts if p)
+    return "\n".join(" ".join(p.split()) for p in parts if p)
 
 
 def check(
@@ -306,18 +421,27 @@ def check(
     allow_internal: bool = False,
     lead: int = LEAD_BULLETS,
     record: Optional[Iterable[str]] = None,
+    years: Optional[int] = None,
+    roles: Optional[Iterable[Dict[str, Any]]] = None,
+    printed: str = "",
 ) -> List[Problem]:
     """Every check, in one call. Empty list means the document may be shown.
+
+    `roles` puts the lead check in the page's order; `printed` is the page's
+    own text (`render.printed_text`), so a phrase in a job title, a talk or the
+    contact line is caught as well as one in the document.
 
     Returns rather than raises: a caller wants all the problems at once — one
     per round trip through a model is a slow way to find four — and the route
     turns a non-empty list into a refusal.
     """
     sources = _achievements_by_id(achievements)
+    if roles is not None:
+        document = {**document, "bullets": printed_order(document.get("bullets") or [], roles)}
     problems: List[Problem] = []
     problems += check_provenance(document, sources)
-    problems += check_exclusions(rendered_text(document), exclusions or [])
+    problems += check_exclusions(rendered_text(document) + "\n" + printed, exclusions or [])
     problems += check_sensitivity(document, sources, allow_internal=allow_internal)
     problems += check_evidence(document, sources, lead=lead)
-    problems += check_unsourced_numbers(document, sources, record)
+    problems += check_unsourced_numbers(document, sources, record, years)
     return problems

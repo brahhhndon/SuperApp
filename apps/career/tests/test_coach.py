@@ -186,6 +186,17 @@ class TestWhatGetsAsked:
                        talks=[{"id": 1, "title": "Knowledge", "happened_on": "", "archived": 0}])
         assert any(g["code"] == "talk_undated" for g in coach.find(data))
 
+    def test_each_undated_talk_is_its_own_question(self):
+        """One key for them all let a dismissed question about one talk
+        silence every other."""
+        data = profile([role(1, "Northwind", [achievement(10, "Launched a thing.")])],
+                       talks=[{"id": i, "title": "Talk {}".format(i), "happened_on": "", "archived": 0}
+                              for i in (1, 2)])
+        keys = [g["gap_key"] for g in coach.find(data) if g["code"] == "talk_undated"]
+        assert sorted(keys) == ["talk_undated:1", "talk_undated:2"]
+        left = coach.next_questions(data, asked=[{"gap": "talk_undated:1", "status": "dismissed"}], limit=50)
+        assert [g["gap_key"] for g in left if g["code"] == "talk_undated"] == ["talk_undated:2"]
+
 
 class TestItDoesNotCryWolf:
     """Over-flagging is the failure mode. A panel that questions everything is

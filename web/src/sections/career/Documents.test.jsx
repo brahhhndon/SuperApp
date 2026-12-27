@@ -183,3 +183,28 @@ describe('choosing a layout', () => {
     expect(JSON.parse(options.body)).toEqual({ sent_at: '2026-08-14', template: 'compact' });
   });
 });
+
+describe('generating and saving', () => {
+  it('keeps the layout you chose, and says when a posting was cut', async () => {
+    const calls = stub({
+      '/documents': { id: 9, verified: true, documents: [] },
+      '/pdf-available': { available: false },
+      '/templates': { default: 'classic', templates: [
+        { key: 'classic', label: 'Classic', blurb: 'c' }, { key: 'modern', label: 'Modern', blurb: 'm' }] },
+      '/tailor': { document: { summary: '', bullets: [] }, problems: [], provider: 'claude', considered: 1,
+        dropped: [], cut: 'Only the first 20,000 of this posting’s 30,000 characters were read.' },
+    });
+    render(<Tailor data={TAILOR_DATA} onChanged={async () => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Modern' }));
+    await userEvent.type(screen.getByPlaceholderText('Paste the job posting…'), 'We need someone to lead our alliances work.');
+    await userEvent.click(screen.getByRole('button', { name: 'Tailor' }));
+    expect(await screen.findByText(/Only the first 20,000/)).toBeInTheDocument();
+
+    await userEvent.click(screen.getByRole('button', { name: 'Save this version' }));
+    await screen.findByRole('button', { name: 'Saved' });
+    const saved = calls.find(([u, o]) => u.endsWith('/documents') && o.method === 'POST');
+    expect(JSON.parse(saved[1].body).template).toBe('modern');
+    await waitFor(() => expect(calls.filter(([u, o]) => u.endsWith('/documents') && o.method !== 'POST')).toHaveLength(2));
+    expect(screen.getByRole('button', { name: 'Modern' })).toHaveAttribute('aria-pressed', 'true');
+  });
+});

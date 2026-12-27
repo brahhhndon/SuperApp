@@ -188,6 +188,14 @@ class TestTheMonthlyReview:
         monkeypatch.setattr(notify, "configured", lambda: False)
         assert "no channel" in backups.run_review()
 
+    def test_the_digest_is_not_written_to_the_log(self, booted, monkeypatch, caplog):
+        from apps.career import coach
+        monkeypatch.setattr(notify, "configured", lambda: False)
+        monkeypatch.setattr(coach, "review_message", lambda digest: "Northwind: three questions")
+        with caplog.at_level("DEBUG"):
+            backups.run_review()
+        assert "Northwind" not in caplog.text and "not sent" in caplog.text
+
     def test_it_sends_when_there_is_a_channel(self, booted, monkeypatch):
         sent = {}
         monkeypatch.setattr(notify, "configured", lambda: True)

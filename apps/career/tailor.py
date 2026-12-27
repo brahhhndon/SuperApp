@@ -34,6 +34,9 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from core import llm as corellm
 
+from apps.career import verify
+from apps.career.writer import _keeps_the_facts, cut_note
+
 log = logging.getLogger("career.tailor")
 
 # Enough for an ordering of forty candidates with a short reason each. The
@@ -43,6 +46,10 @@ MAX_TOKENS = 1500
 # How many bullets a tailored résumé carries. Not a hard limit on the schema —
 # a limit on what fits on a page someone will actually read.
 DEFAULT_BULLETS = 12
+
+# How much of a posting is read. It was 6,000 characters, silently, and a long
+# posting keeps its requirements at the end.
+MAX_POSTING = 20000
 
 
 class TailorError(RuntimeError):
@@ -95,9 +102,10 @@ def _menu(rows: List[Dict[str, Any]], target_key: Optional[str]) -> str:
     lines = []
     for row in rows:
         weight = row["targets"].get(target_key) if target_key else None
-        lines.append("[{}] ({}, {}{}) {}".format(
+        lines.append("[{}] ({}, from {}, {}{}) {}".format(
             row["id"],
             row["role"],
+            row.get("started_on", ""),
             row["confidence"],
             ", tagged {}".format(weight) if weight is not None else "",
             row["body"],
@@ -122,13 +130,14 @@ def build_prompt(
         "- Use only ids from the list above. Never invent one.\n"
         "- Do not rewrite, shorten, combine or reword anything. You are "
         "returning ids; the text is taken from the database.\n"
-        "- An achievement marked 'remembered' or 'estimated' must not be in "
-        "the first three.\n"
+        "- The page prints the most recent role first, then the next, and your "
+        "order within each role. An achievement marked 'remembered' or "
+        "'estimated' must not be among the first three lines printed.\n"
         "- Prefer achievements whose role is recent, unless an older one "
         "matches the posting much more closely.\n\n"
         "Reply with ONLY a JSON array, no prose and no markdown fence, of "
         'objects shaped {{"id": <number>, "why": "<max 12 words>"}}.'
-    ).format(job=job_text.strip()[:6000], menu=_menu(rows, target_key), limit=limit)
+    ).format(job=job_text.strip()[:MAX_POSTING], menu=_menu(rows, target_key), limit=limit)
 
 
 def _ids_from(reply: List[Any], allowed: Dict[int, Dict[str, Any]]) -> Tuple[List[int], List[str]]:
@@ -211,7 +220,8 @@ def select(
         raise TailorError(
             "the model returned no usable ids ({} discarded)".format(len(dropped)))
 
-    return {"provider": provider, "ids": ids[:limit], "dropped": dropped}
+    return {"provider": provider, "ids": ids[:limit], "dropped": dropped,
+            "cut": cut_note(job_text, MAX_POSTING, "posting")}
 
 
 def assemble(
@@ -239,10 +249,10 @@ def assemble(
         # The targeted opening, or the default. Both are written by a person
         # and stored; neither is generated.
         "summary": summaries.get(target_key) or summaries.get(None) or "",
-        "bullets": [
-            {"achievement_id": i, "text": by_id[i]["body"]}
-            for i in ids if i in by_id
-        ],
+        # In the page's order, so the list on the screen is the one that prints.
+        "bullets": verify.printed_order(
+            [{"achievement_id": i, "text": by_id[i]["body"]} for i in ids if i in by_id],
+            profile.get("roles") or []),
     }
 
 
@@ -282,7 +292,7 @@ def build_cite_prompt(job_text: str, count: int) -> str:
         "One line per result line. No bullet characters, headings, preamble or "
         "JSON.\n\n"
         "JOB POSTING\n{job}"
-    ).format(count=count, job=job_text.strip()[:6000])
+    ).format(count=count, job=job_text.strip()[:MAX_POSTING])
 
 
 def _sources(citations: List[Dict[str, Any]], chosen: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
@@ -314,8 +324,6 @@ def cite(
 
     `rows` is `candidates(...)`: an id that is not on that menu (archived, or
     internal without the opt-in) is not sent at all."""
-    from apps.career.writer import _keeps_the_facts
-
     allowed = {row["id"]: row for row in rows}
     chosen = [allowed[i] for i in dict.fromkeys(ids) if i in allowed]
     if not chosen:
@@ -349,4 +357,5 @@ def cite(
         log.info("tailor cite (%s) dropped %s line(s)", provider, len(rejected))
     if not claims:
         raise TailorError("no line came back that cites your record ({} dropped)".format(len(rejected)))
-    return {"provider": provider, "claims": claims, "rejected": rejected}
+    return {"provider": provider, "claims": claims, "rejected": rejected,
+            "cut": cut_note(job_text, MAX_POSTING, "posting")}

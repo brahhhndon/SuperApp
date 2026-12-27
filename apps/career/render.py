@@ -19,7 +19,10 @@ from __future__ import annotations
 
 import html
 import logging
+import re
 from typing import Any, Dict, List, Optional
+
+from apps.career.verify import printed_order
 
 log = logging.getLogger("career.render")
 
@@ -258,28 +261,24 @@ def to_html(
         ] if v
     )
 
-    # Bullets arrive in the tailor's order. Grouping them under their roles,
-    # newest first, is what makes it a résumé rather than a list — but the
-    # order *within* each role is the order the tailor chose.
+    # Grouping the bullets under their roles, newest first, is what makes it a
+    # résumé rather than a list — but the order *within* each role is the order
+    # the tailor chose. `printed_order` is shared with the check on what leads.
     by_achievement = {
         achievement["id"]: (role, achievement)
         for role in profile.get("roles") or []
         for achievement in role.get("achievements") or []
     }
     grouped: Dict[int, Dict[str, Any]] = {}
-    for bullet in document.get("bullets") or []:
+    for bullet in printed_order(document.get("bullets") or [], profile.get("roles") or []):
         found = by_achievement.get(bullet.get("achievement_id"))
         if not found:
             continue
         role, _ = found
         grouped.setdefault(role["id"], {"role": role, "bullets": []})
-        grouped[role["id"]]["bullets"].append(bullet["text"])
+        grouped[role["id"]]["bullets"].append(bullet.get("text") or "")
 
-    roles = sorted(
-        grouped.values(),
-        key=lambda g: g["role"].get("started_on", ""),
-        reverse=True,
-    )
+    roles = list(grouped.values())
 
     out = [
         "<!doctype html><html><head><meta charset='utf-8'>",
@@ -365,6 +364,25 @@ def talk_detail(talk: Dict[str, Any]) -> str:
 
     parts = [p for p in [when, ", ".join(counts)] if p]
     return " ({})".format(_e(", ".join(parts))) if parts else ""
+
+
+_HEAD = re.compile(r"<head>.*?</head>", re.DOTALL)
+_INLINE = re.compile(r"</?span\b[^>]*>")
+_TAG = re.compile(r"<[^>]+>")
+
+
+def printed_text(html_text: str) -> str:
+    """The words on the page, a printed line to a line, from `to_html`'s own output.
+
+    Read back from the HTML rather than listed field by field: a list of what
+    prints is a second thing to keep in step with the renderer, and the
+    never-emit check ran against one that had missed the talks, the job titles
+    and the contact line. Text a stored line break splits is rejoined, as a
+    browser would.
+    """
+    body = _INLINE.sub("", _HEAD.sub("", html_text))
+    lines = (" ".join(html.unescape(part).split()) for part in _TAG.split(body))
+    return "\n".join(line for line in lines if line)
 
 
 class PdfUnavailable(RuntimeError):

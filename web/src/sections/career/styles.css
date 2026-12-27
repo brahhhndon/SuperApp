@@ -291,6 +291,7 @@
 
 .section-career input[type='text'],
 .section-career input[type='url'],
+.section-career input[type='number'],
 .section-career textarea {
   font: inherit;
   font-size: var(--text-input);
@@ -304,6 +305,7 @@
 }
 
 .section-career input[type='text']:focus,
+.section-career input[type='number']:focus,
 .section-career textarea:focus {
   border-color: var(--accent);
   outline: none;

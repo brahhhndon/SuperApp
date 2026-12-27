@@ -306,6 +306,10 @@ class Gap(dict):
         elif code == "talk_series":
             # One code, many talks — the same shape as facets and threads.
             self["gap_key"] = "talk_series:{}".format(extra.get("talk_id"))
+        elif code == "talk_undated":
+            # And again. As the bare code, one open question stood for every
+            # undated talk, and dismissing it dismissed them all.
+            self["gap_key"] = "talk_undated:{}".format(extra.get("talk_id"))
         elif code == "thread_unclaimed":
             # Same shape as a facet: one code, many values. Storing the bare
             # code would let the first unclaimed thread suppress every other.
@@ -523,8 +527,8 @@ def find(profile: Dict[str, Any],
             continue
         gaps.append(Gap(
             "talk_undated", 15,
-            "“{}” has no date, so it cannot be ordered by recency or filtered "
-            "to the last year. When was it?".format(talk.get("title", "")),
+            "“{}” has no date, so a résumé lists it without saying when. When "
+            "was it?".format(talk.get("title", "")),
             talk_id=talk.get("id"), where=talk.get("venue") or talk.get("title", "")))
 
     gaps.sort(key=lambda g: (-g["severity"], g.get("where") or ""))

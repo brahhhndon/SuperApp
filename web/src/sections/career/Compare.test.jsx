@@ -15,7 +15,8 @@ import Compare from './components/Compare.jsx';
 const DATA = {
   roles: [
     { id: 1, company: 'Northwind', title: 'Global Field Architect', presented_as: '', archived: 0 },
-    { id: 2, company: 'Contoso', title: 'Enterprise Solution Architect', archived: 0 },
+    { id: 2, company: 'Contoso', title: 'Enterprise Solution Architect', archived: 0,
+      achievements: [{ id: 99, body: 'Grew the alliance pipeline 28% across four partner ecosystems.' }] },
   ],
 };
 
@@ -110,6 +111,7 @@ describe('reviewing', () => {
     const box = within(row).getByRole('textbox');
     await userEvent.clear(box);
     await userEvent.type(box, 'Built the partner certification program, now 40 partners.');
+    await userEvent.selectOptions(within(row).getByRole('combobox'), '1');
     await userEvent.click(within(row).getByRole('button', { name: 'Add as a new claim' }));
 
     await waitFor(() => expect(calls.some(([u]) => u.includes('/accept'))).toBe(true));
@@ -180,5 +182,64 @@ describe('reviewing', () => {
     await userEvent.clear(within(row).getByRole('textbox'));
 
     expect(within(row).getByRole('button', { name: 'Add as a new claim' })).toBeDisabled();
+  });
+
+  it('asks which role, or starts at the one holding the claim it matched', async () => {
+    await openReview();
+    const missing = screen.getByText(/Built the partner certification/).closest('li');
+    await userEvent.click(within(missing).getByRole('button', { name: 'Keep it' }));
+    expect(within(missing).getByRole('combobox')).toHaveDisplayValue('Which role?');
+    expect(within(missing).getByRole('button', { name: 'Add as a new claim' })).toBeDisabled();
+
+    const conflict = screen.getByText(/Grew the alliance pipeline by 35%/).closest('li');
+    await userEvent.click(within(conflict).getByRole('button', { name: 'Keep it' }));
+    expect(within(conflict).getByRole('combobox')).toHaveValue('2');
+  });
+});
+
+describe('a line accepted once and reopened', () => {
+  const reopened = (claim) => ({ '/compare/3': { ...RUN, claims: [{ ...RUN.claims[1], ...claim }] }, '/compare': LIST });
+  const withClaim = {
+    roles: [DATA.roles[0], { ...DATA.roles[1],
+      achievements: [...DATA.roles[1].achievements, { id: 50, body: 'Built the program.' }] }],
+  };
+
+  async function open(claim, data = withClaim) {
+    const calls = stub(reopened(claim));
+    render(<Compare data={data} onChanged={async () => {}} />);
+    await userEvent.click(await screen.findByRole('button', { name: 'Review' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Keep it' }));
+    return calls;
+  }
+
+  it('offers to update or remove its claim, never to add a second', async () => {
+    const calls = await open({ promoted_to: 'achievements:50' });
+    expect(screen.queryByRole('button', { name: 'Add as a new claim' })).toBeNull();
+    expect(screen.getByLabelText('What goes in the record')).toHaveValue('Built the program.');
+
+    await userEvent.click(screen.getByRole('button', { name: 'Update that claim' }));
+    await waitFor(() => expect(calls.some(([u]) => u.includes('/accept'))).toBe(true));
+    expect(JSON.parse(calls.find(([u]) => u.includes('/accept'))[1].body))
+      .toEqual({ body: 'Built the program.', replace_id: 50 });
+  });
+
+  it('removes that claim on a second press', async () => {
+    const calls = await open({ promoted_to: 'achievements:50' });
+    const [, inRow] = screen.getAllByRole('button', { name: 'Remove' });
+    await userEvent.click(inRow);
+    expect(calls.some(([, o]) => o.method === 'DELETE')).toBe(false);
+    await userEvent.click(screen.getByRole('button', { name: 'Remove it from the record' }));
+    await waitFor(() => expect(calls.some(([u, o]) => o.method === 'DELETE' && u.endsWith('/achievements/50'))).toBe(true));
+  });
+
+  it('never offers to remove the claim it was matched to', async () => {
+    await open({ promoted_to: 'achievements:99', matched_id: 99 });
+    expect(screen.getByRole('button', { name: 'Update that claim' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Remove' })).toHaveLength(1);   // the review's own
+  });
+
+  it('can be added again once its claim is gone', async () => {
+    await open({ promoted_to: 'achievements:51' });
+    expect(screen.getByRole('button', { name: 'Add as a new claim' })).toBeInTheDocument();
   });
 });

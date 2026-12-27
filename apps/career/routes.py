@@ -282,6 +282,23 @@ def delete_exclusion(exclusion_id: int) -> Dict[str, bool]:
 # threadpool by FastAPI, so the loop stays free.
 
 
+def _checked(document: Dict[str, Any], profile: Dict[str, Any], *,
+             allow_internal: bool, headline: str = "") -> list:
+    """`verify.check` with everything it needs from the record. One call for
+    the tailor and the save, so the two cannot come to different verdicts."""
+    drawn = _drawn({"content": document, "role_title": headline}, profile)
+    return verify.check(
+        document,
+        [a for r in profile["roles"] for a in r["achievements"]],
+        profile.get("exclusions") or [],
+        allow_internal=allow_internal,
+        record=verify.record_facts(profile),
+        years=verify.years_in_roles(profile),
+        roles=profile["roles"],
+        printed=render.printed_text(drawn),
+    )
+
+
 @api_router.post("/tailor")
 def post_tailor(payload: Dict[str, Any] = Body(default={})) -> Dict[str, Any]:
     """Choose achievements for a job, assemble a document, and check it.
@@ -324,22 +341,14 @@ def post_tailor(payload: Dict[str, Any] = Body(default={})) -> Dict[str, Any]:
         raise HTTPException(status_code=503, detail=str(exc))
 
     document = tailor.assemble(profile, chosen["ids"], target_key)
-    problems = verify.check(
-        document,
-        [a for r in profile["roles"] for a in r["achievements"]],
-        profile.get("exclusions") or [],
-        allow_internal=allow_internal,
-        # A stored opening summarizes a career, and a figure in it may live in
-        # the talks rather than in any achievement — "30+ conferences" does.
-        record=[t.get("title", "") for t in profile.get("talks") or []]
-        + [str(t.get("regions") or "") for t in profile.get("talks") or []],
-    )
+    problems = _checked(document, profile, allow_internal=allow_internal)
     return {
         "document": document,
         "problems": problems,
         "provider": chosen["provider"],
         "dropped": chosen["dropped"],
         "considered": len(rows),
+        "cut": chosen["cut"],
     }
 
 
@@ -384,14 +393,9 @@ def post_document(payload: Dict[str, Any] = Body(default={})) -> Dict[str, Any]:
         raise HTTPException(status_code=400, detail="no document to save")
 
     profile = repo.profile()
-    problems = verify.check(
-        document,
-        [a for r in profile["roles"] for a in r["achievements"]],
-        profile.get("exclusions") or [],
-        allow_internal=bool(payload.get("allow_internal")),
-        record=[t.get("title", "") for t in profile.get("talks") or []]
-        + [str(t.get("regions") or "") for t in profile.get("talks") or []],
-    )
+    # The title is printed under the name, so it is checked as it will be stored.
+    problems = _checked(document, profile, allow_internal=bool(payload.get("allow_internal")),
+                        headline=(payload.get("role_title") or "")[:200])
     with _writing():
         document_id = repo.save_document(document, payload, problems)
     return {"id": document_id, "verified": not problems, "problems": problems}
@@ -782,7 +786,9 @@ async def post_extract_file(upload: UploadFile = File(...)) -> Dict[str, Any]:
         try:
             # Past the page cap, the text layer alone: the checks run on it either way.
             whole = data if (read["pages"] or 0) <= files.MAX_PDF_PAGES else None
-            return writer.extract(text, roles, within_budget=_within_budget, pdf=whole)
+            found = writer.extract(text, roles, within_budget=_within_budget, pdf=whole)
+            # What the file reader left out matters as much as what the model was not sent.
+            return {**found, "cut": " ".join(filter(None, [read["note"], found["cut"]]))}
         except writer.WriterError as exc:
             raise HTTPException(status_code=503, detail=str(exc))
 
@@ -801,7 +807,7 @@ def post_keep(payload: Dict[str, Any] = Body(default={})) -> Dict[str, Any]:
     if not body:
         raise HTTPException(status_code=400, detail="there is nothing to keep")
     with _writing():
-        return {"id": repo.add_note({"body": body, "role_id": payload.get("role_id")})}
+        return {"id": repo.add_note({"body": body, "role_id": payload.get("role_id")}, words_from="document")}
 
 
 @api_router.post("/sources/read")
