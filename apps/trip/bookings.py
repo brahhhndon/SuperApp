@@ -867,17 +867,17 @@ def add_to_itinerary(booking_id: int, client: Any = None) -> Dict[str, Any]:
             stop_id = made["id"]
             # Kept at once: a failure before the end below resumes from this stop instead of making another.
             _set_stop(booking_id, stop_id, json.dumps(_as_stop(kind, fields, trip_id)))
+        # Added only once it is marked booked: said on the way out of a failure too, this made
+        # the retry answer "added" and leave the stop unbooked (review, Dec 24).
+        edits.mark_booked(stop_id, fields.get("confirmation") or None, client=client)
+        conn = db.connect()
         try:
-            edits.mark_booked(stop_id, fields.get("confirmation") or None, client=client)
+            conn.execute("UPDATE bookings SET state = 'added', stop_id = ?, updated_at = ? WHERE id = ?",
+                         (stop_id, _now(), booking_id))
+            conn.commit()
+            out = get(conn, booking_id) or {}
         finally:
-            conn = db.connect()
-            try:
-                conn.execute("UPDATE bookings SET state = 'added', stop_id = ?, updated_at = ? WHERE id = ?",
-                             (stop_id, _now(), booking_id))
-                conn.commit()
-                out = get(conn, booking_id) or {}
-            finally:
-                conn.close()
+            conn.close()
     finally:
         conn = db.connect()
         try:

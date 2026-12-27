@@ -101,6 +101,10 @@ REDIRECTS_TO_PLATFORM = ("redirects to {name} ({url}): not followed on a schedul
 HOP_SHOWN = 200          # characters of the hop's address kept in the status
 
 
+class _ToAPlatform(Exception):
+    """A redirect named a booking platform; its text is the address."""
+
+
 def check_one(url: str) -> Tuple[str, bool]:
     """One page, following its redirects. Returns the status string and
     whether the page is gone.
@@ -110,29 +114,27 @@ def check_one(url: str) -> Tuple[str, bool]:
     platform, which the owner's rule (CLAUDE.md) does not allow. The hop is
     not asked; the row says where it goes, so the booking link can be set
     to that page, which Check now can then ask."""
-    import httpx
-    from urllib.parse import urljoin
-
     from app.config import on_a_booking_platform
-    from core import availability
+    from core import availability, page
+
+    def hop(to: str) -> None:
+        if on_a_booking_platform(to):
+            raise _ToAPlatform(to)
 
     try:
         # GET rather than HEAD: several booking platforms answer HEAD with 405
         # while serving the page perfectly well, which would read as an error
         # every single night.
-        with httpx.Client(follow_redirects=False, timeout=TIMEOUT_SECONDS) as client:
-            for _ in range(MAX_REDIRECTS + 1):
-                response = client.get(url, headers=HEADERS)
-                if not response.is_redirect:
-                    return _classify(response.status_code, None, url)
-                url = urljoin(url, response.headers.get("location", ""))
-                if on_a_booking_platform(url):
-                    platform = availability.platform_of(url) or "tock"  # tock.com is Tock's short host
-                    name = availability.PLATFORM_NAMES.get(platform, platform)
-                    return (REDIRECTS_TO_PLATFORM.format(name=name, url=url[:HOP_SHOWN]), False)
-        return _classify(None, "too many redirects", url)
-    except Exception as exc:
-        return _classify(None, "{}: {}".format(type(exc).__name__, exc), url)
+        got = page.read(url, max_bytes=0, timeout=TIMEOUT_SECONDS, redirects=MAX_REDIRECTS,
+                        headers=HEADERS, on_redirect=hop)
+        return _classify(got.status, None, got.url)
+    except _ToAPlatform as exc:
+        to = str(exc)
+        platform = availability.platform_of(to) or "tock"      # tock.com is Tock's short host
+        name = availability.PLATFORM_NAMES.get(platform, platform)
+        return (REDIRECTS_TO_PLATFORM.format(name=name, url=to[:HOP_SHOWN]), False)
+    except Exception as exc:                                   # noqa: BLE001 — a night's bad answer, said in the row
+        return _classify(None, str(exc) or type(exc).__name__, url)
 
 
 def check_links(db: Session, starred_only: bool = True) -> dict:

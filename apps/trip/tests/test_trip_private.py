@@ -6,7 +6,7 @@ from __future__ import annotations
 
 import pytest
 
-from apps.trip import country, creation, scope, trips
+from apps.trip import country, creation, geocode, scope, trips
 from apps.trip.tests.test_trip_create import REQUEST, conn, fake, make  # noqa: F401
 from apps.trip.tests.test_trip_list import TODAY, add  # noqa: F401
 from core import access
@@ -148,6 +148,10 @@ class TestWhatACountryAdds:
         assert country.language_of("FR") == "French"
         assert country.units_of("FR") == "metric" and country.units_of("US") == "imperial"
         assert country.emergency_of("GB") == "999"
+        # A police number alone was shown as the one for everything (review, Dec 24).
+        assert country.emergency_of("CN") == "Police 110, ambulance 120, fire 119"
+        assert country.emergency_of("jp") == "Police 110, ambulance and fire 119"
+        assert country.emergency_of("BG") == "112" and geocode.CURRENCY["BG"] == "EUR"
         assert country.plug_of("GB")["types"] == ["G"]
 
     def test_an_unknown_country_claims_nothing(self):

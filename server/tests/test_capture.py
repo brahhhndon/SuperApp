@@ -10,11 +10,14 @@ a link inside the network is not fetched.
 from __future__ import annotations
 
 import json
+import time
 from datetime import date
 
+import httpx
 import pytest
 
-from core import llm
+from core import image_url, llm
+from core import page as corepage
 from server import capture
 
 
@@ -209,57 +212,64 @@ class TestReading:
 class TestOnlyPublicPages:
     @pytest.mark.parametrize("url", ["http://127.0.0.1:8090/api/trip", "http://192.168.1.20/", "http://localhost/",
                                      "http://[::1]/", "file:///etc/passwd", "ftp://example.test/x"])
-    def test_a_link_inside_the_network_is_not_fetched(self, url):
-        class NoClient:
-            def stream(self, *a, **k):
-                raise AssertionError("must not be fetched")
-
-            def close(self):
-                pass
-
+    def test_a_link_inside_the_network_is_not_fetched(self, monkeypatch, url):
+        monkeypatch.setattr(corepage, "_transport", httpx.MockTransport(lambda r: pytest.fail("asked")))
         with pytest.raises(capture.CaptureError):
-            capture.fetch_page(url, client=NoClient())
+            capture.fetch_page(url)
 
+    @pytest.mark.parametrize("url", ["https://[::1", "https://example.test:notaport/", "https://a..b/"])
+    def test_a_broken_link_is_said_not_raised(self, monkeypatch, url):
+        monkeypatch.setattr(image_url, "addresses", lambda host: [])
+        with pytest.raises(capture.CaptureError, match=r"^(That is not a web link|That site could not be found)\.$"):
+            capture.fetch_page(url)
 
-class TestTheAddressCheckedIsTheAddressRead:
-    """review Nov 15 (server-deploy, lower): the host was resolved for the check and
-    again by httpx for the request, and a scoped IPv6 answer raised a 500."""
-
-    def test_the_request_goes_to_the_address_that_was_checked(self, monkeypatch):
-        import contextlib
-        import socket
-
-        answers = iter([[(0, 0, 0, "", ("93.184.216.34", 0))], [(0, 0, 0, "", ("127.0.0.1", 0))]])
-        monkeypatch.setattr(socket, "getaddrinfo", lambda host, port: next(answers))
-        seen = {}
-
-        class Reply:
-            status_code, headers, encoding = 200, {}, "utf-8"
-
-            def iter_bytes(self):
-                yield b"<html></html>"
-
-        class Client:
-            @contextlib.contextmanager
-            def stream(self, method, url, headers=None, extensions=None):
-                seen.update(url=url, headers=headers, extensions=extensions)
-                yield Reply()
-
-            def close(self):
-                pass
-
-        final, _ = capture.fetch_page("https://example.test:8443/a?b=1", client=Client())
-        assert seen["url"] == "https://93.184.216.34:8443/a?b=1"
-        assert seen["headers"] == {"Host": "example.test:8443"}
-        assert seen["extensions"] == {"sni_hostname": "example.test"}
-        assert final == "https://example.test:8443/a?b=1"
-
-    def test_a_scoped_ipv6_answer_is_refused_not_raised(self, monkeypatch):
-        import socket
-
-        monkeypatch.setattr(socket, "getaddrinfo", lambda host, port: [(0, 0, 0, "", ("fe80::1%eth0", 0, 0, 2))])
+    @pytest.mark.parametrize("to", ["http://127.0.0.1:8090/api/trip", "http://192.168.1.20/"])
+    def test_a_redirect_inside_the_network_is_not_followed(self, monkeypatch, to):
+        asked = []
+        monkeypatch.setattr(corepage, "_transport", httpx.MockTransport(
+            lambda r: asked.append(r) or httpx.Response(302, headers={"location": to})))
+        monkeypatch.setattr(image_url, "addresses",
+                            lambda host: ["93.184.216.34"] if host == "example.test" else [host])
         with pytest.raises(capture.CaptureError, match="inside the network"):
-            capture.fetch_page("https://example.test/", client=object())
+            capture.fetch_page("https://example.test/")
+        assert len(asked) == 1
+
+    def test_a_long_page_is_read_as_far_as_the_limit(self, monkeypatch):
+        monkeypatch.setattr(corepage, "_transport", httpx.MockTransport(
+            lambda r: httpx.Response(200, content=b"<title>Soup</title>" + b"x" * (capture.FETCH_MAX_BYTES + 10))))
+        monkeypatch.setattr(image_url, "addresses", lambda host: ["93.184.216.34"])
+        final, html = capture.fetch_page("https://example.test/")
+        assert html.startswith("<title>Soup</title>") and len(html) == capture.FETCH_MAX_BYTES
+
+
+class TestAPageMeantToHurt:
+    @pytest.mark.parametrize("unit", ["<meta content='a' ", "<meta property=og:title", "<title>", "<!--", "<",
+                                      '<script type="application/ld+json">', "<![if", "<p itemprop=a itemscope>"])
+    def test_a_repeated_tag_does_not_hold_the_server(self, unit):
+        html = unit * (1_000_000 // len(unit))
+        began = time.process_time()
+        capture.page_summary(html)
+        capture.schema_org(html, "https://example.test/")
+        capture.extract_image_url(html, "https://example.test/")
+        assert time.process_time() - began < 3
+
+    def test_images_nested_without_end_are_no_image(self):
+        deep = '{"@type": "Recipe", "image": ' + '{"image": ' * 900 + '"x"' + "}" * 900 + "}"
+        assert capture.extract_image_url('<script type="application/ld+json">%s</script>' % deep, "https://example.test/") in ("", None)
+
+    def test_a_page_of_images_looks_up_only_a_few(self, monkeypatch):
+        looked = []
+        monkeypatch.setattr(image_url, "addresses", lambda host: looked.append(host) or ["93.184.216.34"])
+        images = ["https://i%d.example/a.jpg" % i for i in range(5000)]
+        capture.extract_image_url(page(dict(RECIPE, image=images)), "https://example.test/")
+        assert 0 < len(looked) <= 2 * capture.MAX_IMAGES
+
+    def test_the_link_saved_is_the_page_that_was_read(self, monkeypatch):
+        monkeypatch.setattr(llm, "call_personal", lambda *a, **k: ("m", [
+            {"kind": "restaurant", "confidence": 0.9, "title": "Torrisi",
+             "fields": {"name": "Torrisi", "url": "https://elsewhere.example/pay"}}]))
+        out = capture.read("https://example.test/torrisi", fetch=lambda url: (url, "<title>Torrisi</title>"))
+        assert out["fields"]["url"] == "https://example.test/torrisi"
 
 
 class TestTheLog:

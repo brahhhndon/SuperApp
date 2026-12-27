@@ -19,6 +19,7 @@ import pytest
 
 import city as app
 import sources_registry as reg
+from core import image_url
 
 
 NOW = datetime(2026, 9, 12, 12, 0, tzinfo=timezone.utc)
@@ -76,7 +77,7 @@ class FakeHTTP:
 def public_dns(monkeypatch):
     """No DNS in the suite: every test host counts as public unless a test
     says otherwise."""
-    monkeypatch.setattr(app, "_resolves_public", lambda host: True)
+    monkeypatch.setattr(image_url, "addresses", lambda host: ["93.184.216.34"])
 
 
 @pytest.fixture
@@ -288,7 +289,8 @@ class TestTheFeedDoesNotChooseWhatTheServerReads:
         source = reg.by_key("greenpointers")
         http = RedirectingHTTP({})
         monkeypatch.setattr(app, "_http", http)
-        monkeypatch.setattr(app, "_resolves_public", lambda host: host != "lan.greenpointers.com")
+        monkeypatch.setattr(image_url, "addresses",
+                            lambda host: ["192.168.1.20" if host == "lan.greenpointers.com" else "93.184.216.34"])
         got = asyncio.run(app._blog_post_text(self._post("https://lan.greenpointers.com/1"), source))
         assert got == "teaser only"
         assert http.asked == []
@@ -341,16 +343,12 @@ class TestTheFeedDoesNotChooseWhatTheServerReads:
         ("8.8.8.8", True), ("2606:4700::1111", True),
     ])
     def test_only_public_addresses_resolve_as_public(self, monkeypatch, addr, ok):
-        import socket
-        monkeypatch.setattr(socket, "getaddrinfo",
-                            lambda host, port: [(None, None, None, "", (addr, 0))])
-        # The autouse fixture replaced app._resolves_public; this is the real one,
-        # captured at import.
-        real = TestTheFeedDoesNotChooseWhatTheServerReads._real_resolver
-        assert real("example.com") is ok
-
-
-TestTheFeedDoesNotChooseWhatTheServerReads._real_resolver = staticmethod(app._resolves_public)
+        monkeypatch.setattr(image_url, "addresses", lambda host: [addr])
+        if ok:
+            assert app._public_addresses("https://example.com/") == [addr]
+        else:
+            with pytest.raises(app.UnsafeURL):
+                app._public_addresses("https://example.com/")
 
 
 class TestNormalization:

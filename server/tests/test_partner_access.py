@@ -287,7 +287,7 @@ PARTNER_OPEN = [
     "GET /api/trip/flights",
     "GET /api/trip/fx",
     "GET /api/trip/gist/{page_id}",
-    "GET /api/trip/nearby",
+    "POST /api/trip/nearby",
     "GET /api/trip/pages/{page_id}/body",
     "GET /api/trip/places",
     "GET /api/trip/plan",

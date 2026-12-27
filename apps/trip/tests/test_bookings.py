@@ -136,6 +136,23 @@ class TestHisPresses:
         bookings.add_to_itinerary(booking_id)
         assert len(made) == 1
 
+    def test_a_stop_that_could_not_be_marked_booked_is_finished_by_the_next_press(self, lisbon, monkeypatch):
+        """It was said to be added all the same, so pressing again did nothing (review, Dec 24)."""
+        bookings.handle(item("flight", FLIGHT))
+        booking_id = rows(lisbon)[0]["id"]
+        made, booked = [], []
+        monkeypatch.setattr(edits, "create_stop", lambda day, **kw: made.append(day) or {"id": "stop-1"})
+
+        def fails(*a, **k):
+            raise RuntimeError("Notion is busy")
+        monkeypatch.setattr(edits, "mark_booked", fails)
+        with pytest.raises(RuntimeError):
+            bookings.add_to_itinerary(booking_id)
+        assert rows(lisbon)[0]["state"] == "attached"
+        monkeypatch.setattr(edits, "mark_booked", lambda stop_id, conf, client=None: booked.append(stop_id))
+        assert bookings.add_to_itinerary(booking_id)["state"] == "added"
+        assert len(made) == 1 and booked == ["stop-1"]
+
     def test_without_the_instant_the_airports_clock_is_still_read_in_its_zone(self, lisbon, monkeypatch):
         """The model's reading has no departs_utc: 19:00 is still JFK's 19:00, so the stop is at midnight on
         Lisbon's clock (it was 19:00 on Lisbon's, five hours early)."""

@@ -329,9 +329,9 @@ describe('the season, booking and the rest', () => {
     p.days[1].stops[0].ends = 1260;
     p.days[1].stops[0].places = [place('lake', 'Lago Chapultepec', { lat: 19.4204, lon: -99.1906, zone: 'Chapultepec & Tacubaya' })];
     const asked = [];
-    globalThis.fetch = vi.fn(async (url) => {
+    globalThis.fetch = vi.fn(async (url, options) => {
       if (String(url).includes('/api/trip/nearby')) {
-        asked.push(new URL(String(url), 'http://x').searchParams);
+        asked.push(JSON.parse(options.body));
         return { ok: true, status: 200, json: async () => ({ places: [{ id: 'fifty', name: 'Fifty Mils', priority: '🥈 Worth it',
           type: 'Bars & cantinas', neighborhood: 'Polanco', walk_min: 9, approximate: false, friends: [],
           open: { status: 'open', minutes_left: 120, closing_soon: false }, endorsement: { group: 'lead', lists: ['Avery'] } }] }) };
@@ -344,9 +344,7 @@ describe('the season, booking and the rest', () => {
     expect(within(tonight).getByRole('heading', { name: 'Ballet Folklórico on the lake' })).toBeInTheDocument();
     expect(await within(tonight).findByText('Fifty Mils')).toBeInTheDocument();
     // Asked at the booking's end, on its night, around its place, for bars that are open.
-    const q = asked[0];
-    expect([q.get('date'), q.get('minute'), q.get('kind'), q.get('open_only')]).toEqual(['2026-10-31', '1260', 'drink', 'true']);
-    expect(Number(q.get('lat'))).toBeCloseTo(19.4204);
+    expect(asked[0]).toMatchObject({ lat: 19.4204, date: '2026-10-31', minute: 1260, kind: 'drink', open_only: true });
   });
 
   it('says which of the guide’s Notion databases were read, and how to fix one that was not', async () => {

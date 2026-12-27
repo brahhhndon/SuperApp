@@ -551,10 +551,10 @@ function AroundMe({ timeZone }) {
     // The places' hours are Mexico City's, so "open now" is asked on its clock.
     const clock = zonedNow(timeZone, at);
     try {
-      const body = await api.get('/nearby', { params: {
+      const body = await api.post('/nearby', {
         lat: coords.latitude, lon: coords.longitude, date: clock.iso, minute: clock.minute,
         kind: nextKind, open_only: nextOpen,
-      } });
+      });
       const saved = { at: at.toISOString(), kind: nextKind, openOnly: nextOpen, ...body };
       setResult(saved);
       try { viewerStorage()?.setItem(tripKey(NEARBY_KEY), JSON.stringify(saved)); } catch { /* convenience only */ }
@@ -1347,7 +1347,7 @@ function Tonight({ day }) {
     // Dinner that ends at 12:30am ends on the next day, whose hours are the ones that matter
     // (review, Dec 24 2026: it asked for 12:30am on the day itself, the night before).
     const ends = stop.ends ?? stop.starts + 120;
-    api.get('/nearby', { params: { lat: place.lat, lon: place.lon, date: ends >= 1440 ? dayAfter(stop.date) : stop.date, minute: ends % 1440, kind: 'drink', open_only: true, limit: 6 } })
+    api.post('/nearby', { lat: place.lat, lon: place.lon, date: ends >= 1440 ? dayAfter(stop.date) : stop.date, minute: ends % 1440, kind: 'drink', open_only: true, limit: 6 })
       .then((body) => { if (live) setAfter(body?.places || []); })
       .catch((err) => { if (live) setError(err.message || 'Could not look nearby.'); });
     return () => { live = false; };

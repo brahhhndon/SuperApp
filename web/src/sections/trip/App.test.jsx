@@ -699,9 +699,11 @@ describe('on the ground', () => {
     expect(within(row).getByRole('link', { name: 'Go →' }).href).toContain('destination_place_id=ChIJbijou');
     expect(within(panel).getByText(/My favorite speakeasy/)).toBeInTheDocument();
     expect(within(panel).getByText(/7 min walk/)).toBeInTheDocument();
-    const asked = globalThis.fetch.mock.calls.map(([u]) => String(u)).find((u) => u.includes('/nearby'));
-    expect(asked).toContain('date=2026-10-27');
-    expect(asked).toContain('minute=720');
+    // The position goes in the body.
+    const [url, sent] = globalThis.fetch.mock.calls.find(([u]) => String(u).includes('/nearby'));
+    expect(String(url)).not.toContain('lat');
+    expect(sent.method).toBe('POST');
+    expect(JSON.parse(sent.body)).toMatchObject({ lat: 19.4128, lon: -99.1718, date: '2026-10-27', minute: 720 });
   });
 
   it('around me: a blocked location says how to fix it', async () => {
@@ -831,16 +833,16 @@ describe('editing from the app', () => {
     globalThis.fetch = vi.fn(async (url, options = {}) => {
       const method = options.method || 'GET';
       const path = String(url);
-      if (method !== 'GET') {
-        calls.push([method, path, options.body ? JSON.parse(options.body) : null]);
-        const body = path.endsWith('/api/trip/stops') ? { id: 'new-stop' } : {};
-        return { ok: true, status: 200, json: async () => body };
-      }
       if (path.includes('/api/trip/nearby')) {
         return { ok: true, status: 200, json: async () => ({ radius_m: 1500, count: 1, approximate: false, places: [{
           id: 'place-bijou', name: 'Bijou Drinkery Room', status: 'Want to go', type: 'Bars & cantinas', friends: [],
           lat: 19.41, lon: -99.17, distance_m: 400, walk_min: 6, approximate: false, rank: 1,
           open: { status: 'open', minutes_left: 200, closing_soon: false }, endorsement: { lists: ['Blake'] } }] }) };
+      }
+      if (method !== 'GET') {
+        calls.push([method, path, options.body ? JSON.parse(options.body) : null]);
+        const body = path.endsWith('/api/trip/stops') ? { id: 'new-stop' } : {};
+        return { ok: true, status: 200, json: async () => body };
       }
       return { ok: true, status: 200, json: async () => editPlan() };
     });

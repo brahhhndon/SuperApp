@@ -27,14 +27,14 @@ speaking. Pasting the transcript is the answer, and the UI says so.
 
 from __future__ import annotations
 
-import ipaddress
 import logging
 import re
-import socket
-from typing import Any, Dict, List, Optional
-from urllib.parse import parse_qs, urljoin, urlparse
+from typing import Any, Dict, Optional
+from urllib.parse import parse_qs, urlparse
 
 import httpx
+
+from core import page
 
 log = logging.getLogger("career.sources")
 
@@ -89,99 +89,21 @@ class InvalidUrl(SourceError):
     out there failed" about a request that never left the building."""
 
 
-# The fetch runs inside the LAN and the Docker network, and loopback is trusted
-# as the owner. A pasted link (or a redirect from one) must never reach any of
-# them: every hop is resolved and refused unless every address is public.
 MAX_REDIRECTS = 5
-MAX_BYTES = 2 * 1024 * 1024
+MAX_BYTES = 2_000_000
 _TEXT_TYPES = ("text/html", "application/xhtml+xml", "text/plain")
-# A test hands in an httpx.MockTransport here.
-_transport: Optional[httpx.BaseTransport] = None
-
-
-def _resolve(host: str, port: int) -> List[str]:
-    try:
-        infos = socket.getaddrinfo(host, port, type=socket.SOCK_STREAM)
-    except OSError as exc:
-        raise SourceError("could not find that host: {}".format(exc)) from exc
-    return [info[4][0] for info in infos]
-
-
-def _public(address: str) -> bool:
-    try:
-        ip = ipaddress.ip_address(address.split("%")[0])
-    except ValueError:
-        return False
-    if isinstance(ip, ipaddress.IPv6Address) and ip.ipv4_mapped is not None:
-        ip = ip.ipv4_mapped
-    # is_global is False for private, loopback, link-local, unspecified,
-    # reserved and the shared 100.64.0.0/10 range the tailnet uses.
-    return ip.is_global and not ip.is_multicast
-
-
-def _check_host(url: str) -> None:
-    parsed = urlparse(url)
-    if parsed.scheme not in ("http", "https") or not parsed.hostname:
-        raise InvalidUrl("that does not look like a link — http or https only")
-    try:
-        port = parsed.port or (443 if parsed.scheme == "https" else 80)
-    except ValueError as exc:
-        raise InvalidUrl("that link has a broken port") from exc
-    addresses = _resolve(parsed.hostname, port)
-    if not addresses or not all(_public(a) for a in addresses):
-        raise InvalidUrl("that link points inside a private network; only public pages are read")
-
-
-def _peer_is_public(response: httpx.Response) -> bool:
-    """The address actually connected to, where the transport says (a DNS
-    answer that changed between the check and the connect)."""
-    stream = response.extensions.get("network_stream")
-    if stream is None:
-        return True
-    try:
-        peer = stream.get_extra_info("server_addr")
-    except Exception:                              # noqa: BLE001
-        return True
-    if not peer:
-        return True
-    return _public(str(peer[0]))
 
 
 def fetch_page(url: str) -> str:
-    """The page at `url` as text: redirects followed by hand, each hop checked,
-    no more than MAX_BYTES read, and only a text or HTML answer."""
-    with httpx.Client(headers={"User-Agent": USER_AGENT}, timeout=TIMEOUT,
-                      follow_redirects=False, transport=_transport) as client:
-        for _ in range(MAX_REDIRECTS + 1):
-            _check_host(url)
-            try:
-                with client.stream("GET", url) as response:
-                    if not _peer_is_public(response):
-                        raise InvalidUrl("that link points inside a private network; only public pages are read")
-                    if response.is_redirect and response.headers.get("location"):
-                        url = urljoin(url, response.headers["location"])
-                        continue
-                    response.raise_for_status()
-                    kind = response.headers.get("content-type", "").split(";")[0].strip().lower()
-                    if kind and kind not in _TEXT_TYPES:
-                        raise SourceError("that link is a {} file, not a page".format(kind))
-                    declared = response.headers.get("content-length", "")
-                    if declared.isdigit() and int(declared) > MAX_BYTES:
-                        raise SourceError("that page is too large to read (over 2 MB)")
-                    chunks: List[bytes] = []
-                    size = 0
-                    for chunk in response.iter_bytes():
-                        size += len(chunk)
-                        if size > MAX_BYTES:
-                            raise SourceError("that page is too large to read (over 2 MB)")
-                        chunks.append(chunk)
-                    body = b"".join(chunks)
-                    return body.decode(response.encoding or "utf-8", errors="replace")
-            except SourceError:
-                raise
-            except Exception as exc:               # noqa: BLE001
-                raise SourceError("could not fetch that page: {}".format(exc)) from exc
-    raise SourceError("that link redirected more than {} times".format(MAX_REDIRECTS))
+    """The page at `url` as text, read by core/page.py: only a public address,
+    no more than MAX_BYTES, and only a text or HTML answer."""
+    try:
+        return page.read(url, max_bytes=MAX_BYTES, timeout=TIMEOUT, seconds=60, redirects=MAX_REDIRECTS,
+                         kinds=_TEXT_TYPES, headers={"User-Agent": USER_AGENT}).ok().text
+    except page.NotPublic as exc:
+        raise InvalidUrl(str(exc)) from exc
+    except page.PageError as exc:
+        raise SourceError(str(exc)) from exc
 
 
 def is_youtube(url: str) -> bool:

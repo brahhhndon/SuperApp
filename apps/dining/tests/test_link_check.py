@@ -19,6 +19,7 @@ import pytest
 
 from app.models import Restaurant
 from app.services import link_check
+from core import image_url, page
 
 
 # The shared `db` fixture seeds 24 restaurants into a session-scoped database,
@@ -74,65 +75,44 @@ class TestWhatCountsAsDead:
 
 
 class TestTheRequestItself:
-    def test_it_uses_get_not_head(self, monkeypatch):
-        """Several booking platforms answer HEAD with 405 while serving the page
-        perfectly well, which would read as an error every single night."""
-        calls = []
-
-        class FakeClient:
-            def __init__(self, **kw):
-                calls.append(kw)
-
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
-
-            def get(self, url, headers=None):
-                calls.append(("get", url))
-                return httpx.Response(200, request=httpx.Request("GET", url))
-
-        monkeypatch.setattr(httpx, "Client", FakeClient)
-        link_check.check_one("https://example.test/book")
-        assert ("get", "https://example.test/book") in calls
-
     @staticmethod
-    def _site(monkeypatch, pages, asked, seen=None):
-        """An httpx.Client stand-in serving {url: (status, location)}."""
-        class FakeClient:
-            def __init__(self, **kw):
-                if seen is not None:
-                    seen.update(kw)
+    def _site(monkeypatch, pages, asked):
+        """Stands in for the network under core/page.py, serving {url: (status, location)}."""
+        def answer(request):
+            # A request goes to the address that was checked; the site is in its Host header.
+            url = "{}://{}{}".format(request.url.scheme, request.headers["host"], request.url.raw_path.decode())
+            asked.append((request.method, url))
+            status, location = pages[url]
+            return httpx.Response(status, headers={"location": location} if location else {})
 
-            def __enter__(self):
-                return self
-
-            def __exit__(self, *a):
-                return False
-
-            def get(self, url, headers=None):
-                asked.append(url)
-                status, location = pages[url]
-                headers = {"location": location} if location else {}
-                return httpx.Response(status, headers=headers, request=httpx.Request("GET", url))
-
-        monkeypatch.setattr(httpx, "Client", FakeClient)
+        monkeypatch.setattr(page, "_transport", httpx.MockTransport(answer))
+        monkeypatch.setattr(image_url, "addresses",
+                            lambda host: ["192.168.1.20"] if host == "lan.example" else ["93.184.216.34"])
 
     def test_it_follows_redirects(self, monkeypatch):
         """A restaurant moving its own site is exactly a 301, and refusing to
-        follow it would report the move as a break. Each hop is followed by
-        hand, so each can be looked at."""
-        asked, seen = [], {}
+        follow it would report the move as a break. GET, not HEAD: several sites
+        answer HEAD with 405 while serving the page perfectly well."""
+        asked = []
         self._site(monkeypatch, {
             "https://example.test/book": (301, "/reserve"),
             "https://example.test/reserve": (200, None),
-        }, asked, seen)
-        status, dead = link_check.check_one("https://example.test/book")
-        assert (status, dead) == ("ok: HTTP 200", False)
-        assert asked == ["https://example.test/book", "https://example.test/reserve"]
-        assert seen["follow_redirects"] is False
-        assert seen["timeout"] <= 30
+        }, asked)
+        assert link_check.check_one("https://example.test/book") == ("ok: HTTP 200", False)
+        assert asked == [("GET", "https://example.test/book"), ("GET", "https://example.test/reserve")]
+        assert link_check.TIMEOUT_SECONDS <= 30
+
+    def test_a_page_that_is_gone_is_dead(self, monkeypatch):
+        self._site(monkeypatch, {"https://example.test/book": (404, None)}, [])
+        assert link_check.check_one("https://example.test/book")[1] is True
+
+    def test_a_link_or_redirect_inside_the_network_is_not_asked(self, monkeypatch):
+        asked = []
+        self._site(monkeypatch, {"https://example.test/": (302, "http://lan.example/admin")}, asked)
+        for url in ("http://lan.example/", "https://example.test/"):
+            status, dead = link_check.check_one(url)
+            assert dead is False and "inside the network" in status
+        assert asked == [("GET", "https://example.test/")]
 
     def test_a_redirect_onto_a_booking_platform_is_not_followed(self, monkeypatch):
         """carbone.com/reservations 302s to Resy: the nightly job must not ask
@@ -150,13 +130,13 @@ class TestTheRequestItself:
         assert "Check now" not in status and "Set the booking link to that Resy page" in status
         status, _ = link_check.check_one("https://torrisi.example/")
         assert status.startswith("redirects to OpenTable")
-        assert asked == ["https://carbone.example/reservations", "https://torrisi.example/"]
+        assert [url for _, url in asked] == ["https://carbone.example/reservations", "https://torrisi.example/"]
 
-    def test_a_raising_client_is_recorded_not_propagated(self, monkeypatch):
-        def boom(**kw):
+    def test_a_raising_read_is_recorded_not_propagated(self, monkeypatch):
+        def boom(*a, **kw):
             raise RuntimeError("dns is on fire")
 
-        monkeypatch.setattr(httpx, "Client", boom)
+        monkeypatch.setattr(page, "read", boom)
         status, dead = link_check.check_one("https://example.test/book")
         assert dead is False
         assert "dns is on fire" in status

@@ -219,15 +219,18 @@ class TestNearbyRoute:
         return TestClient(app)
 
     def test_answers(self, client):
-        body = client.get("/api/trip/nearby?lat=19.4128&lon=-99.1718&date=2026-10-23&minute=1200").json()
+        body = client.post("/api/trip/nearby", json={"lat": 19.4128, "lon": -99.1718, "date": "2026-10-23", "minute": 1200}).json()
         assert body["count"] >= 1
 
-    @pytest.mark.parametrize("query", [
-        "lat=91&lon=0", "lat=0&lon=200", "lat=0&lon=0&minute=1440", "lat=0&lon=0&kind=spa",
-        "lat=0&lon=0&radius=5", "lat=0&lon=0&limit=0", "lat=0&lon=0&date=2026-13-45",
+    @pytest.mark.parametrize("wrong", [
+        {"lat": 91}, {"lon": 200}, {"minute": 1440}, {"kind": "spa"}, {"radius": 5}, {"limit": 0},
+        {"date": "2026-13-45"},
     ])
-    def test_nonsense_is_a_400_not_a_500(self, client, query):
-        assert client.get("/api/trip/nearby?" + query).status_code == 400
+    def test_nonsense_is_a_400_not_a_500(self, client, wrong):
+        assert client.post("/api/trip/nearby", json={"lat": 0, "lon": 0, **wrong}).status_code == 400
+
+    def test_a_position_is_never_in_the_address(self, client):
+        assert client.get("/api/trip/nearby?lat=19.4128&lon=-99.1718").status_code == 405
 
 
 class TestATimeInTheDate:

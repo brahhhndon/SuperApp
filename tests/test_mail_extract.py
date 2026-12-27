@@ -4,6 +4,7 @@ known sender's wording second, the personal model last."""
 from __future__ import annotations
 
 import json
+import time
 from datetime import date
 
 import pytest
@@ -281,3 +282,19 @@ class TestTheModelsStructuredAnswer:
         assert found == [("order", {"merchant": "Amazon", "order_number": "123-4567890-1234567",
                                     "items": ["Kettle", "Filters"]}),
                          ("reservation", {"restaurant": "Via Carota", "date": "2026-11-30"})]
+
+
+@pytest.mark.parametrize("unit", ['<script type="application/ld+json">', "<p itemprop=a itemscope>", "<b></x>", "<", "<!--",
+                                  "<p itemprop=a>x"])
+def test_a_message_made_of_one_tag_does_not_hold_the_server(unit):
+    html = "<div itemscope>" + unit * (3_000_000 // len(unit))
+    began = time.process_time()
+    mx.extract("a@example.com", "Your reservation", html, "")
+    assert time.process_time() - began < 5
+
+
+def test_structured_data_nested_without_end_is_skipped():
+    deep = '{"a": ' * 100_000 + "1" + "}" * 100_000
+    good = '{"@type": "FoodEstablishmentReservation", "reservationNumber": "X"}'
+    html = "".join('<script type="application/ld+json">%s</script>' % b for b in (deep, good))
+    assert [o["reservationNumber"] for o in mx.jsonld_objects(html) if "reservationNumber" in o] == ["X"]

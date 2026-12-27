@@ -1,9 +1,8 @@
-"""The words out of a feed or a web page, in one pass.
+"""The words, and what a page says of itself, out of a feed or a web page.
 
-city read HTML with regular expressions, and several took time that grew with
-the square of the input: 200 KB of unclosed `<nav>` tags held the whole server
-for over twelve seconds (review, Dec 24). This walks the page once with the
-standard library's parser. No network and no city imports.
+Regular expressions over HTML can take time that grows with the square of the
+input. This walks the page once with the standard library's
+parser. No network and no section imports.
 """
 
 from __future__ import annotations
@@ -11,6 +10,7 @@ from __future__ import annotations
 import re
 from html import unescape
 from html.parser import HTMLParser
+from dataclasses import dataclass, field as made
 from typing import Dict, Iterator, List, Optional, Tuple
 
 # A page is mostly chrome. `header` and `figure` are deliberately not here: a
@@ -51,7 +51,7 @@ class _Words(HTMLParser):
             href = (dict(attrs).get("href") or "").strip()
             self._href = href if href.startswith(("https://", "http://")) else None
 
-    def handle_startendtag(self, tag, attrs):
+    def handle_startendtag(self, tag, _attrs):  # ty: ignore[lost-keyword-for-regular-parameter]
         self.out.append(" \n" if tag == "br" else " ")
 
     def handle_endtag(self, tag):
@@ -128,6 +128,58 @@ def article(html: str, min_share: float) -> Tuple[str, List[str]]:
     if best and before[best[1]] - before[best[0]] >= total * min_share:
         return tidy("".join(words.out[best[0]:best[1]])), links
     return tidy("".join(words.out)), links
+
+
+@dataclass
+class Head:
+    """What a page says of itself."""
+    title: str = ""
+    meta: Dict[str, str] = made(default_factory=dict)     # by property or name, lower case; the first of each
+    ld: List[str] = made(default_factory=list)            # each JSON-LD block, as written
+
+
+class _Head(HTMLParser):
+    def __init__(self) -> None:
+        super().__init__(convert_charrefs=True)
+        self.head = Head()
+        self._into: Optional[str] = None                  # "title" or "ld", while inside one
+        self._text: List[str] = []
+
+    def handle_starttag(self, tag, attrs):
+        if tag == "meta":
+            said = dict(attrs)
+            for key in (said.get("property"), said.get("name")):
+                if key and said.get("content") is not None:
+                    self.head.meta.setdefault(key.strip().lower(), said["content"] or "")
+        elif tag == "title" and not self.head.title:
+            self._into, self._text = "title", []
+        elif tag == "script":
+            kind = (dict(attrs).get("type") or "").split(";")[0].strip().lower()
+            self._into, self._text = ("ld" if kind == "application/ld+json" else None), []
+
+    def handle_startendtag(self, tag, attrs):
+        if tag == "meta":
+            self.handle_starttag(tag, attrs)
+
+    def handle_endtag(self, tag):
+        if tag == "title" and self._into == "title":
+            self.head.title = "".join(self._text)
+            self._into = None
+        elif tag == "script" and self._into == "ld":
+            self.head.ld.append("".join(self._text))
+            self._into = None
+
+    def handle_data(self, data):
+        if self._into:
+            self._text.append(data)
+
+
+def head(html: str) -> Head:
+    """A page's title, meta tags and JSON-LD blocks. A block that never closes is not one."""
+    reader = _Head()
+    reader.feed(html or "")
+    reader.close()
+    return reader.head
 
 
 def feed_items(xml: str) -> Iterator[str]:

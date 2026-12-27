@@ -52,12 +52,12 @@ import uuid
 from datetime import date, datetime, timedelta, timezone
 from html import unescape
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import urljoin, urlparse
-
-import httpx
+from urllib.parse import urlparse
 
 from core import image_url as _image_url
 from core import llm
+from core import page as corepage
+from core import page_text
 from core import schedules as coreschedules
 
 log = logging.getLogger("server.capture")
@@ -106,6 +106,7 @@ KEEP_DAYS = 30
 FETCH_TIMEOUT = 8.0
 FETCH_MAX_BYTES = 1_500_000
 FETCH_REDIRECTS = 3
+MAX_IMAGES = 30
 USER_AGENT = "Mozilla/5.0 (SuperApp capture; one page, on request)"
 
 _lock = threading.Lock()
@@ -183,65 +184,18 @@ def tray() -> List[Dict[str, Any]]:
 URL = re.compile(r"^\s*(https?://\S+)\s*$", re.IGNORECASE)
 
 
-def _public_address(host: str) -> Optional[str]:
-    """The address to connect to for `host` when every address it resolves to
-    is on the public internet, else None."""
-    return _image_url.public_address(host)
-
-
-def _public_host(host: str) -> bool:
-    return _public_address(host) is not None
-
-
-def _pinned(parsed: Any, address: str) -> Tuple[str, Dict[str, str], Dict[str, Any]]:
-    """(url, headers, extensions) for a request to `address` that still names
-    the host: Host for the server, SNI (and so the certificate check) for TLS."""
-    literal = "[{}]".format(address) if ":" in address else address
-    netloc = literal + (":{}".format(parsed.port) if parsed.port else "")
-    host = parsed.hostname + (":{}".format(parsed.port) if parsed.port else "")
-    url = parsed._replace(netloc=netloc).geturl()
-    extensions = {"sni_hostname": parsed.hostname} if parsed.scheme == "https" else {}
-    return url, {"Host": host}, extensions
-
-
-def fetch_page(url: str, client: Optional[httpx.Client] = None) -> Tuple[str, str]:
-    """(final url, html). Raises CaptureError with a plain reason."""
-    own = client is None
-    client = client or httpx.Client(timeout=FETCH_TIMEOUT, follow_redirects=False,
-                                    headers={"User-Agent": USER_AGENT, "Accept": "text/html,*/*"})
+def fetch_page(url: str) -> Tuple[str, str]:
+    """(final url, html). Raises CaptureError with a plain reason. A page over
+    the limit is read as far as it goes: what it says of itself is at its top."""
     try:
-        for _ in range(FETCH_REDIRECTS + 1):
-            parsed = urlparse(url)
-            if parsed.scheme not in ("http", "https") or not parsed.hostname:
-                raise CaptureError("That is not a web link.")
-            address = _public_address(parsed.hostname)
-            if address is None:
-                raise CaptureError("That link points inside the network; only public pages are read.")
-            target, headers, extensions = _pinned(parsed, address)
-            with client.stream("GET", target, headers=headers, extensions=extensions) as response:
-                if response.status_code in (301, 302, 303, 307, 308) and response.headers.get("location"):
-                    url = urljoin(url, response.headers["location"])
-                    continue
-                if response.status_code >= 400:
-                    raise CaptureError("The page answered {}.".format(response.status_code))
-                body = b""
-                for chunk in response.iter_bytes():
-                    body += chunk
-                    if len(body) > FETCH_MAX_BYTES:
-                        break
-                return url, body.decode(response.encoding or "utf-8", errors="replace")
-        raise CaptureError("The link redirected too many times.")
-    except httpx.HTTPError as exc:
-        raise CaptureError("The page could not be read: {}.".format(type(exc).__name__)) from exc
-    finally:
-        if own:
-            client.close()
+        got = corepage.read(url, max_bytes=FETCH_MAX_BYTES, timeout=FETCH_TIMEOUT, redirects=FETCH_REDIRECTS,
+                            truncate=True,
+                            headers={"User-Agent": USER_AGENT, "Accept": "text/html,*/*"}).ok()
+    except corepage.PageError as exc:
+        said = str(exc)
+        raise CaptureError(said[:1].upper() + said[1:] + ".") from exc
+    return got.url, got.text
 
-
-_LD = re.compile(r"<script[^>]+type=[\"']?application/ld\+json[\"']?[^>]*>(.*?)</script>", re.IGNORECASE | re.DOTALL)
-_META = re.compile(r"<meta\s+[^>]*(?:property|name)=[\"']([^\"']+)[\"'][^>]*content=[\"']([^\"']*)[\"']", re.IGNORECASE)
-_META_REV = re.compile(r"<meta\s+[^>]*content=[\"']([^\"']*)[\"'][^>]*(?:property|name)=[\"']([^\"']+)[\"']", re.IGNORECASE)
-_TITLE = re.compile(r"<title[^>]*>(.*?)</title>", re.IGNORECASE | re.DOTALL)
 
 EVENT_TYPES = {"Event", "MusicEvent", "TheaterEvent", "ComedyEvent", "Festival", "SportsEvent", "ScreeningEvent",
                "DanceEvent", "ExhibitionEvent", "SocialEvent", "EducationEvent", "FoodEvent", "LiteraryEvent",
@@ -266,7 +220,7 @@ def _ld_things(html: str) -> List[List[Dict[str, Any]]]:
     escapes before parsing turned a `&quot;` inside a step into a stray quote
     and lost the page. Raw line breaks inside a string are let through."""
     out = []
-    for block in _LD.findall(html or ""):
+    for block in page_text.head(html).ld:
         block = block.strip()
         for text in (block, unescape(block)):
             try:
@@ -448,6 +402,9 @@ def _collect_schema_images(
         candidates.append((url, w, h, len(candidates)))
 
     def walk(node: Any) -> None:
+        # Each address is looked up, and a page may list any number of them.
+        if len(candidates) >= MAX_IMAGES:
+            return
         if isinstance(node, str):
             add(safe_image_url(node, base_url))
             return
@@ -508,17 +465,8 @@ def _extract_schema_image(
     return _pick_schema_image(value, base_url, by_id)[0]
 
 
-def _meta_dict(html: str) -> Dict[str, str]:
-    meta: Dict[str, str] = {}
-    for key, value in _META.findall(html or ""):
-        meta.setdefault(key.lower(), value)
-    for value, key in _META_REV.findall(html or ""):
-        meta.setdefault(key.lower(), value)
-    return meta
-
-
 def _meta_image_url(html: str, base_url: str) -> str:
-    meta = _meta_dict(html)
+    meta = page_text.head(html).meta
     for key in ("og:image", "og:image:secure_url", "twitter:image", "twitter:image:src"):
         candidate = safe_image_url(meta.get(key), base_url)
         if candidate:
@@ -529,21 +477,24 @@ def _meta_image_url(html: str, base_url: str) -> str:
 def extract_image_url(html: str, base_url: str) -> str:
     """Extract a recipe or page image URL from schema.org Recipe or og/twitter meta tags."""
     og = _meta_image_url(html, base_url)
-    for things in _ld_things(html):
-        by_id = {t["@id"]: t for t in things if isinstance(t.get("@id"), str)}
-        for thing in things:
-            if "Recipe" in _types(thing):
-                img, is_square = _pick_schema_image(thing.get("image"), base_url, by_id)
-                if is_square and og:
-                    return og
-                if img:
-                    return img
+    try:
+        for things in _ld_things(html):
+            by_id = {t["@id"]: t for t in things if isinstance(t.get("@id"), str)}
+            for thing in things:
+                if "Recipe" in _types(thing):
+                    img, is_square = _pick_schema_image(thing.get("image"), base_url, by_id)
+                    if is_square and og:
+                        return og
+                    if img:
+                        return img
+    except RecursionError:                             # images nested without end: a page without one
+        log.warning("capture: a page's images could not be read")
     return og
 
 
-def fetch_page_image_url(url: str, client: Optional[httpx.Client] = None) -> str:
+def fetch_page_image_url(url: str) -> str:
     """Fetch `url` with SSRF/redirect/byte limits and extract its image URL."""
-    final_url, html = fetch_page(url, client=client)
+    final_url, html = fetch_page(url)
     return extract_image_url(html, final_url)
 
 
@@ -597,9 +548,9 @@ def _schema_org(html: str, url: str) -> Optional[Dict[str, Any]]:
 
 
 def page_summary(html: str) -> Dict[str, str]:
-    meta = _meta_dict(html)
-    found = _TITLE.search(html or "")
-    title = meta.get("og:title") or (found.group(1) if found else "")
+    head = page_text.head(html)
+    meta = head.meta
+    title = meta.get("og:title") or head.title
     return {"title": _text(title)[:200], "description": _text(meta.get("og:description") or meta.get("description"))[:500],
             "site": _text(meta.get("og:site_name"))[:80]}
 
@@ -805,7 +756,8 @@ def read(text: str, config: Optional[llm.LLMConfig] = None, within_budget=None,
     described = "A link: {}\nPage title: {}\nPage description: {}\nSite: {}".format(
         final, page["title"], page["description"], page["site"])
     out = file_text(described, config, within_budget, today)
-    if out["kind"] in ("restaurant", "recipe", "event") and not out["fields"].get("url"):
+    if out["kind"] in ("restaurant", "recipe", "event"):
+        # Always the page that was read, not an address the filer took from its words.
         out["fields"]["url"] = final
     if out["kind"] == "recipe" and not out["fields"].get("imageUrl"):
         img = _meta_image_url(html, final)

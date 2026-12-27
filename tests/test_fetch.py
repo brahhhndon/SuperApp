@@ -8,6 +8,7 @@ dependency bought for nothing.
 from __future__ import annotations
 
 import asyncio
+import gzip
 import time
 
 import httpx
@@ -297,3 +298,25 @@ class TestGetCapped:
                                                follow_redirects=False))
         assert resp.status_code == 302
         assert resp.headers["location"] == "http://10.0.0.1/"
+
+    def test_a_small_reply_that_unpacks_to_a_huge_one_is_stopped(self):
+        def handler(request):
+            assert request.headers["accept-encoding"] == "gzip, deflate"
+            return httpx.Response(200, headers={"content-encoding": "gzip"}, content=gzip.compress(b"x" * 5000))
+
+        with pytest.raises(fetch.ResponseTooLarge):
+            run(fetcher(handler).get_capped("https://x.test/big", max_bytes=1000))
+        assert run(fetcher(handler).get_capped("https://x.test/ok", max_bytes=5000)).text == "x" * 5000
+
+    def test_it_asks_the_address_that_was_checked_then_the_next(self):
+        asked = []
+
+        def handler(request):
+            asked.append((request.url.host, request.headers["host"], request.extensions["sni_hostname"]))
+            if len(asked) == 1:
+                raise httpx.ConnectError("no route")
+            return httpx.Response(200, text="ok")
+
+        resp = run(fetcher(handler).get_capped("https://x.test/a", max_bytes=100, addresses=["192.0.2.1", "192.0.2.2"]))
+        assert resp.text == "ok"
+        assert asked == [("192.0.2.1", "x.test", "x.test"), ("192.0.2.2", "x.test", "x.test")]

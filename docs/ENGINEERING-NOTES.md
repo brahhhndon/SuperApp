@@ -899,10 +899,19 @@ post with "[link 3]" after each linked phrase and answers with the number, so it
 can only name a link the post has. "Free" is free only when no amount is stated
 and it is not free for some people or part of the night (`_stated_price`).
 
-**Pages are read in one pass** by `apps/city/page_text.py`, on a thread. The
+**Pages are read in one pass** by `core/page_text.py`, on a thread. The
 patterns it replaced took time that grew with the square of the page: 200 KB of
 unclosed `<nav>` held every section's requests for over twelve seconds.
-`test_page_text.py` times hostile input; add any new pattern to it.
+`test_page_text.py` times hostile input; add any new pattern to it. Capture and
+the mail reader take a page's title, meta tags and JSON-LD from the same module
+(`page_text.head`), and Date Night's news strips feed markup with it.
+
+**Pages somebody else chose are fetched in one place**, `core/page.py`: capture,
+Career, Date Night's news and link check, and NYC Today's posts (through
+`AsyncFetcher.get_capped`, which shares its checks and its capped decoder). Every
+hop is checked, the request goes to the address that was checked, the limit
+counts bytes as they are unpacked, and the whole read has a deadline. A new
+feature that opens a link uses `page.read`, never `httpx` itself.
 
 **One event or two.** Listings at one street address and start time are one
 card. With a venue name and no address, one source's own listings merge only if
@@ -1513,8 +1522,9 @@ screen opens on **Now / Next** (the stop, its confirmation, tappable contacts,
 directions), then **Don't forget**, then **Around me**, then the days; the
 planning lists drop below. Before the trip the order is the planning one.
 
-- **The phone's clock, not the server's.** `/plan?today=` and `/nearby?date=&
-  minute=` take the phone's local date and minute. In Mexico City at 11pm the
+- **The phone's clock, not the server's.** `/plan?today=` and `/nearby` (`date`
+  and `minute` in its body, a POST: a position goes in the body) take the
+  phone's local date and minute. In Mexico City at 11pm the
   server in New York is already on tomorrow. `starts`/`ends` on each stop are
   minutes from midnight so the client can say "now" without a second parser.
 - **A stop still "To book" with text in Confirmation is `pending`** —

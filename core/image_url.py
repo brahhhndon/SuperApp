@@ -5,27 +5,33 @@ from __future__ import annotations
 import ipaddress
 import socket
 from html import unescape
-from typing import Any, Optional
+from typing import Any, List, Optional
 from urllib.parse import urljoin, urlparse
+
+
+def addresses(host: str) -> List[str]:
+    """Every address `host` resolves to; none when it cannot be found."""
+    try:
+        return [str(info[4][0]) for info in socket.getaddrinfo(host, None)]
+    except (OSError, UnicodeError):
+        return []
+
+
+def is_public(address: str) -> bool:
+    """On the public internet. `is_global` is false for private, loopback,
+    link-local and reserved addresses and the 100.64.0.0/10 range the tailnet
+    uses; a scoped address ("fe80::1%eth0") names an interface of this machine."""
+    try:
+        found = ipaddress.ip_address(address)
+    except ValueError:
+        return False
+    return "%" not in address and found.is_global and not found.is_multicast
 
 
 def public_address(host: str) -> Optional[str]:
     """Return a global IP address for `host` only if every resolved address is public."""
-    try:
-        infos = socket.getaddrinfo(host, None)
-    except (OSError, UnicodeError):
-        return None
-    chosen: Optional[str] = None
-    for info in infos:
-        raw = str(info[4][0])
-        try:
-            addr = ipaddress.ip_address(raw.split("%", 1)[0])
-        except ValueError:
-            return None
-        if "%" in raw or not addr.is_global:
-            return None
-        chosen = chosen or str(addr)
-    return chosen
+    found = addresses(host)
+    return found[0] if found and all(is_public(a) for a in found) else None
 
 
 def safe_image_url_syntax(raw: Any, base_url: str = "") -> str:

@@ -235,9 +235,15 @@ def _google_part(raw: str) -> Optional[str]:
     return (rest[:cut.start()] if cut else rest).strip()
 
 
+# A real hours note is a line or two. The patterns above take time that grows with
+# the square of the text, so no more of it than this is read.
+MAX_CHARS = 2000
+
+
 def parse(text: Optional[str]) -> Schedule:
     raw = (text or "").strip()
     schedule = Schedule(raw=raw)
+    raw = raw[:MAX_CHARS]
     if not raw:
         return schedule
     google = _google_part(raw)
@@ -437,7 +443,7 @@ def stop_window(time_text: Optional[str],
     a name the table has keeps its place in the order (the longer phrase has
     to be checked first), a name it has not is checked last.
     """
-    text = (time_text or "").strip().lower().lstrip("~").strip()
+    text = (time_text or "").strip()[:MAX_CHARS].lower().lstrip("~").strip()
     if not text:
         return None, False
     table = {**_NAMED, **meals} if meals else _NAMED
