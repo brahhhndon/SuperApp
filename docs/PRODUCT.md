@@ -50,7 +50,7 @@ See `docs/ROADMAP.md`. Phase 1 foundation, 2 data and structure, 3 signature scr
 
 ## Out of scope
 
-**Cut:** Present layout and a Presenter toggle (the demo copy is the show mode); a free-form board on Today; per-device dock customization; haptic tricks in the demo; a published ICS feed and two-way calendar sync; audio briefs; auto-generated meal plans; a full pantry with expiry dates; a route optimizer; social features; automated booking.
+**Cut:** Present layout and a Presenter toggle (the demo copy is the show mode); a free-form board on Today; per-device dock customization; haptic tricks in the demo; a published ICS feed and two-way calendar sync; audio briefs; auto-generated meal plans (Today may offer one dinner, planned only by a tap); a full pantry with expiry dates; a route optimizer; social features; automated booking.
 
 **Deferred until after phase 5:** Wallet passes (needs a paid Apple Developer account); the Mac Mini bridge for Reminders and Contacts; monthly and yearly recaps; TanStack DB until it reaches 1.0; Safari 27-only CSS such as customizable `<select>`.
 

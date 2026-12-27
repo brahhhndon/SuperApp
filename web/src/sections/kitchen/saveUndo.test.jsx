@@ -11,7 +11,8 @@ import { api } from './api.js';
 import CookLog from './components/CookLog.jsx';
 import CookMode from './components/CookMode.jsx';
 import { visible } from './components/CardGrid.jsx';
-import WeekTab, { suggestWeeknights, weekSeed } from './components/WeekTab.jsx';
+import WeekTab from './components/WeekTab.jsx';
+import { suggestWeeknights, weekSeed } from './suggest.js';
 import { namesAnAmount, scaleLine } from './utils.js';
 
 vi.mock('./api.js', () => ({

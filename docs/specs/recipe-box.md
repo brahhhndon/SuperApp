@@ -32,7 +32,7 @@ Seven day rows and a Queue drawer of recipes you mean to cook; drag a recipe fro
 
 ## Out of scope
 
-Pantry with expiry dates; auto-generated meal plans (the brief suggests a dinner instead).
+Pantry with expiry dates; auto-generated meal plans (Today offers one dinner instead, and saves nothing until it is tapped).
 
 ## Acceptance criteria
 

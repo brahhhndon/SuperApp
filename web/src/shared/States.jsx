@@ -5,6 +5,7 @@ import { NeedsList } from './NeedsList.jsx';
 import { ShortcutList } from './ShortcutsPanel.jsx';
 import { AlertKinds } from './AlertSettings.jsx';
 import { AlertsOffView } from './AlertsOff.jsx';
+import { DinnerCardView } from './DinnerCard.jsx';
 import Icon, { ICON_NAMES } from './Icon.jsx';
 import { VitalsView } from './Vitals.jsx';
 import { CaptureCardView, CaptureTray } from './Capture.jsx';
@@ -714,6 +715,14 @@ export default function States() {
         <State name="every kind on"><AlertKinds values={{ trip: 'on', releases: 'both' }} onChoose={() => {}} /></State>
         <State name="some off"><AlertKinds values={{ trip: 'off', releases: 'off' }} onChoose={() => {}} /></State>
         <State name="saving"><AlertKinds values={{ trip: 'on', releases: 'both' }} onChoose={() => {}} busy /></State>
+      </section>
+
+      <section aria-labelledby="states-dinner-card">
+        <h2 id="states-dinner-card">Dinner tonight? (Today)</h2>
+        <State name="sparse"><DinnerCardView recipe={{ id: '1', title: 'Miso soup' }} /></State>
+        <State name="dense"><DinnerCardView recipe={{ id: '1', title: 'Sheet-pan chicken shawarma with herby yogurt, pickled onions and warm flatbread', prepTime: 15, cookTime: 25 }} toBuy={7} more /></State>
+        <State name="planning"><DinnerCardView recipe={{ id: '1', title: 'Miso-honey salmon', prepTime: 10, cookTime: 15 }} toBuy={0} more busy="cook" /></State>
+        <State name="error"><DinnerCardView recipe={{ id: '1', title: 'Miso-honey salmon', prepTime: 10, cookTime: 15 }} toBuy={1} more error="Could not plan that" /></State>
       </section>
 
       <section aria-labelledby="states-alerts-off">
