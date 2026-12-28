@@ -92,7 +92,8 @@ class TestMarkBooked:
     def test_sends_booked_and_the_confirmation(self, trip):
         fake = FakeNotion()
         edits.mark_booked("stop-mauro", "WhatsApp confirmed, 2 at 6:30pm", client=client(fake))
-        method, path, body = fake.sent[0]
+        assert [method for method, _, _ in fake.sent] == ["GET", "PATCH"]       # read first, for its Undo
+        method, path, body = fake.sent[-1]
         assert (method, path) == ("PATCH", "/v1/pages/stop-mauro")
         assert body == {"properties": {
             "Booking": {"select": {"name": "Booked"}},

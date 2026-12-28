@@ -18,6 +18,7 @@ import {
 } from './lib.js';
 
 import { EditContext } from './editing.js';
+import { changedFields, drafts, keepDraft, onSaved, rebaseDraft, recallDraft, savedDraft } from './drafts.js';
 import { useNow } from '../../shared/store/clock.js';
 import { setLiveTrip } from '../../shared/store/live.js';
 import { useBackOnline } from '../../shared/store/status.js';
@@ -1038,6 +1039,17 @@ function PlanChecks({ checks }) {
   );
 }
 
+/** The line over a form that was filled back in with typing left before, and the way to drop it. */
+function Recalled({ words, onDiscard, busy }) {
+  if (!words) return null;
+  return (
+    <div className="trip-recalled">
+      <p className="trip-meta" role="status">{words}</p>
+      <button type="button" className="btn" onClick={onDiscard} disabled={busy}>Discard it</button>
+    </div>
+  );
+}
+
 /**
  * Changing a stop from the app: mark it booked, change its time or notes, or —
  * for one added here — take it back out. Each change goes to Notion at once.
@@ -1045,32 +1057,82 @@ function PlanChecks({ checks }) {
 function StopEdits({ stop }) {
   const { act, reload } = useContext(EditContext);
   const [mode, setMode] = useState(null);
+  // What is typed is kept as it is typed (drafts.js), until Save, Cancel or Discard: closing the stop or changing
+  // the day used to drop it. `recalled` is the line that says it was filled back in.
+  const editKey = `${stop.id}:edit`;
+  const bookedKey = `${stop.id}:booked`;
+  const [recalled, setRecalled] = useState('');
+  const firstField = useRef(null);
   const [confirmation, setConfirmation] = useState('');
   // The confirmation this person has seen: a save leaves it out when it was not changed, and otherwise sends both,
-  // so one written in Notion since is not written over unseen.
+  // so one written in Notion since is not written over unseen. Typing filled back in is over the one it began from.
   const [opened, setOpened] = useState('');
   const openBooked = () => {
-    setOpened(stop.confirmation || '');
-    setConfirmation(stop.confirmation || '');
+    const now = { confirmation: stop.confirmation || '' };
+    const kept = recallDraft(bookedKey, now);
+    setOpened((kept?.initial || now).confirmation);
+    setConfirmation((kept?.values || now).confirmation);
+    setRecalled(kept?.words || '');
     setMode('booked');
   };
-  const loaded = () => ({ clock: stop.exact && stop.starts != null ? clockLabel(stop.starts) : '',
-    time: stop.time || '', notes: stop.notes || '' });
+  const typeConfirmation = (value) => {
+    setConfirmation(value);
+    keepDraft(bookedKey, { confirmation: opened }, { confirmation: value });
+  };
+  // One typed before the stop was booked elsewhere can still be reached. Not on a reconfirmed stop, which saving
+  // would take back to Booked.
+  const [leftTyped, setLeftTyped] = useState(() => drafts.has(bookedKey));
   // What the form opened with: a save sends only the fields changed from it, so an untouched Date keeps its
   // end and untouched Notes keep their formatting and anyone else's newer words (review 2026-11-15, #2).
-  const [base, setBase] = useState(loaded);
-  const [time, setTime] = useState(base.time);
-  const [clock, setClock] = useState(base.clock);
-  const [notes, setNotes] = useState(base.notes);
+  const [base, setBase] = useState({ clock: '', time: '', notes: '' });
+  const [values, setValues] = useState(base);
+  const { clock, time, notes } = values;
   const openEdit = () => {
-    const now = loaded();
+    const now = { clock: stop.exact && stop.starts != null ? clockLabel(stop.starts) : '',
+      time: stop.time || '', notes: stop.notes || '' };
+    const kept = recallDraft(editKey, now);
     setBase(now);
-    setClock(now.clock);
-    setTime(now.time);
-    setNotes(now.notes);
+    setValues(kept?.values || now);
+    setRecalled(kept?.words || '');
     setMode('edit');
   };
-  const changed = Object.fromEntries(Object.entries({ clock, time, notes }).filter(([k, v]) => v !== base[k]));
+  const typeEdit = (field) => (e) => {
+    const next = { ...values, [field]: e.target.value };
+    setValues(next);
+    keepDraft(editKey, base, next);
+  };
+  const cancel = () => {
+    drafts.delete(mode === 'booked' ? bookedKey : editKey);
+    setLeftTyped(drafts.has(bookedKey));
+    setMode(null);
+  };
+  const discard = () => {
+    if (mode === 'booked') {
+      drafts.delete(bookedKey);
+      openBooked();
+    } else {
+      drafts.delete(editKey);
+      openEdit();
+    }
+    firstField.current?.focus();
+  };
+  // A save may finish after its form was closed and opened again: this hears of it either way. Typed over since,
+  // the newer typing and its form stay, over what was saved.
+  useEffect(() => onSaved((key, changes, done) => {
+    if (key !== editKey && key !== bookedKey) return;
+    const form = key === editKey ? 'edit' : 'booked';
+    if (done) {
+      setMode((m) => (m === form ? null : m));
+      if (form === 'booked') setLeftTyped(false);
+    } else if (form === 'edit') setBase((b) => ({ ...b, ...changes }));
+    else setOpened((was) => changes.confirmation ?? was);
+  }), [editKey, bookedKey]);
+  const here = useRef(false);
+  useEffect(() => {
+    here.current = true;
+    return () => { here.current = false; };
+  }, []);
+  const changed = changedFields(base, values);
   const back = Object.fromEntries(Object.keys(changed).map((k) => [k, base[k]]));
   // Taking the time out drops the stop's end too, and an edit cannot write an end back. A stop with no end counts as
   // an hour, so only one of another length would come back changed: that one gets no Undo.
@@ -1078,18 +1140,22 @@ function StopEdits({ stop }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
-  const run = async (fn) => {
+  // `save`: the form this is for, by its key, and the fields it sends.
+  const run = async (fn, save) => {
+    const entry = save && drafts.get(save.key);
     setBusy(true);
     setError('');
     try {
       await fn();
-      setMode(null);
+      // Trimmed, as Notion answers them: a space at the end is not a change someone made since.
+      if (save) savedDraft(save.key, entry, Object.fromEntries(Object.entries(save.changes).map(([k, v]) => [k, v.trim()])));
     } catch (err) {
       setError(err.message || 'That did not save.');
       // Refused for a confirmation Notion has now: the message names it, so the next press has seen it.
       const now = err.body?.detail?.confirmation;
-      if (typeof now === 'string') {
+      if (typeof now === 'string' && here.current) {
         setOpened(now);
+        rebaseDraft(bookedKey, { confirmation: now });
         await reload?.();
       }
     } finally {
@@ -1098,56 +1164,60 @@ function StopEdits({ stop }) {
   };
 
   const booked = isBooked(stop);
+  const sentBooked = confirmation === opened ? {} : { confirmation, opened };
   const needsReconfirm = Boolean(stop.reservation?.reconfirm_by) && stop.reservation?.status !== 'Reconfirmed';
   return (
     <div className="trip-edit">
       {mode === 'booked' && (
         <div className="trip-edit-form" role="group" aria-label="Mark booked">
+          <Recalled words={recalled} onDiscard={discard} busy={busy} />
           <label className="trip-field">
             <span className="trip-key">Confirmation</span>
-            <input autoComplete="off" type="text" value={confirmation} placeholder="Number, name on the booking…"
-              onChange={(e) => setConfirmation(e.target.value)} />
+            <input ref={firstField} autoComplete="off" type="text" value={confirmation} placeholder="Number, name on the booking…"
+              onChange={(e) => typeConfirmation(e.target.value)} />
           </label>
           <div className="trip-actions">
             <button type="button" className="btn btn-primary" disabled={busy}
-              onClick={() => run(() => act(() => api.post(`/stops/${stop.id}/booked`,
-                confirmation === opened ? {} : { confirmation, opened }),
-                `${stop.name}: booked`))}>
+              onClick={() => run(() => act(() => api.post(`/stops/${stop.id}/booked`, sentBooked),
+                `${stop.name}: booked`,
+                isPartner() ? undefined : ({ undo }) => api.post(`/stops/${stop.id}/booked/undo`, { undo })),
+              { key: bookedKey, changes: { confirmation } })}>
               {busy ? 'Saving…' : 'Save as booked'}
             </button>
-            <button type="button" className="btn" onClick={() => setMode(null)} disabled={busy}>Cancel</button>
+            <button type="button" className="btn" onClick={cancel} disabled={busy}>Cancel</button>
           </div>
         </div>
       )}
       {mode === 'edit' && (
         <div className="trip-edit-form" role="group" aria-label="Edit time and notes">
+          <Recalled words={recalled} onDiscard={discard} busy={busy} />
           <label className="trip-field">
             <span className="trip-key">Time</span>
-            <input type="time" value={clock} onChange={(e) => setClock(e.target.value)} />
+            <input ref={firstField} type="time" value={clock} onChange={typeEdit('clock')} />
           </label>
           <label className="trip-field">
             <span className="trip-key">Time, in words</span>
-            <input autoComplete="off" type="text" value={time} placeholder="Dinner, after the show…" onChange={(e) => setTime(e.target.value)} />
+            <input autoComplete="off" type="text" value={time} placeholder="Dinner, after the show…" onChange={typeEdit('time')} />
           </label>
           <label className="trip-field">
             <span className="trip-key">Notes</span>
-            <textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} />
+            <textarea rows={4} value={notes} onChange={typeEdit('notes')} />
           </label>
           <div className="trip-actions">
             <button type="button" className="btn btn-primary" disabled={busy}
               onClick={() => (Object.keys(changed).length
                 ? run(() => act(() => api.patch(`/stops/${stop.id}`, changed), `${stop.name}: saved`,
-                  lostEnd ? undefined : () => api.patch(`/stops/${stop.id}`, back)))
-                : setMode(null))}>
+                  lostEnd ? undefined : () => api.patch(`/stops/${stop.id}`, back)), { key: editKey, changes: changed })
+                : cancel())}>
               {busy ? 'Saving…' : 'Save'}
             </button>
-            <button type="button" className="btn" onClick={() => setMode(null)} disabled={busy}>Cancel</button>
+            <button type="button" className="btn" onClick={cancel} disabled={busy}>Cancel</button>
           </div>
         </div>
       )}
       {!mode && (
         <div className="trip-actions">
-          {!booked && <button type="button" className="btn" onClick={openBooked}>Mark booked</button>}
+          {(!booked || (leftTyped && stop.reservation?.status !== 'Reconfirmed')) && <button type="button" className="btn" onClick={openBooked}>Mark booked</button>}
           {needsReconfirm && (
             <button type="button" className="btn" disabled={busy}
               onClick={() => run(() => act(() => api.post(`/stops/${stop.id}/reservation`, { status: 'Reconfirmed' }),
@@ -1158,7 +1228,9 @@ function StopEdits({ stop }) {
           <button type="button" className="btn" onClick={openEdit}>Edit time &amp; notes</button>
           {stop.added_here && (
             <button type="button" className="btn" disabled={busy}
-              onClick={() => run(() => act(() => api.del(`/stops/${stop.id}`), `${stop.name}: removed`))}>
+              onClick={() => run(() => act(() => api.del(`/stops/${stop.id}`), `${stop.name}: removed`,
+                // The routes that put these back are the owner's: no Undo that the server would refuse her.
+                isPartner() ? undefined : () => api.post(`/stops/${stop.id}/restore`)))}>
               Remove
             </button>
           )}
@@ -1570,14 +1642,16 @@ export default function TripApp() {
   }, [load]);
 
   // One edit: send it, refresh from Notion, say what changed. `undo` receives
-  // what the edit returned (a created stop's id, say) and reverses it.
+  // what the edit returned (a created stop's id, say) and reverses it. An answer
+  // of `undo: null` is the server's word that it cannot be: said, not offered.
   const act = useCallback(async (send, message, undo) => {
     const result = await send();
     await load();
     setVersion((v) => v + 1);
+    const cannot = Boolean(undo) && result?.undo === null;
     setNotice({
-      message,
-      undo: undo ? async () => { await undo(result); await load(); setVersion((v) => v + 1); } : null,
+      message: cannot ? `${message}. This one can only be undone in Notion.` : message,
+      undo: undo && !cannot ? async () => { await undo(result); await load(); setVersion((v) => v + 1); } : null,
     });
     return result;
   }, [load]);

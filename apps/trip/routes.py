@@ -17,6 +17,8 @@ there (see edits.py):
   * `GET|POST /calendar`     — the trip in Google Calendar: status, on, off.
   * `POST /stops/{id}/booked`, `PATCH /stops/{id}`, `POST /stops`,
     `DELETE /stops/{id}`, `POST /places/{id}/status` — the edits.
+  * `POST /stops/{id}/restore`, `POST /stops/{id}/booked/undo` — Undo for a
+    removed stop and for one marked booked. The owner's.
 
 **Any route is for one trip**: `?trip=<id>` (a trip from `GET /trips`), Mexico City when
 none is named (`/plan` alone answers for the current trip instead, or says there is none).
@@ -559,6 +561,15 @@ def mark_booked(stop_id: str, body: dict = Body(default={})) -> dict:
     return _editing(lambda e: e.mark_booked(stop_id, fields["confirmation"], opened=fields["opened"]))
 
 
+@api_router.post("/stops/{stop_id}/booked/undo")
+def undo_booked(stop_id: str, body: dict = Body(...)) -> dict:
+    """Undo one Mark booked (`undo`, from its answer), unless the stop's booking was changed since."""
+    _page_is_visible(stop_id)
+    if not isinstance(body, dict) or not isinstance(body.get("undo"), str):
+        raise HTTPException(400, "send the undo that Mark booked answered with")
+    return _editing(lambda e: e.undo_booked(stop_id, body["undo"]))
+
+
 @api_router.patch("/stops/{stop_id}")
 def edit_stop(stop_id: str, body: dict = Body(...)) -> dict:
     """Change a stop's `time` text, its `clock` ("19:30", or "" to clear) and `notes`."""
@@ -589,6 +600,13 @@ def remove_stop(stop_id: str) -> dict:
     _page_is_visible(stop_id)
     _editing(lambda e: e.remove_added_stop(stop_id))
     return {"ok": True}
+
+
+@api_router.post("/stops/{stop_id}/restore")
+def restore_stop(stop_id: str) -> dict:
+    """Undo of a removal: a stop the app added comes back out of Notion's trash, as it was."""
+    _page_is_visible(stop_id)
+    return _editing(lambda e: e.restore_added_stop(stop_id))
 
 
 @api_router.post("/places")

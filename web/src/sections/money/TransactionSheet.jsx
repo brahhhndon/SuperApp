@@ -3,13 +3,14 @@ import { money } from '../../shared/api.js';
 import Sheet from '../../shared/Sheet.jsx';
 import Icon from '../../shared/Icon.jsx';
 import { InsetChoice, InsetGroup, InsetRow, InsetSwitch } from '../../shared/InsetList.jsx';
+import { noteSaver } from './noteSaver.js';
 import { isPartner } from '../../shared/viewer.js';
 import { useBusy } from '../../shared/useBusy.js';
 import {
   accountLine, cadenceWords, isRenamed, partnerName, shortDate, txAmount, txBankText, txName, txShop, usd,
 } from './lib.js';
 import { faceIdMessage, useFaceId, whereWords, useRelock } from './faceid.js';
-import CategoryOptions from './CategoryOptions.jsx';
+import CategoryPick from './CategoryPick.jsx';
 import RulePreview from './RulePreview.jsx';
 import SplitEditor from './SplitEditor.jsx';
 import MergeShop from './MergeShop.jsx';
@@ -102,7 +103,7 @@ const NO_ERROR = { at: '', text: '' };
 // What "Discard changes?" would lose, by the row that has it.
 const UNSAVED_WORDS = {
   name: 'The new name isn’t saved.', private: 'Making it private isn’t saved.', repeats: 'This repeats isn’t saved.',
-  split: 'The split isn’t saved.', tags: 'The tag you typed isn’t added.',
+  category: 'The new category isn’t saved.', split: 'The split isn’t saved.', tags: 'The tag you typed isn’t added.',
 };
 const sentence = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 const cents = (n) => (Math.round(n * 100) / 100).toFixed(2);
@@ -131,6 +132,8 @@ export default function TransactionSheet({
   // The one row open: 'name', 'category', 'kind', 'repeats', 'split',
   // 'private', 'note', 'tags', 'merge' or ''.
   const [openRow, setOpenRow] = useState(() => (FOCUS_ROWS.includes(focus) ? focus : tx?.private ? 'private' : ''));
+  // A category found by typing on the closed menu, held until Enter (CategoryPick.jsx).
+  const [typedCategory, setTypedCategory] = useState(null);
   // Right after a category change: how far it goes. { category, wouldChange }.
   const [ask, setAsk] = useState(null);
   // "Names containing…" while choosing the words: { pattern }; and what they find.
@@ -148,6 +151,7 @@ export default function TransactionSheet({
   const [note, setNote] = useState(tx?.[mine] || '');
   // What the note was last saved as, so leaving it twice saves it once.
   const [savedNote, setSavedNote] = useState(tx?.[mine] || '');
+  const [noteSaves] = useState(() => noteSaver(tx?.[mine] || ''));
   // Opened at Private from a row's menu: the form is already open.
   const [privateForm, setPrivateForm] = useState(() => (focus === 'private' && tx && !tx.private
     ? { label: '', until: '' } : null)); // { label, until } while choosing
@@ -299,7 +303,7 @@ export default function TransactionSheet({
   const nameDirty = Boolean(renameForm) && (renameForm.name.trim() !== txName(tx) || renameForm.scope !== renameForm.start);
   const privateDirty = Boolean(privateForm) && Boolean((privateForm.label || '').trim() || privateForm.until || privateForm.always);
   const repeatDirty = Boolean(repeatForm?.touched);
-  const unsavedRow = nameDirty ? 'name' : privateDirty ? 'private' : repeatDirty ? 'repeats'
+  const unsavedRow = nameDirty ? 'name' : typedCategory !== null ? 'category' : privateDirty ? 'private' : repeatDirty ? 'repeats'
     : splitDirty ? 'split' : tagsDirty ? 'tags' : '';
   // Anything that would drop an unsaved change asks first.
   const guard = (then) => {
@@ -308,28 +312,30 @@ export default function TransactionSheet({
   };
 
   // Saved only once the server has it: a failed save stays Unsaved and is tried again on the
-  // next blur, and Undo puts the field back with the server's note (review Nov 15).
-  const saveNote = async () => {
-    if (note === savedNote) return true;
-    const before = savedNote;
-    const typed = note;
-    setSavedNote(typed);
-    const answer = await patch({ note: typed }, null, null, 'note');
-    if (!answer) {
-      setSavedNote(before);
-      return false;
-    }
-    setSaid({
-      text: 'Note saved',
-      undo: async () => {
-        const back = await money.patch(`/transactions/${encodeURIComponent(tx.id)}`, { note: before });
-        onChanged(back.transaction);
-        setNote(before);
+  // next blur, and Undo puts the field back with the server's note (review Nov 15). One save at
+  // a time, and one still going holds Close (noteSaver.js).
+  const saveNote = () => {
+    if (note === savedNote && !noteSaves.going()) return Promise.resolve(true);
+    return noteSaves.save(note, async (typed, before) => {
+      setSavedNote(typed);
+      if (!await patch({ note: typed }, null, null, 'note')) {
         setSavedNote(before);
-      },
+        return false;
+      }
+      setSaid({
+        text: 'Note saved',
+        undo: async () => {
+          const back = await money.patch(`/transactions/${encodeURIComponent(tx.id)}`, { note: before });
+          onChanged(back.transaction);
+          setNote(before);
+          noteSaves.put(before);
+          setSavedNote(before);
+        },
+      });
+      return true;
     });
-    return true;
   };
+  const noteWaits = () => note !== savedNote || noteSaves.going();
   // Going, with a note not saved yet: go once the server has it. It was sent as the sheet
   // closed, so one that failed was lost with nothing said (review, Dec 24 2026). A failure
   // keeps the sheet, says why, and asks before the words are dropped.
@@ -348,6 +354,7 @@ export default function TransactionSheet({
     setRenameForm(null);
     setRepeatForm(null);
     setPrivateForm(null);
+    setTypedCategory(null);
     setAsk(null);
     setContains(null);
     setPreview(null);
@@ -389,7 +396,7 @@ export default function TransactionSheet({
       setConfirm({ then: () => onClose() });
       return;
     }
-    if (note !== savedNote) {
+    if (noteWaits()) {
       details?.cancel?.();
       back?.cancel?.();
       saveNoteThen(() => onClose());
@@ -400,7 +407,7 @@ export default function TransactionSheet({
   // Leaving for another purchase (inline only): the same rule as closing.
   const leaveFor = (then) => {
     if (unsavedRow) { setConfirm({ then }); return; }
-    if (note !== savedNote) { saveNoteThen(then); return; }
+    if (noteWaits()) { saveNoteThen(then); return; }
     then();
   };
   const onInlineKey = (e) => {
@@ -436,6 +443,7 @@ export default function TransactionSheet({
     // Ask how far it goes, unless the shop's rule already says this.
     setAsk(answer && id && rule?.category !== id
       ? { category: id, wouldChange: answer.offer_rule?.would_change || 0 } : null);
+    return Boolean(answer);
   };
 
   // "Looks right": the guess accepted as it stands, as Activity's Approve
@@ -853,15 +861,11 @@ export default function TransactionSheet({
           {/* Split (roadmap X6): its lines stand in for the category. */}
           {spending && tx.category_hidden && <InsetRow label="Category" value="Private" />}
           {spending && !tx.split && !tx.category_hidden && (
-            <InsetRow label="Category" value={categoryName} tag={guessed ? 'Guess' : ''} open={openRow === 'category'}
-              onToggle={toggle('category')} error={errorAt('category')}>
-              <label htmlFor="money-category" className="money-sr">Category</label>
-              <select id="money-category" ref={categoryRef} className="money-select" value={tx.category || ''}
-                aria-busy={busy === 'category' || undefined} disabled={Boolean(busy)}
-                onChange={(e) => { const id = e.target.value; run('category', () => setCategory(id)); }}>
-                <option value="">Not sorted</option>
-                <CategoryOptions categories={categories} keep={tx.category} />
-              </select>
+            <InsetRow label="Category" value={categoryName} tag={guessed ? 'Guess' : ''} unsaved={typedCategory !== null}
+              open={openRow === 'category'} onToggle={toggle('category')} error={errorAt('category')}>
+              <CategoryPick key={tx.id} ref={categoryRef} value={tx.category || ''} typed={typedCategory} onTyped={setTypedCategory}
+                categories={categories} nameOf={nameOf} saving={busy === 'category'} disabled={Boolean(busy) && busy !== 'category'}
+                onSave={(id) => run('category', () => setCategory(id))} />
               {tx.category_reason && (
                 <p className={`money-why${fromClaude ? ' money-ai' : ''}`}>
                   {fromClaude ? 'Claude’s guess, from the shop’s name.' : tx.category_reason}
@@ -1167,9 +1171,9 @@ export default function TransactionSheet({
           {/* The shop's own sheet: every shop-level action in one place (Nov 9). */}
           {onOpenShop && !tx.private && tx.merchant_key && (
             <InsetRow label="Open shop" value={txShop(tx)} onClick={() => guard(() => {
-              // Leaving for the shop's sheet: a note typed here is saved, as closing does.
-              if (note !== savedNote) saveNote();
-              onOpenShop({ key: tx.merchant_key, name: txShop(tx) });
+              // Leaving for the shop's sheet: a note typed here is saved first, as closing does.
+              const go = () => onOpenShop({ key: tx.merchant_key, name: txShop(tx) });
+              if (noteWaits()) saveNoteThen(go); else go();
             })} />
           )}
           {onShowShop && !tx.private && tx.merchant_key && (
