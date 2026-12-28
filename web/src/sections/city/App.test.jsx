@@ -453,6 +453,42 @@ describe('searching', () => {
     render(<CityApp />);
     expect(await screen.findByRole('alert')).toHaveTextContent('Upstream is having a moment');
   });
+
+  it('offers Try again when looking for a saved answer fails, and still asks no source', async () => {
+    stubApi();
+    const working = globalThis.fetch;
+    let down = true;
+    globalThis.fetch = vi.fn((url, options) => (down && String(url).endsWith('/api/city/events')
+      ? Promise.reject(new Error('No signal')) : working(url, options)));
+    render(<CityApp />);
+    await screen.findByRole('alert');
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Fake Fruit')).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+    // The owner, Nov 6: this screen searches only when told to.
+    expect(searchBodies).toHaveLength(1);
+    expect(searchBodies[0].cached_only).toBe(true);
+  });
+
+  it('Try again after a failed search searches again', async () => {
+    stubApi(DEFAULT_EVENTS, undefined, { cached: false });
+    const working = globalThis.fetch;
+    let down = false;
+    globalThis.fetch = vi.fn((url, options) => (down && String(url).endsWith('/api/city/events')
+      ? Promise.reject(new Error('No signal')) : working(url, options)));
+    render(<CityApp />);
+    const find = await screen.findByRole('button', { name: 'Find events' });
+    down = true;
+    await userEvent.click(find);
+    await screen.findByRole('alert');
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Fake Fruit')).toBeTruthy();
+    expect(searchBodies.at(-1).cached_only).toBeUndefined();
+    expect(searchBodies.at(-1).refresh).toBeUndefined();
+  });
 });
 
 describe('filtering a result set', () => {

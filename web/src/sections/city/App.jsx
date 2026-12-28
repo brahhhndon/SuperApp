@@ -131,6 +131,8 @@ export default function CityApp() {
   // loading (a real search) | ready | error
   const [status, setStatus] = useState('peeking');
   const [error, setError] = useState('');
+  // The request that failed, for Try again: the same day and place, asked the same way.
+  const [failed, setFailed] = useState(null);
   const [toast, setToast] = useState('');
   const [sort, setSort] = useState(restored.sort);
   const [disabledSources, setDisabledSources] = useState(new Set());
@@ -301,6 +303,7 @@ export default function CityApp() {
       // error about a day they already stepped past.
       if (!current()) return;
       setError(err.message || 'Could not reach the server.');
+      setFailed({ what: { date, borough, isWeekend }, mode });
       setStatus('error');
     }
   }, []);
@@ -736,7 +739,13 @@ export default function CityApp() {
       {/* Not <main>: the shell's <main> already holds every section, and a
           second one inside it is two "main" landmarks (axe). */}
       <div className="city-main">
-        {error && <div className="error-box" role="alert">{error}</div>}
+        {/* Try again asks as the failed request did: after a look for a saved answer it never starts a search. */}
+        {error && (
+          <div className="error-box" role="alert">
+            <p>{error}</p>
+            {failed && <button type="button" className="btn" onClick={() => search(failed.what, failed.mode)}>Try again</button>}
+          </div>
+        )}
 
         {/* Saved events, behind a toggle rather than a route.
             The star would otherwise be write-only — a thing you can do and
