@@ -1180,7 +1180,7 @@ function StopEdits({ stop }) {
             <button type="button" className="btn btn-primary" disabled={busy}
               onClick={() => run(() => act(() => api.post(`/stops/${stop.id}/booked`, sentBooked),
                 `${stop.name}: booked`,
-                isPartner() ? undefined : ({ undo }) => api.post(`/stops/${stop.id}/booked/undo`, { undo })),
+                ({ undo }) => api.post(`/stops/${stop.id}/booked/undo`, { undo })),
               { key: bookedKey, changes: { confirmation } })}>
               {busy ? 'Saving…' : 'Save as booked'}
             </button>
@@ -1229,8 +1229,7 @@ function StopEdits({ stop }) {
           {stop.added_here && (
             <button type="button" className="btn" disabled={busy}
               onClick={() => run(() => act(() => api.del(`/stops/${stop.id}`), `${stop.name}: removed`,
-                // The routes that put these back are the owner's: no Undo that the server would refuse her.
-                isPartner() ? undefined : () => api.post(`/stops/${stop.id}/restore`)))}>
+                () => api.post(`/stops/${stop.id}/restore`)))}>
               Remove
             </button>
           )}

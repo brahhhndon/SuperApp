@@ -787,6 +787,8 @@ PARTNER_RULES: Tuple[Rule, ...] = _rules(
     ("DELETE", r"^/api/trip/places/[^/]+/?$"),
     (("PATCH", "DELETE"), r"^/api/trip/stops/[^/]+/?$"),
     ("POST", r"^/api/trip/stops/[^/]+/(booked|reservation)/?$"),
+    # Undo for a stop removed or marked booked (the owner, 2026-12-28): their own only, checked in edits.py.
+    ("POST", r"^/api/trip/stops/[^/]+/(restore|booked/undo)/?$"),
     ("POST", r"^/api/trip/places/[^/]+/status/?$"),
     # "When should I leave?" with real transit times (2026-11-14): a POST so her location is in the
     # body, never a URL; it answers only for a trip she can see (routes._trip_is_visible).

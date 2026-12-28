@@ -40,6 +40,8 @@ beforeEach(() => {
   vi.clearAllMocks();
   resetFolds();
   setPartnerName('Sam');
+  // A ticked row asks for its preview after 150ms, which a slow run reaches.
+  money.post.mockResolvedValue(null);
   money.get.mockImplementation((path) => Promise.resolve(
     path === '/status' ? { connected: true, synced_at: '2026-11-06T14:00:00Z', partner_name: 'Sam',
       logins: [{ id: 1, institution_name: 'Fabrikam', status: 'ok' }] }

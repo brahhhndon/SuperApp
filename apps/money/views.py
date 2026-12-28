@@ -1130,9 +1130,15 @@ _ACCOUNT_KEEPS = ("login_owner", "login_status", "consent_expires", "persistent_
                   "duplicate_settled", "duplicate_of")
 
 
+# When it was read and its sign-in last synced: only for whoever is told (freshness.dated).
+_ACCOUNT_DATES = ("balance_at", "synced_at")
+
+
 def account_row(row: Any) -> Dict[str, Any]:
-    """An account as a screen reads it. `counted_once`: a copy of one linked elsewhere, in no total."""
-    out = {k: row[k] for k in row.keys() if k not in _ACCOUNT_KEEPS}
+    """An account as a screen reads it, from a row that has its sign-in's `login_owner`.
+    `counted_once`: a copy of one linked elsewhere, in no total."""
+    keeps = _ACCOUNT_KEEPS if freshness.dated(row["login_owner"]) else _ACCOUNT_KEEPS + _ACCOUNT_DATES
+    out = {k: row[k] for k in row.keys() if k not in keeps}
     out["counted_once"] = _has(row, "duplicate_of")
     return out
 

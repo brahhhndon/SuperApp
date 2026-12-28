@@ -396,7 +396,9 @@ PARTNER_OPEN = [
     "POST /api/trip/research/{kind}",
     "POST /api/trip/stops",
     "POST /api/trip/stops/{stop_id}/booked",
+    "POST /api/trip/stops/{stop_id}/booked/undo",
     "POST /api/trip/stops/{stop_id}/reservation",
+    "POST /api/trip/stops/{stop_id}/restore",
     "POST /api/trip/sync",
     "POST /api/trip/transit/leave",
     "POST /api/trip/trips",
@@ -651,9 +653,15 @@ class TestWhatThePartnerMayCall:
         assert refused(partner.post("/api/trip/calendar", json={}))
 
     @pytest.mark.parametrize("path", ["/api/trip/stops/1/restore", "/api/trip/stops/1/booked/undo"])
-    def test_undoing_a_removal_or_a_booking_is_the_owners(self, partner, owner, path):
-        assert refused(partner.post(path, json={}))
+    def test_undoing_a_removal_or_a_booking_is_open_to_both(self, partner, owner, path):
+        """Whose change it was is the route's to check (apps/trip/tests/test_undo.py)."""
+        assert not refused(partner.post(path, json={}))
         assert not refused(owner.post(path, json={}))
+
+    @pytest.mark.parametrize("path", ["/api/trip/stops/1/undo", "/api/trip/stops/1/restore/all", "/api/trip/places/1/restore",
+                                      "/api/trip/stops/1/reservation/undo"])
+    def test_and_nothing_beside_those_two(self, partner, path):
+        assert refused(partner.post(path, json={}))
 
     def test_the_restaurants_are_read_and_only_the_star_is_hers_to_write(self, partner):
         assert partner.get("/api/dining/restaurants").status_code == 200
@@ -1430,10 +1438,15 @@ class TestSchedulesAreHisAlone:
             if re.search(r"sync|schedul|/jobs?(/|$)|cron|alarm|calendar|enable|interval", path):
                 assert "{} {}".format(method, path) in allowed_pulls, (method, path)
 
-    def test_what_she_saves_never_reaches_what_the_scheduler_reads(self, gate, tmp_path):
+    def test_what_she_saves_never_reaches_what_the_scheduler_reads(self, gate, monkeypatch):
         import sqlite3
 
         from core import schedules
+
+        # The app is running, and a job that comes due in here writes its own run down. Those are held
+        # back rather than left out of the comparison: the scheduler reads `job_runs` too, after a restart.
+        monkeypatch.setattr(schedules.RunHistory, "started", lambda *a, **k: None)
+        monkeypatch.setattr(schedules.RunHistory, "finished", lambda *a, **k: None)
 
         def snapshot():
             target = schedules.db_path()

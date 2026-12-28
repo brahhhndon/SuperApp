@@ -32,9 +32,12 @@ def since(status: str, read_at: Optional[str], today: date) -> Optional[str]:
     return read_at if age >= (1 if status in ("reconnect", "error") else MISSED_DAYS) else None
 
 
+def dated(owner: Optional[str]) -> bool:
+    """Whether the asker is told when an account was read. `owner` is whose sign-in it came from, not
+    whose account it is: how his banks are doing is his, so his partner is told only about hers."""
+    return not access.is_partner() or owner == "partner"
+
+
 def account_since(status: str, owner: Optional[str], read_at: Optional[str], today: date) -> Optional[str]:
-    """`since` for an account's balance. `owner` is whose sign-in it came from: how his banks are doing
-    is his, so his partner is told only about hers."""
-    if access.is_partner() and (owner or "me") != "partner":
-        return None
-    return since(status, read_at, today)
+    """`since` for an account's balance, for whoever is told (`dated`)."""
+    return since(status, read_at, today) if dated(owner) else None

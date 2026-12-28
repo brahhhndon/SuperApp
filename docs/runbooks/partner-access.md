@@ -103,7 +103,8 @@ over it: `audit`, `changes`, `coinbase`, `face-id`, `heads-up`, `labels`, `name-
   ordinary purchases too is hers to rename or remove on those, answered as if it were on no other; the private ones keep
   it (`tags._rename_hers`, 2026-12-24: the refusal said which tags they had). A private rule's label and count are closed to her, **whatever the
   `face_id` setting says** (Face ID is a lock on his phone, never an identity check).
-- An account: she changes **Paid from** only (not owner, hidden, role).
+- An account: she changes **Paid from** only (not owner, hidden, role). When its balance was read and its bank last
+  synced come to her only for accounts read through her own sign-ins (`freshness.dated`); its balance always does.
 - Connections: `logins.owner` (migration 030) says who linked a bank. A bank she links is `partner`'s, so
   its accounts are hers (`store.upsert_accounts`); she may disconnect or relink only hers, never replace
   his by linking the same sign-in. `POST /sync` is open to her only as a pull to refresh (below).
@@ -304,6 +305,7 @@ test that fails without it:
 - Her `flag=unsorted` Activity filter leaves a private purchase out (it would say "no category").
 - Her `/api/trip/trips` carries no Notion page link, no raw setup error and no settings warning
   (`apps/trip/tests/test_trip_partner_list.py`).
+- Undo for a Trip stop removed or marked booked is open to her for her own change only, not his, for 10 minutes (`apps/trip/tests/test_undo.py`).
 - `CF_ACCESS_PARTNER_EMAILS` set without Cloudflare Access configured (team domain, audience,
   owner emails) refuses to start: the gate would be off and every request the owner's
   (`tests/test_access_partner_config.py`).

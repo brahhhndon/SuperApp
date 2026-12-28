@@ -245,6 +245,9 @@ class TestItsCategoryIsNotHersToRead:
             if path == "/api/money/overview":
                 # The month card and the pace line are keyed by category or built from it (tested above).
                 # Connections are each person's own, as GET /status lists them (Neon review, Nov 22).
+                # When an account was read goes by whose sign-in it is (test_freshness.py).
+                doc = dict(doc, accounts=[{k: v for k, v in a.items() if k not in ("balance_at", "synced_at")}
+                                          for a in doc["accounts"]])
                 return strip({k: v for k, v in doc.items()
                               if k not in ("month", "pace", "new", "safe", "coming", "settings", "logins")})
             return strip(doc)
