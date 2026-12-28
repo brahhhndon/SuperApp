@@ -7,7 +7,7 @@ from datetime import date
 import pytest
 
 from apps.money import db, insights, recurring, safe, sorting, store
-from apps.money.tests.conftest import add_account, add_login, insert, plaid_tx
+from apps.money.tests.conftest import add_account, add_login, insert, plaid_account, plaid_tx
 
 TODAY = date(2026, 10, 30)
 
@@ -87,6 +87,21 @@ class TestRecurring:
         assert s is None or s["status"] != "established"
 
 
+    def test_refunds_on_a_rhythm_are_not_money_coming_in(self, conn, card):
+        ids = _monthly(conn, card, "Greenleaf", [-20, -20, -20, -20], start_month=7)
+        conn.execute("UPDATE transactions SET kind = 'refund'")
+        recurring.detect(conn, TODAY)
+        assert _stream(conn, "Greenleaf") is None
+        key = conn.execute("SELECT merchant_key FROM transactions WHERE id = ?", (ids[0],)).fetchone()[0]
+        assert recurring.group_charges(conn, key, card, "in") == []
+
+    def test_a_payment_more_than_half_a_cycle_away_answers_another_date(self):
+        """However wide the days early or late: a weekly charge 5 days off is nearer another week's."""
+        weekly = {"cadence": "weekly", "day_window": 6}
+        paid = [{"authorized_date": "2026-10-10", "date": "2026-10-10"}]
+        assert recurring.paid_on(weekly, paid, date(2026, 10, 13)) is paid[0]
+        assert recurring.paid_on(weekly, paid, date(2026, 10, 15)) is None
+
 class TestSafeToSpend:
     @pytest.fixture
     def setup(self, conn, card):
@@ -150,6 +165,44 @@ class TestSafeToSpend:
                                         "last_statement_balance": 612.30, "next_payment_due_date": "2026-11-18",
                                         "aprs": []}])
         assert "Capital One statement" not in [x["name"] for x in safe.compute(conn, TODAY)["leaving"]]
+
+    def test_an_unpaid_statement_a_few_days_late_leaves_today_and_an_older_one_does_not(self, conn, setup):
+        lines = lambda day: [(x["name"], x["date"]) for x in safe.compute(conn, day)["leaving"]]  # noqa: E731
+        assert ("Amex statement", "2026-11-10") in lines(date(2026, 11, 10))      # due the 5th
+        assert "Amex statement" not in [name for name, _ in lines(date(2026, 11, 11))]
+
+    def test_a_bank_connected_again_counts_once(self, conn, setup):
+        """Disconnected, nothing of it counts; connected again, with its history sent again under new ids,
+        the sum is the hand count above, not twice it."""
+        from apps.money import relink, sync
+
+        conn.execute("UPDATE accounts SET mask = '4321' WHERE id = ?", (setup,))
+        login = conn.execute("SELECT login_id FROM accounts WHERE id = ?", (setup,)).fetchone()[0]
+        bank = {"institution_id": "ins_9", "name": "Coastal"}
+        conn.execute("UPDATE logins SET institution_id = 'ins_9', status = 'removed', token = X'' WHERE id = ?", (login,))
+        conn.commit()
+        assert safe.compute(conn, TODAY)["connected"] is False
+
+        accounts = [plaid_account("chk-2", "depository", "checking", 6200, 6120, name="Coastal checking", mask="4321")]
+        rows = [self._pay("chk-2", d) for d in ("2026-08-21", "2026-09-04", "2026-09-18", "2026-10-02",
+                                               "2026-10-16", "2026-10-30")]
+        rows += [self._rent("chk-2", "2026-{:02d}-09".format(m)) for m in (7, 8, 9, 10)]
+
+        class Plaid:
+            def transactions_sync(self, _token, _cursor):
+                return {"added": rows, "modified": [], "removed": [], "accounts": accounts, "next_cursor": "1",
+                        "status": "HISTORICAL_UPDATE_COMPLETE"}
+
+        found = relink.plan(conn, bank, accounts, "me", "new")
+        assert found.action == "adopt"
+        relink.adopt(conn, found, {"item_id": "new", "access_token": "access-new"}, bank, "bank", accounts)
+        conn.commit()
+        assert sync.sync_transactions(conn, conn.execute("SELECT * FROM logins WHERE id = ?", (login,)).fetchone(),
+                                      Plaid())["ok"]
+        recurring.detect(conn, TODAY)
+        s = safe.compute(conn, TODAY)
+        assert (s["checking_total"], s["safe"], s["payday"]["date"]) == (6120.0, 2135.84, "2026-11-13")
+        assert [(x["name"], x["amount"]) for x in s["leaving"]] == [("Amex statement", 1084.16), ("Rent Co", 2400.0)]
 
     def _add(self, conn, *txs):
         """Charges that arrive after the detector last ran."""

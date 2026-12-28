@@ -66,7 +66,14 @@ class TestAPrivateDigestKeepsItsDetailOffNtfy:
         monkeypatch.setattr(outside, "forecast", lambda **kw: {})
         monkeypatch.setattr(outside, "weather_for", lambda iso, trip_id=None: None)
         pushed, posted = [], []
-        monkeypatch.setattr(notify, "_push", lambda title, body, *a, **k: pushed.append((title, body)) or True)
+        self.phones_of = []
+
+        def push(title, body, url, tags, kind=None, tag=None, person=None):
+            pushed.append((title, body))
+            self.phones_of.append(person)
+            return True
+
+        monkeypatch.setattr(notify, "_push", push)
         monkeypatch.setattr(notify, "_post", lambda title, body, *a, **k: posted.append((title, body)) or True)
         return pushed, posted, monkeypatch, trips
 
@@ -84,6 +91,13 @@ class TestAPrivateDigestKeepsItsDetailOffNtfy:
         pushed, out = self._run(True, posted)
         assert out == [("Trip", "Your trip's morning message is in the app.")]
         assert "Surprise Lisbon" in pushed[0][0] and "Lucha libre" in pushed[0][1]
+
+    @pytest.mark.parametrize("private", [True, False])
+    def test_a_private_trips_message_goes_to_the_owners_phones_alone(self, posted, private):
+        from core import push
+
+        self._run(private, posted)
+        assert self.phones_of == [push.OWNER if private else None]
 
     @pytest.mark.parametrize("fails", ["refresh", "send"])
     def test_the_jobs_own_notice_does_not_name_a_private_trip(self, posted, fails):

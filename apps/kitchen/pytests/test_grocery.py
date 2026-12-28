@@ -7,6 +7,8 @@ is the one most of these rows test: add only what is certainly the same.
 
 from __future__ import annotations
 
+import json
+import os
 import time
 
 import pytest
@@ -243,3 +245,31 @@ def test_a_hostile_line_is_read_quickly(line):
     for piece in grocery.split_line(line):
         parse_line(piece)
     assert time.perf_counter() - started < 1
+
+
+# ── The same amounts as the recipe screen ────────────────────────────────────
+# The list reads amounts here and Cook mode scales them in web/src/sections/kitchen/utils.js. Both read
+# amounts.json, so a change to one alone fails (amounts.test.js is the other half).
+
+with open(os.path.join(os.path.dirname(os.path.abspath(__file__)), "amounts.json"), encoding="utf-8") as _handle:
+    SHARED = json.load(_handle)
+
+
+@pytest.mark.parametrize("text,value", SHARED["amounts"])
+def test_shared_amounts_are_read_the_same(text, value):
+    assert parse_amount(text) == (None if value is None else pytest.approx(value, abs=1e-4))
+
+
+@pytest.mark.parametrize("value,text", SHARED["written"])
+def test_shared_amounts_are_written_the_same(value, text):
+    assert format_amount(value) == text
+
+
+@pytest.mark.parametrize("case", SHARED["lines"], ids=lambda c: c["line"])
+def test_shared_lines_shop_for_the_larger_amount(case):
+    assert parse_line(case["line"])["qty"] == case.get("high", case["low"])
+
+
+@pytest.mark.parametrize("line,heading", SHARED["headings"])
+def test_shared_headings_are_not_bought(line, heading):
+    assert bool(grocery.HEADING.match(line)) is heading

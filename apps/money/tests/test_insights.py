@@ -134,6 +134,14 @@ def test_cash_flow_counts_income_and_spending_never_moves_between_your_accounts(
     assert len(flow["history"]) == 12 and flow["rate_12"] == 0.8
 
 
+def test_money_moved_to_saving_is_not_money_out(conn, money):
+    insert(conn, plaid_tx(money["card"], 80.0, "2026-10-12", merchant="Greenleaf", tx_id="food"),
+           plaid_tx(money["chk"], 600.0, "2026-10-14", merchant="Brokerage Co", tx_id="saved"))
+    conn.execute("UPDATE transactions SET kind = CASE id WHEN 'saved' THEN 'saving' ELSE 'spend' END")
+    conn.commit()
+    flow = insights._flows(conn, date(2026, 10, 1), date(2026, 10, 31))
+    assert (flow["out"], flow["moved_to_saving"]) == (80.0, 600.0)
+
 def test_cash_flow_reads_this_month_against_the_same_days_of_the_last(conn, money):
     """Gameplan item 11 (roadmap N23): the dotted line is last month to the
     same day, money out added up day by day beside this month's; a private

@@ -193,6 +193,64 @@ describe('a note becoming a line in the record', () => {
   });
 });
 
+describe('a note stays a note until you add it', () => {
+  const NOTE = { id: 7, body: 'I ran the Globex launch.', role_id: 1 };
+  const propose = { candidates: ['Launched Globex.'], cut: '', rejected: [{ text: 'Grew Globex 40%.', reason: 'no 40% in the note' }] };
+
+  beforeEach(() => {
+    career.get.mockResolvedValue({ ...COACH_DATA, questions: [], notes: [NOTE] });
+    career.post.mockImplementation(async (path) => (path.endsWith('/propose') ? propose : { id: 1 }));
+  });
+  afterEach(() => { cleanup(); vi.clearAllMocks(); });
+
+  const box = () => screen.getByRole('textbox', { name: 'The sentence that will be stored' });
+  const role = () => box().closest('.career-note-card').querySelector('[aria-label="Which role this is about"]');
+  const addIt = () => screen.getByRole('button', { name: 'Add to record' });
+  const open = async (props = {}) => {
+    render(<Coach data={{ roles: [{ id: 1, company: 'Acme Corp' }] }} onChanged={vi.fn()} {...props} />);
+    await screen.findByText(NOTE.body, { selector: 'p' });
+  };
+
+  it('a suggestion is asked for with its role, shows what was refused and why, and stores nothing', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest bullets' }));
+    expect(await screen.findByText('1 rejected for inventing something')).toBeInTheDocument();
+    expect(screen.getByText(/Grew Globex 40%.*no 40% in the note/)).toBeInTheDocument();
+    expect(screen.queryByRole('radio', { name: /40%/ })).toBeNull();
+    expect(career.post.mock.calls).toEqual([['/notes/7/propose', { role_id: 1 }]]);
+  });
+
+  it('needs a role and some words', async () => {
+    await open();
+    expect(addIt()).toBeEnabled();
+    fireEvent.change(role(), { target: { value: '' } });
+    expect(addIt()).toBeDisabled();
+    fireEvent.change(role(), { target: { value: '1' } });
+    fireEvent.change(box(), { target: { value: '  ' } });
+    expect(addIt()).toBeDisabled();
+  });
+
+  it('a suggestion emptied and written over is your own words', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: 'Suggest bullets' }));
+    await waitFor(() => expect(box()).toHaveValue('Launched Globex.'));
+    fireEvent.change(box(), { target: { value: '' } });
+    fireEvent.change(box(), { target: { value: 'Led the launch.' } });
+    fireEvent.click(addIt());
+    await waitFor(() => expect(career.post).toHaveBeenLastCalledWith('/notes/7/promote', {
+      body: 'Led the launch.', role_id: 1, origin: 'typed', confidence: 'remembered' }));
+  });
+
+  it('says so when it could not be added, and keeps the words', async () => {
+    career.post.mockRejectedValue(new Error('That role is archived.'));
+    await open();
+    fireEvent.click(addIt());
+    expect(await screen.findByText('That role is archived.')).toBeInTheDocument();
+    expect(box()).toHaveValue(NOTE.body);
+    expect(addIt()).toBeEnabled();
+  });
+});
+
 describe('filing a link as a talk', () => {
   const FOUND = { url: 'https://example.com/v', title: 'A chat', venue: 'Expo', kind: 'interview',
     happened_on: '2024-05', text: 'What was said.', note: '', starts_at: '' };

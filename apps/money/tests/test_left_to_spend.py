@@ -190,3 +190,36 @@ def test_the_route_answers_as_of_a_day(conn, home):
     assert response.status_code == 200
     assert response.json()["left"] == 3851.02
     assert _client().get("/api/money/left-to-spend?today=nope").status_code == 400
+
+
+def test_a_date_long_past_with_no_payment_is_late_not_still_to_come(conn, home):
+    names = lambda day: [x["name"] for x in left.compute(conn, day)["bills"]]  # noqa: E731
+    assert "Rent Co" in names(date(2026, 11, 14))         # due the 9th, and a monthly bill may be 5 days late
+    assert "Rent Co" not in names(date(2026, 11, 15))
+
+
+def test_money_moved_between_accounts_on_a_rhythm_is_neither_income_nor_a_bill(conn, home):
+    before = left.compute(conn, TODAY)
+    ids = insert(conn, *(
+        _monthly(home["chk"], "Rainy Day In", -500, 15, (7, 8, 9, 10), primary="TRANSFER_IN",
+                 detailed="TRANSFER_IN_ACCOUNT_TRANSFER")
+        + _monthly(home["chk"], "Rainy Day Out", 300, 16, (7, 8, 9, 10), primary="TRANSFER_OUT",
+                   detailed="TRANSFER_OUT_ACCOUNT_TRANSFER")))
+    sorting.sort_new(conn, ids, claude=False)
+    recurring.detect(conn, TODAY)
+    conn.commit()
+    moves = conn.execute("SELECT direction, kind, status, next_date FROM recurring WHERE name LIKE 'Rainy Day%' "
+                         "ORDER BY direction").fetchall()
+    assert [tuple(m) for m in moves] == [("in", "transfer", "established", "2026-11-15"),
+                                         ("out", "transfer", "established", "2026-11-16")]
+    out = left.compute(conn, TODAY)
+    assert out["income"] == before["income"] and out["bills"] == before["bills"] and out["left"] == before["left"]
+
+
+def test_a_purchase_filed_under_saving_is_not_spent(conn, home):
+    conn.execute("INSERT INTO categories (id, name, kind) VALUES ('nest_egg', 'Nest egg', 'saving')")
+    [i] = insert(conn, plaid_tx(home["chk"], 400, "2026-11-06", merchant="Brokerage Co"))
+    sorting.sort_new(conn, [i], claude=False)
+    spent = left.compute(conn, TODAY)["spent"]
+    conn.execute("UPDATE transactions SET category = 'nest_egg' WHERE id = ?", (i,))
+    assert left.compute(conn, TODAY)["spent"] == round(spent - 400, 2)

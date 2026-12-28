@@ -2385,6 +2385,17 @@ class TestASurpriseReleaseIsUnnamedOnHisScreens:
         monkeypatch.setattr(widgets, "_surprise_release_ids", lambda now=None: later(drop["after"]))
         assert drop["name"] not in str(widgets.quiet_releases(cached))
 
+    def test_a_releases_time_is_said_with_its_zone(self, drop):
+        """Read on the trip's clock while away, a bare 9:00 was taken for 9:00 there."""
+        from datetime import datetime
+
+        from app.services.booking_window import app_tz
+        from server import attention
+
+        [one] = [i for i in attention.dining_drops(drop["before"]) if drop["name"] in i["title"]]
+        at = datetime.fromisoformat(one["at"])
+        assert at.tzinfo is not None and at.utcoffset() == at.replace(tzinfo=app_tz()).utcoffset()
+
     def test_the_morning_push_does_not_name_a_surprise_drop(self, drop):
         from datetime import date
 

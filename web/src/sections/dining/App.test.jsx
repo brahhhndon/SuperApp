@@ -28,6 +28,7 @@ import { plannedHere } from './components/NightDetail.jsx';
 import api from './api.js';
 
 vi.mock('./api.js', () => ({
+  url: (path) => path,
   default: {
     firstScreen: vi.fn(), months: vi.fn(), plans: vi.fn(), syncStatus: vi.fn(), alarms: vi.fn(),
     dropChecksPending: vi.fn(), night: vi.fn(), scanQueue: vi.fn(),
@@ -35,7 +36,7 @@ vi.mock('./api.js', () => ({
     deleteAlarm: vi.fn(), sync: vi.fn(), primeSpeedPreview: vi.fn(),
     primeSpeedApply: vi.fn(), logScan: vi.fn(), saveBlock: vi.fn(),
     deleteBlock: vi.fn(), plan: vi.fn(), unplanDate: vi.fn(), deletePlan: vi.fn(),
-    liveCheck: vi.fn(), confirmPlan: vi.fn(), createHold: vi.fn(), removeHold: vi.fn(),
+    liveCheck: vi.fn(), confirmPlan: vi.fn(), updatePlan: vi.fn(), createHold: vi.fn(), removeHold: vi.fn(),
     updateRestaurant: vi.fn(), restaurants: vi.fn(), settings: vi.fn(),
     availableCalendars: vi.fn(), launchpadUpcoming: vi.fn(),
   },
@@ -516,4 +517,96 @@ describe('the scan queue (review, 2026-11-20)', () => {
     await act(async () => { release(); await slow; });
     expect(screen.queryByRole('button', { name: /remove sat sep 12 from the scan queue/i })).toBeNull();
   });
+});
+
+describe('the buttons on a planned night', () => {
+  const PLAN = {
+    id: 5, date: '2026-09-11', date_label: 'Fri Sep 11', display_name: 'Torrisi', status: 'planned',
+    calendar_event_id: null, reservation_time: null, surprise: false,
+  };
+  const arrive = async (over = {}) => {
+    api.plans.mockResolvedValue([{ ...PLAN, ...over }]);
+    api.syncStatus.mockResolvedValue({ ...SYNC_UNAUTHORIZED, authorized: true });
+    for (const write of WRITES) api[write].mockResolvedValue({});
+    const user = userEvent.setup();
+    render(<MemoryRouter><DiningApp /></MemoryRouter>);
+    await ready();
+    const row = within(await waitFor(() => {
+      const found = document.querySelector('.dn-prow');
+      expect(found).toBeTruthy();
+      return found;
+    }));
+    api.plans.mockClear();
+    return { user, row };
+  };
+  const WRITES = ['deletePlan', 'createHold', 'removeHold', 'updatePlan', 'confirmPlan'];
+  // What was written, and nothing else was; then the list is read again.
+  const wrote = async (name, ...args) => {
+    await waitFor(() => expect(api[name]).toHaveBeenCalledTimes(1));
+    expect(api[name]).toHaveBeenCalledWith(...args);
+    for (const other of WRITES) if (other !== name) expect(api[other]).not.toHaveBeenCalled();
+    await waitFor(() => expect(api.plans).toHaveBeenCalled());
+  };
+
+  it.each([[null, false], ['evt', true]])('remove takes its calendar hold (%s) with it: %s', async (event, held) => {
+    const { user, row } = await arrive({ calendar_event_id: event });
+    await user.click(row.getByRole('button', { name: 'Remove the plan for 2026-09-11' }));
+    await wrote('deletePlan', 5, held);
+  });
+
+  it('adds a hold', async () => {
+    const { user, row } = await arrive();
+    await user.click(row.getByRole('button', { name: 'Add hold' }));
+    await wrote('createHold', 5);
+  });
+
+  it('removes a hold, and leaves the night', async () => {
+    const { user, row } = await arrive({ calendar_event_id: 'evt' });
+    await user.click(row.getByRole('button', { name: 'Remove hold' }));
+    await wrote('removeHold', 5);
+  });
+
+  it.each([[false, 'Surprise', /is a surprise/], [true, 'Surprise ✓', /no longer a surprise/]])(
+    'surprise, when it is %s, is switched the other way', async (surprise, name, said) => {
+      const { user, row } = await arrive({ surprise });
+      await user.click(row.getByRole('button', { name }));
+      await wrote('updatePlan', 5, { surprise: !surprise });
+      expect(await screen.findByText(said)).toBeInTheDocument();
+    });
+
+  it('records the time you booked', async () => {
+    const { user, row } = await arrive({ reservation_time: '20:15' });
+    await user.click(row.getByRole('button', { name: 'Change time' }));
+    expect(api.confirmPlan).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: 'Confirm time' }));
+    await wrote('confirmPlan', 5, { reservation_time: '20:15' });
+  });
+
+  it('says so when a write fails', async () => {
+    const { user, row } = await arrive();
+    api.createHold.mockRejectedValue(new Error('Google said no'));
+    await user.click(row.getByRole('button', { name: 'Add hold' }));
+    expect(await screen.findByText(/Google said no/)).toBeInTheDocument();
+    expect(screen.queryByText('Hold added to Google Calendar.')).toBeNull();
+  });
+});
+
+it.each([[false, '☆ Alarm me'], [true, '★ Alarm on']])('a star that is %s is switched the other way', async (starred, name) => {
+  api.updateRestaurant.mockResolvedValue({});
+  api.night.mockResolvedValue({
+    date: '2026-09-11', date_label: 'Fri Sep 11', days_out: 10, block: null, plan: null, scans: [], alarm: [], out: [], clashes: [],
+    open_now: [{
+      restaurant: { id: 7, name: 'Torrisi', drop_type: 'monthly_1', drop_hour: 9, speed_tier: 2, starred },
+      window: { state: 'open', since_days: 20 }, verdict: { cls: 'cold', head: 'Likely tight', sub: '' },
+    }],
+  });
+  const user = userEvent.setup();
+  render(<MemoryRouter><DiningApp /></MemoryRouter>);
+  await ready();
+  await waitFor(() => within(document.querySelector('.dn-grid')).getByText('11'));
+  await user.click(within(document.querySelector('.dn-grid')).getByText('11').closest('button'));
+  await user.click(await screen.findByRole('button', { name: /already open/i }));
+  await user.click(await screen.findByRole('button', { name: /^Torrisi/ }));
+  await user.click(await screen.findByRole('button', { name }));
+  await waitFor(() => expect(api.updateRestaurant).toHaveBeenCalledExactlyOnceWith(7, { starred: !starred }));
 });

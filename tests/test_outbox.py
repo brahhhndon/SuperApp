@@ -1,6 +1,7 @@
 """The app's edits on their way to Notion (phase 2.3): idempotency, Undo before
 and after the push, and each conflict rule."""
 
+import json
 from datetime import datetime, timedelta, timezone
 
 import pytest
@@ -209,6 +210,15 @@ class TestUndo:
         assert notion.patches[-1]["in_trash"] is False and notion.pages[PAGE]["in_trash"] is False
 
 
+    def test_a_delete_not_sent_yet_is_undone_too(self, world):
+        notion, clock = world
+        out = edit("del", {"in_trash": True})
+        assert outbox.undo(out["entry"]["id"])["undone"] == "cancelled"
+        assert shown(PAGE)["deleted"] is False
+        clock.wait(outbox.UNDO_SECONDS)
+        outbox.push_due(notion)
+        assert notion.patches == []
+
 class TestConflicts:
     def test_career_notion_wins(self, world):
         notion, clock = world
@@ -376,6 +386,12 @@ class TestFromTheReview:
         clock.wait(outbox.UNDO_SECONDS)
         assert outbox.push_due(notion) == {"pushed": 1, "conflicts": 0, "retrying": 0, "failed": 1}
         assert notion.pages[PAGE]["properties"]["Status"]["select"]["name"] == "Booked"
+        # Given up on, so Needs you can offer it, not tried again on every pass.
+        assert outbox.push_due(notion) == {"pushed": 0, "conflicts": 0, "retrying": 0, "failed": 0}
+        conn = mirror.connect()
+        kept = {json.loads(r["patch_json"]).popitem()[0]: r["status"] for r in conn.execute("SELECT * FROM outbox")}
+        conn.close()
+        assert kept["Notes"] == "failed"
 
 
 def test_times_carry_their_milliseconds():

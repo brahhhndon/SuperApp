@@ -60,6 +60,15 @@ describe('the payoff arithmetic', () => {
     expect(Math.abs(a.paid - (1500 + a.interest))).toBeLessThan(0.05);
   });
 
+  it('a paid-off debt\'s minimum rolls into the next one', () => {
+    // $150 a month throughout: B gets $50 beside A, then the whole $150. Without A's $100 it would take 20 months.
+    const a = { id: 'a', name: 'A', balance: 100, rate: 0, minimum: 100 };
+    const b = { id: 'b', name: 'B', balance: 1000, rate: 0, minimum: 50 };
+    const p = plan([a, b], { method: 'snowball', start: '2026-11' });
+    expect(p.schedule.slice(0, 2).map((m) => m.payments)).toEqual([{ a: 100, b: 50 }, { b: 150 }]);
+    expect(p.months).toBe(8);
+  });
+
   it('more a month means sooner and cheaper', () => {
     const none = plan([CARD, CAR], { extra: 0 });
     const more = plan([CARD, CAR], { extra: 300 });
