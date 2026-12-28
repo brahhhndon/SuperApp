@@ -3,6 +3,7 @@ import { money } from '../../shared/api.js';
 import { InsetGroup, InsetRow } from '../../shared/InsetList.jsx';
 import { isPartner } from '../../shared/viewer.js';
 import { OWNERS } from './lib.js';
+import TypedSelect from './TypedSelect.jsx';
 
 const OTHER = '__other';
 const NONE = '';
@@ -54,16 +55,18 @@ export default function PaidFrom({ card, accounts, onSaved }) {
       await money.patch(`/accounts/${encodeURIComponent(card.id)}`, body);
       setTyping(false);
       await onSaved?.();
+      return true;
     } catch (err) {
       setError(err.message || 'Could not save that.');
+      return false;
     } finally {
       setBusy(false);
     }
   };
   const pick = (value) => {
-    if (value === OTHER) { setName(card.paid_from_name || ''); setTyping(true); return; }
+    if (value === OTHER) { setName(card.paid_from_name || ''); setTyping(true); return true; }
     setTyping(false);
-    save(value === NONE ? { paid_from: null, paid_from_name: '' } : { paid_from: value });
+    return save(value === NONE ? { paid_from: null, paid_from_name: '' } : { paid_from: value });
   };
   const typed = name.trim();
 
@@ -79,13 +82,12 @@ export default function PaidFrom({ card, accounts, onSaved }) {
     <>
       <InsetGroup>
         <InsetRow label="Paid from" value={shown} open={open} onToggle={() => setOpen((on) => !on)} error={error}>
-          <label htmlFor="money-paid-from" className="money-sr">Paid from</label>
-          <select id="money-paid-from" className="money-select" value={typing ? OTHER : chosen} disabled={busy}
-            aria-busy={busy || undefined} onChange={(e) => pick(e.target.value)}>
+          <TypedSelect id="money-paid-from" label="Paid from" value={typing ? OTHER : chosen} saving={busy} onSave={pick}
+            saveAs={(id) => (id === OTHER ? 'Write its name' : id === NONE ? 'Save as Not noted' : 'Save')}>
             <option value={NONE}>Not noted</option>
             {sources.map((a) => <option key={a.id} value={a.id}>{accountWords(a)}</option>)}
             <option value={OTHER}>A bank that isn’t connected…</option>
-          </select>
+          </TypedSelect>
           {(typing || chosen === OTHER) && (
             <div className="money-actions">
               <label htmlFor="money-paid-from-name" className="money-sr">Bank’s name</label>

@@ -425,8 +425,6 @@ export default function TransactionSheet({
     setContains(null);
     setPreview(null);
     const answer = await patch({ category: id || null }, { category: tx.category || null }, `Moved to ${name}`, 'category');
-    // Letters typed since are another choice, still held.
-    if (answer) setTypedCategory((typed) => (typed === (id || '') ? null : typed));
     // Undo puts back exactly what it was (a guess stays a guess, an unsorted one is not looked
     // over), through the undo the PATCH recorded; a PATCH back made it "You chose it" (review Nov 15).
     if (answer?.undo != null) {
@@ -441,6 +439,7 @@ export default function TransactionSheet({
     // Ask how far it goes, unless the shop's rule already says this.
     setAsk(answer && id && rule?.category !== id
       ? { category: id, wouldChange: answer.offer_rule?.would_change || 0 } : null);
+    return Boolean(answer);
   };
 
   // "Looks right": the guess accepted as it stands, as Activity's Approve

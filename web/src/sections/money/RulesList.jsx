@@ -3,6 +3,7 @@ import { haptic } from '../../shared/haptic.js';
 import { money } from '../../shared/api.js';
 import CategoryOptions from './CategoryOptions.jsx';
 import RulePreview from './RulePreview.jsx';
+import TypedSelect from './TypedSelect.jsx';
 import { categoryLabel } from './categories.js';
 import { accountLine, partnerName, usd } from './lib.js';
 import { isPartner } from '../../shared/viewer.js';
@@ -138,8 +139,10 @@ export default function RulesList({ rules, nameRules, categories, accounts, onCh
       const r = await fn();
       setSaid({ text: r?.changed > 0 ? `${text}; ${r.changed} moved` : text, undo: r?.undo || null });
       onChanged?.();
+      return true;
     } catch (err) {
       setError(err.message || 'Could not save that.');
+      return false;
     } finally {
       setBusy('');
     }
@@ -157,7 +160,7 @@ export default function RulesList({ rules, nameRules, categories, accounts, onCh
     }
   };
 
-  // Ask what it would move first; list them when there are any.
+  // Ask what it would move first; list them when there are any. False when it could not be saved.
   const change = async (rule, body, text, { nothing = '' } = {}) => {
     setError('');
     setBusy(rule.key);
@@ -172,15 +175,15 @@ export default function RulesList({ rules, nameRules, categories, accounts, onCh
     const category = body.category || rule.category;
     if (preview?.items?.length) {
       setPending({ rule, body, words: text, preview, to: nameOf(category) });
-      return;
+      return true;
     }
     if (nothing) {
       // A failed preview is not "nothing to move": it could not be checked (review Nov 15).
       if (preview === null) setError('Could not check the earlier purchases. Try again.');
       else setSaid({ text: nothing, undo: null });
-      return;
+      return true;
     }
-    await save(rule, () => money.patch(path(rule), body), text);
+    return save(rule, () => money.patch(path(rule), body), text);
   };
 
   const keep = async (only) => {
@@ -231,12 +234,11 @@ export default function RulesList({ rules, nameRules, categories, accounts, onCh
             </span>
             {!fixed && (
             <span className="money-actions">
-              <label className="money-sr" htmlFor={`money-rule-${r.key}`}>Category for {name}</label>
-              <select id={`money-rule-${r.key}`} className="money-select" value={r.category} disabled={Boolean(busy)}
-                aria-busy={waiting || undefined}
-                onChange={(e) => change(r, { category: e.target.value }, `${isName(r) ? name : r.label || 'The shop'}: ${nameOf(e.target.value)}`)}>
+              <TypedSelect id={`money-rule-${r.key}`} label={`Category for ${name}`} value={r.category}
+                saving={waiting} disabled={Boolean(busy) && !waiting} saveAs={(id) => `Save as ${nameOf(id)}`}
+                onSave={(id) => change(r, { category: id }, `${isName(r) ? name : r.label || 'The shop'}: ${nameOf(id)}`)}>
                 <CategoryOptions categories={categories} keep={r.category} />
-              </select>
+              </TypedSelect>
               <button type="button" className="btn" aria-expanded={editing === r.key}
                 aria-label={`Conditions for ${name}`} onClick={() => setEditing((k) => (k === r.key ? '' : r.key))}>
                 Conditions
