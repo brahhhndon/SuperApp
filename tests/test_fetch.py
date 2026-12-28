@@ -8,13 +8,21 @@ dependency bought for nothing.
 from __future__ import annotations
 
 import asyncio
+import datetime
 import gzip
+import http.server
+import ssl
+import threading
 import time
 
 import httpx
 import pytest
+from cryptography import x509
+from cryptography.hazmat.primitives import hashes, serialization
+from cryptography.hazmat.primitives.asymmetric import ec
+from cryptography.x509.oid import NameOID
 
-from core import fetch
+from core import fetch, page
 
 
 def run(coro):
@@ -320,3 +328,160 @@ class TestGetCapped:
         resp = run(fetcher(handler).get_capped("https://x.test/a", max_bytes=100, addresses=["192.0.2.1", "192.0.2.2"]))
         assert resp.text == "ok"
         assert asked == [("192.0.2.1", "x.test", "x.test"), ("192.0.2.2", "x.test", "x.test")]
+
+
+# ── One connection for each request to a checked address ─────────────────────
+
+
+def certificate_for(name, path):
+    """A certificate for `name` that signs itself, with its key, in one file."""
+    key = ec.generate_private_key(ec.SECP256R1())
+    named = x509.Name([x509.NameAttribute(NameOID.COMMON_NAME, name)])
+    now = datetime.datetime.now(datetime.timezone.utc)
+    cert = (x509.CertificateBuilder().subject_name(named).issuer_name(named).public_key(key.public_key())
+            .serial_number(x509.random_serial_number())
+            .not_valid_before(now - datetime.timedelta(days=1)).not_valid_after(now + datetime.timedelta(days=1))
+            .add_extension(x509.SubjectAlternativeName([x509.DNSName(name)]), critical=False)
+            .add_extension(x509.BasicConstraints(ca=True, path_length=None), critical=True)
+            .sign(key, hashes.SHA256()))
+    path.write_bytes(cert.public_bytes(serialization.Encoding.PEM) + key.private_bytes(
+        serialization.Encoding.PEM, serialization.PrivateFormat.PKCS8, serialization.NoEncryption()))
+    return str(path)
+
+
+@pytest.fixture
+def site(monkeypatch, tmp_path):
+    """A web server on this machine that keeps connections open and notes each
+    request as (connection, Host, Cookie). `site(tls=True)` holds a certificate
+    for a.test and no other name."""
+    servers = []
+
+    def start(tls=False):
+        asked = []
+
+        class Handler(http.server.BaseHTTPRequestHandler):
+            protocol_version = "HTTP/1.1"
+
+            def do_GET(self):
+                name = self.headers["Host"].split(":")[0]
+                asked.append((self.client_address[1], name, self.headers.get("Cookie")))
+                if self.path == "/slow":
+                    time.sleep(0.5)
+                moved = {"/moved": "/a", "/other": "{}://b.test:{}/a".format(scheme, port)}.get(self.path)
+                body = b"" if moved else b"x" * 5000 if self.path == "/big" else name.encode()
+                self.send_response(302 if moved else 200)
+                if moved:
+                    self.send_header("Location", moved)
+                self.send_header("Set-Cookie", "who={}; Path=/".format(name))
+                self.send_header("Content-Length", str(len(body)))
+                self.end_headers()
+                self.wfile.write(body)
+
+            def log_message(self, *args):
+                pass
+
+        server = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+        server.daemon_threads = True
+        server.handle_error = lambda *args: None         # a refused handshake is expected
+        scheme, port = "https" if tls else "http", server.server_address[1]
+        if tls:
+            pem = certificate_for("a.test", tmp_path / "a.pem")
+            context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.load_cert_chain(pem)
+            server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
+            monkeypatch.setenv("SSL_CERT_FILE", pem)
+        threading.Thread(target=server.serve_forever, kwargs={"poll_interval": 0.01}, daemon=True).start()
+        servers.append(server)
+        return (lambda name, path="/a": "{}://{}:{}{}".format(scheme, name, port, path)), asked
+
+    yield start
+    for server in servers:
+        server.shutdown()
+        server.server_close()
+
+
+HERE = ["127.0.0.1"]
+
+
+class TestOneConnectionEach:
+    """Each request to a checked address uses its own connection and cookies."""
+
+    def test_every_site_shows_its_own_certificate(self, site):
+        url, asked = site(tls=True)
+
+        async def both():
+            client = fetch.AsyncFetcher(timeout=5)
+            first = await client.get_capped(url("a.test"), max_bytes=100, addresses=HERE)
+            assert first.text == "a.test"
+            with pytest.raises(httpx.ConnectError, match="CERTIFICATE_VERIFY_FAILED"):
+                await client.get_capped(url("b.test"), max_bytes=100, addresses=HERE)
+            await client.aclose()
+
+        run(both())
+        assert [name for _, name, _ in asked] == ["a.test"]
+
+    def test_connections_and_cookies_are_not_shared(self, site):
+        url, asked = site()
+
+        async def three():
+            client = fetch.AsyncFetcher(timeout=5)
+            for name in ("a.test", "b.test", "a.test"):
+                assert (await client.get_capped(url(name), max_bytes=100, addresses=HERE)).text == name
+            await client.aclose()
+
+        run(three())
+        assert len({connection for connection, _, _ in asked}) == 3
+        assert [cookie for _, _, cookie in asked] == [None, None, None]
+
+    def test_ordinary_requests_still_share_one(self, site):
+        url, asked = site()
+
+        async def three():
+            client = fetch.AsyncFetcher(timeout=5)
+            await client.get(url("127.0.0.1"))
+            await client.get_capped(url("127.0.0.1"), max_bytes=100)
+            await client.get(url("127.0.0.1"))
+            await client.aclose()
+
+        run(three())
+        assert len(asked) == 3 and len({connection for connection, _, _ in asked}) == 1
+
+    def test_the_limits_hold(self, site):
+        url, asked = site()
+
+        async def ask(path, usual=5.0, **options):
+            client = fetch.AsyncFetcher(timeout=usual)
+            try:
+                return await client.get_capped(url("a.test", path), max_bytes=1000, addresses=HERE, **options)
+            finally:
+                await client.aclose()
+
+        with pytest.raises(fetch.ResponseTooLarge):
+            run(ask("/big"))
+        with pytest.raises(httpx.ReadTimeout):
+            run(ask("/slow", usual=0.1))
+        with pytest.raises(httpx.ReadTimeout):
+            run(ask("/slow", timeout=0.1))
+        assert run(ask("/moved")).status_code == 302
+        assert [name for _, name, _ in asked] == ["a.test"] * 4
+
+    def test_a_caller_can_keep_one_sites_cookies(self, site):
+        url, asked = site()
+        cookies = httpx.Cookies()
+
+        async def two():
+            client = fetch.AsyncFetcher(timeout=5)
+            for path in ("/moved", "/a"):
+                await client.get_capped(url("a.test", path), max_bytes=100, addresses=HERE, cookies=cookies)
+            await client.aclose()
+
+        run(two())
+        assert [cookie for _, _, cookie in asked] == [None, "who=a.test"]
+
+    def test_a_page_read_across_two_sites_checks_both(self, site, monkeypatch):
+        """core/page.py `read`, whose client lasts for one page's redirects."""
+        url, asked = site(tls=True)
+        monkeypatch.setattr(page, "addresses_of", lambda url: HERE)
+        with pytest.raises(page.PageError, match="ConnectError"):
+            page.read(url("a.test", "/other"), max_bytes=100, timeout=5)
+        assert [name for _, name, _ in asked] == ["a.test"]
