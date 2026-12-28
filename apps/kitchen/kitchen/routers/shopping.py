@@ -1,8 +1,9 @@
 """The List tab's routes: one shopping list, shared by the two cooks.
 
     GET    /shopping                  the list, and whether the week changed since it was built
-    POST   /shopping/build            build it from the planned meals {start, end}; another
-                                      week than the list's takes {replace: true}, else 409
+    POST   /shopping/build            build it from the planned meals {start, end}; days
+                                      added to it keep the checks; another week than
+                                      the list's takes {replace: true}, else 409
     POST   /shopping/items            a line typed in {text}
     PATCH  /shopping/items/{id}       {checked} | {aisle} | {text}, with `was` for a 409
     DELETE /shopping/items/{id}       take one line off

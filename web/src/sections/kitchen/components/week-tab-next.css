@@ -171,6 +171,14 @@
   flex-direction: column;
 }
 
+/* The days of this week that are over, folded above the seven from today. */
+.section-kitchen .week-earlier { margin: 0 0 var(--space-2); color: var(--k-muted); }
+
+.section-kitchen .week-earlier .fold-title {
+  font-size: var(--text-sm);
+  font-weight: var(--weight-medium);
+}
+
 /* ── Quick-plan shelf (DnD + tap alternative) ────────────────────────────── */
 .section-kitchen .week-shelf {
   margin: var(--space-3) 0 0;

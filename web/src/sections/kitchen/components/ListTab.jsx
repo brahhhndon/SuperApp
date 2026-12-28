@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
+import { useLocalDay } from '../../../shared/store/clock.js';
 import { personLabel } from '../people.js';
 import { weekWindow } from '../week.js';
 import SwipeRow from '../../../shared/SwipeRow.jsx';
@@ -21,6 +22,10 @@ import SwipeRow from '../../../shared/SwipeRow.jsx';
  * the shop and take its checked lines away. Only a list never built is built
  * without asking; another week is offered, and replaces the list only when the
  * person says so (the server refuses it otherwise).
+ *
+ * The weeks start today, so a list made on Sunday soon stops short of the week
+ * it was for. "Open the list" on a week adds the days a list that overlaps it
+ * lacks: the same list, its checks kept unless an added day needs the thing too.
  */
 
 export const POLL_MS = 8000;
@@ -44,6 +49,26 @@ function sortItems(items, aisles) {
     || Number(a.checked) - Number(b.checked)
     || a.name.localeCompare(b.name));
 }
+
+/** 0 when the list covers today, 1 when it starts later, else null: which chip it is. */
+function whichWeek(win, today) {
+  if (!win || win.end < today) return null;
+  return win.start <= today ? 0 : 1;
+}
+
+const covers = (win, week) => win.start <= week.start && win.end >= week.end;
+
+/** The list with the days it lacks of a week it overlaps, less those that are over; else null. */
+function carriedOn(win, offset, now = new Date()) {
+  const week = weekWindow(offset, now);
+  const today = weekWindow(0, now).start;
+  if (offset < 0 || covers(win, week) || win.start > week.end || win.end < week.start) return null;
+  const first = win.start < week.start ? win.start : week.start;
+  return { start: first > today ? first : today, end: win.end > week.end ? win.end : week.end };
+}
+
+/** What opening the list for a week adds to it, or null; no week named adds nothing. */
+const lacking = (win, offset) => (offset == null ? null : carriedOn(win, offset));
 
 function shortDate(isoDate) {
   return new Date(`${isoDate}T12:00:00`).toLocaleDateString(undefined, { weekday: 'short', month: 'short', day: 'numeric' });
@@ -77,6 +102,8 @@ export default function ListTab({ toast, weekOffset = null }) {
   const [copied, setCopied] = useState(false);
   const [asked, setAsked] = useState(null);         // a week offset chosen and waiting for Replace, or KEEP
   const built = useRef(false);
+  const [settled, setSettled] = useState(false);    // the build that opening it asks for is over, or none was needed
+  const today = useLocalDay();
 
   const take = useCallback((body) => {
     const next = body?.list || body;
@@ -88,11 +115,15 @@ export default function ListTab({ toast, weekOffset = null }) {
     const before = writes;
     try {
       const got = await api.getShopping();
-      if (!writingNow() && writes === before) { setListing(got); setError(null); }
+      if (!writingNow() && writes === before) {
+        setListing(got);
+        setError(null);
+        if (got.window && !lacking(got.window, weekOffset)) setSettled(true);
+      }
     } catch (err) {
       setError(err.message || 'Could not read the list');
     }
-  }, []);
+  }, [weekOffset]);
 
   // `{ start, end }`: the list's own week to bring up to date, or, with
   // `replace`, another week to make it for instead.
@@ -112,6 +143,7 @@ export default function ListTab({ toast, weekOffset = null }) {
     } finally {
       endWrite();
       setBusy(false);
+      setSettled(true);
     }
   }, [take, toast]);
 
@@ -121,10 +153,10 @@ export default function ListTab({ toast, weekOffset = null }) {
   // to lose. It is for the week the Week tab was showing ("Open the list"), or
   // this one. A list already built is never rebuilt by looking at it.
   useEffect(() => {
-    if (!listing || built.current || listing.window) return;
+    if (!listing || settled || built.current) return;
     built.current = true;
-    build(weekWindow(weekOffset ?? 0));
-  }, [listing, build, weekOffset]);
+    build((listing.window && lacking(listing.window, weekOffset)) || weekWindow(weekOffset ?? 0));
+  }, [listing, settled, build, weekOffset]);
 
   // The other phone's checks: every few seconds while visible, and on return.
   useEffect(() => {
@@ -232,14 +264,20 @@ export default function ListTab({ toast, weekOffset = null }) {
     return <div className="listtab"><p className="emptyhint">{error || 'Reading the list…'}</p></div>;
   }
 
-  const thisWeek = weekWindow(0);
-  const nextWeek = weekWindow(1);
   const win = listing.window;
-  const which = win?.start === thisWeek.start ? 0 : win?.start === nextWeek.start ? 1 : null;
+  const which = whichWeek(win, today);
   // Another week, chosen on the chips or opened from the Week tab: offered,
   // never built until the person says to replace the list.
   const offset = asked === KEEP ? null : asked ?? weekOffset;
-  const other = win && offset != null && weekWindow(offset).start !== win.start ? weekWindow(offset) : null;
+  const lacks = Boolean(win && settled && offset != null && !covers(win, weekWindow(offset)));
+  // Left open past midnight, or the build failed: days to add, with nothing to replace.
+  const longer = lacks ? carriedOn(win, offset) : null;
+  const other = lacks && !longer ? weekWindow(offset) : null;
+  const choose = (picked) => {
+    const more = carriedOn(win, picked);
+    if (more) build(more);
+    else setAsked(picked);
+  };
   const groups = [];
   for (const item of items) {
     const last = groups[groups.length - 1];
@@ -252,8 +290,8 @@ export default function ListTab({ toast, weekOffset = null }) {
       <div className="listhead">
         <div className="listweek" role="group" aria-label="Which week the list is for">
           {[['This week', 0], ['Next week', 1]].map(([label, offset]) => (
-            <button key={offset} type="button" className="chip" aria-pressed={which === offset}
-              disabled={busy} onClick={() => setAsked(offset)}>{label}</button>
+            <button key={offset} type="button" className="chip" aria-pressed={which === offset || Boolean(win && covers(win, weekWindow(offset)))}
+              disabled={busy} onClick={() => choose(offset)}>{label}</button>
           ))}
         </div>
         <p className="listcount" aria-live="polite">
@@ -275,6 +313,13 @@ export default function ListTab({ toast, weekOffset = null }) {
           <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => setAsked(KEEP)}>
             Keep this list
           </button>
+        </div>
+      )}
+
+      {longer && !busy && (
+        <div className="liststale" role="status">
+          <span>This list stops at {shortDate(win.end)}.</span>
+          <button type="button" className="btn" onClick={() => build(longer)}>Add the missing days</button>
         </div>
       )}
 
