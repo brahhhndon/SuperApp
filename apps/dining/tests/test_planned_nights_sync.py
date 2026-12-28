@@ -375,6 +375,76 @@ class TestReviewOfDec24:
         run(db, fake)
         assert [(x.custom_name, x.surprise) for x in db.query(PlannedNight)] == [("Somewhere else", True)]
 
+    @pytest.mark.parametrize("between", ("nothing", "app", "app moves it", "notion", "notion moves it", "trashed", "app deletes it", "rebuilt"))
+    def test_a_replaced_surprise_whose_page_got_no_id_is_that_page_next_time(self, db, fake, monkeypatch, between):
+        """The write that gives the page its id failed: the next pass made a second page and noted a clash."""
+        n = plan(db, surprise=True)
+        run(db, fake)
+        fake.update_page(fake.night_page(n.id), in_trash=True)
+        page = fake.add("Planned nights", Name="Somewhere else", Date="2026-10-30")
+        with monkeypatch.context() as m:
+            m.setattr(fake, "update_page", lambda *a, **k: (_ for _ in ()).throw(NotionError("503")))
+            with pytest.raises(NotionError):
+                run(db, fake)
+        db.rollback()
+        name, day = "Somewhere else", date(2026, 10, 30)
+        if between == "app deletes it":
+            db.delete(db.query(PlannedNight).one())
+            db.commit()
+        elif between.startswith("app"):
+            name = "Edited here"
+            day = date(2026, 11, 3) if between == "app moves it" else day
+            kept = db.query(PlannedNight).one()
+            kept.custom_name, kept.date = name, day
+            db.commit()
+        elif between.startswith("notion"):
+            name = "Edited there"
+            day = date(2026, 11, 3) if between == "notion moves it" else day
+            fake.edit(page, Name=name, Date=day.isoformat())
+        elif between == "trashed":
+            fake.update_page(page, in_trash=True)
+        elif between == "rebuilt":              # another database: the night is written to it, not deleted
+            monkeypatch.setitem(SCHEMAS, "ds-new", SCHEMAS["ds-Planned nights"])
+            fake.pages["ds-new"] = {}
+            monkeypatch.setattr(notion_hub.Hub, "source",
+                                lambda self, section, title: "ds-new" if title == "Planned nights" else "ds-" + title)
+            assert run(db, fake)["exported"] == 1 and db.query(PlannedNight).one().surprise
+            return
+        run(db, fake)
+        assert notes() == {}
+        left = [(x.id, x.custom_name, x.date, x.surprise) for x in db.query(PlannedNight)]
+        live = {p: fake.props(p) for p in fake.pages["ds-Planned nights"] if p not in fake.trashed}
+        if between in ("trashed", "app deletes it"):
+            assert (left, live) == ([], {})
+            return
+        assert [x[1:] for x in left] == [(name, day, True)]
+        assert list(live) == [page] and live[page]["App id"] == left[0][0] and live[page]["Name"] == name
+        assert run(db, fake)["unchanged"] == 1
+
+    def test_a_kept_surprise_outlives_a_rebuilt_database_whose_first_pass_fails(self, db, fake, monkeypatch):
+        """No id for its page, then a new database, then a failed export: the next pass took it for deleted."""
+        n = plan(db, surprise=True)
+        run(db, fake)
+        fake.update_page(fake.night_page(n.id), in_trash=True)
+        fake.add("Planned nights", Name="Somewhere else", Date="2026-10-30")
+
+        def fails(method):
+            with monkeypatch.context() as m:
+                m.setattr(fake, method, lambda *a, **k: (_ for _ in ()).throw(NotionError("503")))
+                with pytest.raises(NotionError):
+                    run(db, fake)
+            db.rollback()
+
+        fails("update_page")
+        monkeypatch.setitem(SCHEMAS, "ds-new", SCHEMAS["ds-Planned nights"])
+        fake.pages["ds-new"] = {}
+        monkeypatch.setattr(notion_hub.Hub, "source",
+                            lambda self, section, title: "ds-new" if title == "Planned nights" else "ds-" + title)
+        fails("create_page")
+        assert run(db, fake)["exported"] == 1
+        assert [(x.custom_name, x.surprise) for x in db.query(PlannedNight)] == [("Somewhere else", True)]
+        assert len(fake.pages["ds-new"]) == 1
+
     def test_an_edit_made_while_the_pass_runs_is_kept(self, db, fake, monkeypatch):
         n = plan(db)
         run(db, fake)

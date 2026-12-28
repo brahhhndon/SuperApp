@@ -46,15 +46,20 @@ for (const [way, close] of Object.entries(WAYS)) {
     // The first sheet of a visit, whose code arrives after the tap, and one after it.
     for (const nth of [0, 1]) {
       const visible = await cards.evaluateAll((all, skip) => {
-        const seen = all.map((el, i) => [i, el.getBoundingClientRect()]).filter(([, r]) => r.top > 160 && r.bottom < innerHeight - 160);
+        // Not one part-way under the pinned filters: Playwright scrolls the page to reach it.
+        const clear = (el, r) => el.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2));
+        const seen = all.map((el, i) => [i, el.getBoundingClientRect()])
+          .filter(([i, r]) => r.top > 160 && r.bottom < innerHeight - 160 && clear(all[i], r));
         return seen[skip]?.[0] ?? -1;
       }, nth);
       expect(visible).toBeGreaterThanOrEqual(0);
       const card = cards.nth(visible);
+      // Read before the sheet opens: with the page at its very foot, WebKit at 834 wide says 2px
+      // less while a sheet is open and the full number again once it has closed (Dec 2026).
+      const y = await page.evaluate(() => window.scrollY);
       await press(card, info);
       await sheet(page).waitFor({ state: 'visible' });
       await settled(sheet(page));
-      const y = await page.evaluate(() => window.scrollY);
       await close(page, info);
       await closed(page);
       await expect(card).toBeFocused();
@@ -105,10 +110,12 @@ test('another page opens at its top, with focus on its heading', async ({ page }
   const nav = isPhone(info) ? page.locator('.shell-dock') : page.locator('.shell-side, .shell-nav').locator('visible=true').first();
   await press(nav.getByRole('link', { name: 'Today', exact: true }), info);
   await page.waitForURL('**/today');
+  // The address changes first and the page after it, over a second later in WebKit on a busy
+  // machine. Focus on the heading is the last step of arriving, so the place is read after it.
+  await expect(page).toHaveTitle('Today · Super App');
+  await expect(page.locator('#main h1').first()).toBeFocused();
   await calm(page);
   expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  await expect(page.locator('#main h1').first()).toBeFocused();
-  await expect(page).toHaveTitle('Today · Super App');
 });
 
 test('servings on This week is a 16px field on a phone, so iOS does not zoom to it', async ({ page }, info) => {

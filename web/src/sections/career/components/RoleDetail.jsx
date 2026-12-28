@@ -129,8 +129,13 @@ export default function RoleDetail({ role, onChanged, onDeleted }) {
               type="button"
               className="btn btn-danger"
               onClick={async () => {
-                await career.del(`/roles/${role.id}`);
-                await onDeleted();
+                setState('');
+                try {
+                  await career.del(`/roles/${role.id}`);
+                  await onDeleted();
+                } catch (err) {
+                  setState(err.message || 'Could not delete it.');
+                }
               }}
             >
               Delete {role.company} and its {(role.achievements || []).length} claim

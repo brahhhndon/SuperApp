@@ -424,6 +424,32 @@ describe('changing a trip', () => {
     expect(await screen.findByText('Lisbon and Sintra was changed')).toBeTruthy();   // by its new name (review M4)
   });
 
+  it('can be saved again: each opening starts from the trip as it is now, not from the last save', async () => {
+    api.patch.mockImplementation((_path, sent) => {
+      list = { ...list, trips: list.trips.map((t) => (t.id === 'lisbon' ? { ...t, ...sent } : t)) };
+      return Promise.resolve({});
+    });
+    const rename = async (from, to) => {
+      const form = await screen.findByRole('form', { name: `Change ${from}` });
+      fireEvent.change(within(form).getByLabelText('Name'), { target: { value: to } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+      await screen.findByText(`${to} was changed`);
+    };
+    await open();
+    await rename('Lisbon', 'Lisbon and Sintra');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit trip' }));
+    await rename('Lisbon and Sintra', 'Lisbon and Porto');
+    expect(api.patch).toHaveBeenLastCalledWith('/trips/lisbon', { name: 'Lisbon and Porto' });
+
+    // Undone, the form says what the trip says, so Save has nothing to send.
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Edit trip' }));
+    const form = await screen.findByRole('form', { name: 'Change Lisbon and Sintra' });
+    expect(within(form).getByLabelText('Name').value).toBe('Lisbon and Sintra');
+    expect(within(form).getByRole('button', { name: 'Save' }).disabled).toBe(true);
+  });
+
   it('says what the server refused', async () => {
     const form = await open();
     api.patch.mockRejectedValue(new Error('“Mars/Olympus” is not a time zone name.'));

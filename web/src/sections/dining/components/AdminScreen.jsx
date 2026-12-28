@@ -13,6 +13,8 @@ import {
   bookingOptions, cuisineOptions, describe, isFiltered, matches, mealOptions, michelinOptions, moreSummary, nameFor,
   neighborhoodOptions, readFilters, savable, sortRows, understand, writeFilters,
 } from "../find.js";
+import { dining } from "../../../shared/api.js";
+import { useBackOnline } from "../../../shared/store/status.js";
 import { isPartner } from "../../../shared/viewer.js";
 import { useBusy } from "../../../shared/useBusy.js";
 import { hasReleaseRule } from "../board.js";
@@ -603,6 +605,7 @@ export default function AdminScreen({ onClose, say }) {
   useEffect(() => {
     load();
   }, [load]);
+  useBackOnline(load, [dining.url("/restaurants")]);
 
   // A discovery's "Approve" button arrives here as "#admin?discovery=42"
   // rather than calling an API directly — the discovery isn't marked approved

@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import time
 from datetime import datetime, timedelta
 
 import pytest
 
-from core import backup_loss, offsite, restore_drill
+from core import backup_loss, offsite, restore_drill, shared_stores, sync_notes
 from core.backup import SQLITE, BackupStore, BackupTarget
 from fake_s3 import FakeS3  # tests/fake_s3.py
+from server import capture
 
 NOW = datetime(2026, 12, 25, 4, 52)
 
@@ -80,6 +82,167 @@ def test_what_shrinks_in_an_ordinary_week_is_no_loss(folder):
     night(folder, 1, {"small": 19, "once": 200, "dropped": 50, "tx": 30})
     night(folder, 0, {"small": 0, "once": 0, "tx": 30})
     assert backup_loss.lost(str(folder), "money") == []
+
+
+def fill_kinds(path, table, column, rows):
+    """`table` with `rows[value]` rows of each value in `column`."""
+    conn = sqlite3.connect(str(path))
+    conn.execute("CREATE TABLE {} (id INTEGER PRIMARY KEY, {} TEXT)".format(table, column))
+    for value, count in rows.items():
+        conn.executemany("INSERT INTO {} ({}) VALUES (?)".format(table, column), [(value,)] * count)
+    conn.commit()
+    conn.close()
+
+
+CLEARED = [("recipes", "shopping_items", "source", {"plan": 32}, {"plan": 9}),
+           ("trip", "calendar_events", "trip_id", {"a": 40}, {}),
+           ("trip", "findings", "kind", {"event": 30, "hours": 25}, {"event": 2, "hours": 25}),
+           ("capture", "captures", "status", {"draft": 14, "saved": 10, "discarded": 8, "kept": 3}, {"kept": 3}),
+           ("sync-notes", "notes", "level", {"fyi": 24}, {"fyi": 1})]
+
+
+@pytest.mark.parametrize("target,table,column,before,after", CLEARED, ids=[c[1] for c in CLEARED])
+def test_what_the_app_clears_itself_is_no_loss(folder, tmp_path, monkeypatch, target, table, column, before, after):
+    """A big week's shopping list and then a small one; the trip calendar switched off; old captures let go."""
+    fill_kinds(folder / "{}-20261224-042200.db".format(target), table, column, before)
+    fill_kinds(folder / "{}-20261225-042200.db".format(target), table, column, after)
+    assert backup_loss.lost(str(folder), target) == []
+    assert offsite.run_backup_check(now=NOW).startswith("1 targets fresh")
+    # Nor in the Sunday drill, whichever side was cleared.
+    for live, name in ((before, "before.db"), (after, "after.db")):
+        fill_kinds(tmp_path / name, table, column, live)
+        monkeypatch.setattr(restore_drill, "live_path",
+                            lambda t, at=str(tmp_path / name): at if t == target else None)
+        assert drill(tmp_path) == []
+
+
+@pytest.mark.parametrize("target,table,column,before,after,says", [
+    ("capture", "captures", "status", {"kept": 30, "draft": 5}, {"kept": 2, "draft": 40}, "captures (status = 'kept')"),
+    ("trip", "findings", "kind", {"hours": 30, "event": 5}, {"hours": 2, "event": 40}, "findings (kind <> 'event')"),
+    # Career's notes are the owner's own words; only the sync's notes run out.
+    ("career", "notes", "body", {"a": 30}, {"a": 2}, "notes")])
+def test_what_should_last_is_still_missed(folder, target, table, column, before, after, says):
+    fill_kinds(folder / "{}-20261224-042200.db".format(target), table, column, before)
+    fill_kinds(folder / "{}-20261225-042200.db".format(target), table, column, after)
+    assert backup_loss.lost(str(folder), target) == [
+        "{} has 2 rows, 30 in {}-20261224-042200.db".format(says, target)]
+
+
+@pytest.mark.parametrize("target,table,column,before,after", [
+    ("capture", "captures", "status", {"kept": 15, "draft": 25}, {}),
+    ("capture", "captures", "status", {"kept": 15, "draft": 25}, {"kept": 2, "draft": 1}),    # used again since
+    ("capture", "captures", "status", {"kept": 1, "saved": 19}, {}),
+    ("trip", "findings", "kind", {"hours": 10, "event": 15}, {}),
+    # The filter itself no longer fits the table: judged whole, not passed over.
+    ("capture", "captures", "state", {"kept": 15, "draft": 25}, {})])
+def test_a_few_rows_that_should_last_are_missed_when_the_table_goes_with_them(
+        folder, tmp_path, monkeypatch, target, table, column, before, after):
+    fill_kinds(folder / "{}-20261224-042200.db".format(target), table, column, before)
+    fill_kinds(tmp_path / "live.db", table, column, after)
+    monkeypatch.setattr(restore_drill, "live_path", lambda t: str(tmp_path / "live.db") if t == target else None)
+    assert any(table in p for p in drill(tmp_path)), "the drill, with the live file the empty one"
+    fill_kinds(folder / "{}-20261225-042200.db".format(target), table, column, after)
+    assert table in "".join(backup_loss.lost(str(folder), target))
+
+
+def test_a_kept_note_let_go_by_hand_is_no_loss(folder):
+    fill_kinds(folder / "capture-20261224-042200.db", "captures", "status", {"kept": 3, "draft": 25})
+    fill_kinds(folder / "capture-20261225-042200.db", "captures", "status", {"kept": 1, "draft": 25})
+    assert backup_loss.lost(str(folder), "capture") == []
+
+
+@pytest.mark.parametrize("target,table", [("recipes", "shopping_items"), ("trip", "calendar_events")])
+def test_an_exempt_table_does_not_hide_a_database_made_anew(folder, target, table):
+    night(folder, 1, {table: 30}, began="2026-09-01 10:00:00", target=target)
+    night(folder, 0, {table: 0}, began="2026-12-24 22:00:00", target=target)
+    assert "made anew on 2026-12-24" in backup_loss.lost(str(folder), target)[0]
+
+
+@pytest.mark.parametrize("target", ["capture", "sync-notes"])
+def test_a_store_with_no_migrations_made_anew_is_caught(folder, tmp_path, monkeypatch, target):
+    """Only drafts, or a sync's notes: rows that may all go, so only the file's own date can tell."""
+    monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
+    module = capture if target == "capture" else sync_notes
+
+    def copy(day):
+        module._connect().close()
+        made = folder / shared_stores.store().create(target).name
+        made.rename(folder / "{}-202612{}-042200.db".format(target, day))
+
+    clock = [1_790_000_000]
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    copy(23)
+    clock[0] += 86_400
+    copy(24)
+    assert backup_loss.lost(str(folder), target) == [], "the same file, opened again"
+    os.unlink(module.path())
+    copy(25)
+    assert "made anew on" in backup_loss.lost(str(folder), target)[0]
+
+
+@pytest.fixture(params=["capture", "sync-notes"])
+def small_store(request, folder, tmp_path, monkeypatch):
+    """(its module, `copy(day)`: open it as the app does that day, then back it up)."""
+    monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
+    module = capture if request.param == "capture" else sync_notes
+
+    def copy(day, opened=True):
+        monkeypatch.setattr(time, "time", lambda: 1_790_000_000 + day * 86_400)
+        if opened:
+            module._connect().close()
+        made = folder / shared_stores.store().create(request.param).name
+        return made.rename(folder / "{}-202612{}-042200.db".format(request.param, day))
+
+    return request.param, module, copy
+
+
+def before_stamps(module):
+    """The file as the code before `stamp` made it, with five rows."""
+    module._connect().close()
+    with sqlite3.connect(module.path()) as conn:
+        conn.execute("PRAGMA user_version = 0")
+        if module is capture:
+            conn.executemany("INSERT INTO captures (id, at, source, text, status, filed) "
+                             "VALUES (?, '2026-12-20', 'text', 'x', 'kept', '{}')", [(str(i),) for i in range(5)])
+        else:
+            conn.executemany("INSERT INTO notes (key, section, level, title, at) "
+                             "VALUES (?, 'dining', 'fyi', 'x', '2026-12-20')", [(str(i),) for i in range(5)])
+    conn.close()
+
+
+def test_restoring_a_copy_from_before_stamps_is_no_new_database(folder, small_store):
+    target, module, copy = small_store
+    before_stamps(module)
+    old = copy(22, opened=False).read_bytes()          # by the code before stamps
+    copy(23)
+    with open(module.path(), "wb") as live:
+        live.write(old)
+    copy(24)
+    assert backup_loss.lost(str(folder), target) == []
+
+
+def test_a_small_file_lost_before_its_first_start_with_stamps_is_caught(folder, small_store):
+    target, module, copy = small_store
+    before_stamps(module)
+    copy(23, opened=False)
+    os.unlink(module.path())
+    copy(24)
+    assert "made anew on" in "".join(backup_loss.lost(str(folder), target))
+
+
+def test_a_store_that_gains_migrations_is_not_made_anew(folder, small_store):
+    target, module, copy = small_store
+    before_stamps(module)
+    copy(23, opened=False)
+    with sqlite3.connect(module.path()) as conn:
+        conn.execute("CREATE TABLE schema_migrations (name TEXT, applied_at TEXT)")
+        conn.execute("INSERT INTO schema_migrations VALUES ('001.sql', '2026-12-24 10:00:00')")
+    conn.close()
+    copy(24)
+    assert backup_loss.lost(str(folder), target) == []
+    os.unlink(module.path())
+    copy(25)
+    assert "made anew on" in "".join(backup_loss.lost(str(folder), target)), "still caught by its stamp"
 
 
 def test_accepting_a_loss_stops_it_and_a_later_one_is_caught(folder, capsys):

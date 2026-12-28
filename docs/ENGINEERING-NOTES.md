@@ -505,16 +505,17 @@ output is safe to paste into a conversation. Never pass a secret to
 `set-env.sh` on the command line — it lands in shell history; pass the name
 with an empty value and fill it in with `nano`.
 
-**Against a throwaway instance.**
+**Against a copy of its own.**
 
 ```bash
-python3 scripts/fuzz-api.py http://127.0.0.1:8127
+.venv/bin/python scripts/fuzz-api.py
 ```
 
-Points every route in the running app's own `/openapi.json` at hostile input and
-reports only the 5xx — a 4xx is a route doing its job. It sends writes and
-deletes, so it needs its own empty data directory and must never be aimed at the
-deployment.
+Points every route in the app's own OpenAPI document at hostile input and
+reports every 500 — a 4xx is a route doing its job. It sends writes and
+deletes, so it loads its own copy of the app over made-up data with the network
+blocked, and takes no address. (Until Dec 28 it asked a running app for
+`/openapi.json`, which the app stopped serving on Nov 5.)
 
 It found `PATCH /api/dining/restaurants/1` returning 500 from
 `IntegrityError: NOT NULL constraint failed` on `{"name": null}`, which the
@@ -910,7 +911,8 @@ the mail reader take a page's title, meta tags and JSON-LD from the same module
 Career, Date Night's news and link check, and NYC Today's posts (through
 `AsyncFetcher.get_capped`, which shares its checks and its capped decoder). Every
 hop is checked, the request goes to the address that was checked, the limit
-counts bytes as they are unpacked, and the whole read has a deadline. A new
+counts bytes as they are unpacked, and the whole read has a deadline. Each
+article request uses its own connection; other requests share the pool. A new
 feature that opens a link uses `page.read`, never `httpx` itself.
 
 **One event or two.** Listings at one street address and start time are one

@@ -2,6 +2,7 @@
  * The command palette: what it offers, how it narrows, and that choosing
  * does the thing. The dialog is the real Base UI one, in jsdom.
  */
+import { SECTIONS } from './sections.js';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter, Route, Routes, useLocation } from 'react-router';
@@ -59,6 +60,26 @@ describe('what it offers', () => {
     const groups = paletteGroups({ query: '' });
     expect(groups[0].value).toBe('Recent');
     expect(groups[0].items.map((x) => x.label)).toEqual(['Trip', 'Recipe Box: This week']);
+  });
+
+  it('empty, it lists every section, and no page of the app about itself', () => {
+    const go = paletteGroups({ query: '', recent: [] }).find((g) => g.value === 'Go to');
+    expect(go.items.map((x) => x.label)).toEqual(['Today', 'Search', ...SECTIONS.map((s) => s.name)]);
+    expect(paletteGroups({ query: 'speed' })[0].items[0].label).toBe('Speed');
+  });
+
+  it.each([['shopping', 'Recipe Box: List'], ['bills', 'Money: Recurring'], ['resume', 'Career: Tailor']])(
+    'finds %s, a word its label does not have', (word, label) => {
+      expect(paletteGroups({ query: word })[0].items[0].label).toBe(label);
+    });
+
+  it('finds the theme under "display"', () => {
+    const groups = paletteGroups({ query: 'display', actions: { cycleTheme: () => {} } });
+    expect(groups.find((g) => g.value === 'Do').items[0].label).toBe('Switch theme');
+  });
+
+  it('every other word belongs to an item there is', () => {
+    expect(goItems().filter((x) => x.also)).toHaveLength(10);
   });
 });
 
