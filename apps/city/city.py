@@ -7581,8 +7581,8 @@ backups.start_scheduler()
 if __name__ == "__main__":
     # `app.run()` was Flask's. FastAPI has no equivalent — it is an ASGI app and
     # needs a server — so running this file directly starts uvicorn, the same one
-    # the container's CMD uses. `start.sh` and `launch.command` both come through
-    # here, which is why this is not just left to the Dockerfile.
+    # the container's CMD uses. `start.sh` comes through here, which
+    # is why this is not just left to the Dockerfile.
     import uvicorn
 
     print("\n NYC Neighborhood Events App")

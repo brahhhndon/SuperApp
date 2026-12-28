@@ -2,7 +2,7 @@
 
 ## North star
 
-SuperApp is the one place the owner's plans live. It tells him what matters before he asks, takes anything he throws at it, and is fast and calm enough that he'd rather use it than anything else. It is a home-cooked app made with a professional's taste: built for exactly one person and finished to the standard of Linear, Flighty and Things.
+SuperApp is the one place the owner's plans live. It tells him what matters before he asks, takes anything he throws at it, and is fast and calm enough that he'd rather use it than anything else. It is a home-cooked app made with a professional's taste: built for its owner, and since 2026-11-11 his partner, and finished to the standard of Linear, Flighty and Things.
 
 ## Who and where
 
@@ -20,7 +20,7 @@ SuperApp is the one place the owner's plans live. It tells him what matters befo
 4. **Calm frame, vivid moments.** Solid, quiet chrome; color and springs for status, selection and the few moments worth celebrating.
 5. **Everything lands here, everything flows out.** Links, emails, voice and screenshots come in; the calendar, maps and messages get the results.
 6. **AI shows its work.** Answers arrive as real components with sources.
-7. **Designed for one person.** His neighborhood, restaurants and trips are built in; general-purpose settings stay out.
+7. **Designed for one household.** The owner's neighborhood, restaurants and trips are built in; general-purpose settings stay out. His partner sees what he has opened to her and nothing else (`docs/runbooks/partner-access.md`).
 8. **Always ready to show.** A demo copy with no private data and three rehearsed moments.
 
 ## Shape of the app

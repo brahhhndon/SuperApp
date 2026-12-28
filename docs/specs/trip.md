@@ -26,7 +26,7 @@ Trip is a mode of Today while a trip is active (see `navigation-and-objects.md`)
 
 **Offline pack (T−3 checklist)**
 - Download the area in Apple Maps (gives offline transit directions).
-- The app pre-caches the trip, bookings, places and a map tiles (not built); shows "Ready offline" when done. Tickets are not in the pack (2026-12-24): the card names the stops whose tickets need a connection, and says "Ready, except tickets".
+- The app pre-caches the trip, bookings and places, and not the map's tiles; shows "Ready offline" when done. Tickets are not in the pack (2026-12-24): the card names the stops whose tickets need a connection, and says "Ready, except tickets".
 
 ## Desktop
 
@@ -39,7 +39,7 @@ Route optimization (stops are fixed around reservations).
 ## Acceptance criteria
 
 - [ ] Trip mode starts the day before departure and ends after the last day, with header and accessory indicators.
-- [ ] With the network disabled after the offline pack, Plan, Places (map tiles from the extract), Bookings and Show driver all work. (2026-10-28: the pack is a checklist on More with "Ready offline"; Plan, Places, Bookings and Show driver read the saved copy. Map tiles are not packed: OpenStreetMap forbids bulk download, so Apple Maps' offline map is the checklist's step for that.)
+- [ ] With the network disabled after the offline pack, Plan, Places (without map tiles), Bookings and Show driver all work. (2026-10-28: the pack is a checklist on More with "Ready offline"; Plan, Places, Bookings and Show driver read the saved copy. Map tiles are not packed: OpenStreetMap forbids bulk download, so Apple Maps' offline map is the checklist's step for that.)
 - [ ] Now / Next updates from the frozen clock in tests: current, next, leave-by.
 - [ ] Go opens the default app; the chooser lists four apps with correct deep links (unit-tested link builder).
 - [ ] The Leaflet map is never inside `<Activity>`; switching tabs keeps it mounted and hidden with CSS.
