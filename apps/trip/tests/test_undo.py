@@ -173,10 +173,11 @@ class TestUndoMarkBooked:
     def test_only_the_last_time_it_was_marked_booked(self, fake, api):
         """Both phones marked it booked: the first one's Undo would take the other's away."""
         stop = a_stop()
-        first, second = self.book(api, stop), self.book(api, stop)
+        first, second = self.book(api, stop), self.book(api, stop, "ABC-2")
         assert self.undo(api, stop, first).status_code == 400
-        assert columns(fake, stop)["Booking"] == "Booked"
+        assert columns(fake, stop)["Confirmation"] == "ABC-2"
         assert self.undo(api, stop, second).status_code == 200
+        assert columns(fake, stop) == {"Booking": "Booked", "Reservation status": "Booked", "Confirmation": "ABC-1"}
 
     def test_a_stop_in_the_trash_and_a_press_nobody_made_are_refused(self, fake, api):
         stop, other = a_stop(), a_stop("Lunch")
@@ -207,3 +208,92 @@ class TestUndoMarkBooked:
         finally:
             conn.close()
         assert len(json.loads(kept)) == edits.BOOKED_UNDOS
+
+    # ── A reply lost on the way back, and a press that changed nothing (review of 16e2ae1) ──
+
+    @pytest.mark.parametrize("again", ["ABC-1", "ABC-2"])
+    def test_a_press_after_a_lost_answer_still_undoes_to_before_the_first(self, fake, api, again):
+        """The write landed and its answer did not: the second press finds the stop booked by the first."""
+        stop = a_stop()
+        for _ in range(2):                                   # lost twice, even
+            fake.fail("PATCH /pages/", status=502, after_write=True)
+            assert api.post("/api/trip/stops/{}/booked".format(stop), json={"confirmation": "ABC-1"}).status_code == 502
+        assert columns(fake, stop)["Booking"] == "Booked"
+        token = self.book(api, stop, again)
+        assert self.undo(api, stop, token).status_code == 200
+        assert held(stop)["Booking"] == "No booking needed" and held(stop)["Reservation status"] is None
+        assert not held(stop)["Confirmation"]
+
+    def test_a_press_after_one_that_never_landed_keeps_what_the_page_says(self, fake, api):
+        stop = a_stop()
+        fake.fail("PATCH /pages/", status=502)
+        assert api.post("/api/trip/stops/{}/booked".format(stop), json={"confirmation": "ABC-1"}).status_code == 502
+        fake.pages[stop]["properties"]["Reservation status"] = fake._prop("select", {"name": "Waitlist"})
+        assert self.undo(api, stop, self.book(api, stop)).status_code == 200
+        assert columns(fake, stop)["Reservation status"] == "Waitlist"
+
+    def test_a_lost_press_someone_changed_since_is_not_what_was_there(self, fake, api):
+        stop = a_stop()
+        fake.fail("PATCH /pages/", status=502, after_write=True)
+        api.post("/api/trip/stops/{}/booked".format(stop), json={"confirmation": "ABC-1"})
+        fake.pages[stop]["properties"]["Reservation status"] = fake._prop("select", {"name": "Reconfirmed"})
+        assert self.undo(api, stop, self.book(api, stop)).status_code == 200
+        assert columns(fake, stop) == {"Booking": "Booked", "Reservation status": "Reconfirmed", "Confirmation": "ABC-1"}
+
+    def test_an_undo_with_nothing_to_change_says_so(self, fake, api):
+        """It was booked already, on the other phone: this press changed nothing, and neither can its Undo."""
+        stop = a_stop()
+        self.book(api, stop)
+        token, written = self.book(api, stop), len(patches(fake))
+        answer = self.undo(api, stop, token)
+        assert answer.status_code == 400 and "already booked" in answer.json()["detail"]
+        assert len(patches(fake)) == written and columns(fake, stop)["Booking"] == "Booked"
+
+    # ── The Confirmation's links and formatting ──
+
+    BOLD = {"bold": True, "italic": False, "strikethrough": False, "underline": False, "code": False, "color": "red"}
+    RICH = [
+        {"type": "text", "text": {"content": "Asked ", "link": None}, "annotations": BOLD, "plain_text": "Asked ", "href": None},
+        {"type": "text", "text": {"content": "here", "link": {"url": "https://example.test/r/1"}}, "annotations": BOLD,
+         "plain_text": "here", "href": "https://example.test/r/1"},
+        {"type": "text", "text": {"content": " or ", "link": {"url": "/0123456789abcdef0123456789abcdef"}}, "plain_text": " or ",
+         "href": "/0123456789abcdef0123456789abcdef"},
+        {"type": "mention", "mention": {"type": "user", "user": {"object": "user", "id": "u1", "name": "Robin"}},
+         "annotations": BOLD, "plain_text": "@Robin", "href": None},
+        {"type": "mention", "mention": {"type": "date", "date": {"start": "2026-10-20", "end": None, "time_zone": None}},
+         "plain_text": "2026-10-20", "href": None},
+        {"type": "mention", "mention": {"type": "link_preview", "link_preview": {"url": "https://example.test/p"}},
+         "plain_text": "https://example.test/p", "href": "https://example.test/p"},
+    ]
+    WRITABLE = [
+        {"type": "text", "text": {"content": "Asked ", "link": None}, "annotations": BOLD},
+        {"type": "text", "text": {"content": "here", "link": {"url": "https://example.test/r/1"}}, "annotations": BOLD},
+        {"type": "text", "text": {"content": " or ", "link": {"url": "https://www.notion.so/0123456789abcdef0123456789abcdef"}}},
+        {"type": "mention", "mention": {"type": "user", "user": {"id": "u1"}}, "annotations": BOLD},
+        {"type": "mention", "mention": {"type": "date", "date": {"start": "2026-10-20", "end": None, "time_zone": None}}},
+        # Notion takes no link preview back: its words, still a link.
+        {"type": "text", "text": {"content": "https://example.test/p", "link": {"url": "https://example.test/p"}}},
+    ]
+
+    def test_links_and_formatting_go_back_too(self, fake, api):
+        stop = a_stop()
+        fake.pages[stop]["properties"]["Confirmation"] = {"id": "p", "type": "rich_text", "rich_text": self.RICH}
+        assert self.undo(api, stop, self.book(api, stop)).status_code == 200
+        assert patches(fake)[-1]["properties"]["Confirmation"] == {"rich_text": self.WRITABLE}
+
+    def test_a_confirmation_that_says_the_same_is_not_written(self, fake, api):
+        stop = a_stop()
+        rich = self.RICH[:2]
+        fake.pages[stop]["properties"]["Confirmation"] = {"id": "p", "type": "rich_text", "rich_text": rich}
+        token = self.book(api, stop, "Asked here")
+        assert "Confirmation" not in patches(fake)[-1]["properties"]
+        assert self.undo(api, stop, token).status_code == 200
+        assert "Confirmation" not in patches(fake)[-1]["properties"]
+        assert fake.pages[stop]["properties"]["Confirmation"]["rich_text"] == rich
+
+    def test_a_link_added_to_the_same_words_since_is_a_change(self, fake, api):
+        stop = a_stop()
+        token = self.book(api, stop, "here")
+        fake.pages[stop]["properties"]["Confirmation"] = {"id": "p", "type": "rich_text", "rich_text": self.RICH[1:2]}
+        answer = self.undo(api, stop, token)
+        assert answer.status_code == 400 and "changed after it was marked booked" in answer.json()["detail"]

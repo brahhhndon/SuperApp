@@ -208,25 +208,80 @@ def _keep_booked_undos(conn, trip_id: str, records: List[Dict[str, Any]]) -> Non
     conn.commit()
 
 
+def _writable(parts: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Rich text as Notion answers it, in the shape it takes back: its links, formatting and mentions kept, the
+    read-only fields left out. A mention Notion will not take (a link preview) goes back as its words, linked."""
+    out = []
+    for part in parts:
+        kind, item = part.get("type"), None
+        if kind == "mention":
+            mention = part.get("mention") or {}
+            what = mention.get("type")
+            if what == "date":
+                item = {"type": what, what: mention[what]}
+            elif what in ("user", "page", "database") and (mention.get(what) or {}).get("id"):
+                item = {"type": what, what: {"id": mention[what]["id"]}}
+        elif kind == "equation":
+            item = {"expression": (part.get("equation") or {}).get("expression") or ""}
+        if item is None:
+            given = part.get("text") or {}
+            url = (given.get("link") or {}).get("url") or part.get("href")
+            if url and url.startswith("/"):              # a link to a Notion page is answered without its host
+                url = "https://www.notion.so" + url
+            content = given.get("content") if kind == "text" else part.get("plain_text")
+            kind, item = "text", {"content": content or "", "link": {"url": url} if url else None}
+        kept = {"type": kind, kind: item}
+        if part.get("annotations"):
+            kept["annotations"] = part["annotations"]
+        out.append(kept)
+    return out
+
+
+def _confirmation(page: Dict[str, Any]) -> List[Dict[str, Any]]:
+    return _writable(((page.get("properties") or {}).get("Confirmation") or {}).get("rich_text") or [])
+
+
 def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Optional[Client] = None) -> Dict[str, Any]:
     """Mark a stop booked. The answer's `undo` names this press for `undo_booked`; what the columns held is read
-    from Notion just before the write, since the snapshot can be some minutes behind."""
+    from Notion just before the write, since the snapshot can be some minutes behind.
+
+    The press is kept before the write and marked `done` when Notion answers. If the answer is lost, the next press
+    finds the page as this one meant to leave it, and takes over what this one found: not "booked" as if it had been."""
     conn = db.connect()
     try:
         if _row(conn, "itinerary", stop_id) is None:
             raise EditRefused("there is no such stop in the trip")
-        # Both columns: Reservation status decides the app's view where it is
-        # set, so changing only Booking left a "Requested" stop requested.
-        properties: Dict[str, Any] = {"Booking": {"select": {"name": "Booked"}},
-                                      "Reservation status": {"select": {"name": "Booked"}}}
-        if confirmation is not None:
-            properties["Confirmation"] = {"rich_text": text(confirmation.strip())}
         trip = _trip_of(conn, stop_id)
-        was, page = _send(client, lambda c: (_booking_columns(c.page(stop_id)), c.update_page(stop_id, properties)), trip)
+        press: Dict[str, Any] = {"id": uuid.uuid4().hex, "stop": stop_id, "done": False}
+
+        def keep() -> None:
+            # Only the latest press on a stop can be undone: an earlier one's Undo would take the later one away.
+            _keep_booked_undos(conn, trip, [r for r in _booked_undos(conn, trip) if r["stop"] != stop_id] + [press])
+
+        def book(c: Client) -> Dict[str, Any]:
+            before = c.page(stop_id)
+            held = _booking_columns(before)
+            lost = next((r for r in _booked_undos(conn, trip) if r["stop"] == stop_id and not r["done"]), None)
+            if lost and held == lost["wrote"]:
+                press.update(was=lost["was"], was_rich=lost["was_rich"])
+            else:
+                press.update(was=held, was_rich=_confirmation(before))
+            # Both columns: Reservation status decides the app's view where it is
+            # set, so changing only Booking left a "Requested" stop requested.
+            properties: Dict[str, Any] = {"Booking": {"select": {"name": "Booked"}},
+                                          "Reservation status": {"select": {"name": "Booked"}}}
+            press["wrote"] = {**held, "Booking": "Booked", "Reservation status": "Booked"}
+            # A confirmation that says what the page says is not written: that would flatten its links.
+            if confirmation is not None and confirmation.strip() != held["Confirmation"]:
+                properties["Confirmation"] = {"rich_text": text(confirmation.strip())}
+                press["wrote"]["Confirmation"] = confirmation.strip()
+            keep()
+            return c.update_page(stop_id, properties)
+
+        page = _send(client, book, trip)
         flat = _store(conn, "itinerary", page, trip)
-        press = {"id": uuid.uuid4().hex, "stop": stop_id, "was": was, "wrote": _booking_columns(page)}
-        # Only the latest press on a stop can be undone: an earlier one's Undo would take the later one away.
-        _keep_booked_undos(conn, trip, [r for r in _booked_undos(conn, trip) if r["stop"] != stop_id] + [press])
+        press.update(done=True, wrote=_booking_columns(page), wrote_rich=_confirmation(page))
+        keep()
     finally:
         conn.close()
     _follow(trip)
@@ -235,17 +290,24 @@ def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Option
 
 def undo_booked(stop_id: str, press_id: str, client: Optional[Client] = None) -> Dict[str, Any]:
     """Undo of one `mark_booked`: Booking, Reservation status and Confirmation back together as they were, the
-    empty ones empty. The page is read first, and if any of the three is not what that press left, someone has
-    changed it since: nothing is written, and the refusal says so."""
+    empty ones empty and the Confirmation with its links and formatting. The page is read first, and if any of the
+    three is not what that press left, someone has changed it since: nothing is written, and the refusal says so."""
     conn = db.connect()
     try:
         if _row(conn, "itinerary", stop_id) is None:
             raise EditRefused("there is no such stop in the trip")
         trip = _trip_of(conn, stop_id)
-        press = next((r for r in _booked_undos(conn, trip) if r["id"] == press_id and r["stop"] == stop_id), None)
+        press = next((r for r in _booked_undos(conn, trip)
+                      if r["id"] == press_id and r["stop"] == stop_id and r["done"]), None)
         if press is None:
             raise EditRefused("this can no longer be undone here; change the stop in Notion")
-        was = press["was"]
+        was, wrote = press["was"], press["wrote"]
+        if was == wrote:
+            raise EditRefused("this stop was already booked, so there was nothing to undo")
+        properties: Dict[str, Any] = {
+            name: {"select": {"name": was[name]} if was[name] else None} for name in ("Booking", "Reservation status")}
+        if was["Confirmation"] != wrote["Confirmation"]:
+            properties["Confirmation"] = {"rich_text": press["was_rich"]}
 
         def back(c: Client) -> Dict[str, Any]:
             page = c.page(stop_id)
@@ -254,12 +316,9 @@ def undo_booked(stop_id: str, press_id: str, client: Optional[Client] = None) ->
             now = _booking_columns(page)
             if now == was:                              # an Undo whose answer was lost: already done
                 return page
-            if now != press["wrote"]:
+            if now != wrote or ("Confirmation" in properties and _confirmation(page) != press["wrote_rich"]):
                 raise EditRefused("this stop was changed after it was marked booked, so nothing was undone")
-            return c.update_page(stop_id, {
-                "Booking": {"select": {"name": was["Booking"]} if was["Booking"] else None},
-                "Reservation status": {"select": {"name": was["Reservation status"]} if was["Reservation status"] else None},
-                "Confirmation": {"rich_text": text(was["Confirmation"])}})
+            return c.update_page(stop_id, properties)
 
         flat = _store(conn, "itinerary", _send(client, back, trip), trip)
         _keep_booked_undos(conn, trip, [r for r in _booked_undos(conn, trip) if r["id"] != press_id])
