@@ -326,6 +326,27 @@ class TestRuns:
         issues = plan.build(TODAY)["issues"]
         assert ("Contramar", "research") in [(i["stop"], i["status"]) for i in issues]
 
+    def test_a_stop_moved_to_an_open_day_leaves_the_problem_behind(self, seeded, world):
+        """ "Closed that day" followed the stop to a day the source has it open."""
+        world(results=[{"title": "C", "url": "https://c.example", "snippet": ""}],
+              pages={"https://c.example": "Horario: miércoles a domingo de 12:00 a 18:00 hrs."},
+              answers=[[{"hours": "Wed-Sun 12:00-18:00 · Closed: Mon, Tue", "source": 1,
+                         "quote": "Horario: miércoles a domingo de 12:00 a 18:00 hrs"}]] * 2)
+        research.start("hours", today=TODAY, background=False)
+
+        def move(day):
+            conn = trip_db.connect()
+            row = conn.execute("SELECT id, props FROM pages WHERE id = 's2'").fetchone()
+            conn.execute("UPDATE pages SET props = ? WHERE id = ?",
+                         (json.dumps({**json.loads(row["props"]), "Date": {"start": day}}), row["id"]))
+            conn.commit()
+            conn.close()
+            return [i["detail"] for i in plan.build(TODAY)["issues"] if (i["stop"], i["status"]) == ("Contramar", "research")]
+
+        assert move("2026-10-28") == []                 # a Wednesday
+        [said] = move("2026-11-02")                     # another Monday: said for that day, not the first
+        assert "Mon Nov 2" in said and "Oct 27" not in said
+
     def test_one_place_failing_does_not_end_the_run(self, seeded, world, monkeypatch):
         world()
 
