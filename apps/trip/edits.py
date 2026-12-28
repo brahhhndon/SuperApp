@@ -54,6 +54,16 @@ class EditRefused(ValueError):
     """The request is wrong in a way the app can say — a 400, not a 502."""
 
 
+class ConfirmationChanged(EditRefused):
+    """Notion's Confirmation is one the person has not seen: a 409 that says what it is `now`."""
+
+    def __init__(self, now: str) -> None:
+        super().__init__(("Notion now says “{}” for this confirmation".format(now) if now
+                          else "This confirmation is now empty in Notion")
+                         + ", so nothing was saved. Save again to replace it.")
+        self.now = now
+
+
 # ── Property values, as Notion takes them ────────────────────────────────────
 
 def text(value: Optional[str]) -> List[Dict[str, Any]]:
@@ -235,9 +245,14 @@ def _confirmation(page: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
     return out if len(out) <= PARTS_LIMIT else None
 
 
-def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Optional[Client] = None) -> Dict[str, Any]:
+def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Optional[Client] = None, *,
+                opened: Optional[str] = None) -> Dict[str, Any]:
     """Mark a stop booked. The answer's `undo` names this press for `undo_booked`; what the columns held is read
     from Notion just before the write, since the snapshot can be some minutes behind.
+
+    `opened` is the Confirmation the form was filled with, from a copy that can be some minutes old: if Notion holds
+    neither that nor the new one (a press whose answer was lost), someone wrote it since. That is refused, and kept
+    in the snapshot so the plan shows it.
 
     `undo` is None when the app cannot be sure of putting back what was there: a stop that is booked already (it
     may be by an earlier press whose answer was lost), or a Confirmation that would not go back as it was."""
@@ -250,12 +265,16 @@ def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Option
         def book(c: Client) -> Any:
             before = c.page(stop_id)
             was, rich = _booking_columns(before), _confirmation(before)
+            now = was["Confirmation"]
+            if None not in (confirmation, opened) and now not in (opened.strip(), confirmation.strip()):
+                _store(conn, "itinerary", before, trip)
+                raise ConfirmationChanged(now)
             # Both columns: Reservation status decides the app's view where it is
             # set, so changing only Booking left a "Requested" stop requested.
             properties: Dict[str, Any] = {"Booking": {"select": {"name": "Booked"}},
                                           "Reservation status": {"select": {"name": "Booked"}}}
             # A confirmation that says what the page says is not written: that would flatten its links.
-            if confirmation is not None and confirmation.strip() != was["Confirmation"]:
+            if confirmation is not None and confirmation.strip() != now:
                 properties["Confirmation"] = {"rich_text": text(confirmation.strip())}
             return was, rich, properties, c.update_page(stop_id, properties)
 

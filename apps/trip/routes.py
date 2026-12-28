@@ -441,6 +441,8 @@ def _editing(call):
 
     try:
         return call(edits)
+    except edits.ConfirmationChanged as exc:
+        raise HTTPException(409, {"error": str(exc), "confirmation": exc.now})
     except edits.EditRefused as exc:
         raise HTTPException(400, str(exc))
     except NotionError as exc:
@@ -552,10 +554,11 @@ def set_reservation(stop_id: str, body: dict = Body(...)) -> dict:
 
 @api_router.post("/stops/{stop_id}/booked")
 def mark_booked(stop_id: str, body: dict = Body(default={})) -> dict:
-    """Mark a stop booked, with whatever the venue gave as confirmation."""
+    """Mark a stop booked, with whatever the venue gave as `confirmation` (left out: not touched). `opened` is what
+    the form showed before it was typed over; a 409 says Notion has another, and what it is."""
     _page_is_visible(stop_id)
-    confirmation = _text_field(body if isinstance(body, dict) else {}, "confirmation")
-    return _editing(lambda e: e.mark_booked(stop_id, confirmation))
+    fields = {k: _text_field(body if isinstance(body, dict) else {}, k) for k in ("confirmation", "opened")}
+    return _editing(lambda e: e.mark_booked(stop_id, fields["confirmation"], opened=fields["opened"]))
 
 
 @api_router.post("/stops/{stop_id}/booked/undo")

@@ -1042,9 +1042,17 @@ function PlanChecks({ checks }) {
  * for one added here — take it back out. Each change goes to Notion at once.
  */
 function StopEdits({ stop }) {
-  const { act } = useContext(EditContext);
+  const { act, reload } = useContext(EditContext);
   const [mode, setMode] = useState(null);
-  const [confirmation, setConfirmation] = useState(stop.confirmation || '');
+  const [confirmation, setConfirmation] = useState('');
+  // The confirmation this person has seen: a save leaves it out when it was not changed, and otherwise sends both,
+  // so one written in Notion since is not written over unseen.
+  const [opened, setOpened] = useState('');
+  const openBooked = () => {
+    setOpened(stop.confirmation || '');
+    setConfirmation(stop.confirmation || '');
+    setMode('booked');
+  };
   const loaded = () => ({ clock: stop.exact && stop.starts != null ? clockLabel(stop.starts) : '',
     time: stop.time || '', notes: stop.notes || '' });
   // What the form opened with: a save sends only the fields changed from it, so an untouched Date keeps its
@@ -1077,6 +1085,12 @@ function StopEdits({ stop }) {
       setMode(null);
     } catch (err) {
       setError(err.message || 'That did not save.');
+      // Refused for a confirmation Notion has now: the message names it, so the next press has seen it.
+      const now = err.body?.detail?.confirmation;
+      if (typeof now === 'string') {
+        setOpened(now);
+        await reload?.();
+      }
     } finally {
       setBusy(false);
     }
@@ -1095,7 +1109,8 @@ function StopEdits({ stop }) {
           </label>
           <div className="trip-actions">
             <button type="button" className="btn btn-primary" disabled={busy}
-              onClick={() => run(() => act(() => api.post(`/stops/${stop.id}/booked`, { confirmation }),
+              onClick={() => run(() => act(() => api.post(`/stops/${stop.id}/booked`,
+                confirmation === opened ? {} : { confirmation, opened }),
                 `${stop.name}: booked`,
                 isPartner() ? undefined : ({ undo }) => api.post(`/stops/${stop.id}/booked/undo`, { undo })))}>
               {busy ? 'Saving…' : 'Save as booked'}
@@ -1132,7 +1147,7 @@ function StopEdits({ stop }) {
       )}
       {!mode && (
         <div className="trip-actions">
-          {!booked && <button type="button" className="btn" onClick={() => setMode('booked')}>Mark booked</button>}
+          {!booked && <button type="button" className="btn" onClick={openBooked}>Mark booked</button>}
           {needsReconfirm && (
             <button type="button" className="btn" disabled={busy}
               onClick={() => run(() => act(() => api.post(`/stops/${stop.id}/reservation`, { status: 'Reconfirmed' }),
@@ -1816,7 +1831,7 @@ export default function TripApp() {
   // The Plan tab says what has to be done; a cancel-by every booking has is a
   // term, listed on Book (reminders.py says why).
   const tasks = (data.reminders || []).filter((r) => r.task !== false);
-  const editValue = { act, tripDays: datedDays.map((d) => d.date) };
+  const editValue = { act, reload: load, tripDays: datedDays.map((d) => d.date) };
   const placeValue = { open: openPlace, lookup, goToDay, days, todayIso };
 
   // A trip without Día de Muertos has no Muertos tab; a link or a phone's last tab that names it opens Plan.

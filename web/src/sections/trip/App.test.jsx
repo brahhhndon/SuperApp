@@ -857,11 +857,72 @@ describe('editing from the app', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Mark booked' }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Confirmation' }), 'WhatsApp OK for 2');
     await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
-    expect(calls).toEqual([['POST', '/api/trip/stops/m/booked', { confirmation: 'WhatsApp OK for 2' }]]);
+    expect(calls).toEqual([['POST', '/api/trip/stops/m/booked', { confirmation: 'WhatsApp OK for 2', opened: '' }]]);
     expect(await screen.findByText('Aperitivo at Bar Mauro: booked')).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
     await waitFor(() => expect(screen.queryByText('Aperitivo at Bar Mauro: booked')).not.toBeInTheDocument());
     expect(calls[1]).toEqual(['POST', '/api/trip/stops/m/booked/undo', { undo: 'press-1' }]);
+  });
+
+  it('marks a stop booked with the confirmation untouched, and leaves it out', async () => {
+    const calls = routes();
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark booked' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: booked')).toBeInTheDocument();
+    expect(calls).toEqual([['POST', '/api/trip/stops/m/booked', {}]]);
+  });
+
+  it('refused because Notion has another confirmation: says which, keeps what was typed, and a second press replaces it', async () => {
+    const calls = routes();
+    const plain = globalThis.fetch;
+    let inNotion = '';                                          // what the plan says; the server's copy follows the refusal
+    globalThis.fetch = vi.fn(async (url, options = {}) => {
+      const answer = await plain(url, options);
+      if ((options.method || 'GET') === 'GET') {
+        if (String(url).includes('/nearby')) return answer;
+        const plan = await answer.json();
+        plan.days[0].stops[0].confirmation = inNotion;
+        return { ok: true, status: 200, json: async () => plan };
+      }
+      if (!String(url).endsWith('/booked') || calls.at(-1)[2].opened === 'XYZ-9') return answer;
+      inNotion = 'XYZ-9';
+      return { ok: false, status: 409, statusText: 'Conflict',
+        json: async () => ({ detail: { error: 'Notion now says “XYZ-9”.', confirmation: 'XYZ-9' } }) };
+    });
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark booked' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Confirmation' }), 'ABC-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
+    expect(await screen.findByText('Notion now says “XYZ-9”.')).toBeInTheDocument();
+    expect(await screen.findByText('XYZ-9')).toBeInTheDocument();                       // the plan was read again
+    expect(screen.getByRole('textbox', { name: 'Confirmation' })).toHaveValue('ABC-1');
+    await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: booked')).toBeInTheDocument();
+    expect(calls.map((c) => c[2])).toEqual([{ confirmation: 'ABC-1', opened: '' }, { confirmation: 'ABC-1', opened: 'XYZ-9' }]);
+  });
+
+  it('fills the confirmation when Mark booked is tapped, not when the stop was first drawn', async () => {
+    routes();
+    const plain = globalThis.fetch;
+    let inNotion = '';
+    globalThis.fetch = vi.fn(async (url, options = {}) => {
+      const answer = await plain(url, options);
+      if ((options.method || 'GET') !== 'GET' || String(url).includes('/nearby')) return answer;
+      const plan = await answer.json();
+      plan.days[0].stops[0].confirmation = inNotion;
+      return { ok: true, status: 200, json: async () => plan };
+    });
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await screen.findByRole('button', { name: 'Mark booked' });
+    inNotion = 'XYZ-9';
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await screen.findByText('XYZ-9');
+    await userEvent.click(screen.getByRole('button', { name: 'Mark booked' }));
+    expect(screen.getByRole('textbox', { name: 'Confirmation' })).toHaveValue('XYZ-9');
   });
 
   it('changes a time, which goes to Notion as a clock time', async () => {
