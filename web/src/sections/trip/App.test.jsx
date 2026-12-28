@@ -1016,11 +1016,12 @@ describe('editing from the app', () => {
       ['DELETE', '/api/trip/stops/m'], ['POST', '/api/trip/stops/m/restore']]);
   });
 
-  it('offers the partner no Undo that the server would refuse', async () => {
+  it('offers the partner Undo for a stop they removed', async () => {
     setViewer({ person: 'partner' });
     try {
-      await removeAnAddedStop();
-      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+      const calls = await removeAnAddedStop();
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(calls.at(-1)).toEqual(expect.arrayContaining(['POST', '/api/trip/stops/m/restore'])));
     } finally {
       setViewer({ person: 'owner' });
     }
@@ -1039,16 +1040,17 @@ describe('editing from the app', () => {
     expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
   });
 
-  it('offers the partner no Undo for a booking either', async () => {
+  it('offers the partner Undo for a booking they made', async () => {
     setViewer({ person: 'partner' });
     try {
-      routes();
+      const calls = routes();
       render(<MemoryRouter><TripApp /></MemoryRouter>);
       await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
       await userEvent.click(screen.getByRole('button', { name: 'Mark booked' }));
       await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
       expect(await screen.findByText('Aperitivo at Bar Mauro: booked')).toBeInTheDocument();
-      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+      await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+      await waitFor(() => expect(calls.at(-1)).toEqual(['POST', '/api/trip/stops/m/booked/undo', { undo: 'press-1' }]));
     } finally {
       setViewer({ person: 'owner' });
     }

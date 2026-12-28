@@ -286,6 +286,7 @@ test that fails without it:
 - Her `flag=unsorted` Activity filter leaves a private purchase out (it would say "no category").
 - Her `/api/trip/trips` carries no Notion page link, no raw setup error and no settings warning
   (`apps/trip/tests/test_trip_partner_list.py`).
+- Undo for a Trip stop removed or marked booked is open to her for her own change only, not his, for 10 minutes (`apps/trip/tests/test_undo.py`).
 - `CF_ACCESS_PARTNER_EMAILS` set without Cloudflare Access configured (team domain, audience,
   owner emails) refuses to start: the gate would be off and every request the owner's
   (`tests/test_access_partner_config.py`).
