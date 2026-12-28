@@ -22,22 +22,26 @@ import pytest
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 REPO = os.path.dirname(os.path.dirname(HERE))
-PAIR = ("server/tests/test_partner_access.py", "server/tests/test_merged.py")
+# The other way round needs test_merged only to have booted the app on its own files, which any one of
+# its classes does. Its 236 tests ran whole in four of five orders here, most of this file's time.
+MERGED_FIRST = ("server/tests/test_merged.py::TestStaticAndSpa", "server/tests/test_partner_access.py")
 # test_wiring.py boots nothing but imports every module, so it binds dining's database (Nov 19: to the
 # checkout's own seeded data/tracker.db, and the partner then saw its scans). It sorts after
 # test_partner_access.py, which is how the repo's own run never showed it.
 WIRING = ("server/tests/test_wiring.py", "server/tests/test_partner_access.py")
 # Career's tests start schedulers of their own; left registered, test_merged listed career's jobs twice.
-CAREER = ("apps/career/tests/test_backups.py", "apps/career/tests/test_notion_sync.py", "server/tests/test_merged.py")
 # Money and Trip migrated once per process: after this module booted the app, test_merged's own Money
 # database had no tables (13 failures). "golden" sorts after "merged", so the repo's own run hid it.
-GOLDEN = ("server/tests/test_trip_consumers_golden.py", "server/tests/test_merged.py")
+# All of these, and the partner's module, leave things behind for whatever boots the app next, so one
+# run puts them all ahead of test_merged.
+MERGED_LAST = ("server/tests/test_partner_access.py", "apps/career/tests/test_backups.py",
+               "apps/career/tests/test_notion_sync.py", "server/tests/test_trip_consumers_golden.py",
+               "server/tests/test_merged.py")
 
 
-@pytest.mark.parametrize("order", [PAIR, PAIR[::-1], WIRING, CAREER, GOLDEN],
-                         ids=["partner-then-merged", "merged-then-partner", "wiring-then-partner", "career-then-merged",
-                              "golden-then-merged"])
-def test_the_two_modules_that_boot_the_app_pass_in_either_order(order):
+@pytest.mark.parametrize("order", [MERGED_LAST, MERGED_FIRST, WIRING],
+                         ids=["everything-then-merged", "merged-then-partner", "wiring-then-partner"])
+def test_the_modules_that_boot_the_app_pass_in_either_order(order):
     result = subprocess.run(
         [sys.executable, "-m", "pytest", *order, "-q", "-p", "no:cacheprovider"],
         cwd=REPO, capture_output=True, text=True, timeout=300,

@@ -9,13 +9,13 @@
  *   - axe: wcag2a, wcag2aa, wcag21aa, wcag22aa, with target-size switched on
  */
 import AxeBuilder from '@axe-core/playwright';
-import { ROUTES, expect, open, settled, test } from './fixtures.js';
+import { ROUTES, UNPICTURED, expect, open, settled, test } from './fixtures.js';
 
 // Buttons, fields and tabs under 44px tall, for the touch project. Exempt by
 // design (DESIGN.md §3): chips in a scrolling filter row are 36px
-// (--row-h-xs), and a card's footer links buy height with padding.
+// (--row-h-xs), Money's among them, and a card's footer links buy height with padding.
 function shortUnderAFinger() {
-  const CHIP_ROW = '.chip, .sort-chip, .source-chip, .clear-all, .pick, .ics-link, .more-link, .shell-skip';
+  const CHIP_ROW = '.chip, .money-chip, .money-clear-chip, .sort-chip, .source-chip, .clear-all, .pick, .ics-link, .more-link, .shell-skip';
   const out = [];
   for (const el of document.querySelectorAll('button, select, input, [role="tab"], a.btn')) {
     if (el.matches(CHIP_ROW) || el.closest('[aria-hidden="true"], [inert]')) continue;
@@ -113,7 +113,7 @@ function sectionTabRows() {
     });
 }
 
-for (const route of ROUTES) {
+for (const route of [...ROUTES, ...UNPICTURED]) {
   test(`${route.name}: layout and accessibility`, async ({ page }, info) => {
     test.setTimeout(90_000);
     const finger = Boolean(info.project.use.hasTouch);

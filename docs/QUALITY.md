@@ -10,7 +10,7 @@ Quality is enforced by tests and hooks, not by reminders. CLAUDE.md is context; 
 | LCP | Lab ≤ 2.0 s (mobile preset); field target 1.2 s on repeat opens (Google's "good" is 2.5 s) | web-vitals; Lighthouse CI | CI fails above 3.0 s in the lab for now |
 | INP | Target ≤ 100 ms; never above 200 ms at p75 | web-vitals (Safari reports it since 26.2) | `/vitals` alert |
 | CLS | ≤ 0.1 field, ≤ 0.02 lab | Chromium only (Safari can't report it) | Playwright, Lighthouse CI |
-| JavaScript | Today entry ≤ 150 KB brotli; each route ≤ 250 KB; each lazy chunk ≤ 100 KB; CSS ≤ 35 KB | size-limit | Pre-push |
+| JavaScript | Today entry ≤ 150 KB brotli; each route ≤ 250 KB; each lazy chunk ≤ 100 KB; CSS ≤ 35 KB | size-limit | Pre-push and CI |
 | Spinners | Shown only after 150–300 ms, then visible ≥ 300–500 ms | Unit test on `<Pending>` | Vitest |
 | Motion | ≤ 200 ms feedback, ≤ 300 ms sheets and routes, 0 on keyboard, palette and menus | Token test, lint, Playwright `getAnimations()` | Pre-commit and CI |
 | Contrast | WCAG 4.5:1 (3:1 large) hard gate; APCA Lc 75 body / Lc 60 large reported | Matrix test over every text × surface × section × theme × density | Pre-commit and CI |
@@ -24,7 +24,7 @@ Quality is enforced by tests and hooks, not by reminders. CLAUDE.md is context; 
 
 | Script | Runs |
 | --- | --- |
-| `check:fast` | eslint, stylelint, Vitest design-rule and unit tests. Used by the Stop hook; keep it under about 30 seconds. |
+| `check:fast` | eslint, stylelint, Vitest design-rule and unit tests. The Stop hook runs it, with Ruff and ty when Python changed. |
 | `check` | `check:fast`, then `vite build`, then size-limit |
 | `shots` | Every Playwright test: screenshots, axe, layout and flows (accepts `--grep`). Screenshots are compared only in the pinned Docker image: `scripts/unraid-playwright.sh` |
 | `lhci` | Lighthouse CI on Today, Date Night, Trip, Recipe Box, NYC Today |
@@ -64,7 +64,7 @@ Quality is enforced by tests and hooks, not by reminders. CLAUDE.md is context; 
 | Every edit (Claude Code hook) | `.claude/hooks/lint-changed.sh`, strict since `.claude/hooks/STRICT` exists | Raw colors, px font sizes, raw width queries, frame blur, the full stylelint config |
 | `git commit` | `scripts/git-hooks/pre-commit`: stylelint and eslint on staged files, Vitest related to them, Ruff, ty and the Python suites if Python is staged | Any of those failing |
 | `git push` | `scripts/git-hooks/pre-push`: `check-all.sh`, `npm run check` (lint, tests, build, size budgets), Playwright layout and axe on the routes the push touches | Any of those failing |
-| CI | `.github/workflows/ci.yml` on every pull request and push to main (every suite on the image's Python, strict lint, Ruff and ty, the image) and `playwright.yml` on demand only, `gh workflow run playwright.yml --ref <branch>` (all 16 projects, Lighthouse CI) | Merging a red pull request |
+| CI | `.github/workflows/ci.yml` on every pull request and push to main (every suite on the image's Python, strict lint, size budgets, Ruff and ty, the image, and the embedder's image when `embedder/` changes); `advisories.yml` every Monday and when a lock changes (known advisories in the Python lock and in what the browser gets); and `playwright.yml` every Monday for the approved screenshots, the rest on demand, `gh workflow run playwright.yml --ref <branch>` (all 16 projects, Lighthouse CI) | Merging a red pull request |
 
 Git hooks are per clone: run `bash scripts/install-hooks.sh` once in a new clone (it sets `core.hooksPath`). They are plain shell rather than lefthook or husky because the repo's Node project lives in `web/` while git's root is one level up, which both tools handle awkwardly; nothing to install. `--no-verify` skips them and moves the failure to CI.
 

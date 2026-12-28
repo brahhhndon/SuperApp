@@ -18,6 +18,10 @@
 # from the lock and runs every suite in it) before merging.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
+# Nothing released in the last week: a hijacked release is usually found and pulled within days. For a
+# security fix newer than that: LOCK_MIN_AGE_DAYS=0 bash scripts/lock-requirements.sh
+AGE=${LOCK_MIN_AGE_DAYS:-7}
+NEWEST=$(python3 -c 'import datetime, sys; print((datetime.datetime.now(datetime.timezone.utc) - datetime.timedelta(days=int(sys.argv[1]))).strftime("%Y-%m-%dT%H:%M:%SZ"))' "$AGE")
 command -v uv >/dev/null || { echo "needs uv (brew install uv)" >&2; exit 2; }
 
 CONSTRAINT=()
@@ -32,7 +36,7 @@ uv pip compile \
   requirements.txt apps/dining/requirements.txt apps/kitchen/requirements.txt \
   apps/city/requirements.txt apps/career/requirements.txt \
   ${CONSTRAINT[@]+"${CONSTRAINT[@]}"} \
-  --python-version 3.15 --python-platform x86_64-manylinux_2_40 \
+  --exclude-newer "$NEWEST" --python-version 3.15 --python-platform x86_64-manylinux_2_40 \
   --generate-hashes --no-header --annotation-style line -o requirements.lock.new
 
 # A temporary constraint file is not a reason anything is installed.

@@ -653,6 +653,7 @@ def main():
     # not move every date in the demo (and every screenshot baseline with it).
     args = sys.argv[1:]
     today = date.fromisoformat(args[args.index("--today") + 1]) if "--today" in args else date.today()
+    target = args[args.index("--out") + 1] if "--out" in args else OUT   # the test writes elsewhere
     tmp = tempfile.mkdtemp(prefix="superapp-demo-")
     clean_environment(tmp)
     block_network()
@@ -750,11 +751,11 @@ def main():
         "note": "Fictional demo data. Regenerate with scripts/demo-seed.py; never edit by hand.",
         "responses": recorded,
     }
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    with open(OUT, "w", encoding="utf-8") as handle:
+    os.makedirs(os.path.dirname(os.path.abspath(target)), exist_ok=True)
+    with open(target, "w", encoding="utf-8") as handle:
         json.dump(out, handle, indent=1, ensure_ascii=False, sort_keys=True)
         handle.write("\n")
-    print("wrote {} ({} responses, today {})".format(OUT, len(recorded), today))
+    print("wrote {} ({} responses, today {})".format(target, len(recorded), today))
 
 
 if __name__ == "__main__":

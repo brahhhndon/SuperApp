@@ -7,13 +7,16 @@
 #
 #     gh workflow run playwright.yml --ref <branch>
 #
-# Three jobs:
+# Four jobs:
 #
 #   checks     layout and accessibility on every route at every size and theme
 #              (web/e2e/routes.spec.js). These need no baseline.
 #
 #   lighthouse Lighthouse CI on Today, Date Night, Trip and Recipe Box
 #              (web/lighthouserc.json).
+#
+#   visual     every approved screenshot, compared (web/e2e/visual.spec.js). Also every
+#              Monday: until Dec 27 nothing compared them unless someone ran it by hand.
 #
 #   baselines  on demand only, and then alone. Renders the screenshots inside
 #              the pinned Playwright image (the version in web/package.json)
@@ -24,6 +27,8 @@
 name: Playwright
 
 on:
+  schedule:
+    - cron: "43 11 * * 1"   # Mondays; the visual job alone
   workflow_dispatch:
     inputs:
       baselines:
@@ -42,7 +47,7 @@ jobs:
   checks:
     name: e2e · layout and accessibility (${{ matrix.shard }}/3)
     # Not when the run was started for baselines: that is a run for one job.
-    if: ${{ !inputs.baselines }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.baselines }}
     runs-on: ubuntu-latest
     # Three shards side by side (2026-11-06): one job of all of them at two
     # workers outgrew its 45 minutes once the sidebar, glass and Money work
@@ -64,13 +69,13 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - run: npm ci
       - run: npx playwright test --grep-invert @visual --shard=${{ matrix.shard }}/3
         env:
           CI: "1"
       - if: failure()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: playwright-report-${{ matrix.shard }}
           path: web/playwright-report/
@@ -78,15 +83,15 @@ jobs:
 
   lighthouse:
     name: lighthouse · demo copy
-    if: ${{ !inputs.baselines }}
+    if: ${{ github.event_name == 'workflow_dispatch' && !inputs.baselines }}
     runs-on: ubuntu-latest
     timeout-minutes: 30
     defaults:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v7
-      - uses: actions/setup-node@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
         with:
           node-version: "26"
           cache: npm
@@ -95,10 +100,35 @@ jobs:
       # The runner's own Chrome. Budgets are in web/lighthouserc.json.
       - run: npx lhci autorun
       - if: always()
-        uses: actions/upload-artifact@v7
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: lighthouse-report
           path: web/lhci-report/
+          retention-days: 14
+
+  visual:
+    name: e2e · approved screenshots
+    if: ${{ !inputs.baselines }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      # Keep in step with @playwright/test in web/package.json.
+      image: mcr.microsoft.com/playwright:v1.64.1-noble
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      - run: npm ci
+      - run: npx playwright test --grep @visual
+        env:
+          CI: "1"
+      # Each failure's expected, actual and difference pictures.
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: screenshot-differences
+          path: web/test-results/
           retention-days: 14
 
   baselines:
@@ -113,12 +143,12 @@ jobs:
       run:
         working-directory: web
     steps:
-      - uses: actions/checkout@v7
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
       - run: npm ci
       - run: npx playwright test --grep @visual --update-snapshots=all
         env:
           CI: "1"
-      - uses: actions/upload-artifact@v7
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
         with:
           name: screenshot-baselines
           path: web/e2e/__screenshots__/

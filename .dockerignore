@@ -66,5 +66,9 @@ ci-data/
 .pytest_cache/
 .DS_Store
 
+# server/ is copied whole, and its tests were in the image with it.
+**/tests/
+**/pytests/
+
 # The Mac's 3.15 test venv (scripts/check-all.sh --image-python).
 .venv-image/

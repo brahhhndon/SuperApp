@@ -29,6 +29,14 @@ export const ROUTES = [
   { path: '/__states', name: 'states', ready: '.states-scales' },
 ];
 
+/* Real screens with no approved picture, so they are not in ROUTES, which
+   visual.spec.js photographs. routes.spec.js checks these too: until Dec 27
+   the accessibility gate had never opened Money. */
+export const UNPICTURED = [
+  { path: '/money', name: 'money', ready: 'h1' },
+  { path: '/widgets', name: 'widgets', ready: 'h1' },
+];
+
 /* The phone's text size. The app sets the root with `font: -apple-system-body`
    on a touch screen, which iOS resolves to the Text Size setting, 17px by
    default. Playwright's WebKit is the Mac's, which resolves it to 13px, so

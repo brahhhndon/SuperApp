@@ -133,14 +133,16 @@ function CardRow({ card: c, today, onOpen }) {
   const statusIcon = { paid: 'check', zero: 'check', soon: 'clock', late: 'clock' }[due.tone];
   return (
     <li className="money-cardrow">
-      {/* The row opens the card's sheet: rate, interest, statements (roadmap N12). */}
-      <button type="button" className="money-cardrow-top money-cat-open" onClick={() => onOpen(c)}
-        aria-label={`${c.name}${c.mask ? ` ending ${c.mask}` : ''}: ${usd(c.balance)}, open the card`}>
+      {/* The row opens the card's sheet: rate, interest, statements (roadmap N12). These rows are named
+          by their own words plus what they open: a label that said it another way broke "tap <what I
+          see>" in Voice Control (WCAG 2.5.3). */}
+      <button type="button" className="money-cardrow-top money-cat-open" onClick={() => onOpen(c)}>
         <span className="money-row-name">
           {c.name}{c.mask ? <span className="money-dim"> ••{c.mask}</span> : null}
           {ownerLabel(c.owner) ? <span className="money-dim"> · {ownerLabel(c.owner)}</span> : null}
         </span>
         <span className="money-cardrow-balance">{usd(c.balance)}</span>
+        <span className="visually-hidden">, open the card</span>
       </button>
       <p className={`money-cardrow-due is-${due.tone}`}>
         {statusIcon && <Icon name={statusIcon} />}
@@ -382,9 +384,9 @@ function Accounts({ data }) {
     <section className="money-panel" aria-labelledby="money-accounts">
       <Head id="money-accounts" icon="wallet">Net worth</Head>
       {/* The number and its line open net worth over time (roadmap N16). */}
-      <button type="button" className="money-stat money-stat-spark money-row-open" onClick={() => setWorthOpen(true)}
-        aria-label={`Net worth ${usd(nw.total || 0, { whole: true })}: see it over time`}>
+      <button type="button" className="money-stat money-stat-spark money-row-open" onClick={() => setWorthOpen(true)}>
         <div>
+          <span className="visually-hidden">Net worth</span>
           <p className="money-big-2">{usd(nw.total || 0, { whole: true })}</p>
           {change != null && Math.abs(change) >= 1 && (
             <p className="money-stat-note">{change >= 0 ? 'Up' : 'Down'} {usd(Math.abs(change), { whole: true })} in {span} {span === 1 ? 'day' : 'days'}{added ? `, not counting ${added} ${added === 1 ? 'account' : 'accounts'} added` : ''}</p>
@@ -392,6 +394,7 @@ function Accounts({ data }) {
           {split.length > 1 && <p className="money-stat-note">{split.join(' · ')}</p>}
         </div>
         <Sparkline values={recent} label={`Net worth over the last ${span} ${span === 1 ? 'day' : 'days'}`} />
+        <span className="visually-hidden">, see it over time</span>
       </button>
       <NetWorthSheet open={worthOpen} onClose={() => setWorthOpen(false)} />
       {ROLE_GROUPS.map(([label, test]) => {
@@ -404,8 +407,7 @@ function Accounts({ data }) {
               {group.map((a) => (
                 <li key={a.id}>
                   {/* Each opens its sheet: the balance over time, its age, its purchases (roadmap N13). */}
-                  <button type="button" className="money-row money-row-tight money-row-open" onClick={() => setOpened(a)}
-                    aria-label={`${a.name}${a.mask ? ` ending ${a.mask}` : ''}: ${usd(a.current, { whole: true })}, open the account`}>
+                  <button type="button" className="money-row money-row-tight money-row-open" onClick={() => setOpened(a)}>
                     <span className="money-row-main">
                       <span className="money-row-name">{a.name}</span>
                       <span className="money-row-sub">
@@ -414,6 +416,7 @@ function Accounts({ data }) {
                       </span>
                     </span>
                     <span className="money-row-amount">{usd(a.current, { whole: true })}</span>
+                    <span className="visually-hidden">, open the account</span>
                   </button>
                 </li>
               ))}
@@ -520,13 +523,13 @@ export default function Overview({ status, onReconnected }) {
           {data.coming.map((x, i) => (
             <li key={`${x.source}-${x.id ?? x.name}-${x.date}-${i}`}>
               {/* Each opens Recurring, where it can be changed (roadmap N11). */}
-              <a className="money-row money-row-tight money-row-open" href="#recurring"
-                aria-label={`${x.name}, ${dayHeading(x.date, data.today)}, ${x.on_card && x.account ? `on ${x.account}, ` : ''}${x.variable ? 'about ' : ''}${usd(x.amount)}: open Recurring`}>
+              <a className="money-row money-row-tight money-row-open" href="#recurring">
                 <span className="money-row-main">
                   <span className="money-row-name">{x.name}</span>
                   <span className="money-row-sub">{dayHeading(x.date, data.today)}{x.on_card && x.account ? ` · on ${x.account}` : ''}{x.variable ? ' · varies' : ''}</span>
                 </span>
                 <span className="money-row-amount">{x.variable ? 'about ' : ''}{usd(x.amount)}</span>
+                <span className="visually-hidden">, open Recurring</span>
               </a>
             </li>
           ))}

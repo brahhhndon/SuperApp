@@ -184,7 +184,7 @@ describe('a card, opened', () => {
         { issued: '2026-09-16', balance: 380, due: '2026-10-09', minimum: 35, interest: 2.5, apr: 24.99 }] };
     answer(OVERVIEW(), [card]);
     render(<MemoryRouter><Overview status={{ logins: [] }} /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: /^Platinum ending 1007: \$900\.00, open the card/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Platinum.*1007.*\$900\.00.*, open the card$/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Platinum ••1007' });
     expect(within(sheet).getByText('18% of a $5,000 limit')).toBeTruthy();
     expect(within(sheet).getByText('24.99%')).toBeTruthy();
@@ -208,7 +208,7 @@ describe('an account, opened', () => {
           { day: '2026-11-05', current: 5800, available: 5700 }, { day: '2026-11-06', current: 6000, available: 5900 },
           { day: '2026-11-07', current: 6200, available: 6100 }] } : null));
     render(<MemoryRouter><Overview status={{ logins: [] }} /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: /^Everyday checking ending 4821: \$6,200, open the account/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Everyday checking.*4821.*\$6,200.*, open the account$/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Everyday checking ••4821' });
     expect(within(sheet).getByText(/\$6,100\.00 available/)).toBeTruthy();
     expect(await within(sheet).findByRole('img', { name: /Everyday checking, 3 days from Thu Nov 5: \$5,800 then, \$6,200 now/ })).toBeTruthy();
@@ -227,7 +227,7 @@ describe('net worth over time', () => {
     money.get.mockImplementation((path) => Promise.resolve(
       path === '/overview' ? OVERVIEW() : path === '/cards' ? { items: [] } : path === '/net-worth/days' ? { days, owners: ['me', 'partner', 'both'] } : null));
     render(<MemoryRouter><Overview status={{ logins: [] }} /></MemoryRouter>);
-    fireEvent.click(await screen.findByRole('button', { name: /^Net worth .*: see it over time/ }));
+    fireEvent.click(await screen.findByRole('button', { name: /^Net worth .*, see it over time$/ }));
     const sheet = await screen.findByRole('dialog', { name: 'Net worth' });
     // 3M by default: the August reading is left out.
     expect(await within(sheet).findByRole('img', { name: /^In all net worth, 2 days from Thu Nov 5/ })).toBeTruthy();

@@ -1,0 +1,41 @@
+# Known advisories in what the app ships, every Monday and on a pull request that changes a lock.
+#
+# Pre-push asks the same of requirements.lock, but only when someone pushes: an advisory published in a
+# quiet month was seen by nobody. A workflow of its own, not a step in ci.yml, so an advisory published
+# today does not turn an unrelated pull request's required check red.
+#
+#   python   scripts/audit-lock.py: every pin in requirements.lock, against OSV. A reviewed one is
+#            accepted in scripts/audit-allow.txt until its date.
+#   npm      `npm audit` on what the browser gets (--omit=dev), high and critical.
+
+name: Advisories
+
+on:
+  schedule:
+    - cron: "17 11 * * 1"   # Mondays, early morning in New York
+  pull_request:
+    paths:
+      - requirements.lock
+      - web/package-lock.json
+      - scripts/audit-lock.py
+      - scripts/audit-allow.txt
+      - .github/workflows/advisories.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  audit:
+    name: known advisories
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+      # Exit 3 is "OSV could not be asked". It fails here too: an unasked question is not a clean lock.
+      - name: python · requirements.lock
+        run: python3 -I scripts/audit-lock.py
+      - name: npm · web
+        if: ${{ !cancelled() }}
+        run: npm audit --omit=dev --audit-level=high
+        working-directory: web

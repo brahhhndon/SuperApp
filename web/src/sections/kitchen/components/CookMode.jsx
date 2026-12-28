@@ -252,13 +252,13 @@ export default function CookMode({ recipe, onClose }) {
   return createPortal(
     <div className="section-kitchen">
       <div className={`cook${isWorkbench ? ' is-workbench' : ''}`} ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Cooking ${recipe.title}`}>
-        <header className="cook-head">
+        <div className="cook-head">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Done cooking</button>
           <span className="cook-title">{recipe.title}</span>
           <span className="cook-awake" title={held ? 'The screen stays on while this is open' : 'This browser cannot keep the screen on'}>
             {held ? 'Screen on' : ''}
           </span>
-        </header>
+        </div>
 
         {stage === 'gather' ? (
           <section className="cook-gather" aria-labelledby="cook-gather-title">

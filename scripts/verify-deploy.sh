@@ -88,7 +88,7 @@ if docker inspect "$CONTAINER" >/dev/null 2>&1; then
     # never contained — and the advice came with a FAIL and "Something did not
     # arrive", which is a strong claim to make about a test.
     #
-    # The Dockerfile copies neither tests nor scripts. That is not an assumption:
+    # The image holds no tests (.dockerignore) and none of the repo-root scripts/. That is not an assumption:
     # test_merged.py's own guard walks every module the app imports and fails if
     # the Dockerfile does not copy it, and deliberately skips tests/ and
     # scripts/. Excluding them here agrees with the image instead of guessing.

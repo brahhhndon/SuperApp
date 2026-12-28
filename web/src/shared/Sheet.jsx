@@ -120,7 +120,7 @@ export default function Sheet({ open, onClose, title, titleId, scope = '', head,
     let tries = 0;
     const measure = () => {
       const header = grab.current?.offsetHeight;
-      if (!header && tries++ < 5) { frame = requestAnimationFrame(measure); return; }
+      if (!header && tries < 5) { tries += 1; frame = requestAnimationFrame(measure); return; }
       if (header > window.innerHeight * SNAPS[0] / 2) setSnap(SNAPS[1]);
     };
     frame = requestAnimationFrame(measure);
