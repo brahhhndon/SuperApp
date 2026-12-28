@@ -8,6 +8,7 @@
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { __testing as copies } from '../../../shared/store/copies.js';
 import ListTab, { POLL_MS, listAsText } from './ListTab.jsx';
 import { addDays, iso, midday, weekWindow } from '../week.js';
 
@@ -276,6 +277,49 @@ describe('checking things off', () => {
     await waitFor(() => expect(calls.some((c) => c.method === 'PATCH')).toBe(true));
     await act(async () => { release(); await vi.advanceTimersByTimeAsync(10); });
     expect(screen.getByRole('checkbox', { name: /5 cloves garlic/ })).toHaveAttribute('aria-checked', 'true');
+  });
+
+  describe('when the signal drops', () => {
+    const drop = () => { globalThis.fetch = vi.fn(async () => { throw new TypeError('Load failed'); }); };
+    afterEach(() => copies.reset());
+
+    it('keeps a tick the server has, though the last read is older', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<ListTab toast={vi.fn()} />);
+      await user.click(await screen.findByRole('checkbox', { name: /2 onions/ }));
+      await waitFor(() => expect(server.items[0].checked).toBe(true));
+      drop();
+      await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS + 50); });
+      expect(globalThis.fetch).toHaveBeenCalled();
+      expect(screen.getByRole('checkbox', { name: /2 onions/ })).toHaveAttribute('aria-checked', 'true');
+    });
+
+    it('keeps the list just built, and a read that left before a tick does not replace it', async () => {
+      vi.useFakeTimers({ shouldAdvanceTime: true });
+      const { items } = server;
+      stub([], { window: null });
+      const answer = globalThis.fetch;
+      globalThis.fetch = vi.fn(async (url, options) => {
+        if (String(url).endsWith('/shopping/build')) server.items = items;
+        return answer(url, options);
+      });
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      render(<ListTab toast={vi.fn()} />);
+      const onions = await screen.findByRole('checkbox', { name: /2 onions/ });
+      let release;
+      const before = listing();
+      const usual = globalThis.fetch;
+      globalThis.fetch = vi.fn((url, options) => (options?.method === 'PATCH' ? usual(url, options)
+        : new Promise((done) => { release = () => done({ ok: true, status: 200, json: async () => before }); })));
+      await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS + 50); });
+      await user.click(onions);
+      await act(async () => { release(); });
+      drop();
+      await act(async () => { await vi.advanceTimersByTimeAsync(POLL_MS + 50); });
+      expect(screen.getByRole('checkbox', { name: /2 onions/ })).toHaveAttribute('aria-checked', 'true');
+      expect(screen.getAllByRole('checkbox')).toHaveLength(items.length);
+    });
   });
 
   it('a line already taken off on the other phone is said, not an error', async () => {

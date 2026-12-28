@@ -414,6 +414,8 @@
 .section-kitchen .empty h3{font-family:var(--font-display);font-size:var(--text-2xl);color:var(--k-text);margin:0 0 var(--space-2);}
 .section-kitchen .toast{
   position:fixed;left:50%;transform:translateX(-50%);bottom:calc(var(--space-5) + var(--dock-h));z-index:var(--z-toast);
+  /* Its own width: from left:50% it could only have the right half of the screen. */
+  width:max-content;max-width:min(100vw - 2 * var(--space-4),32rem);
   background:var(--k-text);color:var(--k-ground);font-family:var(--font-body);
   font-size:var(--text-md);padding:var(--space-2-5) var(--space-4);border-radius:var(--radius-pill);opacity:0;pointer-events:none;
   transition:opacity var(--dur-base) var(--ease-out);
@@ -738,6 +740,21 @@
   overflow-wrap: anywhere;
 }
 
+/* Seven days side by side: the servings menu goes under the name, which it left too
+   narrow for a word ("hone/y"). Under a finger the × is 44px, so it goes there too, and the
+   margins that let one line grow to a finger's size would lay several over their neighbors. */
+@media (--expanded) {
+  .section-kitchen .weekmeal { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+  .section-kitchen .weekserves { grid-area: 2 / 1; justify-self: start; }
+  .section-kitchen .weekx { grid-area: 1 / 2; }
+}
+@media (--expanded) and (pointer: coarse) {
+  .section-kitchen .weekmeal { display: flex; flex-wrap: wrap; align-items: center; }
+  .section-kitchen .weekmeal > :first-child { flex: 1 1 100%; }
+  .section-kitchen .weekmeal .linkish,
+  .section-kitchen .weekmeal .weekx { margin-block: 0; }
+}
+
 /* Seven columns on a phone is 53px each, which fits a date and nothing else.
    One day per row instead, with the day name and the meals on one line. */
 @media not (--expanded) {
@@ -857,6 +874,7 @@
 /* An Undo in the toast (Nov 14): the toast takes taps only while it has one. */
 .section-kitchen .toast.has-action{pointer-events:auto;display:flex;align-items:center;gap:var(--space-3);}
 .section-kitchen .toast-action{
+  flex:none;white-space:nowrap;
   background:none;border:0;color:inherit;font:inherit;font-weight:var(--weight-strong);text-decoration:underline;
   padding:var(--space-1) var(--space-2);min-height:44px;cursor:pointer;
 }

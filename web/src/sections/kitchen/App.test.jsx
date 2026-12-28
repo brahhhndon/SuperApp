@@ -228,8 +228,9 @@ describe('arriving from a link', () => {
     render(<MemoryRouter initialEntries={['/kitchen#week']}><KitchenApp /></MemoryRouter>);
     await user.click(await screen.findByRole('button', { name: 'Olive oil cake' }));
     await user.click(await screen.findByRole('button', { name: 'Plan' }));
-    await user.click(await screen.findByRole('button', { name: /^Today/ }));
-    await screen.findByText(/Planned for today/);
+    await screen.findByRole('button', { name: /^Today Olive oil cake/ });      // on today already, so tomorrow
+    await user.click(within(screen.getByRole('group', { name: /^Plan / })).getAllByRole('button')[1]);
+    await screen.findByText(/Planned for/);
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.getAllByRole('button', { name: 'Olive oil cake' })).toHaveLength(2));
   });
