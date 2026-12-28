@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useRef, useState } from 'react';
 import { api } from '../api.js';
 import { useLocalDay } from '../../../shared/store/clock.js';
 import { useBusy } from '../../../shared/useBusy.js';
@@ -7,12 +7,12 @@ import { DAY_NAMES } from '../suggest.js';
 import { addDays, iso, midday } from '../week.js';
 import './plan-days.css';
 
-/** What is on that evening already, in a few words, or ''. A day stays free to choose: it is only said. */
+/** What is on that evening already, a few words each. A day stays free to choose: it is only said. */
 function alreadyOn(meals, strip) {
-  if (meals?.length) return meals[0].title;
-  if (strip?.has_trip) return 'Trip';
-  if (strip?.has_dining) return strip.dining_locked ? 'Busy' : 'Date Night';
-  return strip?.has_block ? 'Busy' : '';
+  const on = meals.map((m) => m.title);
+  if (strip?.has_dining) on.push(strip.dining_locked ? 'Busy' : 'Date Night');
+  if (strip?.has_trip) on.push('Trip');
+  return !on.length && strip?.has_block ? ['Busy'] : on;
 }
 
 /**
@@ -29,6 +29,11 @@ export default function PlanDays({ recipe, onPlanned }) {
   const [done, setDone] = useState(null);            // { id, day } once planned
   const [failed, setFailed] = useState('');
   const { busy, run, props } = useBusy();
+  // Under the days, which can end where the sheet does: what a tap did was said off the screen.
+  const said = useRef(null);
+  useEffect(() => {
+    if (done || failed) said.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [done, failed]);
 
   useEffect(() => {
     let live = true;
@@ -77,23 +82,28 @@ export default function PlanDays({ recipe, onPlanned }) {
         {days.map((day, i) => {
           const date = iso(day);
           const name = i === 0 ? 'Today' : `${DAY_NAMES[(day.getDay() + 6) % 7]} ${day.getDate()}`;
-          const on = alreadyOn(meals.filter((m) => m.date === date), strips.find((s) => s.date === date));
+          const there = meals.filter((m) => m.date === date);
+          const already = there.some((m) => m.recipeId === recipe.id);
+          const on = alreadyOn(there, strips.find((s) => s.date === date));
           return (
             <li key={date}>
-              <button type="button" className="btn plan-day" onClick={() => plan(date, name)} {...props(date)}>
+              <button type="button" className="btn plan-day" aria-disabled={already || undefined}
+                onClick={() => { if (!already) plan(date, name); }} {...props(date)}>
                 <span>{name}</span>{' '}
-                {on && <span className="plan-day-on">{on}</span>}
+                {on.map((what, n) => <Fragment key={n}>{n > 0 && ' '}<span className="plan-day-on">{what}</span></Fragment>)}
               </button>
             </li>
           );
         })}
       </ul>
       {unread && <p className="emptyhint">Could not read everything that is on these days, so check before you plan.</p>}
-      <p className="plan-days-done" role="status">
-        {done && <>Planned for {done.day === 'Today' ? 'today' : done.day}.{' '}
-          <button type="button" className="btn btn-ghost" onClick={undo} {...props('undo')}>{busy === 'undo' ? 'Undoing…' : 'Undo'}</button></>}
-      </p>
-      {failed && <p className="cooklog-error" role="alert">{failed}</p>}
+      <div ref={said} className="plan-days-said">
+        <p className="plan-days-done" role="status">
+          {done && <>Planned for {done.day === 'Today' ? 'today' : done.day}.{' '}
+            <button type="button" className="btn btn-ghost" onClick={undo} {...props('undo')}>{busy === 'undo' ? 'Undoing…' : 'Undo'}</button></>}
+        </p>
+        {failed && <p className="cooklog-error" role="alert">{failed}</p>}
+      </div>
     </div>
   );
 }
