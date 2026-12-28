@@ -4,7 +4,7 @@ import TableForm from "./TableForm.jsx";
 import { useBusy } from "../../../shared/useBusy.js";
 import RestaurantCard from "./RestaurantCard.jsx";
 import { isBooked } from "../planning.jsx";
-import { isPartner } from "../../../shared/viewer.js";
+import { getViewer, isPartner } from "../../../shared/viewer.js";
 
 function Bucket({ label, color, items, sub, isOpen, onToggle, warn, children }) {
   if (!items.length) return null;
@@ -315,8 +315,7 @@ export default function NightDetail({
           : "Nothing on the calendar this evening."}
       </p>
 
-      {/* Recording a booking is the owner's, as Got it? is. */}
-      {onTable && !isPartner() && !isBooked(night.plan) && (
+      {onTable && !isBooked(night.plan) && (
         <div className="dn-table"><TableForm key={night.date} night={night.date} onSave={(where, time) => onTable(where, night.date, time)} /></div>
       )}
 
@@ -376,7 +375,8 @@ export default function NightDetail({
         label="Release time not known"
         color="var(--bone-dim)"
         items={unknown}
-        sub="Nothing saved says when these release their tables, so no alarm can be set. Fill in the drop on the Restaurants screen."
+        sub={`Nothing saved says when these release their tables, so no alarm can be set. ${
+          isPartner() ? `${getViewer().ownerName} can fill` : "Fill"} in the drop on the Restaurants screen.`}
         isOpen={!!openBuckets.unknown}
         onToggle={() => toggleBucket("unknown")}
       >

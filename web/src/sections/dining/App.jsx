@@ -596,12 +596,6 @@ export default function App() {
     }
   };
 
-  const confirmPlan = async (plan, time) =>
-    guard(async () => {
-      await api.confirmPlan(plan.id, { reservation_time: time });
-      await Promise.all([loadPlans(), reloadNight()]);
-    }, `Booked ${time}.`);
-
   const syncNow = async () => {
     setSyncing(true);
     try {
@@ -769,7 +763,7 @@ export default function App() {
         openCards={openCards}
         toggleCard={(id) => setOpenCards((prev) => ({ ...prev, [id]: !prev[id] }))}
         onPlan={planRestaurant}
-        onConfirm={confirmPlan}
+        onConfirm={planning.confirm}
         onRemove={planning.remove}
         onTable={planning.plan}
         onLogScan={logScan}
@@ -825,7 +819,7 @@ export default function App() {
         onRemove={planning.remove}
         onHold={addHold}
         onRemoveHold={dropHold}
-        onConfirm={confirmPlan}
+        onConfirm={planning.confirm}
         onSurprise={setSurprise}
         busyId={busyPlanId}
       />

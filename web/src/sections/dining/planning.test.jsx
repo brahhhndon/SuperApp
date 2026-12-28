@@ -76,6 +76,7 @@ describe('planning a night', () => {
     await act(() => lastUndo().run());
     expect(api.updatePlan).toHaveBeenCalledExactlyOnceWith(5, {
       restaurant_id: 1, custom_name: null, status: 'confirmed', notes: 'By the window', reservation_time: '19:30',
+      left_as: { restaurant_id: 2, custom_name: null, status: 'planned', notes: null, reservation_time: null },
     });
     expect(say).toHaveBeenLastCalledWith('Don Angie is back.', false, null);
   });
@@ -95,6 +96,17 @@ describe('planning a night', () => {
     arrive();
     await act(() => planning.plan(ROLOS, DATE));
     expect(say).toHaveBeenLastCalledWith(expect.stringMatching(/^Saved, but/), true, expect.objectContaining({ label: 'Undo' }));
+  });
+
+  it('an Undo of a night changed since says so, and is not offered again', async () => {
+    api.plansNow.mockResolvedValue([PLANNED]);
+    api.updatePlan.mockRejectedValueOnce(Object.assign(new Error('That night was changed since, so it was left as it is.'), { status: 409 }));
+    arrive();
+    await act(() => planning.plan(ROLOS, DATE));
+    onChanged.mockClear();
+    await act(() => lastUndo().run());
+    expect(say).toHaveBeenLastCalledWith('That night was changed since, so it was left as it is.', true, null);
+    expect(onChanged).toHaveBeenCalled();
   });
 
   it('an Undo that failed is offered again with why', async () => {
@@ -150,6 +162,34 @@ describe('a table already booked', () => {
     api.confirmPlan.mockRejectedValueOnce(new Error('No connection'));
     await act(async () => { done = await planning.plan({ id: 1, name: 'Don Angie' }, DATE, '20:00'); });
     expect(done).toBe(false);
+  });
+
+  it.each([false, true])('Got it? and Change time offer the same Undo, for them both (partner: %s)', async (partner) => {
+    viewer.partner = partner;
+    api.plansNow.mockResolvedValue([{ ...BOOKED, notes: 'Changed since' }]);
+    api.confirmPlan.mockResolvedValue({});
+    arrive();
+    await act(() => planning.confirm(BOOKED, '20:15'));
+    expect(api.confirmPlan).toHaveBeenCalledExactlyOnceWith(5, { reservation_time: '20:15' });
+    expect(say).toHaveBeenLastCalledWith('Booked 20:15.', false, expect.objectContaining({ label: 'Undo' }));
+    await act(() => lastUndo().run());
+    expect(api.updatePlan).toHaveBeenCalledExactlyOnceWith(5, {
+      restaurant_id: 1, custom_name: null, status: 'confirmed', notes: 'Changed since', reservation_time: '19:30',
+      left_as: { restaurant_id: 1, custom_name: null, status: 'confirmed', notes: 'Changed since', reservation_time: '20:15' },
+    });
+    expect(say.mock.lastCall[0]).toBe('Put back as it was.');
+  });
+
+  it('Got it? on a night that is another place by now, or gone, records nothing', async () => {
+    arrive();
+    api.plansNow.mockResolvedValue([{ ...PLANNED, restaurant_id: 2, display_name: 'Rolo’s' }]);
+    await act(() => planning.confirm(PLANNED, '20:15'));
+    expect(say).toHaveBeenLastCalledWith('That night is Rolo’s now, so nothing was changed.', true, null);
+    api.plansNow.mockResolvedValue([]);
+    await act(() => planning.confirm(PLANNED, '20:15'));
+    expect(say).toHaveBeenLastCalledWith('Don Angie isn’t planned any more, so nothing was changed.', true, null);
+    expect(api.confirmPlan).not.toHaveBeenCalled();
+    expect(onChanged).toHaveBeenCalledTimes(2);
   });
 
   it('over another booking it asks, and keeps its time through the question', async () => {

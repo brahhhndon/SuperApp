@@ -718,12 +718,17 @@ PARTNER_RULES: Tuple[Rule, ...] = _rules(
     # What she writes: a plan for a night (not onto a surprise's date, and not
     # touching one: the routes refuse her), and her own star on a restaurant (the
     # route refuses any other field: Closed and what the app measures stay his).
-    # Not the calendar hold or its confirm (they write to HIS Google
-    # Calendar), not a restaurant's creation or removal, not a scan, a
+    # Not making a calendar hold, or taking one off a night that stays (HIS Google
+    # Calendar; a night removed takes its event with it, as the app), not a restaurant's creation or removal, not a scan, a
     # discovery's decision, a calendar block, settings, backups or Google's own.
     ("POST", r"^/api/dining/planned-nights/?$"),
     (("PATCH", "DELETE"), r"^/api/dining/planned-nights/(?!by-date/)[^/]+/?$"),
     ("DELETE", r"^/api/dining/planned-nights/by-date/[^/]+/?$"),
+    # A table already booked, recorded on a night by its number (the owner, 2026-12-28: "Yes, let
+    # them"). It books nothing. The time she gives moves the start and end of the event that night
+    # already has on his calendar ("Yes, move it"), written as the app (as_the_app), and makes none.
+    # A surprise is refused by the route as every other change to one is.
+    ("POST", r"^/api/dining/planned-nights/[0-9]+/confirm/?$"),
     ("PATCH", r"^/api/dining/restaurants/[^/]+/?$"),
     # Her vote on a restaurant, Want to go or Not for me (the owner, 2026-11-14:
     # partner voting, "Yes"): her own, beside his; the route changes nothing else.
@@ -732,8 +737,8 @@ PARTNER_RULES: Tuple[Rule, ...] = _rules(
     # logs or asks for live, the scan queue, drop checks and their accept, the drop alarms' sync
     # and removal, what the scans taught, a calendar block, and a pull of the calendar. Each
     # route holds the surprise's dates (apps/dining/app/viewer.py): she cannot delete a scan
-    # or block on one, or write over a block already on a date. Still his: the hold and its
-    # confirm, settings and which calendars, a restaurant's creation, discoveries' decisions.
+    # or block on one, or write over a block already on a date. Still his: the hold,
+    # settings and which calendars, a restaurant's creation, discoveries' decisions.
     ("POST", r"^/api/dining/(scans|scans/live|scans/queue|drop-checks|alarms/sync|calendar/blocks|calendar/sync)/?$"),
     ("POST", r"^/api/dining/drop-checks/[^/]+/accept/?$"),
     # Not an alarm's removal (2026-11-14): a written alarm is an event on HIS calendar. The

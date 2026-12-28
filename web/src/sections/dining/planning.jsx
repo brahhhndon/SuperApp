@@ -34,6 +34,10 @@ const kept = (plan) => ({
   reservation_time: plan.reservation_time ?? null,
 });
 
+// The Undo of an action: what the night was, and what that action left, so the server can
+// refuse it when someone has changed the night since.
+const putBack = (held, left) => api.updatePlan(held.id, { ...kept(held), left_as: { ...kept(held), ...left } });
+
 // How long the section keeps a message with an Undo up (App's `say`).
 const UNDO_MS = 8000;
 
@@ -134,7 +138,8 @@ export function usePlanning({ say, onChanged }) {
           try {
             tell((await work()) || done);
           } catch (error) {
-            if (wasSaved(error)) tell(`${done} Its calendar hold didn’t follow: check it in Google Calendar.`, true);
+            if (wasSaved(error)) tell(`${done} ${isPartner() ? "Its calendar event didn’t move." : "Its calendar hold didn’t follow: check it in Google Calendar."}`, true);
+            else if (error?.status === 409) tell(words(error), true);
             else tell(`Could not undo that: ${words(error)}`, true, action);
           }
         });
@@ -145,13 +150,15 @@ export function usePlanning({ say, onChanged }) {
   };
 
   const put = async (restaurant, date, held, time) => {
-    const undo = held && undoing(async () => { await api.updatePlan(held.id, kept(held)); }, `${held.display_name} is back.`);
-    try {
-      const made = await api.plan({
-        date,
-        ...(restaurant.id != null ? { restaurant_id: restaurant.id } : { custom_name: restaurant.name }),
-        ...(time ? { reservation_time: time, status: "confirmed" } : {}),
+    const place = restaurant.id != null ? { restaurant_id: restaurant.id } : { custom_name: restaurant.name };
+    const booking = time ? { reservation_time: time, status: "confirmed" } : {};
+    const undo = held && undoing(async () => {
+      await putBack(held, {
+        restaurant_id: null, custom_name: null, status: "planned", notes: null, reservation_time: null, ...place, ...booking,
       });
+    }, `${held.display_name} is back.`);
+    try {
+      const made = await api.plan({ date, ...place, ...booking });
       if (time) drafts.delete(tableKey(date));          // after the question, the form is not asked again
       const when = made?.date_label || held?.date_label;
       tell(
@@ -169,6 +176,40 @@ export function usePlanning({ say, onChanged }) {
     }
   };
 
+  // Record `time` on the night as it stands on the server, with the Undo that puts it back.
+  const record = async (held, time, said) => {
+    const undo = undoing(async () => {
+      await putBack(held, { status: "confirmed", reservation_time: time });
+    }, "Put back as it was.");
+    try {
+      await api.confirmPlan(held.id, { reservation_time: time });
+      tell(said, false, undo);
+      return true;
+    } catch (error) {
+      tell(words(error), true, wasSaved(error) ? undo : null);
+      return wasSaved(error);
+    }
+  };
+
+  /** Got it? and Change time: the table at `target`, the night on the screen, is at `time`. */
+  const confirm = (target, time) => change(async () => {
+    let held;
+    try {
+      held = await planOn(target.date);
+    } catch (error) {
+      tell(words(error), true);
+      return false;
+    }
+    // The other person may have changed it since; a night not theirs is the server's to refuse.
+    const moved = held && !held.locked && ["restaurant_id", "custom_name"].some((key) => (held[key] ?? null) !== (target[key] ?? null));
+    if (!held || moved) {
+      tell(held ? `That night is ${held.display_name} now, so nothing was changed.`
+        : `${target.display_name} isn’t planned any more, so nothing was changed.`, true);
+      return false;
+    }
+    return record(held, time, `Booked ${time}.`);
+  });
+
   /**
    * Plan `restaurant` on `date`. Asks first when another place is booked that night.
    * With a `time`, it is a table already booked, and that is what is recorded.
@@ -183,15 +224,7 @@ export function usePlanning({ say, onChanged }) {
       return false;
     }
     if (held && samePlace(held, restaurant) && time) {
-      const undo = undoing(async () => { await api.updatePlan(held.id, kept(held)); }, "Put back as it was.");
-      try {
-        await api.confirmPlan(held.id, { reservation_time: time });
-        tell(`${held.display_name} is booked for ${held.date_label} at ${time}.`, false, undo);
-        return true;
-      } catch (error) {
-        tell(words(error), true, wasSaved(error) ? undo : null);
-        return wasSaved(error);
-      }
+      return record(held, time, `${held.display_name} is booked for ${held.date_label} at ${time}.`);
     }
     if (held && samePlace(held, restaurant)) {
       if (!undoIsUp()) tell(`${restaurant.name} is already planned for ${held.date_label}.`);
@@ -293,5 +326,5 @@ export function usePlanning({ say, onChanged }) {
     </Suspense>
   );
 
-  return { plan, remove, unplan, ask, asking: Boolean(asking) };
+  return { plan, confirm, remove, unplan, ask, asking: Boolean(asking) };
 }

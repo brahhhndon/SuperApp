@@ -922,6 +922,7 @@ describe('the buttons on a planned night', () => {
   };
   const arrive = async (over = {}) => {
     api.plans.mockResolvedValue([{ ...PLAN, ...over }]);
+    api.plansNow.mockResolvedValue([{ ...PLAN, ...over }]);
     api.syncStatus.mockResolvedValue({ ...SYNC_UNAUTHORIZED, authorized: true });
     for (const write of WRITES) api[write].mockResolvedValue({});
     const user = userEvent.setup();
@@ -976,6 +977,7 @@ describe('the buttons on a planned night', () => {
     expect(api.confirmPlan).not.toHaveBeenCalled();
     await user.click(screen.getByRole('button', { name: 'Confirm time' }));
     await wrote('confirmPlan', 5, { reservation_time: '20:15' });
+    expect(await screen.findByRole('button', { name: 'Undo' })).toBeInTheDocument();
   });
 
   it('says so when a write fails', async () => {

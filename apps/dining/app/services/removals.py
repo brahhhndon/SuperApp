@@ -56,6 +56,13 @@ def remember_event(db: Session, person: str, event_id: Optional[str], day: Optio
         db.flush()
 
 
+def event_removed(db: Session, person: str, event_id: str) -> None:
+    """An event remembered above is off the calendar: nothing is owed."""
+    db.execute(delete(PendingEventDelete).where(
+        PendingEventDelete.person == person, PendingEventDelete.event_id == event_id))
+    db.commit()
+
+
 def forget_restaurant(db: Session, restaurant: Restaurant) -> None:
     """Delete a restaurant, writing down what is left to do elsewhere. The
     caller commits, then calls `notion_sync.after_change(deleted=True)` and

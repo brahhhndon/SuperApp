@@ -60,7 +60,7 @@ export default function PlannedNights({
   busyId,
 }) {
   const [confirming, setConfirming] = useState(null);
-  // His partner may plan a night and remove one, but not hold, confirm or make a surprise
+  // His partner may plan a night, record its table and remove one, but not hold it or make a surprise
   // (the calendar is his), and a surprise of his reads to her as taken: a date and "Busy",
   // with nothing to open, change or remove (the server refuses all of it).
   const partner = isPartner();
@@ -85,7 +85,7 @@ export default function PlannedNights({
           alsoInRow
           label={plan.display_name}
           actions={[
-            ...(partner ? [] : [{ label: plan.reservation_time ? "Change time" : "Booked", onAct: () => setConfirming(plan.id) }]),
+            { label: plan.reservation_time ? "Change time" : "Booked", onAct: () => setConfirming(plan.id) },
             ...(onSurprise && !partner ? [{ label: plan.surprise ? "Not a surprise" : "Surprise", onAct: () => onSurprise(plan, !plan.surprise) }] : []),
             { label: "Remove", tone: "critical", onAct: () => onRemove(plan) },
           ]}
@@ -121,42 +121,40 @@ export default function PlannedNights({
             </button>
           )}
 
+          <button
+            type="button"
+            className="btn"
+            onClick={() => setConfirming(confirming === plan.id ? null : plan.id)}
+            title="Record the time you actually booked"
+          >
+            {plan.reservation_time ? "Change time" : "Got it?"}
+          </button>
+
           {!partner && (
-            <>
+            plan.calendar_event_id ? (
               <button
                 type="button"
                 className="btn"
-                onClick={() => setConfirming(confirming === plan.id ? null : plan.id)}
-                title="Record the time you actually booked"
+                onClick={() => onRemoveHold(plan)}
+                disabled={busyId === plan.id}
               >
-                {plan.reservation_time ? "Change time" : "Got it?"}
+                Remove hold
               </button>
-
-              {plan.calendar_event_id ? (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => onRemoveHold(plan)}
-                  disabled={busyId === plan.id}
-                >
-                  Remove hold
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => onHold(plan)}
-                  disabled={!googleReady || busyId === plan.id}
-                  title={
-                    googleReady
-                      ? "Create a 7:00–9:00pm hold on your Google Calendar"
-                      : "Authorize Google Calendar first"
-                  }
-                >
-                  {busyId === plan.id ? "Working…" : "Add hold"}
-                </button>
-              )}
-            </>
+            ) : (
+              <button
+                type="button"
+                className="btn"
+                onClick={() => onHold(plan)}
+                disabled={!googleReady || busyId === plan.id}
+                title={
+                  googleReady
+                    ? "Create a 7:00–9:00pm hold on your Google Calendar"
+                    : "Authorize Google Calendar first"
+                }
+              >
+                {busyId === plan.id ? "Working…" : "Add hold"}
+              </button>
+            )
           )}
           <button
             type="button"
