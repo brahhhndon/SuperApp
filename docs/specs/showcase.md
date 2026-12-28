@@ -32,7 +32,7 @@ Rehearse it out loud, start to finish, on the real devices. Keep a recorded vers
 
 - Why I built it, first person, home-cooked-app framing.
 - Six section tiles, each a 5–8 second silent loop of the real interface.
-- One architecture diagram (phone and Mac, Cloudflare Access, Unraid server, SQLite mirror, Notion, models, event sources).
+- One architecture diagram (phone and Mac, Cloudflare Access, Unraid server, SQLite, Notion, models, event sources).
 - A metrics strip with honest numbers from `/vitals`, `usage` and Date Night history (tables booked against releases attempted, sources read per day, p75 load time).
 - What I'd do differently; links to the demo and the video.
 

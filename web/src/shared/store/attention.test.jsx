@@ -19,9 +19,9 @@ const json = (body, status = 200) => ({
 const SERVER = {
   items: [
     { id: 't1', level: 'today', section: 'trip', title: 'Cancel by today: Handshake', detail: '', actions: [{ label: 'Open the trip', href: '/trip#book' }] },
-    { id: 'c1', level: 'today', section: 'sync', title: 'Status changed in the app and in Notion', detail: 'In the app: Been. In Notion: Booked.',
-      actions: [{ label: 'Keep mine', op: 'conflict', id: 'x', keep: 'ours' }, { label: "Keep Notion's", op: 'conflict', id: 'x', keep: 'theirs' }] },
-    { id: 'f1', level: 'fyi', section: 'sync', title: 'An edit did not reach Notion', detail: '', actions: [] },
+    { id: 'c1', level: 'today', section: 'money', title: 'Two charges of $40 at one shop', detail: 'Both on Nov 2.',
+      actions: [{ label: 'Not a mistake', op: 'money-ok', id: 'c1' }] },
+    { id: 'f1', level: 'fyi', section: 'sync', title: 'Career edits have not reached Notion', detail: '', actions: [] },
   ],
 };
 
@@ -104,14 +104,14 @@ describe('the bell', () => {
 
   it('an action done here posts it and shows the list the server sends back', async () => {
     global.fetch = vi.fn(async (url) => (url === '/api/attention/act'
-      ? json({ done: 'conflict', attention: { items: SERVER.items.filter((i) => i.id !== 'c1') } })
+      ? json({ done: 'money-ok', attention: { items: SERVER.items.filter((i) => i.id !== 'c1') } })
       : json(SERVER)));
     shell();
     await userEvent.click(await screen.findByRole('button', { name: /Needs you/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Keep mine' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Not a mistake' }));
     const sent = global.fetch.mock.calls.find((c) => c[0] === '/api/attention/act');
-    expect(JSON.parse(sent[1].body)).toEqual({ op: 'conflict', id: 'x', keep: 'ours' });
-    await waitFor(() => expect(screen.queryByText('Status changed in the app and in Notion')).toBeNull());
+    expect(JSON.parse(sent[1].body)).toEqual({ op: 'money-ok', id: 'c1' });
+    await waitFor(() => expect(screen.queryByText('Two charges of $40 at one shop')).toBeNull());
   });
 
   it('a Money action that can be undone offers Undo after its item has gone, and Undo sends it back', async () => {
@@ -139,11 +139,11 @@ describe('the bell', () => {
 
   it('an action with nothing to undo offers no Undo', async () => {
     global.fetch = vi.fn(async (url) => (url === '/api/attention/act'
-      ? json({ done: 'conflict', result: { kept: 'ours' }, attention: { items: [] } })
+      ? json({ done: 'money-ok', attention: { items: [] } })
       : json(SERVER)));
     shell();
     await userEvent.click(await screen.findByRole('button', { name: /Needs you/ }));
-    await userEvent.click(await screen.findByRole('button', { name: 'Keep mine' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Not a mistake' }));
     await screen.findByText('Nothing needs you.');
     expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });

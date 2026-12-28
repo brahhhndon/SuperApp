@@ -33,7 +33,6 @@ def env(tmp_path_factory):
         "MIRROR_DB_PATH": str(root / "mirror.db"),
         "SEED_ON_STARTUP": "false",
         "BACKUP_ENABLED": "false",
-        "MIRROR_SYNC_ENABLED": "false",
         "BRIEF_PUSH_ENABLED": "false",
         "MODEL_CHECK_ENABLED": "false",
     }

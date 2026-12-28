@@ -269,7 +269,7 @@ class TestReadingNotion:
         assert conn.execute("SELECT COUNT(*) FROM entry_edits").fetchone()[0] == before
 
 
-class TestTheTablesAreNotTheMirror:
+class TestASyncLeavesThemAlone:
     def test_a_resync_that_rewrites_the_entry_table_leaves_attribution_alone(self, conn):
         # The sections' sync rebuilds their entries; attribution lives beside them, keyed by the entry's id.
         with a.as_person("partner"):

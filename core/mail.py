@@ -250,9 +250,9 @@ def unseal(blob: bytes) -> str:
 # ── Storage ──────────────────────────────────────────────────────────────────
 
 def _conn():
-    from core import mirror
+    from core import records
 
-    return mirror.connect()
+    return records.connect()
 
 
 def account() -> Optional[Dict[str, Any]]:

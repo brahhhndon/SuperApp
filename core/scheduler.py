@@ -47,7 +47,7 @@ class Job:
     trigger: str
     description: str
     kwargs: Dict[str, Any] = field(default_factory=dict)
-    # A job that runs every few seconds (the mirror's outbox and hints) logs
+    # A job that runs every few seconds (a retry that mostly finds nothing to do) logs
     # a success at debug: at info it was 34,000 lines a day. Failures and
     # transitions are reported the same either way.
     quiet: bool = False

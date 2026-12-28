@@ -4,8 +4,8 @@ import { useSyncExternalStore } from 'react';
  * One clock for the whole app, corrected by the server's (phase 2.4).
  *
  * A countdown to a 9:00:00 reservation drop is only as good as the phone's
- * clock, and phones drift. Every `/api/sync` (and Date Night's launch pad)
- * reports the server's time; the difference, less half the round trip, is
+ * clock, and phones drift. The event stream (events.js) and Date Night's launch pad
+ * report the server's time; the difference, less half the round trip, is
  * the offset `now()` adds. Every countdown reads `useNow()` instead of
  * `Date.now()` (.claude/rules/components.md).
  *

@@ -44,8 +44,7 @@ describe('the demo copy', () => {
   it('gives the app no clock to trust: the machine’s time is not the demo’s', () => {
     // A real `now` here moved the app's clock past the recorded drops, and
     // the launch pad navigated the tab to Resy.
-    const { body } = answer(demo, 'GET', '/api/sync?since=0');
-    expect(body).not.toHaveProperty('now');
+    expect(answer(demo, 'GET', '/api/events')).toEqual({ status: 204, body: null });
     expect(JSON.stringify(demo.responses)).not.toMatch(/"now":"\d{4}-/);
   });
 

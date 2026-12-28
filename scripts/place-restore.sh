@@ -17,7 +17,7 @@ live() {   # where a target's file lives, under data/ (core/restore_drill.py LIV
     saved-events) echo city/saved_events.db ;;
     source-health) echo city/source_health.db ;;
     career|trip|money) echo "$1/$1.db" ;;
-    push|capture|notion-base|prefs|review|schedules|sync-notes|today) echo "$1.db" ;;
+    push|capture|mirror|notion-base|prefs|review|schedules|sync-notes|today) echo "$1.db" ;;
     digests) echo city/digests ;;
   esac
 }

@@ -11,7 +11,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Schedules, {
-  MirrorLine, POLL_LIMIT, POLL_MS, readSchedule, shapeOf, sinceWhen, titleOf,
+  POLL_LIMIT, POLL_MS, readSchedule, shapeOf, sinceWhen, titleOf,
 } from './Schedules.jsx';
 
 const JOBS = {
@@ -349,41 +349,5 @@ describe('a section that cannot read its data', () => {
     render(<Schedules />);
     await screen.findByText('NYC Today');
     expect(screen.queryByText(/Degraded/)).not.toBeInTheDocument();
-  });
-});
-
-describe('the Notion mirror line', () => {
-  const NOW = Date.parse('2026-11-14T15:00:00Z');
-  const on = { enabled: true, running: true, configured: true, sources: 14, rows: 1203, failing: 0,
-    polled_at: '2026-11-14T14:57:00.000Z', webhook: 'off' };
-
-  it('says it is off, and why', () => {
-    render(<MirrorLine mirror={{ ...on, enabled: false, running: false }} now={NOW} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Notion mirror: off (MIRROR_SYNC_ENABLED is not true).');
-  });
-
-  it('says when it is on and not running', () => {
-    render(<MirrorLine mirror={{ ...on, running: false, configured: false }} now={NOW} />);
-    expect(screen.getByRole('status')).toHaveTextContent('on, but not running: no Notion token.');
-  });
-
-  it('counts sources and rows and says when it last read Notion', () => {
-    render(<MirrorLine mirror={on} now={NOW} />);
-    expect(screen.getByRole('status')).toHaveTextContent('Notion mirror: 14 sources, 1,203 rows, last read 3 min ago.');
-  });
-
-  it('says how many sources cannot be read, and the webhook when it is set up', () => {
-    render(<MirrorLine mirror={{ ...on, failing: 2, webhook: 'set up' }} now={NOW} />);
-    expect(screen.getByRole('status')).toHaveTextContent('2 cannot be read. Webhook set up.');
-  });
-
-  it('before its first read, says when that comes', () => {
-    render(<MirrorLine mirror={{ ...on, sources: 0, rows: 0, polled_at: null }} now={NOW} />);
-    expect(screen.getByRole('status')).toHaveTextContent('the first read of Notion starts within 5 minutes');
-  });
-
-  it('draws nothing without a status', () => {
-    const { container } = render(<MirrorLine mirror={undefined} />);
-    expect(container).toBeEmptyDOMElement();
   });
 });

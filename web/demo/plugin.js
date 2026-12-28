@@ -386,17 +386,12 @@ export function answer(demo, method, url, reqBody = null) {
       changes: { itinerary: none, places: none, days: none, stops: [], first: false } };
     return { status: 200, body: { last_attempt: success, last_success: success } };
   }
-  // The mirror (phase 2.4): the demo copy has none, and says so the way the
-  // server does for an empty one. The event stream answers 204, which tells
-  // a browser's EventSource to stop reconnecting without logging an error.
-  // No `now`: the app's clock takes the server's time as the truth (store/
+  // The event stream answers 204, which tells a browser's EventSource to stop
+  // reconnecting without logging an error, and so greets it with no `now`: the app's clock takes the server's time as the truth (store/
   // clock.js), and this machine's time is not the demo's. It once sent the
   // real time, the tests' browser at the demo day read it as the day after
   // Lilia's recorded drop, and the launch pad sent the sweep off to Resy
   // (main, Nov 2, from the morning that drop passed).
-  if (method === 'GET' && pathname === '/api/sync') {
-    return { status: 200, body: { rows: [], next: 0, latest: 0, more: false } };
-  }
   if (method === 'GET' && pathname === '/api/events') return { status: 204, body: null };
   // Needs-you (phase 2.7): nothing needs anyone in the demo copy.
   if (method === 'GET' && pathname === '/api/attention') {

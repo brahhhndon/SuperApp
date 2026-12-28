@@ -58,47 +58,6 @@ def item(id: str, level: str, section: str, title: str, detail: str = "",
 
 # ── Sources ──────────────────────────────────────────────────────────────────
 
-def mirror_conflicts() -> List[Dict[str, Any]]:
-    from core import outbox
-    out = []
-    for c in outbox.open_conflicts():
-        out.append(item(
-            "conflict:" + c["id"], "today", "sync",
-            "{} changed in the app and in Notion".format(c["property"]),
-            "In the app: {}. In Notion: {}.".format(_show(c["ours"]), _show(c["theirs"])),
-            [{"label": "Keep mine", "op": "conflict", "id": c["id"], "keep": "ours"},
-             {"label": "Keep Notion's", "op": "conflict", "id": c["id"], "keep": "theirs"}],
-            c["at"]))
-    return out
-
-
-def failed_edits() -> List[Dict[str, Any]]:
-    from core import mirror
-    conn = mirror.connect()
-    try:
-        rows = conn.execute("SELECT id, page_id, patch_json, error, created_at FROM outbox "
-                            "WHERE status = 'failed' ORDER BY created_at").fetchall()
-    finally:
-        conn.close()
-    out = []
-    for r in rows:
-        out.append(item(
-            "edit:" + r["id"], "fyi", "sync", "An edit did not reach Notion",
-            r["error"] or "Notion did not accept it after five tries.",
-            [{"label": "Retry", "op": "retry", "id": r["id"]},
-             {"label": "Drop it", "op": "drop", "id": r["id"]}],
-            r["created_at"]))
-    return out
-
-
-def mirror_errors() -> List[Dict[str, Any]]:
-    from core import mirror
-    return [item("source:" + s["data_source"], "fyi", "sync", "{} cannot be read from Notion".format(
-                 s["label"] or "A database"), s["error"],
-                 [{"label": "See the mirror", "href": "/schedules"}], s["polled_at"] or None)
-            for s in mirror.status() if s["error"]]
-
-
 def sync_notes() -> List[Dict[str, Any]]:
     """What the two-way Notion syncs could not decide (core/sync_notes.py)."""
     from core import sync_notes as notes
@@ -291,9 +250,6 @@ def money_signals() -> List[Dict[str, Any]]:
 
 
 SOURCES: Dict[str, Callable[[], List[Dict[str, Any]]]] = {
-    "conflicts": mirror_conflicts,
-    "failed_edits": failed_edits,
-    "mirror": mirror_errors,
     "notion": sync_notes,
     "captures": captures_waiting,
     "bookings": bookings_waiting,
@@ -302,16 +258,6 @@ SOURCES: Dict[str, Callable[[], List[Dict[str, Any]]]] = {
     "dining": dining_drops,
     "money": money_signals,
 }
-
-
-def _show(value: Any) -> str:
-    if value in (None, "", []):
-        return "empty"
-    if isinstance(value, list):
-        return ", ".join(str(v) for v in value)
-    if isinstance(value, dict) and value.get("start"):
-        return str(value["start"])
-    return str(value)
 
 
 def collect(fresh: bool = False, person: Optional[str] = None) -> Dict[str, Any]:

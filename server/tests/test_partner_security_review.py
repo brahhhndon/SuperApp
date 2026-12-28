@@ -299,52 +299,6 @@ class TestF_ShopWithAPrivatePurchase:
             conn.commit()
 
 
-# ---------------------------------------------------------------- the mirror (F10, F11)
-def _text(name, value):
-    return {name: {"type": "rich_text", "rich_text": [{"plain_text": value, "text": {"content": value}}]}}
-
-
-@pytest.fixture
-def mirror_dining_and_city(env):
-    """A restaurant row whose properties name a night, and his saved event, each in a labelled source."""
-    from core import mirror
-
-    title = {"Name": {"type": "title", "title": [{"plain_text": "Contramar Zeta", "text": {"content": "Contramar Zeta"}}]}}
-    rest_props = {**title, **_text("Last live check", "Fri Nov 7 for 2: 7:30pm · checked 14:02"),
-                  **_text("Link status", "ok (live check): Resy knows this page"), **_text("Flag note", "ask about the cake")}
-    event_props = {"Name": {"type": "title", "title": [{"plain_text": "His saved show", "text": {"content": "His saved show"}}]}}
-    conn = mirror.connect()
-    try:
-        for ds, label, pid, props in (("f" * 32, "dining / Restaurants", "4", rest_props),
-                                      ("a" * 32, "city / Saved events", "5", event_props)):
-            mirror.upsert(conn, ds, {"id": pid * 32, "last_edited_time": "2031-01-01T00:00:00.000Z", "properties": props}, "sweep")
-            mirror._advance(conn, ds, [], label=label)
-        conn.commit()
-        yield
-    finally:
-        conn.execute("DELETE FROM rows WHERE data_source IN (?, ?)", ("f" * 32, "a" * 32))
-        conn.execute("DELETE FROM sync_cursors WHERE data_source IN (?, ?)", ("f" * 32, "a" * 32))
-        conn.commit()
-        conn.close()
-
-
-class TestF10F11TheMirrorFeed:
-    def test_a_restaurants_last_live_check_does_not_name_a_night_to_her(self, partner, owner, mirror_dining_and_city):
-        hers, his = partner.get("/api/sync").text, owner.get("/api/sync").text
-        assert "Contramar Zeta" in hers                       # the restaurant itself is hers to read
-        for tooling in ("Last live check", "Fri Nov 7", "Link status", "Flag note", "ask about the cake"):
-            assert tooling not in hers, tooling
-        assert "Fri Nov 7 for 2" in his and "Link status" in his   # his feed is unchanged
-
-    def test_his_saved_events_are_not_in_her_feed(self, partner, owner, mirror_dining_and_city):
-        assert "His saved show" not in partner.get("/api/sync").text
-        assert "His saved show" in owner.get("/api/sync").text
-
-    def test_she_is_still_caught_up_after_the_filter(self, partner, mirror_dining_and_city):
-        body = partner.get("/api/sync").json()
-        assert body["next"] == body["latest"] and body["more"] is False
-
-
 class TestF12TheCalendarSyncStatus:
     def test_she_gets_what_her_status_bar_draws_and_no_job_timing(self, partner, owner):
         hers = partner.get("/api/dining/calendar/sync/status").json()

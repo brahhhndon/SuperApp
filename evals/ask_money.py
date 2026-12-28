@@ -13,7 +13,7 @@ further down, under a wrong headline, is a wrong answer.
 
 It makes live calls (about 46 questions, each a loop of up to 8 requests) and
 costs roughly a dollar or two. That spend is not in the app's ai_log (this run
-logs to a temporary mirror), so the daily dollar cap neither sees nor stops
+logs to a temporary file), so the daily dollar cap neither sees nor stops
 it: run it on a day the cap has a couple of dollars of room. It needs
 ANTHROPIC_API_KEY, so run it on the server, from the checkout, as the app's user:
 

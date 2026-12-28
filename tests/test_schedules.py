@@ -279,14 +279,14 @@ class TestRunHistoryOutlivesARestart:
             if state["fail"]:
                 raise RuntimeError("down")
 
-        scheduler.add("outbox", "mirror", tick, "interval", quiet=True, seconds=5)
+        scheduler.add("ticker", "test", tick, "interval", quiet=True, seconds=5)
         for _ in range(5):
-            scheduler.run_now("outbox")
+            scheduler.run_now("ticker")
         state["fail"] = True
-        scheduler.run_now("outbox")
+        scheduler.run_now("ticker")
         state["fail"] = False
-        scheduler.run_now("outbox")
-        assert [r["ok"] for r in schedules.runs("outbox")] == [True, False, True]
+        scheduler.run_now("ticker")
+        assert [r["ok"] for r in schedules.runs("ticker")] == [True, False, True]
 
     def test_a_history_that_cannot_be_written_does_not_break_the_job(self, monkeypatch):
         scheduler = a_section("trip", "trip_sync", hour=5)

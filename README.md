@@ -223,7 +223,7 @@ flowchart LR
 
   embed["Embedding model<br/>(its own small container)"]
   api -->|"search by meaning"| embed
-  api <-->|"mirror + edits"| notion["Notion"]
+  api <-->|"two-way sync"| notion["Notion"]
   api -->|"one-way events"| gcal["Google Calendar"]
   api -->|"read-only"| banks["Plaid, Coinbase, Finnhub"]
   api --> models["Claude and other model APIs"]
@@ -232,9 +232,9 @@ flowchart LR
 
 | Layer | What's there |
 | --- | --- |
-| **Frontend** | React 19, React Router and Vite. Plain CSS on design tokens, no component kit. TanStack Query keeps every answer in the browser's IndexedDB, so screens open from the device first. |
+| **Frontend** | React 19, React Router and Vite. Plain CSS on design tokens, no component kit. Every answer is kept in the browser's IndexedDB, so screens open from the device first. |
 | **Backend** | One Python FastAPI process. Shared code in `core/` (access gate, Notion client, AI layer, scheduler, backups, push), each section in `apps/<section>/`, and what reads across sections in `server/`. |
-| **Data** | One SQLite file per section. Notion is where shared records are edited, and the server keeps a mirror so the app never waits on it. Money data never goes to Notion. |
+| **Data** | One SQLite file per section. Notion is where shared records are edited, and each section keeps its own copy in step with it, so the app never waits on Notion. Money data never goes to Notion. |
 | **Deploy** | One Dockerfile and one `docker-compose.yml`, behind a tunnel or reverse proxy with an identity check, or on your home network only. |
 
 <details>

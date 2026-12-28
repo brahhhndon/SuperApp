@@ -1420,7 +1420,7 @@ def _logged(feature: str, model: str, prompt: str, started: float, reply: Any = 
             error: Optional[Exception] = None, usage: Optional[Dict[str, Any]] = None) -> None:
     """One line in ai_log for a call (core/ai_log.py; docs/specs/ai.md "every
     call to ai_log"), with the tokens the provider reported. Imported here, not
-    at the top: ai_log reads the mirror, and this module is imported by every
+    at the top: ai_log reads the records, and this module is imported by every
     section at start-up."""
     from core import ai_log
 

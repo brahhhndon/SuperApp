@@ -103,9 +103,6 @@ WORDS = {
     "sync-error": "A bank did not sync",
     "no-accounts": "A connection shared no accounts",
     "consent": "A bank connection runs out soon",
-    "conflict": "An edit changed in the app and in Notion",
-    "edit": "An edit did not reach Notion",
-    "source": "A Notion database cannot be read",
     "note": "A Notion sync needs a decision",
 }
 # The kinds whose id names a thing and not an occasion ("this bank"), so the same
@@ -113,7 +110,7 @@ WORDS = {
 # made the second time silent: a bank that asked for a sign-in in March and again in
 # May was pushed in March only. One that has left the bell for this long is over, and
 # the next is news. A day, because a sync that fails now and then clears itself by noon.
-COMES_BACK = ("money:reconnect:", "money:sync-error:", "money:no-accounts:", "source:")
+COMES_BACK = ("money:reconnect:", "money:sync-error:", "money:no-accounts:")
 OVER_HOURS = 24
 # Trip deadlines and table releases push on their own (apps/trip/alerts.py,
 # dining's drop alarms), and a failing job through the scheduler's notifier:
@@ -122,7 +119,7 @@ OVER_HOURS = 24
 
 
 def kind_of(item: Dict[str, Any]) -> Tuple[str, str]:
-    """(source, kind): ("money", "card-due"), ("sync", "conflict"), or ("", "")."""
+    """(source, kind): ("money", "card-due"), ("sync", "note"), or ("", "")."""
     parts = str(item.get("id") or "").split(":")
     if parts[0] == "money" and len(parts) > 1:
         return "money", parts[1]
@@ -275,7 +272,7 @@ def _forget_over(conn, here: set, unread: set, now: datetime) -> None:
     """Drop the record of a COMES_BACK item that has been out of the bell for OVER_HOURS. `here`: every id
     in either bell now. `unread`: the bell's sources that could not be read, whose items may well still be there."""
     known = {r[0] for r in conn.execute("SELECT item_id FROM needs_seen")
-             if r[0].startswith(COMES_BACK) and ("money" if r[0].startswith("money:") else "mirror") not in unread}
+             if r[0].startswith(COMES_BACK) and "money" not in unread}
     since = {r[0][len("gone:"):]: r[1] for r in conn.execute("SELECT key, value FROM needs_state WHERE key LIKE 'gone:%'")}
     over = _stamp(now - timedelta(hours=OVER_HOURS))
     for item_id in known:

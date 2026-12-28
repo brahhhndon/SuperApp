@@ -10,9 +10,9 @@ import { apiFetch } from '../api.js';
  * The bell, the Now banner and the app badge all read it; no section draws
  * an alert of its own.
  *
- * A small store of its own, not a TanStack query: the bell is in the frame
- * on every screen, and TanStack in the first download cost the largest paint
- * its budget (Lighthouse, 2026-10-22). It is never saved on the device — an
+ * A small store of its own: the bell is in the frame on every screen, and a
+ * data library in the first download cost the largest paint its budget
+ * (Lighthouse, 2026-10-22). It is never saved on the device — an
  * old Now item shown on the plane would be worse than none — and its first
  * read waits until the screen has drawn.
  */
@@ -133,7 +133,7 @@ async function post(payload) {
  * item itself has left the list by then.
  */
 export async function act(action) {
-  const body = await post({ op: action.op, id: action.id, keep: action.keep });
+  const body = await post({ op: action.op, id: action.id });
   const result = body?.result;
   undoable = result && typeof result === 'object' && result.undo
     ? { text: result.said || 'Done', undo: result.undo }

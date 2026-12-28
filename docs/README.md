@@ -10,7 +10,7 @@ Looking for a human-friendly introduction? Start with the root [`README.md`](../
 | `../.claude/settings.json`, `../.claude/hooks/` | Hooks that lint every edit and run the fast checks before Claude stops |
 | `PRODUCT.md` | North star, devices, principles, the daily rhythm, what's in and out of scope |
 | `DESIGN.md` | Color generator, type, size classes, motion, frame, shared components, native feel |
-| `ARCHITECTURE.md` | Stack and versions, data flow and Notion mirror, API, security, push, jobs, integrations, AI |
+| `ARCHITECTURE.md` | Stack and versions, data flow and Notion sync, API, security, push, jobs, integrations, AI |
 | `QUALITY.md` | Budgets, scripts, test layers, definition of done |
 | `specs/` | One spec per screen and feature (including the Display menu), each ending in acceptance criteria |
 | `ROADMAP.md`, `phases/` | Five phases with ordered tasks and exit criteria |

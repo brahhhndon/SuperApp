@@ -42,7 +42,7 @@ States: new, done (collapses), dismissed (Undo toast), updated (source changed a
 
 ## Brief generation
 
-1. At 05:30 the server collects candidates deterministically from the mirror, the calendar, alerts and parsed Gmail.
+1. At 05:30 the server collects candidates deterministically from the sections' records, the calendar, alerts and parsed Gmail.
 2. A card qualifies only if it (a) needs action today with a deadline, (b) changes a decision (conflict, closure, travel time), (c) is new since the last brief, or (d) is the one allowed anticipation card ("Trip in 12 days").
 3. Rejected: repeats of the agenda with no "so what", anything dismissed in the last 7 days, anything shown two days running with no change.
 4. The writing model ranks, writes the why line, and returns typed cards citing record IDs. A card citing no existing record is rejected in code.

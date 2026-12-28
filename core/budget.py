@@ -247,7 +247,7 @@ def report() -> Dict[str, Dict[str, object]]:
 # spent, is held to `AI_DAILY_DOLLAR_CAP` (default $3; "off" turns it off). The
 # day is the app's day (TZ, America/New York), so it resets at local midnight.
 #
-# Fails open when the ledger cannot be read: a broken mirror file should not
+# Fails open when the ledger cannot be read: a broken records file should not
 # stop every personal feature, and the hourly call caps above still hold.
 
 DEFAULT_DAILY_DOLLARS = 3.0
@@ -284,7 +284,7 @@ def check_dollar_cap(in_flight: float = 0.0) -> None:
     except Exception as exc:                          # noqa: BLE001 — fail closed, below
         # Fail closed (decided Nov 20, review L1). This is a ceiling on real
         # dollars, so "could not read the spend" must not mean "no ceiling":
-        # a mirror locked for an afternoon would otherwise let every paid call
+        # a file locked for an afternoon would otherwise let every paid call
         # through. The cost is a refused Claude call while the ledger is
         # unreadable; callers already treat the refusal as "try later" (mail
         # keeps the message unread without counting a try). Free providers

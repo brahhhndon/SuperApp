@@ -7,11 +7,6 @@ import { DATA_VERSION } from './version.js';
  * network (phase 2.4). Every GET the API client makes is kept here by its
  * URL; a GET the network cannot answer is answered from it (`api.js`).
  *
- * A small store of its own rather than TanStack Query's cache: it is on every
- * screen's path, and TanStack in the first download put the largest paint
- * over its 2.6 s budget (Lighthouse, 2026-10-22). TanStack keeps the mirror
- * and edits, loaded after the first paint (`client.js`, `sync.js`).
- *
  *   * kept in IndexedDB, saved a few seconds later when the page is idle (at
  *     once if the app goes to the background), and only after the saved copy
  *     has been read — a save before that would replace it;
@@ -115,18 +110,17 @@ export function stopSaving() {
   stopped = true;
   saving = null;
   copies = new Map();
-  alsoStop.forEach((fn) => { try { fn(); } catch { /* the reload goes ahead */ } });
 }
 
-// Other stores that write the person's data, stopped with this one. The query
-// client's persister (client.js) loads after the first paint, so it signs up
-// here rather than main.jsx importing it: a pending save of its throttle wrote
-// the departing person's mirror back after forgetDataCopies deleted it
-// (review, 2026-11-20).
-const alsoStop = new Set();
-export function alsoStopSaving(fn) {
-  if (stopped) fn();
-  else alsoStop.add(fn);
+/** Ask the browser not to clear this site's storage under pressure. Never rejects. */
+export async function askToPersist() {
+  try {
+    if (navigator.storage?.persisted && !(await navigator.storage.persisted())) {
+      await navigator.storage.persist?.();
+    }
+  } catch {
+    // Safari before 15.2, or a refusal: the copies are best effort either way.
+  }
 }
 
 export function rememberCopy(url, data, now = Date.now()) {
@@ -143,6 +137,6 @@ export function recallCopy(url, now = Date.now()) {
 }
 
 export const __testing = {
-  reset() { copies = new Map(); stopped = false; alsoStop.clear(); },
+  reset() { copies = new Map(); stopped = false; },
   size: () => copies.size,
 };

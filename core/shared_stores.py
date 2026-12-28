@@ -15,16 +15,16 @@ from __future__ import annotations
 
 import os
 
-from core import schedules
+from core import records, schedules
 from core.backup import SQLITE, BackupStore, BackupTarget, default_directory
 
-STORES = ("capture", "notion-base", "prefs", "review", "schedules", "sync-notes", "today")
+STORES = ("capture", "mirror", "notion-base", "prefs", "review", "schedules", "sync-notes", "today")
 
 # In no backup on purpose. tests/test_shared_stores.py fails on a database that is neither
 # a target nor named here with the reason.
+# (`mirror` is the app's own records, copied without the mail and the AI log's words: core/records.py.)
 EXCUSED = {
     "meaning.db": "search vectors, built again from the sections",
-    "mirror.db": "a copy of Notion, whose keeping is not decided; it also holds the Gmail link and the AI cost log",
     "search.db": "a cache of web searches",
     "timers.db": "cook timers, over within hours",
 }
@@ -40,7 +40,8 @@ def store() -> BackupStore:
     except ValueError:
         keep = 14
     # Only those that exist: a store nobody has used yet is not a failed backup every night.
-    targets = [BackupTarget(name, SQLITE, path(name), keep=keep) for name in STORES if os.path.isfile(path(name))]
+    targets = [BackupTarget(name, SQLITE, path(name), keep=keep, write=records.write_backup if name == "mirror" else None)
+               for name in STORES if os.path.isfile(path(name))]
     return BackupStore(directory=os.environ.get("BACKUP_DIR") or default_directory(schedules.db_path()),
                        targets=targets)
 

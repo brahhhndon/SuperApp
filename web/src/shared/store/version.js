@@ -1,6 +1,6 @@
 /**
- * The shape of what this device keeps: each screen's saved answers (copies.js)
- * and the mirror (client.js). A copy saved under another number is dropped.
+ * The shape of what this device keeps: each screen's saved answers (copies.js).
+ * A copy saved under another number is dropped.
  *
  * It was the build's own name, so every deploy threw the whole offline copy
  * away, on both phones, whether or not an answer had changed (review, Dec 24

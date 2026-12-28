@@ -92,9 +92,9 @@ class TestBlocks:
         row = ai_log.recent()[0]
         assert (row["feature"], row["model"], row["outcome"], row["tokens_in"]) == (
             "capture", llm.PERSONAL_MODEL, "ok", 900)
-        from core import mirror
+        from core import records
 
-        conn = mirror.connect()
+        conn = records.connect()
         prompt = conn.execute("SELECT prompt FROM ai_log").fetchone()[0]
         conn.close()
         assert "[image image/jpeg" in prompt and "file it" in prompt

@@ -91,12 +91,12 @@ class TestTheAiLog:
         assert by["gist"]["calls"] == 1
 
     def test_a_log_line_never_fails_the_call(self, monkeypatch):
-        from core import ai_log, mirror
+        from core import ai_log, records
 
         def broken():
             raise RuntimeError("disk full")
 
-        monkeypatch.setattr(mirror, "connect", broken)
+        monkeypatch.setattr(records, "connect", broken)
         ai_log.record("capture", "m", "p", "r", 1, "ok")      # no raise
 
 

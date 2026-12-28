@@ -290,29 +290,6 @@ else
     say "-" "access gate" "no container to ask"
 fi
 
-# The Notion mirror (docs/runbooks/mirror.md): off, or on and reading. Counts and minutes only.
-# Arguments: on|off, sources, rows, sources failing, minutes since the newest read (- for never),
-# and the webhook's state (set|waiting|off).
-mirror_state() {
-    local on="$1" sources="${2:-0}" rows="${3:-0}" failing="${4:-0}" minutes="${5:--}" hook="${6:-off}"
-    if [ "$on" != "on" ]; then
-        say "ok" "notion mirror" "off: MIRROR_SYNC_ENABLED is not true"
-    elif [ "$sources" = "0" ] || [ "$minutes" = "-" ]; then
-        warn "notion mirror" "on, nothing read yet: the first poll runs within 5 minutes; run this again then"
-    elif [ "$minutes" -ge 20 ] 2>/dev/null; then
-        bad "notion mirror" "on, but the newest read was $minutes min ago: docker logs $CONTAINER | grep mirror"
-    elif [ "$failing" != "0" ]; then
-        warn "notion mirror" "$failing of $sources sources cannot be read: GET /api/mirror says which"
-    else
-        say "ok" "notion mirror" "$sources sources, $rows rows, newest read $minutes min ago"
-    fi
-    case "$hook" in
-        set) say "ok" "notion webhook" "set up" ;;
-        waiting) warn "notion webhook" "setup window open, waiting for Notion's token" ;;
-        *) say "-" "notion webhook" "not set up (optional; docs/runbooks/notion-webhook.md)" ;;
-    esac
-}
-
 # SQLite before 3.51.3 can corrupt a WAL database (Dockerfile, "SQLite"). Argument: the version running.
 sqlite_state() {
     if [[ ! "$1" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
@@ -357,39 +334,6 @@ case "$OFFSITE_PROBE" in
     on\ *|off\ *) read -r o_on o_missing o_env <<< "$OFFSITE_PROBE"; offsite_state "$o_on" "$o_missing" "$o_env" ;;
     *) warn "off-site backup" "could not read its state: ${OFFSITE_PROBE:0:80}" ;;
 esac
-
-echo
-echo "── Notion mirror ────────────────────────────────────────────────────"
-if docker inspect "$CONTAINER" >/dev/null 2>&1; then
-    # Read-only (mode=ro) and as the app's user: a diagnostic never creates or migrates a file.
-    MIRROR_PROBE=$(docker exec -u 99:100 "$CONTAINER" python -c '
-import os, sqlite3, datetime
-on = (os.environ.get("MIRROR_SYNC_ENABLED") or "").strip().lower() in ("1", "true", "yes", "on")
-path = os.environ.get("MIRROR_DB_PATH") or "/data/mirror.db"
-base = os.path.dirname(path)
-hook = "set" if os.path.exists(os.path.join(base, "notion-webhook.json")) else (
-    "waiting" if os.path.exists(os.path.join(base, "notion-webhook-expect.json")) else "off")
-sources = rows = failing = 0
-minutes = "-"
-try:
-    c = sqlite3.connect("file:{}?mode=ro".format(path), uri=True, timeout=5)
-    sources, failing, newest = c.execute("SELECT COUNT(*), SUM(LENGTH(error) > 0), MAX(polled_at) FROM sync_cursors").fetchone()
-    rows = c.execute("SELECT COUNT(*) FROM rows WHERE in_trash = 0").fetchone()[0]
-    if newest:
-        at = datetime.datetime.fromisoformat(newest.replace("Z", "+00:00"))
-        minutes = int((datetime.datetime.now(datetime.timezone.utc) - at).total_seconds() // 60)
-except sqlite3.Error:
-    pass
-print("on" if on else "off", sources or 0, rows or 0, failing or 0, minutes, hook)
-' 2>&1)
-    case "$MIRROR_PROBE" in
-        on\ *|off\ *) read -r m_on m_sources m_rows m_failing m_minutes m_hook <<< "$MIRROR_PROBE"
-                      mirror_state "$m_on" "$m_sources" "$m_rows" "$m_failing" "$m_minutes" "$m_hook" ;;
-        *) warn "notion mirror" "could not read its state: ${MIRROR_PROBE:0:80}" ;;
-    esac
-else
-    say "-" "notion mirror" "no container to ask"
-fi
 
 echo
 echo "── App ──────────────────────────────────────────────────────────────"

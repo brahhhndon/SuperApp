@@ -44,12 +44,10 @@ from typing import Any, Callable, Dict, Generator, List, Optional, Sequence, Tup
 
 log = logging.getLogger(__name__)
 
-# Reachable without authenticating: the container healthcheck, the
-# diagnostic that tells you why you're being turned away, and the Notion
-# webhook (phase 2.2), which proves itself with a signature instead and does
-# nothing but record page ids (`core.notion_webhook`). Anything added here is
+# Reachable without authenticating: the container healthcheck, and the
+# diagnostic that tells you why you're being turned away. Anything added here is
 # public to whatever can reach the port, so keep the list short and boring.
-EXEMPT_PATHS: Tuple[str, ...] = ("/healthz", "/livez", "/api/whoami", "/hooks/notion")
+EXEMPT_PATHS: Tuple[str, ...] = ("/healthz", "/livez", "/api/whoami")
 
 # Writes must carry this header, which every call from the app sends
 # (web/src/shared/api.js). A page on another site can't add it: a form post
@@ -154,7 +152,7 @@ def host_allowed(host: Optional[str], env: Optional[Dict[str, str]] = None) -> b
 
 # What the gate judges at all. The shell and its assets are not data; every
 # path under these prefixes is, so a future /hooks/x is gated until it is
-# exempted by name like /hooks/notion.
+# exempted by name.
 GATED_PREFIXES: Tuple[str, ...] = ("/api/", "/auth/", "/hooks/")
 
 # Paths kept out of the shadow *statistics*. A superset of EXEMPT_PATHS, and
@@ -693,7 +691,7 @@ PARTNER_DENY: Tuple[Rule, ...] = _rules(
 # private purchase has no label.
 #
 # **Never:** Career, capture, schedules and every job's timing, MCP, the weekly
-# review, the AI log, vitals, mutations and conflicts (the mirror's writes),
+# review, the AI log, vitals,
 # widgets, the gate's own report.
 PARTNER_RULES: Tuple[Rule, ...] = _rules(
     (_READ, r"^/api/me$"),
@@ -758,9 +756,9 @@ PARTNER_RULES: Tuple[Rule, ...] = _rules(
     # Today (PR 3): the day, Home and the brief, each served to her without
     # Career, his private notes, or a surprise's name; Needs-you with only what
     # is hers (the trip's deadlines, a table's release); search across her
-    # sections; the mirror's reads (no Career rows) and its change stream; her
+    # sections; the event stream, which tells her the time and nothing else; her
     # own phone's alerts (core/push.py keeps them per person).
-    (_READ, r"^/api/(home|brief|attention|events|sync|week-strip)/?$"),
+    (_READ, r"^/api/(home|brief|attention|events|week-strip)/?$"),
     (_READ, r"^/api/day/[^/]+/?$"),
     # Today's brief (2026-11-14): her own triage of her own cards, her feedback log, the mode she
     # taps and her evening shutdown, each kept per person (server/today_store.py). Her cards are

@@ -11,7 +11,7 @@ slices; this page says what each one does and what you must do and not do.
 |---|---|---|
 | 1. Identity and policy | Who is asking is decided once per request (`owner` or `partner`); a partner is held to a default-deny allow-list (`core/access.py` `PARTNER_RULES`); `/api/me`; her own profile for accents, saved searches and sent layouts (`core/prefs.py`). | built |
 | 2. Money | **Built (PR 2).** She sees **all** Money accounts, balances, spending and activity, including every account and connection he added; she can connect her own (owned by `partner`) and disconnect or relink only a connection she made. A private purchase is "A private purchase" and its amount to her. Private, Renamed, Merged, Always-private, Your changes, Heads-up, Face ID, Ask Money and the audit, the Coinbase key, a sync of every bank and the export are closed to her; so are the owner switch, cushion, payday, and editing his goals and trips. See "Money for her" below. | built |
-| 3. Today and Date Night's nights | **Built (PR 3).** Surprise nights are "Busy" to her and cannot be overwritten, changed or removed by her; Today, the day, the brief, search and Needs-you without Career, his private notes or his Money signals; the mirror's reads without Career; push per person. See "Today and Date Night for her" below. | built |
+| 3. Today and Date Night's nights | **Built (PR 3).** Surprise nights are "Busy" to her and cannot be overwritten, changed or removed by her; Today, the day, the brief, search and Needs-you without Career, his private notes or his Money signals; push per person. See "Today and Date Night for her" below. | built |
 | 4. Web | **Built (PR 4).** The sections she can't open leave the dock, sidebar, palette, search and routes (a typed `/career` says "Career isn’t available" and loads nothing); a surprise night draws as "Busy"; Money's labels read from her side; Money Settings hides what is his; **every browser-storage key is namespaced by person**. See "The web for her" below. | built |
 
 **All four slices are built; nothing is turned on until you do the steps below.** With
@@ -119,13 +119,13 @@ means hers): `/overview` accounts' `owner`, `/who-paid` and `/who-saved` owners,
 ## Today and Date Night for her
 
 **The gate** opens, route by route: `/api/home`, `/api/day/{date}`, `/api/week-strip`, `/api/brief`, `/api/attention`, `POST /api/search`,
-`GET /api/sync` and `/api/events`, her own push routes, Today's own `/api/today/*` (her triage, feedback log, mode chip
+`/api/events` (the server's time; his sent pages never reach her), her own push routes, Today's own `/api/today/*` (her triage, feedback log, mode chip
 and evening wrap-up, kept per person in `today.db`; a surprise makes no card), and for Date Night the planned nights (read, plan, change, remove:
 see below), the first screen, the calendar's months and blocks, a night's detail, the alarms, drop checks,
 discoveries, scans and launch pad (reads), and the star on a restaurant. **Closed to her:** the calendar hold and its
 confirm (they write to **his** Google Calendar), a restaurant's creation, removal and import, Measure all, scans and
 live checks, a discovery's decision, calendar blocks, `calendar/available` and `calendar/sync`, settings, backups,
-Google's own, prime-speed, the mirror's writes (`/api/mutations`, `/api/conflicts`, `/api/undo`), the weekly review,
+Google's own, prime-speed, sending a page to another screen (`/api/handoff`), the weekly review,
 capture, schedules and every job's timing, MCP, widgets. Pull-to-refresh is a set of reads (Today: `/api/home`; Date
 Night: months, plans, the open night, alarms), all open to her, so a pull never ends in a refusal. Date Night's "Sync
 calendar" button pulls **his** Google Calendar and stays his.
@@ -153,16 +153,6 @@ Career, **by words** (the meaning index is built from everyone's saved events, a
 NYC Today's saved events are per verified email and Today, the day and search now read each person's own (his are
 everyone's but the partner's, as with one user; hers are hers). The owner's `/now` note, voice notes and captures,
 the weekly review, schedules and the AI log have no route open to her.
-
-**The mirror** (off until `MIRROR_SYNC_ENABLED=true`; reviewed 2026-11-14, `docs/runbooks/mirror.md`): `GET /api/sync`
-and `/api/events` for her read `core/mirror_partner.py`, deny by default at every level. A source is hers only when its
-label is named there (Date Night's restaurants, Recipe Box's recipes, the trip's databases; never Career's, never his
-saved events, never a source with no label), a property only when it is listed for that source (what her own routes
-already give her, less his star, his ratings, the live check that names an evening and his tooling), a private trip's
-databases never, and a planned night, should one be mirrored, as "Busy" when it is a surprise. Her rows are numbered by
-when what she may see changed (`rows.partner_seq`), so his other edits neither wake nor re-deliver anything to her, and a
-`scope` in each answer makes her device drop its copy and read again when her sources or the rules change.
-`/api/mirror`, `/api/mutations`, `/api/undo` and `/api/conflicts` are closed to her.
 
 **Push is per person** (`core/push.py`): each subscription has a `person` (`owner` or `partner`; every phone kept before
 is the owner's). The owner's phones are sent everything, as before. Hers get `PARTNER_KINDS` only (a cook timer, the trip,
@@ -266,9 +256,9 @@ the gaps in what open routes say. Fixed, each with a test that fails without it
   problem text.
 - **F8** a restaurant's `nights` list uses `viewer.block_label`: his calendar titles are his.
 - **F9, F10** a live table check on a surprise's evening no longer marks that restaurant on
-  her night view, and the mirror feed she receives carries no `Last live check`, `Link
+  her night view, and the mirror feed she received (removed Dec 2026) carried no `Last live check`, `Link
   status` or `Flag note` for restaurants.
-- **F11** his NYC Today saved events are not in her mirror feed (hers come from
+- **F11** his NYC Today saved events were not in her mirror feed (hers come from
   `/api/city/saved`, per person).
 - **F12** her calendar sync status is `authorized`, `scheduler_running` and the last-synced
   time: no job list, next run, Google authorization text or last-run message.
@@ -308,11 +298,10 @@ test that fails without it:
 **Policy left to the owner, not changed here:** a trip has no hidden-from-her state. A Travel
 Plans row, an idea too, is in her trips list, search and plan within 30 minutes. Trips are hers by
 the policy; a per-trip "hide from her" checkbox would be the change if a surprise trip is ever
-wanted. Also still open: other trips' mirror labels never match her sections (her offline pack
-skips them: it fails closed), and her Safe to spend shows `cushion: 0.0`.
+wanted. Also still open: her Safe to spend shows `cushion: 0.0`.
 
 ## Tests
 
 ```bash
-cd <repo> && .venv/bin/python -m pytest server/tests/test_partner_security_review.py server/tests/test_partner_access.py tests/test_access.py tests/test_prefs.py tests/test_push.py tests/test_mirror.py apps/dining/tests/test_viewer.py -q
+cd <repo> && .venv/bin/python -m pytest server/tests/test_partner_security_review.py server/tests/test_partner_access.py tests/test_access.py tests/test_prefs.py tests/test_push.py apps/dining/tests/test_viewer.py -q
 ```

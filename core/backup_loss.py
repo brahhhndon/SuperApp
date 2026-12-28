@@ -31,10 +31,11 @@ log = logging.getLogger("core.backup_loss")
 SHRINK_RATIO = 0.5
 SHRINK_MIN_ROWS = 20
 ACCEPTED = "accepted.json"
-# Rows that run out by the clock, so an ordinary week empties them.
-TRANSIENT = {"flight_status", "follow_baseline", "follow_shows", "needs_seen", "needs_sent", "needs_state",
+# Rows that run out by the clock, so an ordinary week empties them. `mail_messages` is also in
+# no backup at all (core/records.py), so the drill would always find it short.
+TRANSIENT = {"ai_log", "flight_status", "follow_baseline", "follow_shows", "mail_messages", "needs_seen", "needs_sent", "needs_state",
              "notion_pending", "once", "passkey_challenges", "relink_held", "relink_waiting", "transit_cache",
-             "triage", "undo_batches", "unlocks"}
+             "triage", "undo_batches", "unlocks", "vitals"}
 SHOWN = 3
 
 
