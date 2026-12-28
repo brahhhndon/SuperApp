@@ -9,7 +9,7 @@ import {
   accountLine, cadenceWords, isRenamed, partnerName, shortDate, txAmount, txBankText, txName, txShop, usd,
 } from './lib.js';
 import { faceIdMessage, useFaceId, whereWords, useRelock } from './faceid.js';
-import CategoryOptions from './CategoryOptions.jsx';
+import CategoryPick from './CategoryPick.jsx';
 import RulePreview from './RulePreview.jsx';
 import SplitEditor from './SplitEditor.jsx';
 import MergeShop from './MergeShop.jsx';
@@ -102,7 +102,7 @@ const NO_ERROR = { at: '', text: '' };
 // What "Discard changes?" would lose, by the row that has it.
 const UNSAVED_WORDS = {
   name: 'The new name isn’t saved.', private: 'Making it private isn’t saved.', repeats: 'This repeats isn’t saved.',
-  split: 'The split isn’t saved.', tags: 'The tag you typed isn’t added.',
+  category: 'The new category isn’t saved.', split: 'The split isn’t saved.', tags: 'The tag you typed isn’t added.',
 };
 const sentence = (words) => words.charAt(0).toUpperCase() + words.slice(1);
 const cents = (n) => (Math.round(n * 100) / 100).toFixed(2);
@@ -131,6 +131,8 @@ export default function TransactionSheet({
   // The one row open: 'name', 'category', 'kind', 'repeats', 'split',
   // 'private', 'note', 'tags', 'merge' or ''.
   const [openRow, setOpenRow] = useState(() => (FOCUS_ROWS.includes(focus) ? focus : tx?.private ? 'private' : ''));
+  // A category found by typing on the closed menu, held until Enter (CategoryPick.jsx).
+  const [typedCategory, setTypedCategory] = useState(null);
   // Right after a category change: how far it goes. { category, wouldChange }.
   const [ask, setAsk] = useState(null);
   // "Names containing…" while choosing the words: { pattern }; and what they find.
@@ -299,7 +301,7 @@ export default function TransactionSheet({
   const nameDirty = Boolean(renameForm) && (renameForm.name.trim() !== txName(tx) || renameForm.scope !== renameForm.start);
   const privateDirty = Boolean(privateForm) && Boolean((privateForm.label || '').trim() || privateForm.until || privateForm.always);
   const repeatDirty = Boolean(repeatForm?.touched);
-  const unsavedRow = nameDirty ? 'name' : privateDirty ? 'private' : repeatDirty ? 'repeats'
+  const unsavedRow = nameDirty ? 'name' : typedCategory !== null ? 'category' : privateDirty ? 'private' : repeatDirty ? 'repeats'
     : splitDirty ? 'split' : tagsDirty ? 'tags' : '';
   // Anything that would drop an unsaved change asks first.
   const guard = (then) => {
@@ -348,6 +350,7 @@ export default function TransactionSheet({
     setRenameForm(null);
     setRepeatForm(null);
     setPrivateForm(null);
+    setTypedCategory(null);
     setAsk(null);
     setContains(null);
     setPreview(null);
@@ -422,6 +425,8 @@ export default function TransactionSheet({
     setContains(null);
     setPreview(null);
     const answer = await patch({ category: id || null }, { category: tx.category || null }, `Moved to ${name}`, 'category');
+    // Letters typed since are another choice, still held.
+    if (answer) setTypedCategory((typed) => (typed === (id || '') ? null : typed));
     // Undo puts back exactly what it was (a guess stays a guess, an unsorted one is not looked
     // over), through the undo the PATCH recorded; a PATCH back made it "You chose it" (review Nov 15).
     if (answer?.undo != null) {
@@ -853,15 +858,11 @@ export default function TransactionSheet({
           {/* Split (roadmap X6): its lines stand in for the category. */}
           {spending && tx.category_hidden && <InsetRow label="Category" value="Private" />}
           {spending && !tx.split && !tx.category_hidden && (
-            <InsetRow label="Category" value={categoryName} tag={guessed ? 'Guess' : ''} open={openRow === 'category'}
-              onToggle={toggle('category')} error={errorAt('category')}>
-              <label htmlFor="money-category" className="money-sr">Category</label>
-              <select id="money-category" ref={categoryRef} className="money-select" value={tx.category || ''}
-                aria-busy={busy === 'category' || undefined} disabled={Boolean(busy)}
-                onChange={(e) => { const id = e.target.value; run('category', () => setCategory(id)); }}>
-                <option value="">Not sorted</option>
-                <CategoryOptions categories={categories} keep={tx.category} />
-              </select>
+            <InsetRow label="Category" value={categoryName} tag={guessed ? 'Guess' : ''} unsaved={typedCategory !== null}
+              open={openRow === 'category'} onToggle={toggle('category')} error={errorAt('category')}>
+              <CategoryPick key={tx.id} ref={categoryRef} value={tx.category || ''} typed={typedCategory} onTyped={setTypedCategory}
+                categories={categories} nameOf={nameOf} saving={busy === 'category'} disabled={Boolean(busy) && busy !== 'category'}
+                onSave={(id) => run('category', () => setCategory(id))} />
               {tx.category_reason && (
                 <p className={`money-why${fromClaude ? ' money-ai' : ''}`}>
                   {fromClaude ? 'Claude’s guess, from the shop’s name.' : tx.category_reason}
