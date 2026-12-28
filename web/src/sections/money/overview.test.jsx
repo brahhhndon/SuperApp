@@ -10,6 +10,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { money } from '../../shared/api.js';
 import { resetArrangements } from '../../shared/arrange.js';
 import { __testing as attention, refreshAttention } from '../../shared/store/attention.js';
+import AccountSheet from './AccountSheet.jsx';
 import Overview from './Overview.jsx';
 import { PaceChart } from './Pace.jsx';
 
@@ -214,6 +215,20 @@ describe('an account, opened', () => {
     expect(await within(sheet).findByRole('img', { name: /Everyday checking, 3 days from Thu Nov 5: \$5,800 then, \$6,200 now/ })).toBeTruthy();
     expect(within(sheet).getByText('Coastal')).toBeTruthy();
     expect(within(sheet).getByRole('link', { name: 'See its purchases' }).getAttribute('href')).toBe('/?account=chk#activity');
+    expect(within(sheet).getByText('Balance as of').nextSibling.textContent).toMatch(/Nov 7/);
+    expect(within(sheet).getByText('Last synced').nextSibling.textContent).toMatch(/Nov 7/);
+  });
+
+  it('has a line for each date the server sends, and none for one it does not', async () => {
+    const chk = { id: 'chk', name: 'Everyday checking', mask: '4821', role: 'checking', owner: 'me', hidden: 0, current: 6200,
+      available: null, institution_name: 'Coastal' };
+    const show = (account) => <MemoryRouter><AccountSheet account={account} onClose={() => {}} /></MemoryRouter>;
+    money.get.mockResolvedValue({ balances: [] });
+    const { rerender } = render(show(chk));
+    expect(await screen.findByText('$6,200.00')).toBeTruthy();
+    expect(screen.queryByText(/Balance as of|Last synced|Not yet/)).toBeNull();
+    rerender(show({ ...chk, balance_at: null, synced_at: null }));
+    expect(screen.getAllByText('Not yet')).toHaveLength(2);
   });
 });
 

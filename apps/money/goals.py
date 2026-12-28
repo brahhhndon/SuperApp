@@ -34,7 +34,7 @@ import sqlite3
 from datetime import date
 from typing import Any, Dict, List, Optional
 
-from apps.money import db
+from apps.money import db, freshness
 from core import access
 
 NAME_MOST = 80
@@ -59,6 +59,11 @@ def _accounts_for(owner: str) -> str:
     return "owner IN ('partner', 'both')" if owner == "partner" else db.HIS
 
 
+def _read_at(account: Any) -> Optional[str]:
+    """When its balance was read, for whoever is told (freshness.dated)."""
+    return account["balance_at"] if freshness.dated(account["login_owner"]) else None
+
+
 def linkable(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
     """Accounts the asker's goal can be funded by: savings and investment
     accounts that are theirs or joint, shown and still connected, and which of
@@ -67,12 +72,13 @@ def linkable(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
     owner = mine()
     rows = conn.execute(
         "SELECT a.id, a.name, a.mask, a.role, a.owner, a.current, a.balance_at, "
+        "(SELECT l.owner FROM logins l WHERE l.id = a.login_id) AS login_owner, "
         "(SELECT g.id FROM goals g WHERE g.account_id = a.id AND g.removed = 0 AND g.owner = ?) AS goal_id, "
         "EXISTS (SELECT 1 FROM goals g WHERE g.account_id = a.id AND g.removed = 0 AND g.owner != ?) AS taken "
         "FROM accounts a WHERE a.hidden = 0 AND a." + db.LIVE + " AND a." + _accounts_for(owner) +
         " AND a.role IN ('savings', 'investment') ORDER BY a.role, a.name", (owner, owner)).fetchall()
     return [{"id": r["id"], "name": r["name"], "mask": r["mask"], "role": r["role"], "owner": r["owner"],
-             "balance": _money(float(r["current"] or 0)), "balance_at": r["balance_at"], "goal_id": r["goal_id"],
+             "balance": _money(float(r["current"] or 0)), "balance_at": _read_at(r), "goal_id": r["goal_id"],
              "taken": bool(r["taken"])}
             for r in rows]
 
@@ -83,7 +89,8 @@ def _noted(conn: sqlite3.Connection, goal_id: int) -> float:
 
 
 def _linked(conn: sqlite3.Connection, account_id: str) -> Optional[sqlite3.Row]:
-    return conn.execute("SELECT id, name, mask, owner, role, hidden, current, balance_at, " + db.LIVE + " AS live "
+    return conn.execute("SELECT id, name, mask, owner, role, hidden, current, balance_at, " + db.LIVE + " AS live, "
+                        "(SELECT l.owner FROM logins l WHERE l.id = login_id) AS login_owner "
                         "FROM accounts WHERE id = ?", (account_id,)).fetchone()
 
 
@@ -138,7 +145,7 @@ def view(conn: sqlite3.Connection, g: Any, today: date) -> Dict[str, Any]:
         why = _why_not(a, g["owner"])
         if why is None:
             account = {"id": a["id"], "name": a["name"], "mask": a["mask"], "owner": a["owner"], "role": a["role"],
-                       "balance_at": a["balance_at"]}
+                       "balance_at": _read_at(a)}
         else:
             unlinked = {"id": g["account_id"], "why": why}
     has = _funded(conn, g["account_id"], g["id"], g["owner"])

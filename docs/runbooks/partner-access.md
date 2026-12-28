@@ -94,7 +94,8 @@ refused to her until it is named (`server/tests/test_partner_access.py` fails on
   ordinary purchases too is hers to rename or remove on those, answered as if it were on no other; the private ones keep
   it (`tags._rename_hers`, 2026-12-24: the refusal said which tags they had). A private rule's label and count are closed to her, **whatever the
   `face_id` setting says** (Face ID is a lock on his phone, never an identity check).
-- An account: she changes **Paid from** only (not owner, hidden, role).
+- An account: she changes **Paid from** only (not owner, hidden, role). When its balance was read and its bank last
+  synced come to her only for accounts read through her own sign-ins (`freshness.dated`); its balance always does.
 - Connections: `logins.owner` (migration 030) says who linked a bank. A bank she links is `partner`'s, so
   its accounts are hers (`store.upsert_accounts`); she may disconnect or relink only hers, never replace
   his by linking the same sign-in, and `/sync` (every bank) stays his.

@@ -61,7 +61,7 @@ import uuid
 from datetime import date, timedelta
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from apps.money import db, privacy, recurring, splits, store
+from apps.money import db, freshness, privacy, recurring, splits, store
 
 log = logging.getLogger("money.agent")
 
@@ -335,7 +335,8 @@ def t_trips(conn, args, today):
 
 def _seen_accounts(conn: sqlite3.Connection) -> List[sqlite3.Row]:
     """The asker's accounts Claude may see, not hidden and still connected, in a steady order."""
-    return conn.execute("SELECT a.* FROM accounts a WHERE a.hidden = 0 AND a." + db.LIVE + " AND a." +
+    return conn.execute("SELECT a.*, (SELECT l.owner FROM logins l WHERE l.id = a.login_id) AS login_owner "
+                        "FROM accounts a WHERE a.hidden = 0 AND a." + db.LIVE + " AND a." +
                         db.claude_accounts(conn) + " ORDER BY a.role, a.id").fetchall()
 
 
@@ -380,7 +381,7 @@ def t_accounts(conn, args, today):
         item: Dict[str, Any] = {"account": labels[a["id"]], "type": a["subtype"] or a["type"] or a["role"],
                                 "balance": _money(current),
                                 "available": _money(a["available"]) if a["available"] is not None else None,
-                                "as_of": (a["balance_at"] or "")[:10] or None}
+                                "as_of": (freshness.dated(a["login_owner"]) and a["balance_at"] or "")[:10] or None}
         if a["role"] == "card" and a["credit_limit"]:
             item["limit"] = _money(a["credit_limit"])
             item["share_of_limit_used"] = round(current / float(a["credit_limit"]), 3)
