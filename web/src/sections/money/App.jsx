@@ -14,6 +14,7 @@ import Settings from './Settings.jsx';
 import { setPartnerName, whenLocal } from './lib.js';
 import Icon from '../../shared/Icon.jsx';
 import { useHideAmounts } from './hideAmounts.js';
+import { useHeldReread } from './heldReread.js';
 import Pending, { usePending } from '../../shared/Pending.jsx';
 import { resumeLink, returningFromBank } from './plaidLink.js';
 import useSameBank from './SameBank.jsx';
@@ -61,8 +62,11 @@ export default function MoneyApp() {
   }, []);
 
   useEffect(() => { load(); }, [load, version]);
-  // The connection is back: every tab reads again.
-  useBackOnline(() => setVersion((v) => v + 1));
+  // The connection is back: the header reads again now, and the tab as soon as no sheet is
+  // open and nothing is half typed, since a tab built again drops both (heldReread.js).
+  // Activity reads itself again where it stands, so its picks and its Undos stay.
+  const { ask: rereadTabs, onTyped } = useHeldReread(() => { if (tab !== 'activity') setVersion((v) => v + 1); });
+  useBackOnline(() => { load(); rereadTabs(); });
 
   // A bank's OAuth sign-in comes back here with ?oauth_state_id=: finish the
   // connection it was for, then take the query off the address (review Nov 15).
@@ -121,7 +125,7 @@ export default function MoneyApp() {
   const synced = status.synced_at
     ?? (status.logins || []).map((l) => l.synced_at).filter(Boolean).sort().at(-1);
   return (
-    <div className="money-page">
+    <div className="money-page" onChangeCapture={onTyped}>
       {sameBank}
       <PullToRefresh onRefresh={refresh} />
       <header className="money-head">

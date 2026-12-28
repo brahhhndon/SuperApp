@@ -3,6 +3,7 @@ import { money } from '../../shared/api.js';
 import Sheet from '../../shared/Sheet.jsx';
 import Icon from '../../shared/Icon.jsx';
 import { InsetChoice, InsetGroup, InsetRow, InsetSwitch } from '../../shared/InsetList.jsx';
+import { noteSaver } from './noteSaver.js';
 import { isPartner } from '../../shared/viewer.js';
 import { useBusy } from '../../shared/useBusy.js';
 import {
@@ -148,6 +149,7 @@ export default function TransactionSheet({
   const [note, setNote] = useState(tx?.[mine] || '');
   // What the note was last saved as, so leaving it twice saves it once.
   const [savedNote, setSavedNote] = useState(tx?.[mine] || '');
+  const [noteSaves] = useState(() => noteSaver(tx?.[mine] || ''));
   // Opened at Private from a row's menu: the form is already open.
   const [privateForm, setPrivateForm] = useState(() => (focus === 'private' && tx && !tx.private
     ? { label: '', until: '' } : null)); // { label, until } while choosing
@@ -308,28 +310,30 @@ export default function TransactionSheet({
   };
 
   // Saved only once the server has it: a failed save stays Unsaved and is tried again on the
-  // next blur, and Undo puts the field back with the server's note (review Nov 15).
-  const saveNote = async () => {
-    if (note === savedNote) return true;
-    const before = savedNote;
-    const typed = note;
-    setSavedNote(typed);
-    const answer = await patch({ note: typed }, null, null, 'note');
-    if (!answer) {
-      setSavedNote(before);
-      return false;
-    }
-    setSaid({
-      text: 'Note saved',
-      undo: async () => {
-        const back = await money.patch(`/transactions/${encodeURIComponent(tx.id)}`, { note: before });
-        onChanged(back.transaction);
-        setNote(before);
+  // next blur, and Undo puts the field back with the server's note (review Nov 15). One save at
+  // a time, and one still going holds Close (noteSaver.js).
+  const saveNote = () => {
+    if (note === savedNote && !noteSaves.going()) return Promise.resolve(true);
+    return noteSaves.save(note, async (typed, before) => {
+      setSavedNote(typed);
+      if (!await patch({ note: typed }, null, null, 'note')) {
         setSavedNote(before);
-      },
+        return false;
+      }
+      setSaid({
+        text: 'Note saved',
+        undo: async () => {
+          const back = await money.patch(`/transactions/${encodeURIComponent(tx.id)}`, { note: before });
+          onChanged(back.transaction);
+          setNote(before);
+          noteSaves.put(before);
+          setSavedNote(before);
+        },
+      });
+      return true;
     });
-    return true;
   };
+  const noteWaits = () => note !== savedNote || noteSaves.going();
   // Going, with a note not saved yet: go once the server has it. It was sent as the sheet
   // closed, so one that failed was lost with nothing said (review, Dec 24 2026). A failure
   // keeps the sheet, says why, and asks before the words are dropped.
@@ -389,7 +393,7 @@ export default function TransactionSheet({
       setConfirm({ then: () => onClose() });
       return;
     }
-    if (note !== savedNote) {
+    if (noteWaits()) {
       details?.cancel?.();
       back?.cancel?.();
       saveNoteThen(() => onClose());
@@ -400,7 +404,7 @@ export default function TransactionSheet({
   // Leaving for another purchase (inline only): the same rule as closing.
   const leaveFor = (then) => {
     if (unsavedRow) { setConfirm({ then }); return; }
-    if (note !== savedNote) { saveNoteThen(then); return; }
+    if (noteWaits()) { saveNoteThen(then); return; }
     then();
   };
   const onInlineKey = (e) => {
@@ -1167,9 +1171,9 @@ export default function TransactionSheet({
           {/* The shop's own sheet: every shop-level action in one place (Nov 9). */}
           {onOpenShop && !tx.private && tx.merchant_key && (
             <InsetRow label="Open shop" value={txShop(tx)} onClick={() => guard(() => {
-              // Leaving for the shop's sheet: a note typed here is saved, as closing does.
-              if (note !== savedNote) saveNote();
-              onOpenShop({ key: tx.merchant_key, name: txShop(tx) });
+              // Leaving for the shop's sheet: a note typed here is saved first, as closing does.
+              const go = () => onOpenShop({ key: tx.merchant_key, name: txShop(tx) });
+              if (noteWaits()) saveNoteThen(go); else go();
             })} />
           )}
           {onShowShop && !tx.private && tx.merchant_key && (
