@@ -1062,6 +1062,10 @@ function StopEdits({ stop }) {
     setMode('edit');
   };
   const changed = Object.fromEntries(Object.entries({ clock, time, notes }).filter(([k, v]) => v !== base[k]));
+  const back = Object.fromEntries(Object.keys(changed).map((k) => [k, base[k]]));
+  // Taking the time out drops the stop's end too, and an edit cannot write an end back. A stop with no end counts as
+  // an hour, so only one of another length would come back changed: that one gets no Undo.
+  const lostEnd = changed.clock === '' && stop.ends - stop.starts !== 60;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -1116,7 +1120,8 @@ function StopEdits({ stop }) {
           <div className="trip-actions">
             <button type="button" className="btn btn-primary" disabled={busy}
               onClick={() => (Object.keys(changed).length
-                ? run(() => act(() => api.patch(`/stops/${stop.id}`, changed), `${stop.name}: saved`))
+                ? run(() => act(() => api.patch(`/stops/${stop.id}`, changed), `${stop.name}: saved`,
+                  lostEnd ? undefined : () => api.patch(`/stops/${stop.id}`, back)))
                 : setMode(null))}>
               {busy ? 'Saving…' : 'Save'}
             </button>
