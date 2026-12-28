@@ -16,6 +16,7 @@ One place to find anything and one place to add anything, on every device.
 
 - Phone: + in the top bar, and the Action button through a Shortcut. Desktop: + in the top bar and `N`.
 - One field: paste a link, type a sentence, attach a screenshot, or record a voice note (voice and screenshot after text and link work, within phase 4; the screenshot or photo is built since 2026-11-19, read by Claude Haiku: `docs/specs/ai.md`).
+- **Add to shopping list** (2026-12-28) puts the words on the Recipe Box's shared list as typed, one item a line: no filer, no card, saved at once. Undo takes off the lines it made; an amount added to a line already there stays.
 - The filer (fast model, no outbound tools) returns kind (restaurant, event, recipe, trip note, career win, unknown), confidence, fields, destination and a one-line why.
 - **Existing objects first:** before proposing a new object, search for a match ("Matches Carbone, a Place in your Date Night targets") and offer to update it instead.
 - Preview card fills in as it streams (kind first). Save, Change type, Edit. Nothing is written until Save. Then an Undo toast.

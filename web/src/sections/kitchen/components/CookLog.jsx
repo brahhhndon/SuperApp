@@ -62,7 +62,8 @@ function EditEntryForm({ entry, onCancel, onSaved }) {
   );
 }
 
-export default function CookLog({ recipeId, recipe }) {
+/** `changes` goes up when a cook was logged elsewhere (cook mode's Serve): read it again. */
+export default function CookLog({ recipeId, recipe, changes = 0 }) {
   const [entries, setEntries] = useState(null);
   const [actualPrep, setActualPrep] = useState(recipe.prepTime ?? '');
   const [actualCook, setActualCook] = useState(recipe.cookTime ?? '');
@@ -82,7 +83,7 @@ export default function CookLog({ recipeId, recipe }) {
       .then((rows) => { if (!canceled) { setEntries(rows); setUnread(''); } })
       .catch((err) => { if (!canceled) setUnread(err.message || 'try again'); });
     return () => { canceled = true; };
-  }, [recipeId, attempt]);
+  }, [recipeId, attempt, changes]);
 
   const submit = async () => {
     setSaving(true);

@@ -13,8 +13,10 @@ import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import Capture from './Capture.jsx';
 import { capture } from './api.js';
+import { api as kitchen } from '../sections/kitchen/api.js';
 
 vi.mock('./api.js', () => ({ capture: { get: vi.fn(), post: vi.fn(), upload: vi.fn() } }));
+vi.mock('../sections/kitchen/api.js', () => ({ api: { addShoppingItem: vi.fn(), removeShoppingItem: vi.fn() } }));
 
 const filed = (over = {}) => ({
   id: 'c1', status: 'draft', text: 'Dhamaka on the LES, Blake says get the goat',
@@ -81,6 +83,76 @@ describe('filing', () => {
     await user.type(field(), ' x');
     await user.click(screen.getByRole('button', { name: 'File it' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/Nothing to file/);
+  });
+});
+
+describe('the shopping list', () => {
+  const add = async (user, words) => {
+    await user.type(field(), words);
+    await user.click(screen.getByRole('button', { name: 'Add to shopping list' }));
+  };
+
+  it('takes the words as typed, asks no model, and Undo takes them off again', async () => {
+    kitchen.addShoppingItem.mockResolvedValueOnce({ item: { id: 'i1', text: '2 lemons' }, created: true });
+    kitchen.removeShoppingItem.mockResolvedValueOnce({});
+    const user = userEvent.setup();
+    paint();
+    expect(screen.getByRole('button', { name: 'Add to shopping list' })).toBeDisabled();
+    await add(user, ' 2 lemons ');
+    expect(await screen.findByRole('status')).toHaveTextContent('On the shopping list: 2 lemons.');
+    expect(screen.getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/kitchen#list');
+    expect(kitchen.addShoppingItem).toHaveBeenCalledWith('2 lemons');
+    expect(capture.post).not.toHaveBeenCalled();
+    expect(field()).toHaveValue('');
+    expect(field()).toHaveFocus();
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    expect(kitchen.removeShoppingItem).toHaveBeenCalledWith('i1');
+    await waitFor(() => expect(field()).toHaveValue('2 lemons'));
+    expect(screen.queryByRole('status')).toBeNull();
+  });
+
+  it('adds each line on its own, and one Undo takes them all off', async () => {
+    for (const [id, text] of [['i1', 'milk'], ['i2', 'eggs']]) kitchen.addShoppingItem.mockResolvedValueOnce({ item: { id, text }, created: true });
+    kitchen.removeShoppingItem.mockResolvedValue({});
+    const user = userEvent.setup();
+    paint();
+    await add(user, 'milk{Enter}eggs');
+    expect(await screen.findByRole('status')).toHaveTextContent('2 things are on the shopping list.');
+    expect(kitchen.addShoppingItem.mock.calls.slice(-2)).toEqual([['milk'], ['eggs']]);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(field()).toHaveValue('milk\neggs'));
+    expect(kitchen.removeShoppingItem.mock.calls.slice(-2)).toEqual([['i1'], ['i2']]);
+  });
+
+  it('keeps the lines that did not go on', async () => {
+    kitchen.addShoppingItem.mockResolvedValueOnce({ item: { id: 'i1', text: 'milk' }, created: true }).mockRejectedValueOnce(new Error('You are offline'));
+    const user = userEvent.setup();
+    paint();
+    await add(user, 'milk{Enter}eggs');
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are offline');
+    expect(field()).toHaveValue('eggs');
+    expect(screen.getByRole('status')).toHaveTextContent('On the shopping list: milk.');
+    kitchen.removeShoppingItem.mockResolvedValueOnce({});
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(field()).toHaveValue('milk\neggs'));
+  });
+
+  it('says when it was there already, with no line of its own to undo', async () => {
+    kitchen.addShoppingItem.mockResolvedValueOnce({ item: { id: 'i1', text: '5 lemons' }, created: false });
+    const user = userEvent.setup();
+    paint();
+    await add(user, '4 lemons');
+    expect(await screen.findByRole('status')).toHaveTextContent('On the shopping list: 5 lemons.');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
+  });
+
+  it('keeps the words when it fails', async () => {
+    kitchen.addShoppingItem.mockRejectedValueOnce(new Error('You are offline'));
+    const user = userEvent.setup();
+    paint();
+    await add(user, 'milk');
+    expect(await screen.findByRole('alert')).toHaveTextContent('You are offline');
+    expect(field()).toHaveValue('milk');
   });
 });
 

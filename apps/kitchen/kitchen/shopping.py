@@ -21,7 +21,8 @@ from __future__ import annotations
 
 import hashlib
 import json
-from typing import Any, Dict, List, Optional
+from datetime import date, timedelta
+from typing import Any, Callable, Dict, List, Optional
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -50,6 +51,30 @@ class OtherWeek(Exception):
     """The list is built for a different week, and the build did not say to
     replace it. Opening the List for another week on one phone must never
     rebuild the list the other phone is shopping from."""
+
+
+def _carries_on(state: ShoppingState, start: str, end: str) -> bool:
+    """The same list, or that list with days added at either end. This week starts
+    today and moves on a day at a time (Dec 28 2026), so the list a shop was
+    done from keeps its checks; days that are over may drop off its front."""
+    return start <= state.end_date <= end
+
+
+def _day(iso: str, days: int) -> str:
+    return (date.fromisoformat(iso) + timedelta(days=days)).isoformat()
+
+
+def _needs_again(session: Session, state: ShoppingState, start: str, end: str) -> Callable[[ShoppingItem], bool]:
+    """Whether a line bought or taken off for the list as it was is wanted again
+    on the list from `start` to `end`: a day added needs it, or its own days now
+    need another amount. Not whether the total moved: an onion bought for a meal
+    that is over, and one for a day just added, are both "1"."""
+    before = {i["key"]: i["amount"] for i in needed(session, state.start_date, state.end_date)["items"]}
+    added = set()
+    for first, last in ((start, _day(state.start_date, -1)), (_day(state.end_date, 1), end)):
+        if first <= last:
+            added |= {i["key"] for i in needed(session, first, last)["items"]}
+    return lambda row: row.key in added or row.amount != before.get(row.key)
 
 
 def nothing_to_buy(line: str) -> bool:
@@ -168,21 +193,24 @@ def build(session: Session, start: str, end: str, person: str, replace: bool = F
     """Write the week's needs as `plan` rows; hand-added rows are untouched.
 
     A line still needed keeps its id, check and aisle. One whose meals changed
-    is updated and keeps its check; one whose amount changed is unchecked if
-    it was checked (you bought two lemons; now the week needs three). A
+    is updated and keeps its check; one whose days need another amount is
+    unchecked if it was checked (you bought two lemons; now they need three). A
     cleared line stays cleared unless its amount changed. A line the week no
     longer needs goes. Another week's build unchecks and uncovers every line.
 
-    Building a different week than the one the list holds replaces it, so it
-    takes `replace` (the person said so); without it, `OtherWeek`.
+    Days added to the list's own carry it on (`_carries_on`): no `replace` is
+    needed, and a check stays unless an added day needs the thing too. Building a different week than the
+    one the list holds replaces it, so it takes `replace` (the person said so);
+    without it, `OtherWeek`.
     """
     state = session.get(ShoppingState, 1)
-    if state is not None and not replace and (state.start_date, state.end_date) != (start, end):
+    new_week = state is None or not _carries_on(state, start, end)
+    if state is not None and new_week and not replace:
         raise OtherWeek()
     # Another week's list starts clean: what was bought or cleared last week
     # says nothing about next week, even for the same amount of the same thing.
-    new_week = state is None or (state.start_date, state.end_date) != (start, end)
     fresh = needed(session, start, end)
+    wanted = (lambda row: True) if new_week else _needs_again(session, state, start, end)
     overrides = _overrides(session)
     existing = {r.id: r for r in session.scalars(select(ShoppingItem).where(ShoppingItem.source == "plan"))}
     for item in fresh["items"]:
@@ -196,13 +224,13 @@ def build(session: Session, start: str, end: str, person: str, replace: bool = F
                                      amount=item["amount"], line_text=item["text"], aisle=aisle,
                                      for_meals=meals, lines=lines, added_by=person))
             continue
-        more = row.amount != item["amount"]
-        changed = more or row.for_meals != meals or row.line_text != item["text"] or row.lines != lines
+        again = wanted(row)                       # before the row takes the new amount
+        changed = row.amount != item["amount"] or row.for_meals != meals or row.line_text != item["text"] or row.lines != lines
         if changed:
             row.amount, row.line_text, row.for_meals, row.lines = item["amount"], item["text"], meals, lines
             row.name = item["name"]
-        if more or new_week:
-            # In the same week only a different amount undoes a check or a
+        if again:
+            # On the same days only a different amount undoes a check or a
             # "have it": the same amount for another meal is still bought.
             if row.checked or row.cleared:
                 changed = True
