@@ -32,6 +32,10 @@ export function eventStatus(event) {
 
 // ── Time ─────────────────────────────────────────────────────────────────────
 
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+// The 12 of "Dec 12 - 8pm" (or "12/12 - 8pm", "2026-12-12 - 8pm") is a day, not an hour.
+const SPAN = new RegExp(`(?<!\\b${MONTH}\\.?\\s+|\\d/|\\d-\\d{1,2}-)\\b(\\d{1,2})(?::(\\d{2}))?\\s*(?:-|–|—|to|until|till)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m\\b`, 'i');
+
 /**
  * Minutes past midnight for an event's start, mirroring the server's parser.
  *
@@ -46,7 +50,7 @@ export function startMinutes(event) {
   if (!m) return 24 * 60 + 1;
   // "7-9pm" starts at 7pm, not 9pm: the pm belongs to both ends. "11-1pm"
   // starts in the morning.
-  const span = /\b(\d{1,2})(?::(\d{2}))?\s*(?:-|–|—|to|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/i.exec(text);
+  const span = SPAN.exec(text);
   if (span && span.index < m.index && parseInt(span[1], 10) <= 12) {
     const start = at(span[1], span[2], span[5]);
     return start > at(span[3], span[4], span[5]) ? (start + 720) % 1440 : start;

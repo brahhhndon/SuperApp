@@ -537,6 +537,10 @@ _NOON_WORD = r"(?: ?\((?:noon|midnight)\))?"
 _SPAN_12_RE = re.compile(
     r"(?<!\d)(\d{1,2})(?::(\d{2}))? ?([ap])?(?:\.?m\b\.?)?" + _NOON_WORD + r" ?(?:-|–|—|to|until|till) ?"
     r"(\d{1,2})(?::(\d{2}))? ?([ap])\.?m\b", re.I)
+# The day of a date just before a span's first number: "Dec 12 - 8pm", "12/12 - 8pm", "2026-12-12 - 8pm".
+_DAY_BEFORE_RE = re.compile(
+    r"(?:\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?"
+    r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? |\d/|\d-\d{1,2}-)$", re.I)
 _CLOCK_12_RE = re.compile(r"(?<!\d)(\d{1,2})(?::(\d{2}))? ?([ap])\.?m\b", re.I)
 _SPAN_24_RE = re.compile(r"(\d{1,2}):(\d{2})\b(?: ?(?:-|–|—|to) ?(\d{1,2}):(\d{2})\b)?")
 
@@ -555,6 +559,8 @@ def _clock_span(text) -> tuple:
 
     one = _CLOCK_12_RE.search(text)
     span = _SPAN_12_RE.search(text)
+    while span and _DAY_BEFORE_RE.search(text[:span.start()]):
+        span = _SPAN_12_RE.search(text, span.end(1))
     if span and int(span.group(1)) <= 12 and (not one or span.start() <= one.start()):
         h1, m1, half1, h2, m2, half2 = span.groups()
         end = at(h2, m2, half2)

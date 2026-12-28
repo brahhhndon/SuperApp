@@ -78,7 +78,8 @@ export default function DisplayMenu() {
   const { pathname } = location;
   const navigate = useNavigate();
   // "2 booking emails to check" in Needs you (server/attention.py) opens this menu at its Gmail
-  // part, which has no screen of its own; the address then drops the flag, as the bell's does.
+  // part, which has no screen of its own. The address drops the flag first: dropped after, it was
+  // the sheet's own history entry that lost it, and Back came to the flag again (Dec 28 2026).
   const [reveal, setReveal] = useState('');
   const asked = new URLSearchParams(location.search).get('display');
   const [keyboard] = useState(hasKeyboard);
@@ -89,7 +90,9 @@ export default function DisplayMenu() {
   const [colors, setColors] = useState(false);
   const [sheetLoaded, setSheetLoaded] = useState(false);
   const arranges = useRegisteredArranges();
-  if (asked && !(open && reveal === asked)) { setSheetLoaded(true); setReveal(asked); setOpen(true); }
+  const [waiting, setWaiting] = useState('');
+  if (asked && waiting !== asked) setWaiting(asked);
+  if (!asked && waiting) { setWaiting(''); setSheetLoaded(true); setReveal(waiting); setOpen(true); }
   useEffect(() => {
     if (!asked) return;
     const params = new URLSearchParams(location.search);
