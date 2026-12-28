@@ -82,6 +82,50 @@ def test_what_shrinks_in_an_ordinary_week_is_no_loss(folder):
     assert backup_loss.lost(str(folder), "money") == []
 
 
+def fill_kinds(path, table, column, rows):
+    """`table` with `rows[value]` rows of each value in `column`."""
+    conn = sqlite3.connect(str(path))
+    conn.execute("CREATE TABLE {} (id INTEGER PRIMARY KEY, {} TEXT)".format(table, column))
+    for value, count in rows.items():
+        conn.executemany("INSERT INTO {} ({}) VALUES (?)".format(table, column), [(value,)] * count)
+    conn.commit()
+    conn.close()
+
+
+CLEARED = [("recipes", "shopping_items", "source", {"plan": 32}, {"plan": 9}),
+           ("trip", "calendar_events", "trip_id", {"a": 40}, {}),
+           ("trip", "findings", "kind", {"event": 30, "hours": 25}, {"event": 2, "hours": 25}),
+           ("capture", "captures", "status", {"draft": 14, "saved": 10, "discarded": 8, "kept": 3}, {"kept": 3}),
+           ("sync-notes", "notes", "level", {"fyi": 24}, {"fyi": 1})]
+
+
+@pytest.mark.parametrize("target,table,column,before,after", CLEARED, ids=[c[1] for c in CLEARED])
+def test_what_the_app_clears_itself_is_no_loss(folder, tmp_path, monkeypatch, target, table, column, before, after):
+    """A big week's shopping list and then a small one; the trip calendar switched off; old captures let go."""
+    fill_kinds(folder / "{}-20261224-042200.db".format(target), table, column, before)
+    fill_kinds(folder / "{}-20261225-042200.db".format(target), table, column, after)
+    assert backup_loss.lost(str(folder), target) == []
+    assert offsite.run_backup_check(now=NOW).startswith("1 targets fresh")
+    # Nor in the Sunday drill, whichever side was cleared.
+    for live, name in ((before, "before.db"), (after, "after.db")):
+        fill_kinds(tmp_path / name, table, column, live)
+        monkeypatch.setattr(restore_drill, "live_path",
+                            lambda t, at=str(tmp_path / name): at if t == target else None)
+        assert drill(tmp_path) == []
+
+
+@pytest.mark.parametrize("target,table,column,before,after,says", [
+    ("capture", "captures", "status", {"kept": 30, "draft": 5}, {"kept": 2, "draft": 40}, "captures (status = 'kept')"),
+    ("trip", "findings", "kind", {"hours": 30, "event": 5}, {"hours": 2, "event": 40}, "findings (kind <> 'event')"),
+    # Career's notes are the owner's own words; only the sync's notes run out.
+    ("career", "notes", "body", {"a": 30}, {"a": 2}, "notes")])
+def test_what_should_last_is_still_missed(folder, target, table, column, before, after, says):
+    fill_kinds(folder / "{}-20261224-042200.db".format(target), table, column, before)
+    fill_kinds(folder / "{}-20261225-042200.db".format(target), table, column, after)
+    assert backup_loss.lost(str(folder), target) == [
+        "{} has 2 rows, 30 in {}-20261224-042200.db".format(says, target)]
+
+
 def test_accepting_a_loss_stops_it_and_a_later_one_is_caught(folder, capsys):
     night(folder, 2, {"tx": 100})
     night(folder, 1, {"tx": 40})

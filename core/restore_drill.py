@@ -39,7 +39,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from core import offsite, shared_stores
-from core.backup_loss import SHRINK_MIN_ROWS, SHRINK_RATIO, lost, open_ro, shrunk, table_counts
+from core.backup_loss import SHRINK_MIN_ROWS, SHRINK_RATIO, lasting_counts, lost, open_ro, shrunk, table_counts
 
 log = logging.getLogger("core.restore_drill")
 
@@ -116,12 +116,14 @@ def report_path() -> str:
 
 def check_sqlite(path: str, live: Optional[str]) -> Dict[str, Any]:
     result: Dict[str, Any] = {"kind": "sqlite", "problems": [], "notes": []}
+    target = _target_of(os.path.basename(path))
     try:
         conn = open_ro(path)
         try:
             row = conn.execute("PRAGMA integrity_check").fetchone()
             result["integrity"] = row[0] if row else "no answer"
             backup_counts = table_counts(conn)
+            backup_lasting = lasting_counts(conn, target)
         finally:
             conn.close()
     except sqlite3.Error as exc:
@@ -139,6 +141,7 @@ def check_sqlite(path: str, live: Optional[str]) -> Dict[str, Any]:
         conn = open_ro(live, immutable=False)
         try:
             live_counts = table_counts(conn)
+            live_lasting = lasting_counts(conn, target)
         finally:
             conn.close()
     except sqlite3.Error as exc:
@@ -151,7 +154,9 @@ def check_sqlite(path: str, live: Optional[str]) -> Dict[str, Any]:
         compared[table] = [backup_count, live_count]
         if table not in backup_counts:
             result["notes"].append("{}: in live, not in the backup (a migration since?)".format(table))
-        elif shrunk(table, live_count, backup_count):
+    for table, live_count in live_lasting.items():
+        backup_count = backup_lasting.get(table)
+        if shrunk(table, live_count, backup_count):
             result["problems"].append("{}: {} rows in the backup, {} live".format(
                 table, backup_count, live_count))
         elif shrunk(table, backup_count, live_count):

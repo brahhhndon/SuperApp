@@ -35,6 +35,15 @@ ACCEPTED = "accepted.json"
 TRANSIENT = {"flight_status", "follow_baseline", "follow_shows", "needs_seen", "needs_sent", "needs_state",
              "notion_pending", "once", "passkey_challenges", "relink_held", "relink_waiting", "transit_cache",
              "triage", "undo_batches", "unlocks"}
+# Tables the app clears itself, by (backup, table): which of their rows should last, None for none.
+# By backup too, since Career's `notes` are the owner's own words and the sync's run out in two weeks.
+CLEARED: Dict[Tuple[str, str], Optional[str]] = {
+    ("capture", "captures"): "status = 'kept'",     # drafts and saved ones go after 30 days
+    ("recipes", "shopping_items"): None,            # another week's list replaces this one's
+    ("sync-notes", "notes"): None,                  # each goes once settled
+    ("trip", "calendar_events"): None,              # switching the calendar off empties it
+    ("trip", "findings"): "kind <> 'event'",        # each events search replaces the last one's
+}
 SHOWN = 3
 
 
@@ -56,6 +65,22 @@ def table_counts(conn: sqlite3.Connection) -> Dict[str, Optional[int]]:
     return counts
 
 
+def lasting_counts(conn: sqlite3.Connection, target: str) -> Dict[str, Optional[int]]:
+    """`table_counts`, with only the rows that should last of a table in CLEARED."""
+    counts = table_counts(conn)
+    for (backup, table), lasts in CLEARED.items():
+        if backup != target or table not in counts:
+            continue
+        del counts[table]
+        if lasts:
+            label = "{} ({})".format(table, lasts)
+            try:
+                counts[label] = conn.execute('SELECT count(*) FROM "{}" WHERE {}'.format(table, lasts)).fetchone()[0]
+            except sqlite3.Error:
+                counts[label] = None
+    return counts
+
+
 def shrunk(table: str, before: Optional[int], after: Optional[int]) -> bool:
     return (table not in TRANSIENT and before is not None and after is not None
             and before >= SHRINK_MIN_ROWS and after < before * SHRINK_RATIO)
@@ -68,12 +93,12 @@ class Facts:
     began: str                                  # when its first migration ran, or ""
 
 
-def facts(path: str) -> Optional[Facts]:
+def facts(path: str, target: str) -> Optional[Facts]:
     """None for a file that does not open: another check's problem, not a loss."""
     try:
         conn = open_ro(path)
         try:
-            counts = table_counts(conn)
+            counts = lasting_counts(conn, target)
             began = ""
             if "schema_migrations" in counts:
                 began = conn.execute("SELECT MIN(applied_at) FROM schema_migrations").fetchone()[0] or ""
@@ -121,13 +146,13 @@ def lost(directory: str, target: str) -> List[str]:
     items = [b for b in offsite.scan(directory).get(target, []) if b.is_sqlite]
     if len(items) < 2:
         return []
-    newest = facts(items[0].path)
+    newest = facts(items[0].path, target)
     if newest is None:
         return []
     since = _accepted(directory).get(target)
     match = offsite.BACKUP_NAME.match(since) if isinstance(since, str) else None
     floor = (match.group("stamp"), int(match.group("n") or 1)) if match else ("", 0)
-    older = [facts(b.path) for b in items[1:] if b.order >= floor]
+    older = [facts(b.path, target) for b in items[1:] if b.order >= floor]
     return compare(newest, [f for f in older if f is not None])
 
 

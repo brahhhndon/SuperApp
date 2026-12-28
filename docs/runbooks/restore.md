@@ -180,6 +180,10 @@ incomplete, so a restore uses the last good one. The message names the copy
 that has the rows: restore it with the command above. If you removed the rows
 yourself, run the `accept` command instead.
 
+What the app clears itself doesn't count: an earlier week's shopping list, trip
+calendar events, the last events search, notes about a sync, and captures you
+didn't keep (`CLEARED` in `core/backup_loss.py`).
+
 ## Undoing a deploy
 
 Before each deploy, keep the image that is running:
