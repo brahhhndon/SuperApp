@@ -242,16 +242,50 @@ class TestOnlyPublicPages:
         assert html.startswith("<title>Soup</title>") and len(html) == capture.FETCH_MAX_BYTES
 
 
+def _python_loop():
+    """What a fixed piece of plain Python costs this machine right now, in CPU seconds."""
+    began = time.process_time()
+    kept = []
+    for i in range(2_000_000):
+        if i % 7 == 0:
+            kept.append(str(i)[:3])
+    return time.process_time() - began
+
+
+def _cost(work):
+    """`work` in loops of _python_loop. One over the limit gets two more tries, and the least counts:
+    another process on the machine can only make a try dearer. One far over it gets none."""
+    least = None
+    for _ in range(3):
+        loop = _python_loop()
+        began = time.process_time()
+        work()
+        cost = (time.process_time() - began) / loop
+        least = cost if least is None else min(least, cost)
+        if cost < MOST_LOOPS or cost > 10 * MOST_LOOPS:
+            break
+    return least
+
+
+# A page of a million "<" costs 14 to 24 loops, the dearest here, on a quiet machine or a busy one.
+# Read twice over, it costs about 38.
+MOST_LOOPS = 32
+
+
 class TestAPageMeantToHurt:
     @pytest.mark.parametrize("unit", ["<meta content='a' ", "<meta property=og:title", "<title>", "<!--", "<",
                                       '<script type="application/ld+json">', "<![if", "<p itemprop=a itemscope>"])
     def test_a_repeated_tag_does_not_hold_the_server(self, unit):
+        """Measured against the machine it runs on. The limit was 3 seconds, and GitHub's slower
+        runners took 3.1 and 3.2 over what takes 1.3 on the Mac (Dec 2026)."""
         html = unit * (1_000_000 // len(unit))
-        began = time.process_time()
-        capture.page_summary(html)
-        capture.schema_org(html, "https://example.test/")
-        capture.extract_image_url(html, "https://example.test/")
-        assert time.process_time() - began < 3
+
+        def read():
+            capture.page_summary(html)
+            capture.schema_org(html, "https://example.test/")
+            capture.extract_image_url(html, "https://example.test/")
+
+        assert _cost(read) < MOST_LOOPS
 
     def test_images_nested_without_end_are_no_image(self):
         deep = '{"@type": "Recipe", "image": ' + '{"image": ' * 900 + '"x"' + "}" * 900 + "}"
