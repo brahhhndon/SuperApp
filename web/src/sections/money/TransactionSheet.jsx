@@ -149,6 +149,7 @@ export default function TransactionSheet({
   const [note, setNote] = useState(tx?.[mine] || '');
   // What the note was last saved as, so leaving it twice saves it once.
   const [savedNote, setSavedNote] = useState(tx?.[mine] || '');
+  const [noteSending, setNoteSending] = useState(false);
   const [noteSaves] = useState(() => noteSaver(tx?.[mine] || ''));
   // Opened at Private from a row's menu: the form is already open.
   const [privateForm, setPrivateForm] = useState(() => (focus === 'private' && tx && !tx.private
@@ -179,7 +180,7 @@ export default function TransactionSheet({
   // Changes not saved yet in the split's and the tags' rows (their own state).
   const [splitDirty, setSplitDirty] = useState(false);
   const [tagsDirty, setTagsDirty] = useState(false);
-  // "Discard changes?" while it asks: { then }, what to do on Discard.
+  // "Discard changes?" while it asks: { then }, what to do on Discard. Over once nothing is unsaved.
   const leaving = useRef(false);
   const [confirm, setConfirm] = useState(null);
   const keepRef = useRef(null);
@@ -316,7 +317,10 @@ export default function TransactionSheet({
     if (note === savedNote && !noteSaves.going()) return Promise.resolve(true);
     return noteSaves.save(note, async (typed, before) => {
       setSavedNote(typed);
-      if (!await patch({ note: typed }, null, null, 'note')) {
+      setNoteSending(true);
+      const answer = await patch({ note: typed }, null, null, 'note');
+      setNoteSending(false);
+      if (!answer) {
         setSavedNote(before);
         return false;
       }
@@ -334,6 +338,12 @@ export default function TransactionSheet({
     });
   };
   const noteWaits = () => note !== savedNote || noteSaves.going();
+  // The question stands only while it is true: saved (or put back) while it was up, it goes, and
+  // what is still unsaved is what it says.
+  const noteUnsaved = note !== savedNote || noteSending;
+  if (confirm && !unsavedRow && !noteUnsaved) setConfirm(null);
+  const unsavedWords = [UNSAVED_WORDS[unsavedRow], noteUnsaved && (confirm?.words || 'The note isn’t saved.')]
+    .filter(Boolean).join(' ');
   // Going, with a note not saved yet: go once the server has it. It was sent as the sheet
   // closed, so one that failed was lost with nothing said (review, Dec 24 2026). A failure
   // keeps the sheet, says why, and asks before the words are dropped.
@@ -794,7 +804,7 @@ export default function TransactionSheet({
         {confirm && (
           <div className="money-discard" role="alertdialog" aria-labelledby="money-discard-h" aria-describedby="money-discard-p">
             <p className="money-discard-h" id="money-discard-h">Discard changes?</p>
-            <p className="money-why" id="money-discard-p">{confirm.words || UNSAVED_WORDS[unsavedRow] || 'A change here isn’t saved.'}</p>
+            <p className="money-why" id="money-discard-p">{unsavedWords}</p>
             <div className="money-actions">
               <button type="button" ref={keepRef} className="btn btn-primary" onClick={() => setConfirm(null)}>Keep editing</button>
               <button type="button" className="btn btn-danger" onClick={discard}>Discard</button>
