@@ -396,9 +396,10 @@ export function repeatsBooking(confirmation, reservation) {
  * one labeled list: the booking, the deadlines, the cost and who to call. A
  * Confirmation that repeats the booking's number is not said again; the full
  * policy, and the deposit when the cost already says what is charged, fold
- * under one tap, there but out of the way.
+ * under one tap, there but out of the way. `level` is that fold's heading: 3
+ * under a day, 4 where the stop's own name is the h3 (Tonight).
  */
-function Reservation({ stop, full = true }) {
+function Reservation({ stop, full = true, level = 3 }) {
   const r = stop.reservation || {};
   const head = [r.number && `#${r.number}`, r.platform, r.party && `${r.party} ${r.party === 1 ? 'person' : 'people'}`,
     r.name && `under ${r.name}`].filter(Boolean).join(' · ');
@@ -422,7 +423,7 @@ function Reservation({ stop, full = true }) {
         {r.contact && <Fact label="Contact"><Linked text={r.contact} /></Fact>}
       </dl>
       {folded.length > 0 && (
-        <SharedFold id={`trip:terms:${stop.id}`} level={4} defaultOpen={false}
+        <SharedFold id={`trip:terms:${stop.id}`} level={level} defaultOpen={false}
           title={folded.map(([label], i) => (i ? label.toLowerCase() : label)).join(' and ')} className="trip-terms" titleClassName="trip-terms-title">
           <dl className="trip-kv">
             {folded.map(([label, text]) => <Fact key={label} label={label}><Linked text={text} /></Fact>)}
@@ -1452,7 +1453,7 @@ function Tonight({ day }) {
           <>
             <h3 className="trip-tonight-name">{stop.name}</h3>
             <p className="trip-meta">{[timeColumn(stop.time, stop.starts), plainLabel(place?.neighborhood || place?.zone), stop.address].filter(Boolean).join(' · ')}</p>
-            <Reservation stop={stop} />
+            <Reservation stop={stop} level={4} />
             <Actions stop={stop} />
           </>
         ) : <p className="trip-dim">Nothing booked for the evening. Crawls has routes to drop in; Explore has the rest.</p>}

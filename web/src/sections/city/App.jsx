@@ -850,13 +850,13 @@ export default function CityApp() {
 
         {status === 'peeking' && (
           <div className="loading-state">
-            <h3>Checking for saved results…</h3>
+            <h2 className="loading-title">Checking for saved results…</h2>
           </div>
         )}
 
         {status === 'idle' && (
           <div className="loading-state">
-            <h3>{scopeLabel ? `Nothing searched yet for ${scopeLabel}` : 'Nothing searched yet'}</h3>
+            <h2 className="loading-title">{scopeLabel ? `Nothing searched yet for ${scopeLabel}` : 'Nothing searched yet'}</h2>
             <p>A search asks about a dozen sources and takes a little while.</p>
             <button type="button" className="btn btn-primary" onClick={() => search(
               { date: state.date, borough: state.borough, isWeekend: state.isWeekend }, 'find')}>
@@ -868,7 +868,7 @@ export default function CityApp() {
         {status === 'loading' && (
           <div className="loading-state">
             <div className="spinner" aria-hidden="true" />
-            <h3>{scopeLabel ? `Searching ${scopeLabel}…` : 'Searching…'}</h3>
+            <h2 className="loading-title">{scopeLabel ? `Searching ${scopeLabel}…` : 'Searching…'}</h2>
             <p>{loadingMessage}</p>
           </div>
         )}

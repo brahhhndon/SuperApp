@@ -795,7 +795,7 @@ export default function AdminScreen({ onClose, say }) {
           empty filter row can't read as a broken search (2026-11-06). */}
       {filters.measure && (
         <section className="dn-measure-head" aria-labelledby="dn-measure-title">
-          <h3 id="dn-measure-title">Measure on Resy</h3>
+          <h2 id="dn-measure-title" className="dn-measure-title">Measure on Resy</h2>
           <p className="dn-sub">
             {toMeasure > 0
               ? `${toMeasure} rolling Resy ${toMeasure === 1 ? "place is" : "places are"} still to measure. `
@@ -905,12 +905,12 @@ export default function AdminScreen({ onClose, say }) {
             aria-expanded={!!editing && editing.id === row.id}
           >
             <div className="dn-crow">
-              <h4 className="dn-cname">
+              <h2 className="dn-cname">
                 {row.starred && <span className="dn-starred">★ </span>}
                 {row.name}
                 {row.closed && " · closed"}
                 {row.needs_measure && <>{" "}<span className="dn-todo-tag">Measure</span></>}
-              </h4>
+              </h2>
               <span className="dn-cmeta">
                 {row.platform_name} ·{" "}
                 {releaseWords(row)}

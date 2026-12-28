@@ -113,7 +113,7 @@ function NoTrip({ hasOthers, onNew }) {
   return (
     <div className="trip-shell">
       <section className="trip-card trip-setup">
-        <h2 tabIndex={-1}>No trip planned</h2>
+        <h1 className="trip-setup-title" tabIndex={-1}>No trip planned</h1>
         <p>
           {hasOthers ? 'Your past trips are kept below. ' : ''}
           {onNew ? 'Make one here, or add a trip to Travel Plans in Notion and it shows up here.' : 'A trip added to Travel Plans in Notion shows up here.'}
@@ -373,7 +373,7 @@ export default function TripShell() {
     return (
       <div className="trip-shell">
         <section className="trip-card trip-setup">
-          <h2 tabIndex={-1}>The trips could not be read</h2>
+          <h1 className="trip-setup-title" tabIndex={-1}>The trips could not be read</h1>
           <p role="alert">The trips could not be read just now: no signal, or the server did not answer. Nothing was changed.</p>
           <div className="trip-actions"><button type="button" className="btn btn-primary" onClick={load}>Try again</button></div>
         </section>

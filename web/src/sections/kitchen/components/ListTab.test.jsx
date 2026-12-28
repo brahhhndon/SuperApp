@@ -96,7 +96,7 @@ describe('reading the list', () => {
     const produce = await screen.findByRole('region', { name: 'Produce' });
     expect(within(produce).getByText('2 onions')).toBeTruthy();
     expect(within(produce).getByText('For Tacos · Chili')).toBeTruthy();
-    expect(screen.getAllByRole('heading', { level: 3 }).map((h) => h.textContent))
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent))
       .toEqual(['Produce', 'Meat & seafood', 'Baking']);
     expect(screen.getByText('flour (3 cups + 200 g)')).toBeTruthy();       // units that cannot meet, side by side
   });

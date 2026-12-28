@@ -15,10 +15,13 @@
  * screen that adds `?today=` for a different day still gets its data.
  */
 import { readFileSync, statSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { gzipSync } from 'node:zlib';
 
-export const DEMO_FILE = fileURLToPath(new URL('./api.json', import.meta.url));
+// Not `new URL(…, import.meta.url)`: under jsdom, where src/headings.test.jsx reads this copy, Vite
+// rewrites that to an http address.
+export const DEMO_FILE = join(dirname(fileURLToPath(import.meta.url)), 'api.json');
 
 export function loadDemo(file = DEMO_FILE) {
   return JSON.parse(readFileSync(file, 'utf8'));

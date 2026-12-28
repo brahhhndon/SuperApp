@@ -93,6 +93,7 @@ Rules:
 - Floors (tested): nothing under 11px anywhere at any root size; inputs at least 16px; cook-mode step body 21–22px.
 - Sentence case everywhere; no uppercase monospace eyebrows. Eyebrows and labels are Geist, 12–13px, medium weight, step-11 ink.
 - `text-wrap: balance` for headings, `pretty` for paragraphs. Reading width capped near 70ch.
+- Headings go down one level at a time (h1, then h2, then h3): the level says where a part sits, a class says how it looks. `headings.test.jsx` checks every main screen.
 - 1x screens (the Mac Mini): no `-webkit-font-smoothing: antialiased`; one weight step heavier for text under 13px at 1x if screenshots show it thin.
 
 ## 3. Space, size, layout

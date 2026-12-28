@@ -91,7 +91,7 @@ function PantryGroup({ foldId, title, extraAction, items, onRemove, addLabel, on
   // (Pantry staples) and only lists.
   if (!foldId) return <div className="pgroup">{body}</div>;
   return (
-    <Fold id={`kitchen:${foldId}`} level={3} className="pgroup"
+    <Fold id={`kitchen:${foldId}`} className="pgroup"
       title={title} aside={extraAction}>
       {body}
     </Fold>
@@ -261,7 +261,7 @@ export default function MakeSomethingTab({ recipes, pantry, setPantry, onOpenRec
         onTogglePick={(p) => togglePick('protein', p)}
       />
 
-      <Fold id="kitchen:pantry-staples" level={3} className="pgroup" title="Pantry staples"
+      <Fold id="kitchen:pantry-staples" className="pgroup" title="Pantry staples"
         aside={<button type="button" className="btn btn-ghost" onClick={resetPantryStaples}>Reset to defaults</button>}>
         <p className="emptyhint">Assumed on hand — these never show up in the shopping gap.</p>
         <PantryGroup
@@ -270,7 +270,7 @@ export default function MakeSomethingTab({ recipes, pantry, setPantry, onOpenRec
         />
       </Fold>
 
-      <Fold id="kitchen:search-criteria" level={3} className="pgroup" title="Search criteria">
+      <Fold id="kitchen:search-criteria" className="pgroup" title="Search criteria">
         <p className="emptyhint">Optional, for “Suggest new meals”.</p>
         <div className="addrow">
           <input
@@ -353,7 +353,7 @@ export default function MakeSomethingTab({ recipes, pantry, setPantry, onOpenRec
               <p className="rail-title" style={{ margin: '18px 0 12px' }}>Matches ({results.items.length})</p>
               {results.items.map((s) => (
                 <div className="sugg" key={s.r.id}>
-                  <h4>{s.r.title}</h4>
+                  <h2 className="sugg-title">{s.r.title}</h2>
                   <div className="srcline">From your box · {s.r.cuisine} · Prep {fmtTime(s.r.prepTime)} · Cook {fmtTime(s.r.cookTime)}</div>
                   <div className="matchbar"><span style={{ width: `${s.pct}%` }} /></div>
                   <div className="havelist"><b>Have {s.have.length}</b> — uses {s.usesOnHand} of your on-hand items</div>
@@ -378,7 +378,7 @@ export default function MakeSomethingTab({ recipes, pantry, setPantry, onOpenRec
                 const issues = validateRecipe(Object.assign({ cat: results.type === 'ideas' ? 'Dinner' : 'Component' }, g)).filter((i) => i.sev !== 'ok');
                 return (
                   <div className={`sugg ${results.type === 'ideas' ? 'new' : 'comp'}`} key={idx}>
-                    <h4>{g.title}</h4>
+                    <h2 className="sugg-title">{g.title}</h2>
                     {results.type === 'ideas' ? (
                       <div className="srcline">New idea · {g.cuisine || ''} · Prep {fmtTime(g.prepTime)} · Cook {fmtTime(g.cookTime)}{g.passiveTime ? ` · Wait ${fmtTime(g.passiveTime)}` : ''}</div>
                     ) : (
