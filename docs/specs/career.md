@@ -27,7 +27,7 @@ As built (2026-11-06): History (the record) · Tailor · Coach · Talks · More,
 
 - A saved version is stored once: the button reads "Saved" and rests until the document, its company, role, layout or the posting changes.
 - Each one in the list opens, and has its PDF when the server can draw one. "Not sent" clears the date it went out, with Undo.
-- One that was never sent can be removed, after a question. One marked sent can't be: it is the record of what they have.
+- One that was never sent can be removed, after a question. One marked sent can't be: it is the record of what they have. The server refuses it too (409), for a screen whose list is out of date, and the row then reloads and says why.
 
 ### What "verified" checks (as built)
 

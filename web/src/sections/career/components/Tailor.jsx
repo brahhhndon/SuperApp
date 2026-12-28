@@ -391,7 +391,8 @@ function GeneratedRow({ document: doc, templates, pdf, onChanged, onRemoved }) {
     setError('');
     try {
       await career.put(`/documents/${doc.id}`,
-        layout === undefined ? { sent_at: value } : { sent_at: value, template: layout });
+        // A layout goes alone: the date here may be older than one another device just recorded.
+        layout === undefined ? { sent_at: value } : { template: layout });
       setMarking(false);
       if (layout === undefined) setCleared(value ? '' : doc.sent_at);
       await onChanged();
@@ -412,7 +413,10 @@ function GeneratedRow({ document: doc, templates, pdf, onChanged, onRemoved }) {
       onRemoved();
       await onChanged();
     } catch (err) {
+      setRemoving(false);
       setError(err.message || 'Could not remove it.');
+      // Marked sent, or removed already, on another device: show it as it is now.
+      if (err.status === 409 || err.status === 404) await onChanged();
     } finally {
       setBusy(false);
     }

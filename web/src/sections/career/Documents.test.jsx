@@ -124,6 +124,32 @@ describe('a stored version in the list', () => {
     await userEvent.click(within(draft).getByRole('button', { name: 'Delete this version' }));
     await waitFor(() => expect(calls.find(([, o]) => o.method === 'DELETE')?.[0]).toBe('/api/career/documents/7'));
   });
+
+  it('keeps one marked sent on another device, and says why', async () => {
+    const why = 'This résumé is marked sent, so it can’t be removed.';
+    const calls = stub({ '/pdf-available': { available: true } });
+    const answer = global.fetch;
+    let sent = '';                                             // what the server holds
+    global.fetch = vi.fn(async (url, options = {}) => {
+      const said = await answer(url, options);
+      if (options.method === 'DELETE') {
+        return { ok: false, status: 409, statusText: 'Conflict', json: async () => ({ detail: why }) };
+      }
+      return String(url).endsWith('/documents')
+        ? { ...said, json: async () => ({ documents: [{ ...DOCUMENTS[0], sent_at: sent }] }) } : said;
+    });
+    render(<Tailor data={TAILOR_DATA} onChanged={async () => {}} />);
+    const draft = await row(/Acme/);
+    sent = '2026-09-03';                                       // marked on the phone
+    await userEvent.click(within(draft).getByRole('button', { name: 'Remove' }));
+    await userEvent.click(within(draft).getByRole('button', { name: 'Delete this version' }));
+
+    expect(await screen.findByText(/^sent Thu Sep 3(, 2026)?$/)).toBeInTheDocument();
+    expect(screen.getByRole('alert')).toHaveTextContent(why);
+    expect(screen.getByRole('button', { name: 'Not sent' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /^(Remove|Delete this version)$/ })).toBeNull();
+    expect(calls.filter(([, o]) => o.method === 'DELETE')).toHaveLength(1);
+  });
 });
 
 const HISTORY_DATA = {
@@ -226,9 +252,9 @@ describe('choosing a layout', () => {
     await waitFor(() => expect(calls.some(([, o]) => o.method === 'PUT')).toBe(true));
     const [url, options] = calls.find(([, o]) => o.method === 'PUT');
     expect(url).toBe('/api/career/documents/8');
-    // The sent date has to ride along unchanged — changing a layout is not
-    // un-sending a résumé.
-    expect(JSON.parse(options.body)).toEqual({ sent_at: '2026-08-14', template: 'compact' });
+    // Only the layout: the date this screen holds may be older than the one another device
+    // just recorded, and sending it back would un-send the résumé.
+    expect(JSON.parse(options.body)).toEqual({ template: 'compact' });
   });
 });
 
