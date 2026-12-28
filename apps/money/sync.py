@@ -11,6 +11,7 @@ Two passes:
     Finnhub's quote for each stock held and SPY (`market.py`), when
     `FINNHUB_API_KEY` is set.
 
+Both ask Plaid first whether the bank is still signed in (/item/get, free).
 A login Plaid says needs signing in again is marked `reconnect`, which Needs
 you shows the same day. Nothing is retried in a loop: the next scheduled run
 tries again.
@@ -82,6 +83,12 @@ def sync_transactions(conn: sqlite3.Connection, login: sqlite3.Row, client: plai
     run = _start(conn, login["id"], "transactions")
     try:
         token = _token(login)
+        # A signed-out bank can answer "nothing new", which would date its old balances today.
+        try:
+            client.signed_in(token)
+        except plaid.PlaidError as exc:
+            if exc.needs_reconnect:
+                raise
         result = client.transactions_sync(token, login["cursor"])
         conn.execute("BEGIN IMMEDIATE")
         if conn.execute("SELECT 1 FROM logins WHERE id = ? AND item_id = ? AND status != 'removed'",
@@ -167,7 +174,7 @@ def sync_daily(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.Clien
     if login["kind"] == "investments" or consented:
         parts.append(("holdings", lambda: _holdings(conn, login, client, token, today)))
     try:
-        item = client.item(token)
+        item = client.signed_in(token)
         # Null is an answer too: consent that doesn't run out, as after a renewal
         # with no end date. Read as "nothing new", the old date stayed and the
         # bank kept asking to be renewed. Only an answer without the field is

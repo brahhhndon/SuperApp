@@ -100,8 +100,7 @@ class TestTheRequest:
         client, calls = _sync_client([page])
         sync.sync_transactions(conn, conn.execute("SELECT * FROM logins WHERE id=?", (card,)).fetchone(),
                                client, claude=False)
-        path, body = calls[0]
-        assert path == "/transactions/sync"
+        [body] = [body for path, body in calls if path == "/transactions/sync"]
         assert body["options"] == {"include_original_description": True, "personal_finance_category_version": "v2"}
 
 

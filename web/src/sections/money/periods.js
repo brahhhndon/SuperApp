@@ -44,6 +44,17 @@ export function isWhole(period) {
   return (length === 3 && (m - 1) % 3 === 0) || (length === 12 && m === 1);
 }
 
+/** The calendar year a period is, whole or so far (2026), or null. */
+export function yearOf(period, thisMonth) {
+  const [from, to] = periodEnds(period);
+  const year = from.slice(0, 4);
+  const whole = from.endsWith('-01') && isRun(period) && [`${year}-12`, thisMonth].includes(to) && to.startsWith(year);
+  return whole ? Number(year) : null;
+}
+
+/** From January 1 to April 15 the year being filed, the one before; null after (taxes.py's FILING_ENDS). */
+export const filingYear = (today) => (today.slice(5, 10) <= '04-15' ? Number(today.slice(0, 4)) - 1 : null);
+
 /** The period `by` steps on (one month for a month, three for a quarter, twelve for a year); same one when it is not whole. */
 export function stepPeriod(period, by) {
   if (!isRun(period)) return shiftMonth(period, by);

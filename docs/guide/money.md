@@ -72,7 +72,7 @@ From the Investments card on Overview:
 - **Day change** for each holding and in total.
 - **Income** by month: dividends and crypto rewards.
 - **Gains:** unrealized, and realized gains estimated from the activity Money has seen (first in, first out where it can, otherwise average cost, otherwise "unknown" and counted as such, never $0). Your broker's tax forms are the record; this is an estimate.
-- **Tax lots and tax year:** short- and long-term sales, possible wash sales, dividends and interest, with a CSV. Retirement accounts are left out. Another estimate: go by your 1099s.
+- **Tax lots and tax year:** short- and long-term sales, possible wash sales, dividends and interest, with a CSV. Retirement accounts are left out. Another estimate: go by your 1099s. It opens from the Investments sheet, from a year in Spending, and from Overview between January 1 and April 15.
 - **Benchmark:** your portfolio against the S&P 500, both indexed to 100 from the first day there's data for both.
 - **One holding's detail:** what you paid, when you bought and sold, how far up or down it is.
 
@@ -102,7 +102,7 @@ New items in Needs you can reach your phone as push notifications, once each: an
 | [Finnhub](https://finnhub.io) | Each stock's and fund's day change, and the S&P 500 line | Free plan. Once a day, one request per ticker symbol you hold, plus SPY. Only symbols are sent, never a quantity, value or account |
 | [Anthropic (Claude)](https://www.anthropic.com) | Category guesses, Ask Money, the subscription check | A paid Claude model only, never a free tier, within an hourly budget, and every call logged. See "What the AI can and can't see" below |
 
-**Polled, not pushed.** Plaid can call back when something changes, but that would need a public path into your server. Instead the server asks: transactions four times a day (5am, noon, 5pm and 10pm), and balances, statements, holdings and market quotes once each morning. Refresh in the app asks right away. A bank that needs you to sign in again shows up in Needs you the same day.
+**Polled, not pushed.** Plaid can call back when something changes, but that would need a public path into your server. Instead the server asks: transactions four times a day (5am, noon, 5pm and 10pm), and balances, statements, holdings and market quotes once each morning. Refresh in the app asks right away. Each time it first asks Plaid whether the bank is still signed in, since a signed-out bank can still answer "nothing new". A bank that needs you to sign in again shows up in Needs you the same day. Until you do, its last balance stays in the totals, and Money says so: under Updated, under Safe to spend when it holds your checking, and on the account.
 
 **Not in Notion.** Unlike the rest of the app, Money keeps everything in its own SQLite file on your server. Transactions are machine data nobody edits by hand, and keeping finance out of Notion keeps it away from every other tool connected to your workspace.
 

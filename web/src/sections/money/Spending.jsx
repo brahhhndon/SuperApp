@@ -10,6 +10,7 @@ import Board, { useWideScreen } from '../../shared/Board.jsx';
 import CashFlow from './CashFlow.jsx';
 import { ReviewBody, useMonthReview } from './MonthReview.jsx';
 import Trips from './Trips.jsx';
+import { TaxLink } from './TaxYear.jsx';
 import WhoPaid from './WhoPaid.jsx';
 import WhoSaved from './WhoSaved.jsx';
 import WithPartner from './WithPartner.jsx';
@@ -17,7 +18,7 @@ import { CategorySheet, DayCalendar, TopShops, WhereItWent } from './SpendingCha
 import { spendingLink } from './activityFilters.js';
 import { PaidBy, useSplitByWhoPaid } from './CategoryWho.jsx';
 import { isRun, isoDay, monthName, monthShort, parseDay, partnerName, periodEnds, serverToday, share, usd } from './lib.js';
-import { isWhole, periodChoices, reachesNow, stepPeriod } from './periods.js';
+import { isWhole, periodChoices, reachesNow, stepPeriod, yearOf } from './periods.js';
 import Pending, { usePending } from '../../shared/Pending.jsx';
 import { DayTxDrawer } from './Pace.jsx';
 import Problem from './Problem.jsx';
@@ -221,6 +222,7 @@ export default function Spending() {
             </li>
           ))}
         </ol>
+        {yearOf(month, thisMonth) && <TaxLink key={month} year={yearOf(month, thisMonth)} />}
       </section>
     ),
     cashflow: run ? null : <CashFlow month={month} />,

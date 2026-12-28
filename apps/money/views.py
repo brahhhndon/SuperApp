@@ -18,7 +18,7 @@ from typing import Any, Dict, Iterable, List, Optional, Tuple
 
 from core import access
 
-from apps.money import db, insights, merges, privacy, recurring, relink, rent, safe, splits, store, tags
+from apps.money import db, freshness, insights, merges, privacy, recurring, relink, rent, safe, splits, store, tags
 from apps.money import shops as shop_actions
 
 TX_SELECT = (
@@ -1106,14 +1106,17 @@ def review(conn: sqlite3.Connection) -> Dict[str, Any]:
             "sorted": sorted_["items"], "sorted_count": sorted_["summary"]["count"]}
 
 
-def accounts(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
+def accounts(conn: sqlite3.Connection, today: Optional[date] = None) -> List[Dict[str, Any]]:
+    today = today or date.today()
     rows = conn.execute(
-        "SELECT a.*, l.institution_name, l.status AS login_status, l.synced_at, l.consent_expires "
-        "FROM accounts a JOIN logins l ON l.id = a.login_id WHERE l.status != 'removed' "
+        "SELECT a.*, l.institution_name, l.status AS login_status, l.synced_at, l.consent_expires, "
+        "l.owner AS login_owner FROM accounts a JOIN logins l ON l.id = a.login_id WHERE l.status != 'removed' "
         "ORDER BY CASE a.role WHEN 'checking' THEN 0 WHEN 'savings' THEN 1 WHEN 'card' THEN 2 "
         "WHEN 'investment' THEN 3 ELSE 4 END, a.name").fetchall()
     suggested = {} if access.is_partner() else relink.suggested(conn)
-    out = [account_row(r) for r in rows]
+    # `as_of`: when an old balance was read (freshness.py); None while it is current.
+    out = [dict(account_row(r), as_of=freshness.account_since(
+        r["login_status"], r["login_owner"], r["balance_at"], today)) for r in rows]
     if not access.is_partner():
         # Looks linked by both people, from before that was noticed (relink.py): his to decide.
         for a in out:
@@ -1122,8 +1125,9 @@ def accounts(conn: sqlite3.Connection) -> List[Dict[str, Any]]:
     return out
 
 
-# Kept for matching accounts (migration 045), and no screen's business.
-_ACCOUNT_KEEPS = ("persistent_id", "duplicate_hid", "duplicate_settled", "duplicate_of")
+# The sign-in's own columns, and what matches accounts (migration 045): no screen reads these.
+_ACCOUNT_KEEPS = ("login_owner", "login_status", "consent_expires", "persistent_id", "duplicate_hid",
+                  "duplicate_settled", "duplicate_of")
 
 
 def account_row(row: Any) -> Dict[str, Any]:
@@ -2061,5 +2065,5 @@ def overview(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str
         "FROM logins WHERE status != 'removed'"
         + (" AND COALESCE(owner, 'me') = 'partner'" if access.is_partner() else "") + " ORDER BY id")]
     return {"today": today.isoformat(), "safe": stand, "coming": coming, "month": s, "pace": pace(conn, today),
-            "accounts": accounts(conn), "net_worth": net_worth(conn), "new": new, "logins": logins,
+            "accounts": accounts(conn, today), "net_worth": net_worth(conn), "new": new, "logins": logins,
             "settings": db.settings_for(conn, access.is_partner())}
