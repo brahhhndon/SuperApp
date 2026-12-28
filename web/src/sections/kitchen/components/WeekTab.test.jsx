@@ -88,7 +88,7 @@ describe('planning a meal', () => {
     try {
       render(<WeekTab recipes={RECIPES} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
       const earlier = await screen.findByRole('button', { name: 'Earlier this week 1' });
-      expect(document.querySelector('.weekday h4').textContent).toBe('Thu18');
+      expect(document.querySelector('.weekday-name').textContent).toBe('Thu18');
       expect(document.querySelectorAll('.weekday')).toHaveLength(7);
       expect(screen.queryByText('Braised Short Ribs')).toBeNull();
       await user.click(earlier);
@@ -108,7 +108,7 @@ describe('planning a meal', () => {
       await waitFor(() => expect(document.querySelectorAll('.weekday')).toHaveLength(7));
       expect(screen.queryByRole('button', { name: /Earlier this week/ })).toBeNull();
       await user.click(screen.getByRole('button', { name: 'Next week' }));
-      expect(document.querySelector('.weekday h4').textContent).toBe('Mon22');
+      expect(document.querySelector('.weekday-name').textContent).toBe('Mon22');
     } finally {
       vi.useRealTimers();
     }
@@ -181,14 +181,14 @@ describe('offline, and overnight', () => {
     try {
       const box = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, title: `Dinner ${id}`, cat: 'Dinner' }));
       render(<WeekTab recipes={box} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
-      await waitFor(() => expect(document.querySelector('.weekday h4').textContent).toBe(before));
+      await waitFor(() => expect(document.querySelector('.weekday-name').textContent).toBe(before));
       await waitFor(() => expect(screen.getByRole('button', { name: 'Suggest weeknights' })).toBeEnabled());
       await user.click(screen.getByRole('button', { name: 'Suggest weeknights' }));
       await screen.findByRole('button', { name: 'Accept plan' });
       await user.click(screen.getAllByRole('button', { name: '+ add' })[0]);
       await user.type(screen.getByPlaceholderText(/recipe or idea/i), 'leftovers');
       await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
-      await waitFor(() => expect(document.querySelectorAll('.weekday h4')[1].textContent).toBe(after));
+      await waitFor(() => expect(document.querySelectorAll('.weekday-name')[1].textContent).toBe(after));
       expect(screen.getByPlaceholderText(/recipe or idea/i)).toHaveValue('leftovers');
       expect(screen.queryByRole('button', { name: 'Accept plan' })).toBeNull();
     } finally {
@@ -330,7 +330,7 @@ describe('a week containing a clock change', () => {
    * over the range the server is actually asked for.
    */
   function daysShown() {
-    return [...document.querySelectorAll('.weekday h4')].map((h) => h.textContent);
+    return [...document.querySelectorAll('.weekday-name')].map((h) => h.textContent);
   }
 
   it('shows seven distinct days across the spring-forward', async () => {

@@ -350,7 +350,7 @@ export default function ListTab({ toast, weekOffset = null }) {
       ) : (
         groups.map((group) => (
           <section key={group.aisle} className="listaisle" aria-label={group.aisle}>
-            <h3>{group.aisle}</h3>
+            <h2 className="listaisle-title">{group.aisle}</h2>
             <ul>
               {group.items.map((item) => (
                 <ListRow key={item.id} item={item} aisles={listing.aisles}
