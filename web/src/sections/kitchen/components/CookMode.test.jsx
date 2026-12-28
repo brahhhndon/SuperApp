@@ -335,6 +335,36 @@ describe('Serve asks how it was', () => {
     expect(onServed).not.toHaveBeenCalled();
   });
 
+  it.each(['Escape', 'Done cooking'])('left with %s, the stars and the note come back with Cook', async (way) => {
+    const onServed = vi.fn(async () => {});
+    const recipe = { ...RECIPE, instructions: 'Shred and serve.' };
+    const props = { recipe, onClose: vi.fn(), onServed };
+    const { unmount } = render(<CookMode {...props} />);
+    await start();
+    await userEvent.click(screen.getByRole('button', { name: 'Serve' }));
+    await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note for next time' }), 'Less salt');
+    if (way === 'Escape') fireEvent.keyDown(document, { key: 'Escape' });
+    else await userEvent.click(screen.getByRole('button', { name: way }));
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(onServed).not.toHaveBeenCalled();
+    unmount();
+    render(<CookMode {...props} />);
+    expect(screen.getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('textbox', { name: 'Note for next time' })).toHaveValue('Less salt');
+    await userEvent.click(screen.getByRole('button', { name: 'Save to the cook log' }));
+    expect(onServed).toHaveBeenCalledWith({ rating: 4, notes: 'Less salt' });
+    expect(readPlace(recipe)).toBeNull();
+  });
+
+  it('forgets the stars and the note for "Don’t log it"', async () => {
+    await toServe(vi.fn());
+    await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    expect(readPlace(RECIPE).draft).toEqual({ rating: 4, notes: '' });
+    await userEvent.click(screen.getByRole('button', { name: 'Don’t log it' }));
+    expect(readPlace(RECIPE)).toBeNull();
+  });
+
   it('keeps what was typed when it does not save', async () => {
     const onClose = await toServe(vi.fn(async () => { throw new Error('offline'); }));
     await userEvent.type(screen.getByRole('textbox', { name: 'Note for next time' }), 'Less salt');

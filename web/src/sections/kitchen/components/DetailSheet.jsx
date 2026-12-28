@@ -6,7 +6,7 @@ import { STATUSES } from '../constants.js';
 import { providerLabel, nextUnusedProvider } from '../providers.js';
 import CookLog from './CookLog.jsx';
 import InstructionSteps from './InstructionSteps.jsx';
-import CookMode from './CookMode.jsx';
+import CookMode, { readPlace } from './CookMode.jsx';
 import RecipeCover from './RecipeCover.jsx';
 import StarPicker from './StarPicker.jsx';
 import { api } from '../api.js';
@@ -28,6 +28,10 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
       label: 'Undo',
       run: async () => { await api.deleteCookLog(r.id, entry.id); setLogChanges((n) => n + 1); },
     });
+  };
+  const leaveCook = () => {
+    setCooking(false);
+    if (readPlace(r)?.draft) toast?.('Not logged yet. Tap Cook to finish.');
   };
   const [auditing, setAuditing] = useState(false);
   const [applyingFix, setApplyingFix] = useState(false);
@@ -196,7 +200,7 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
               <InstructionSteps instructions={r.instructions} />
             </div>
           )}
-          {cooking && <CookMode recipe={r} onClose={() => setCooking(false)} onServed={logCook} />}
+          {cooking && <CookMode recipe={r} onClose={leaveCook} onServed={logCook} />}
         </>
       ) : (
         <div className="field">
