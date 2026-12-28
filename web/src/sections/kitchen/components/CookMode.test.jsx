@@ -357,6 +357,21 @@ describe('Serve asks how it was', () => {
     expect(readPlace(recipe)).toBeNull();
   });
 
+  it('keeps stars not logged yet when Today’s Cook mode, which does not ask, is served', async () => {
+    const recipe = { ...RECIPE, instructions: 'Shred and serve.' };
+    const { unmount } = render(<CookMode recipe={recipe} onClose={vi.fn()} onServed={vi.fn()} />);
+    await start();
+    await userEvent.click(screen.getByRole('button', { name: 'Serve' }));
+    await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done cooking' }));
+    unmount();
+    const onClose = vi.fn();
+    render(<CookMode recipe={recipe} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Serve' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(readPlace(recipe).draft).toEqual({ rating: 4, notes: '' });
+  });
+
   it('forgets the stars and the note for "Don’t log it"', async () => {
     await toServe(vi.fn());
     await userEvent.click(screen.getByRole('button', { name: '4 stars' }));

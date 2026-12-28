@@ -273,7 +273,8 @@ export default function CookMode({ recipe, onClose, onServed }) {
   }, [recipe, stage, i, factor, kept]);
 
   const serve = () => {
-    keepPlace(recipe, null);
+    // Today's does not ask how it was: stars waiting to be logged stay for the recipe's own.
+    keepPlace(recipe, !onServed && kept?.draft ? { step: i, factor, draft: kept.draft } : null);
     if (onServed) setStage('served'); else onClose();
   };
 
