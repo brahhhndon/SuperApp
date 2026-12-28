@@ -52,6 +52,16 @@ class EditRefused(ValueError):
     """The request is wrong in a way the app can say — a 400, not a 502."""
 
 
+class ConfirmationChanged(EditRefused):
+    """Notion's Confirmation is one the person has not seen: a 409 that says what it is `now`."""
+
+    def __init__(self, now: str) -> None:
+        super().__init__(("Notion now says “{}” for this confirmation".format(now) if now
+                          else "This confirmation is now empty in Notion")
+                         + ", so nothing was saved. Save again to replace it.")
+        self.now = now
+
+
 # ── Property values, as Notion takes them ────────────────────────────────────
 
 def text(value: Optional[str]) -> List[Dict[str, Any]]:
@@ -183,7 +193,11 @@ def _follow(trip_id: Optional[str] = None) -> None:
 
 # ── The four edits ───────────────────────────────────────────────────────────
 
-def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Optional[Client] = None) -> Dict[str, Any]:
+def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Optional[Client] = None, *,
+                opened: Optional[str] = None) -> Dict[str, Any]:
+    """Mark a stop booked. `opened` is the Confirmation the form was filled with, from a copy that can be some
+    minutes old: if Notion holds neither that nor the new one (a press whose answer was lost), someone wrote it
+    since. That is refused, and kept in the snapshot so the plan shows it."""
     conn = db.connect()
     try:
         if _row(conn, "itinerary", stop_id) is None:
@@ -195,7 +209,17 @@ def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Option
         if confirmation is not None:
             properties["Confirmation"] = {"rich_text": text(confirmation.strip())}
         trip = _trip_of(conn, stop_id)
-        page = _send(client, lambda c: c.update_page(stop_id, properties), trip)
+
+        def book(c: Client) -> Dict[str, Any]:
+            if confirmation is not None and opened is not None:
+                before = c.page(stop_id)
+                now = flatten(before)["props"].get("Confirmation") or ""
+                if now not in (opened.strip(), confirmation.strip()):
+                    _store(conn, "itinerary", before, trip)
+                    raise ConfirmationChanged(now)
+            return c.update_page(stop_id, properties)
+
+        page = _send(client, book, trip)
         flat = _store(conn, "itinerary", page, trip)
     finally:
         conn.close()
