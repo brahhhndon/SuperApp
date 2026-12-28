@@ -146,6 +146,42 @@ function inspect() {
   return out;
 }
 
+/**
+ * Press a tab the way a person does: in view, holding still for two frames, nothing over it, then
+ * a real click at its middle. Returns why it couldn't be pressed, or nothing.
+ *
+ * Not `tab.click()`: in WebKit its wait for "stable" took 2 to 12 seconds on a page as long as the
+ * States catalog, whose tabs never moved while frames kept coming every 16ms (Dec 2026). The tabs
+ * were filed as unclickable. The patience here is 180 frames, 3 seconds as before, and is counted
+ * in frames because some tests hold the clock still.
+ */
+async function pressTab(page, tab) {
+  const at = await tab.evaluate(async (el) => {
+    const frame = () => new Promise((done) => { requestAnimationFrame(done); });
+    const place = () => { const r = el.getBoundingClientRect(); return [r.x, r.y, r.width, r.height].join(); };
+    let why = '';
+    for (let n = 0; n < 180; n += 1) {
+      const was = place();
+      await frame();
+      if (!el.isConnected) return { why: 'it went away' };
+      if (place() !== was) { why = 'it keeps moving'; continue; }
+      if (el.matches(':disabled, [aria-disabled="true"]')) { why = 'it is disabled'; continue; }
+      const r = el.getBoundingClientRect();
+      const x = r.x + r.width / 2;
+      const y = r.y + r.height / 2;
+      const top = document.elementFromPoint(x, y);
+      if (top && el.contains(top)) return { x, y };
+      why = top ? `<${top.tagName.toLowerCase()} class="${top.getAttribute('class') || ''}"> is over it` : 'it is off the screen';
+      // Out of view, or under a bar that stays put: the middle of the screen is clear of both.
+      el.scrollIntoView({ block: 'center', inline: 'center', behavior: 'instant' });
+    }
+    return { why };
+  });
+  if (at.why) return at.why;
+  await page.mouse.click(at.x, at.y);
+  return '';
+}
+
 async function sweep(page, routes, { rootPx } = {}) {
   const report = {};
   calm.watch(page);
@@ -156,6 +192,13 @@ async function sweep(page, routes, { rootPx } = {}) {
     if (rootPx) {
       await page.evaluate((px) => document.documentElement.style.setProperty('font-size', `${px}px`, 'important'), rootPx);
       await calm(page);
+    }
+    // The States catalog's sample links go to real pages, which have their own turn here. Following
+    // the first one left the catalog, and the tabs after it were never pressed.
+    if (route.name === 'states') {
+      await page.evaluate(() => window.addEventListener('click', (event) => {
+        if (event.target.closest?.('a[href]')) event.preventDefault();
+      }));
     }
     const views = [['(first)', await page.evaluate(inspect)]];
     const tabs = page.locator(TABS);
@@ -169,10 +212,9 @@ async function sweep(page, routes, { rootPx } = {}) {
       // this tab's name, "no problems" (review, 2026-11-20). Covered by a
       // sheet or the foot bar, or still not pressable after 3s, a person
       // cannot reach it either.
-      try {
-        await tab.click({ timeout: 3000 });
-      } catch (error) {
-        views.push([label, { unclickable: [`${label}: ${String(error.message).split('\n')[0]}`] }]);
+      const why = await pressTab(page, tab);
+      if (why) {
+        views.push([label, { unclickable: [`${label}: ${why}`] }]);
         continue;
       }
       await calm(page);
