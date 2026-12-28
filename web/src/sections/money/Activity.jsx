@@ -1,5 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
+import { useBackOnline } from '../../shared/store/status.js';
 import { money } from '../../shared/api.js';
 import './inline-triage.css';
 import FilterChips from '../../shared/FilterChips.jsx';
@@ -370,16 +371,15 @@ export default function Activity() {
   }, [filterKey, words]);
   useEffect(() => { load(); }, [load]);
 
-  // Names for the account and category choices, read once.
-  useEffect(() => {
-    let live = true;
+  // Names for the account and category choices, read once, and again when the connection is back.
+  const readNames = useCallback(() => {
     // Tags (X7) are only for the Tag filter: the list works without them.
     const tagList = Promise.resolve().then(() => money.get('/tags')).catch(() => null);
     Promise.all([money.get('/overview'), money.get('/categories'), tagList]).then(([overview, cats, tags]) => {
-      if (live) setNames({ accounts: overview?.accounts || [], categories: cats?.items || [], tags: tags?.items || [] });
+      setNames({ accounts: overview?.accounts || [], categories: cats?.items || [], tags: tags?.items || [] });
     }).catch(() => {});
-    return () => { live = false; };
   }, []);
+  useEffect(() => { readNames(); }, [readNames]);
 
   const showOlder = async () => {
     // One page at a time: a double tap read the same page twice, and its rows (and each
@@ -514,6 +514,21 @@ export default function Activity() {
     clearPickParam();
   };
   const openShop = (s) => { setOpen(null); setShopOpen(s); };
+
+  // Back online: read again in place, never built again, which dropped the rows ticked and every
+  // Undo (web review, Dec 28 2026). With rows ticked it waits for them: a reread goes back to the
+  // first page, and one ticked further down would leave the count without a word.
+  const ticked = picked.size > 0 || mine.ids.size > 0 || mine.all;
+  const missed = useRef(false);
+  useBackOnline(() => {
+    readNames();
+    if (ticked) missed.current = true; else load();
+  });
+  useEffect(() => {
+    if (ticked || !missed.current) return;
+    missed.current = false;
+    load();
+  }, [ticked, load]);
 
   // A plain function: the React Compiler memoizes it. The row changes where
   // it stands, in the list and in the review card alike; nothing is dropped

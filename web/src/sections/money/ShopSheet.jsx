@@ -81,6 +81,8 @@ export default function ShopSheet(props) {
   // What a merge said, and its Undo, for the sheet of the shop it became: said on the old
   // shop's sheet, they went with it (review, Dec 24 2026).
   const [carried, setCarried] = useState(null);     // { key, text, undo }
+  // Closed, it has been read: opened again later, neither the words nor the Undo come back.
+  if (!id && carried) setCarried(null);
   return <OneShopSheet key={id || last} {...props} carry={setCarried} carried={carried?.key === id ? carried : null} />;
 }
 
