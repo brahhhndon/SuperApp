@@ -103,7 +103,7 @@ export default function CareerApp() {
   if (error) {
     return (
       <div className="career-empty">
-        <h2>Career</h2>
+        <h1 className="career-empty-title">Career</h1>
         <p className="career-error">{error}</p>
         <button type="button" className="btn btn-primary" onClick={load}>Try again</button>
       </div>

@@ -27,6 +27,7 @@ const ROUTES = [...SECTIONS.map((s) => s.path), ...OTHERS];
 let wide = 393;       // the window's width, as media queries see it
 let waiting = 0;      // requests not answered yet
 let instead = {};     // `path: body` answered in place of the demo copy's, for that path and what is under it
+let failing = '';     // a path the server fails to answer
 
 beforeEach(() => {
   vi.useFakeTimers({ toFake: ['Date'] });
@@ -36,10 +37,12 @@ beforeEach(() => {
   wide = 393;
   waiting = 0;
   instead = {};
+  failing = '';
   vi.stubGlobal('fetch', async (url, init = {}) => {
     waiting += 1;
     try {
       const at = new URL(String(url), 'http://demo.local');
+      if (at.pathname === failing) return new Response('{"detail": "Not now"}', { status: 503, headers: { 'content-type': 'application/json' } });
       const own = Object.keys(instead).find((path) => at.pathname === path || at.pathname.startsWith(`${path}/`));
       const { status, body } = own
         ? { status: 200, body: instead[own] }
@@ -166,7 +169,31 @@ describe('what a press or fuller data adds', () => {
     const first = full.days[0].stops[0].name;
     fireEvent.click((await screen.findAllByRole('button', { name: new RegExp(first.slice(0, 11)) }))[0]);
     await settled();
-    expect(texts()).toContain('Policy');
+    expect(headings().find((h) => h.text === 'Policy').level).toBe(3);       // under the day
+    expect(skips(headings())).toEqual([]);
+  }, 60_000);
+
+  it('Trip: tonight\'s booking has its terms under its name', async () => {
+    const [key, plan] = Object.entries(demo.responses).find(([k]) => k.startsWith('GET /api/trip/plan'));
+    const full = structuredClone(plan);
+    const stop = full.days[0].stops[0];
+    Object.assign(stop, { name: 'Dinner at Example', starts: 1200, booking: { ...stop.booking, status: 'booked' } });
+    stop.reservation.policy = 'No refunds. '.repeat(20).trim();
+    instead[key.slice(4).split('?')[0]] = full;
+    await open('/trip');
+    const tonight = headings().slice(headings().findIndex((h) => h.text === 'Dinner at Example'));
+    expect(tonight.slice(0, 2)).toEqual([{ level: 3, text: 'Dinner at Example' }, { level: 4, text: 'Policy' }]);
+    expect(skips(headings())).toEqual([]);
+  }, 60_000);
+
+  it.each([
+    ['Career, when its record cannot be read', '/career', () => { failing = '/api/career/profile'; }, 'Career'],
+    ['Trip, with no trip planned', '/trip', () => { instead['/api/trip/trips'] = { today: demo.today, current: null, pinned: false, trips: [] }; }, 'No trip planned'],
+    ['Trip, when the trips cannot be read', '/trip', () => { failing = '/api/trip/trips'; }, 'The trips could not be read'],
+  ])('%s: the page still has its h1', async (_, path, arrange, title) => {
+    arrange();
+    await open(path);
+    expect(headings()[0]).toEqual({ level: 1, text: title });
     expect(skips(headings())).toEqual([]);
   }, 60_000);
 });
