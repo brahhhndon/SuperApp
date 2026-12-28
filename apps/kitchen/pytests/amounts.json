@@ -20,6 +20,10 @@
   {"line": "1-1/2 to 2 cups milk", "low": 1.5, "high": 2},
   {"line": "½ to ¾ cup stock", "low": 0.5, "high": 0.75},
   {"line": "1 (14 oz) can coconut milk", "low": 1},
+  {"line": "1⁄2 cup milk", "low": 0.5},
+  {"line": "1 1⁄2 cups flour", "low": 1.5},
+  {"line": "1 1⁄2 to 2 cups stock", "low": 1.5, "high": 2},
+  {"line": "1,500 g flour", "low": 1500},
   {"line": "Salt to taste", "low": null}
  ],
  "headings": [

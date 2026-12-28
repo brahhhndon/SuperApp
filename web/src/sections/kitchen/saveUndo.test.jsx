@@ -86,6 +86,9 @@ describe('amounts', () => {
     expect(scaleLine('1 cup plus 2 tablespoons sugar', 2)).toBe('2 cup plus 4 tablespoons sugar');
     expect(scaleLine('2 (14 oz) cans tomatoes', 2)).toBe('4 (14 oz) cans tomatoes');
     expect(scaleLine('1—2 onions', 2)).toBe('2–4 onions');
+    // The second measure too, and a line not scaled keeps its own words.
+    expect(scaleLine('10 cups (1,200 g) flour', 2)).toBe('20 cups (2400 g) flour');
+    expect(scaleLine('1 1⁄2 cups flour', 1)).toBe('1 1⁄2 cups flour');
   });
 
   it('cook mode says a step’s own amounts are the original’s, only when scaled', async () => {
