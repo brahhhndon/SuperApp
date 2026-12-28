@@ -80,6 +80,9 @@ RECONNECT_CODES = frozenset({
     "ACCESS_NOT_GRANTED", "INSUFFICIENT_CREDENTIALS", "INVALID_UPDATED_USERNAME",
     "USER_PERMISSION_REVOKED",
 })
+# Those an item's own `error` can carry that mean Plaid no longer reads the bank. Not the two
+# warnings that a sign-in will run out (it still works), nor consent for one product.
+SIGNED_OUT_CODES = RECONNECT_CODES - {"PENDING_EXPIRATION", "PENDING_DISCONNECT", "ACCESS_NOT_GRANTED"}
 
 
 class PlaidError(RuntimeError):
@@ -210,6 +213,15 @@ class Client:
 
     def item(self, access_token: str) -> Dict[str, Any]:
         return self._post("/item/get", {"access_token": access_token}).get("item") or {}
+
+    def signed_in(self, access_token: str) -> Dict[str, Any]:
+        """The item, or PlaidError when the bank is signed out. /item/get answers either way and says so
+        in `error` (plaid.com/docs/api/items/), while the other calls can still answer with what Plaid had."""
+        item = self.item(access_token)
+        error = item.get("error") or {}
+        if error.get("error_code") in SIGNED_OUT_CODES:
+            raise PlaidError(error["error_code"], str(error.get("error_message") or ""), str(error.get("error_type") or ""))
+        return item
 
     def remove(self, access_token: str) -> None:
         self._post("/item/remove", {"access_token": access_token})

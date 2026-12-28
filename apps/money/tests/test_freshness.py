@@ -5,11 +5,12 @@ from __future__ import annotations
 
 from datetime import date
 
+import httpx
 import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from apps.money import freshness, safe, signals, store, views
+from apps.money import freshness, plaid, safe, signals, store, sync, views
 from apps.money.routes import api_router
 from apps.money.tests.conftest import add_login, plaid_account
 from core import access
@@ -91,3 +92,103 @@ def test_the_bell_opens_where_sign_in_is(conn, banks):
     assert href() == "/money#overview"
     conn.execute("UPDATE logins SET source = 'coinbase' WHERE id = ?", (banks["Fabrikam"],))
     assert href() == "/money#settings"
+
+
+# ── A bank that is signed out while Plaid still answers for it ────────────────
+# /item/get carries an `error` then, with a 200, and /transactions/sync can say "nothing new"
+# (plaid.com/docs/api/items/).
+
+def _plaid(error, item_answer=None):
+    asked = []
+
+    def handler(request):
+        asked.append(request.url.path)
+        if request.url.path == "/item/get":
+            return item_answer or httpx.Response(200, json={"item": {"error": error}})
+        if request.url.path == "/transactions/sync":
+            return httpx.Response(200, json={
+                "added": [], "modified": [], "removed": [], "next_cursor": "c2", "has_more": False,
+                "accounts": [plaid_account("chk", "depository", "checking", 100, 90, "Everyday")]})
+        return httpx.Response(200, json={"accounts": [], "liabilities": {}})
+
+    return plaid.Client(plaid.Config("cid", "secret", "sandbox"), transport=httpx.MockTransport(handler)), asked
+
+
+SIGNED_OUT = {"error_type": "ITEM_ERROR", "error_code": "ITEM_LOGIN_REQUIRED", "error_message": "made up"}
+
+
+@pytest.fixture
+def fine(conn, banks):
+    """Fabrikam, last read on Dec 12 and thought to be fine."""
+    conn.execute("UPDATE logins SET status = 'ok' WHERE id = ?", (banks["Fabrikam"],))
+    conn.commit()
+    return banks["Fabrikam"]
+
+
+def _login(conn, login):
+    return conn.execute("SELECT * FROM logins WHERE id = ?", (login,)).fetchone()
+
+
+@pytest.mark.parametrize("job", ["daily", "transactions"])
+def test_a_signed_out_bank_that_still_answers_is_named(client, conn, fine, job):
+    answers, _ = _plaid(SIGNED_OUT)
+    run = {"daily": lambda: sync.sync_daily(conn, _login(conn, fine), answers, TODAY),
+           "transactions": lambda: sync.sync_transactions(conn, _login(conn, fine), answers, claude=False)}[job]
+    assert not run()["ok"]
+    row = _login(conn, fine)
+    assert (row["status"], row["synced_at"], row["daily_at"]) == ("reconnect", OLD, None)
+    assert row["status_detail"] == "Fabrikam needs you to sign in again"
+    behind = client.get("/api/money/status").json()["behind"]
+    assert {"name": "Fabrikam", "since": OLD} in behind
+    assert safe.compute(conn, TODAY)["checking"][0]["as_of"] == OLD      # its balance keeps its own day
+
+
+def test_it_stays_named_through_the_next_syncs_until_it_is_signed_in(conn, fine):
+    out, _ = _plaid(SIGNED_OUT)
+    sync.sync_daily(conn, _login(conn, fine), out, TODAY)
+    sync.sync_transactions(conn, _login(conn, fine), out, claude=False)
+    assert _login(conn, fine)["status"] == "reconnect"
+    healed, _ = _plaid(None)
+    assert sync.sync_transactions(conn, _login(conn, fine), healed, claude=False)["ok"]
+    row = _login(conn, fine)
+    assert (row["status"], row["cursor"]) == ("ok", "c2") and row["synced_at"] != OLD
+
+
+@pytest.mark.parametrize("error", [None, {"error_type": "ITEM_ERROR", "error_code": "NO_LIABILITY_ACCOUNTS"},
+                                   {"error_type": "INSTITUTION_ERROR", "error_code": "INSTITUTION_DOWN"}])
+def test_any_other_answer_syncs_as_before(conn, fine, error):
+    answers, _ = _plaid(error)
+    assert sync.sync_transactions(conn, _login(conn, fine), answers, claude=False)["ok"]
+    assert sync.sync_daily(conn, _login(conn, fine), answers, TODAY)["ok"]
+    assert _login(conn, fine)["status"] == "ok"
+
+
+def test_not_being_able_to_ask_does_not_stop_the_sync(conn, fine):
+    answers, asked = _plaid(None, httpx.Response(500, json={"error_type": "API_ERROR", "error_code": "INTERNAL_SERVER_ERROR"}))
+    assert sync.sync_transactions(conn, _login(conn, fine), answers, claude=False)["ok"]
+    assert asked == ["/item/get", "/transactions/sync"]
+
+
+def test_she_is_told_only_about_her_own_banks(conn, banks):
+    token = access.set_viewer(access.PARTNER)
+    try:
+        assert {a["as_of"] for a in views.accounts(conn, TODAY)} == {None}
+        assert safe.compute(conn, TODAY)["checking"] == []       # hers starts from her own banks alone
+        conn.execute("UPDATE logins SET owner = 'partner' WHERE id = ?", (banks["Fabrikam"],))
+        assert {a["name"]: a["as_of"] for a in views.accounts(conn, TODAY)} == {"Everyday": OLD, "Rainy day": None}
+        assert [c["as_of"] for c in safe.compute(conn, TODAY)["checking"]] == [OLD]
+    finally:
+        access.reset_viewer(token)
+
+
+@pytest.mark.parametrize("viewer", [access.OWNER, access.PARTNER])
+def test_an_account_row_holds_what_the_screens_read(conn, banks, viewer):
+    token = access.set_viewer(viewer)
+    try:
+        rows = views.overview(conn, TODAY)["accounts"]
+    finally:
+        access.reset_viewer(token)
+    assert {a["name"] for a in rows} == {"Everyday", "Rainy day"}
+    for a in rows:
+        assert not {"login_status", "consent_expires"} & set(a)
+        assert {"current", "balance_at", "synced_at", "institution_name", "as_of"} <= set(a)
