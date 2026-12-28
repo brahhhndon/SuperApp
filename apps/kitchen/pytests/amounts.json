@@ -1,0 +1,30 @@
+{
+ "amounts": [
+  ["3", 3], ["0.75", 0.75], ["1/2", 0.5], ["1 1/2", 1.5], ["1-1/2", 1.5], ["2-3/4", 2.75],
+  ["½", 0.5], ["¼", 0.25], ["¾", 0.75], ["⅓", 0.3333], ["⅔", 0.6667], ["⅛", 0.125], ["⅜", 0.375], ["⅝", 0.625], ["⅞", 0.875],
+  ["2½", 2.5], ["2 ½", 2.5], ["1/0", null], ["abc", null]
+ ],
+ "written": [[0.125, "⅛"], [0.3333, "⅓"], [0.5, "½"], [1, "1"], [1.5, "1½"], [1.625, "1⅝"], [2.4, "2.4"], [2.999, "3"], [10, "10"]],
+ "lines": [
+  {"line": "2 cups flour", "low": 2},
+  {"line": "1 1/2 cups flour", "low": 1.5},
+  {"line": "1-1/2 cups flour", "low": 1.5},
+  {"line": "1/2 cup milk", "low": 0.5},
+  {"line": "½ tsp salt", "low": 0.5},
+  {"line": "2½ lb chicken", "low": 2.5},
+  {"line": "0.75 lb beef", "low": 0.75},
+  {"line": "2-3 cloves garlic", "low": 2, "high": 3},
+  {"line": "2 – 3 cloves garlic", "low": 2, "high": 3},
+  {"line": "2—3 cloves garlic", "low": 2, "high": 3},
+  {"line": "2 to 3 tbsp honey", "low": 2, "high": 3},
+  {"line": "1-1/2 to 2 cups milk", "low": 1.5, "high": 2},
+  {"line": "½ to ¾ cup stock", "low": 0.5, "high": 0.75},
+  {"line": "1 (14 oz) can coconut milk", "low": 1},
+  {"line": "Salt to taste", "low": null}
+ ],
+ "headings": [
+  ["Sauce:", true], ["For the glaze (double it):", true], ["RUB:  ", true],
+  ["Tzatziki: yogurt, lemon", false], ["2 cups flour:", false], ["Salt", false], [":", false],
+  ["A label that goes on for far longer than any label in a recipe ever would do:", false]
+ ]
+}

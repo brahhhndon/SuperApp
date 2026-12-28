@@ -14,7 +14,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from apps.money import agent, batch, db, insights, recurring, splits, store, views
+from apps.money import agent, batch, db, insights, recurring, sorting, splits, store, views
 from apps.money.routes import api_router
 from apps.money.tests.conftest import add_account, add_login, insert, plaid_tx
 
@@ -267,6 +267,25 @@ class TestTheBankChangesIt:
         assert splits.raw(conn, "pend") == []
         assert [(x["amount"], x["shared"]) for x in splits.raw(conn, "posted")] == [(30.0, False), (30.0, True)]
 
+
+    def test_what_you_chose_for_the_lines_outlives_the_banks_second_thoughts(self, conn, world):
+        """The bank calls it a card payment now: a purchase you split is not sorted again."""
+        payment = "UPDATE transactions SET pfc_primary = 'LOAN_PAYMENTS', pfc_detailed = " \
+                  "'LOAN_PAYMENTS_CREDIT_CARD_PAYMENT' WHERE id IN ('target', 'dinner')"
+        split(conn, "target", (70, "shopping"), (50, "groceries"))
+        conn.execute(payment)
+        assert sorting.unsort_for_resort(conn, ["target", "dinner"]) == ["dinner"]
+        assert store.transaction(conn, "target")["category"] == "shopping"
+
+    def test_a_split_pending_charge_keeps_its_category_when_it_posts(self, conn, world):
+        """Nobody chose the category, and it no longer counts as looked over: the split alone keeps it."""
+        insert(conn, plaid_tx(world["card"], 50.0, "2026-10-29", merchant="Joe's Pizza", tx_id="pend", pending=True))
+        conn.execute("UPDATE transactions SET category = 'restaurants', category_source = 'claude' WHERE id = 'pend'")
+        split(conn, "pend", (25, "restaurants"), (25, "restaurants", True))
+        conn.execute("UPDATE transactions SET looked_at = NULL WHERE id = 'pend'")
+        insert(conn, plaid_tx(world["card"], 50.0, "2026-10-30", merchant="Joe's Pizza", tx_id="posted",
+                              pending_id="pend"))
+        assert store.transaction(conn, "posted")["category"] == "restaurants"
 
 class TestPrivate:
     def test_its_lines_show_by_its_label_and_never_their_notes(self, conn, world, client):

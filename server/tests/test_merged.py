@@ -2382,6 +2382,14 @@ class TestOneDay:
         assert body["dining"] is not None
         assert body["city"] is not None
 
+    def test_the_brief_says_which_section_could_not_be_read(self, client, monkeypatch):
+        """Rather than a quiet day that isn't one."""
+        import kitchen.repo as kitchen_repo
+
+        monkeypatch.setattr(kitchen_repo, "list_planned", lambda *a, **k: 1 / 0)
+        brief = client.get("/api/day/2031-09-20?brief=true").json()["brief"]
+        assert brief["unread"] == ["Recipe Box"] and "Recipe Box couldn't be read" in brief["sentence"]
+
     def test_a_healthy_day_reports_no_errors(self, client):
         assert "errors" not in client.get("/api/day/2031-09-21").json()
 
@@ -3516,6 +3524,47 @@ class TestDateNightAndMoney:
         finally:
             conn.close()
         assert self._private(tx)[0] == 0
+
+    def test_switching_surprise_on_again_hides_a_charge_shown_before(self, tidy, client):
+        from datetime import date
+
+        from apps.money import db as money_db
+        from apps.money import privacy
+
+        today = date.today().isoformat()
+        night = client.post("/api/dining/planned-nights", json={
+            "date": today, "custom_name": "Vesperine", "surprise": True}).json()
+        tx = self._charge("Vesperine", today, 260.0)
+        conn = money_db.connect()
+        try:
+            privacy.make_public(conn, tx["id"])
+            conn.commit()
+        finally:
+            conn.close()
+        path = "/api/dining/planned-nights/{}".format(night["id"])
+        client.patch(path, json={"surprise": False})
+        assert self._private(tx)[0] == 0
+        client.patch(path, json={"surprise": True})
+        assert self._private(tx) == (1, "Surprise date night")
+
+    def test_what_a_place_usually_costs_leaves_out_a_private_visit(self, tidy, client):
+        """Its amount could be worked out from the average."""
+        rid = client.post("/api/dining/restaurants", json={"name": "Orrery Vane"}).json()["id"]
+        try:
+            for day, surprise, amount in (("2032-09-03", True, 300.0), ("2032-10-10", False, 100.0)):
+                made = client.post("/api/dining/planned-nights", json={
+                    "date": day, "restaurant_id": rid, "surprise": surprise})
+                assert made.status_code == 201, made.text
+                assert self._charge("Orrery Vane", day, amount)["private"] == int(surprise)
+            assert client.get("/api/nights/costs").json()["places"][str(rid)] == {"usual": 100.0, "visits": 1}
+        finally:
+            client.delete("/api/dining/restaurants/{}".format(rid))
+
+    def test_a_night_called_off_takes_no_charge(self, tidy, client):
+        night = client.post("/api/dining/planned-nights", json={"date": "2032-11-05", "custom_name": "Tamsin Hall"}).json()
+        client.patch("/api/dining/planned-nights/{}".format(night["id"]), json={"status": "cancelled"})
+        self._charge("Tamsin Hall", "2032-11-05", 88.0)
+        assert str(night["id"]) not in client.get("/api/nights/costs").json()["nights"]
 
     @pytest.mark.parametrize("ends", ["cancelled", "deleted", "replaced"])
     def test_a_late_charge_from_a_surprise_that_is_off_is_still_private(self, tidy, client, ends):

@@ -211,6 +211,17 @@ def test_a_tool_loop_counts_what_it_has_already_spent(replies, monkeypatch):
     assert len(sent) == 1
 
 
+def test_an_answer_that_failed_its_schema_is_not_asked_again_past_the_cap(replies, monkeypatch):
+    """The first try is billed too, and it can be what reaches the cap."""
+    monkeypatch.setenv("AI_DAILY_DOLLAR_CAP", "1")
+    failed = {**claude_reply(model="claude-opus-5-5", input_tokens=0, output_tokens=60_000),      # $1.20
+              "stop_reason": "schema_enforcement_failed"}
+    sent = replies(failed)
+    with llm.measuring():
+        with pytest.raises(llm.SpendCapReached):
+            llm.call_claude("p", 10, llm.LLMConfig(anthropic_api_key="k"), schema={"type": "object"})
+    assert len(sent) == 1
+
 def test_json_calls_are_capped_too(replies):
     ai_log.record("money-ask", "claude-opus-5-5", "p", "r", 1, "ok", tokens_out=200_000)
     sent = replies({"stop_reason": "end_turn", "content": [{"type": "text", "text": "{}"}]})

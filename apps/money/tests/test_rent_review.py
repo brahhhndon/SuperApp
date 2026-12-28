@@ -68,6 +68,13 @@ class TestAnEarlyLandlordPayment:
         assert (out["owners"]["me"]["spent"], out["owners"]["partner"]["spent"]) == (2 * HALF, 2 * HALF)
         assert _who(conn, "2026-09")["owners"]["me"]["spent"] == 0.0
 
+    def test_two_rents_days_apart_across_a_month_end_are_two_rents(self, conn, his, hers):
+        _landlord(conn, hers, "2026-08-31")                 # August's, paid late
+        _landlord(conn, hers, "2026-09-01")                 # September's, on time
+        for month in ("2026-08", "2026-09"):
+            assert _who(conn, month)["rent"]["events"] == 1, month
+            assert _who(conn, month)["rent"]["landlord"] == WHOLE, month
+
     def test_a_run_of_months_does_not_double_it(self, conn, his, hers):
         venmo, _ = his
         _landlord(conn, hers, "2026-08-01")

@@ -254,6 +254,16 @@ class TestPrivacyRenamesStreams:
         assert conn.execute("SELECT name FROM recurring WHERE merchant_key = ?",
                             (shops["bb"],)).fetchone()[0] == "Jordan gift shop"
 
+    def test_a_purchase_a_plan_hides(self, client, conn, shops, monkeypatch):
+        """Date Night hides a surprise's charge when Surprise is switched on, outside a sync."""
+        self._gift(client, conn, shops)
+        monkeypatch.setattr(sorting, "PLAN_LINKS", [lambda _conn, row: (
+            {"key": "dining:1", "private": True, "label": "A plan"} if row["id"] == "bbc20" else None)])
+        sorting.link_recent(conn, date(2026, 10, 25))
+        assert store.transaction(conn, "bbc20")["private"] == 1
+        assert conn.execute("SELECT name FROM recurring WHERE merchant_key = ?",
+                            (shops["bb"],)).fetchone()[0] == "Blue Bottle"
+
     def test_the_private_list_and_a_shown_again_date(self, client, conn, shops):
         self._gift(client, conn, shops)
         # The private list writes the purchases itself: no rename runs, so

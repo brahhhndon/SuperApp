@@ -77,6 +77,29 @@ def test_a_late_card_says_so_and_i_paid_it_ends_it(conn, card):
     assert _ids(conn, "card-due") == []
 
 
+def _statement(conn, card, due, balance=420.0):
+    conn.execute("DELETE FROM statements")
+    conn.execute("INSERT INTO statements (account_id, issued, balance, due) VALUES (?,?,?,?)",
+                 (card, "2026-10-10", balance, due))
+    conn.commit()
+
+
+@pytest.mark.parametrize("due,shown", [
+    ("2026-10-23", False), ("2026-10-24", True),        # two weeks late, then it stops asking
+    ("2026-11-09", True), ("2026-11-10", False),        # two days ahead, not three
+])
+def test_a_card_is_asked_about_from_two_days_before_to_two_weeks_after(conn, card, due, shown):
+    _statement(conn, card, due)
+    assert bool(_ids(conn, "card-due")) is shown
+
+
+def test_a_card_paid_in_full_is_not_asked_about(conn, card):
+    _statement(conn, card, "2026-11-08")
+    paid, = insert(conn, plaid_tx(card, -420.0, "2026-11-01", merchant=None, name="PAYMENT"))
+    conn.execute("UPDATE transactions SET kind = 'card_payment' WHERE id = ?", (paid,))
+    conn.commit()
+    assert _ids(conn, "card-due") == []
+
 def test_a_card_paid_in_part_does_not_say_nothing_was_paid(conn, card):
     conn.execute("INSERT INTO statements (account_id, issued, balance, due) VALUES (?,?,?,?)",
                  (card, "2026-10-10", 420.0, "2026-11-08"))

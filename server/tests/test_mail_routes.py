@@ -217,6 +217,17 @@ class TestDateNight:
         assert mail_nights.handle(booking(status="cancelled")).status == "skipped"
         assert _night(night).status == "planned"
 
+    def test_a_night_called_off_is_not_booked_by_an_email(self, night):
+        from app.database import SessionLocal
+        from app.models import PlannedNight
+        from server import mail_nights
+
+        with SessionLocal() as session:
+            session.get(PlannedNight, night).status = "cancelled"
+            session.commit()
+        assert mail_nights.handle(booking()).status == "no_match"
+        assert _night(night).status == "cancelled"
+
     def test_a_surprise_is_still_busy_to_the_partner_after_it_is_booked(self, night, gate, partner):
         from server import mail_nights
 
