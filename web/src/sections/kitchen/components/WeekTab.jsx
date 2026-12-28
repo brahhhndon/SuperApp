@@ -4,12 +4,12 @@ import {
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { api } from '../api.js';
-import { fetchWeekStrip } from '../../../shared/api.js';
 import Fold from '../../../shared/Fold.jsx';
 import { useLocalDay } from '../../../shared/store/clock.js';
 import { useBackOnline } from '../../../shared/store/status.js';
 import { twelveHour } from '../../../shared/time.js';
 import { DAY_NAMES, LATELY_DAYS, dinnerCandidates, isQuick, suggestWeeknights, weekSeed } from '../suggest.js';
+import { readStrips } from '../strips.js';
 import { computeCoverage } from '../utils.js';
 import { addDays, iso, midday, weekStart, weekWindow } from '../week.js';
 import './week-tab-next.css';
@@ -47,18 +47,8 @@ function formatEventLabel(stripDay) {
   return `${count} NYC event${count === 1 ? '' : 's'}`;
 }
 
-/** The calendar weeks that cover `from` to `to`, as one: the server answers Monday to Sunday. */
-async function readStrips(from, to) {
-  const weeks = [...new Set([from, to].map((day) => iso(weekStart(midday(day)))))];
-  const strips = await Promise.all(weeks.map((day) => fetchWeekStrip(day)));
-  if (!strips.every(Boolean)) return null;
-  return {
-    days: strips.flatMap((s) => (Array.isArray(s.days) ? s.days : [])),
-    errors: Object.assign({}, ...strips.map((s) => s.errors)),
-  };
-}
-
-export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList, toast }) {
+/** `changes` goes up when a meal was planned elsewhere (a recipe's Plan): read the week again. */
+export default function WeekTab({ changes = 0, recipes, pantry = {}, onOpenRecipe, onOpenList, toast }) {
   const [offset, setOffset] = useState(0);
   const [planned, setPlanned] = useState([]);
   const [list, setList] = useState(null);
@@ -141,7 +131,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
     }
   }, [days, toast]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, changes]);
   useBackOnline(load);
   // The week on screen now, for what reads it after a change. An Undo tapped after moving to
   // another week read the week it was made in and drew that one (review, Dec 24 2026).

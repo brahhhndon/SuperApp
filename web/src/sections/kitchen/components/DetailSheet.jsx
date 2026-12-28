@@ -7,10 +7,11 @@ import { providerLabel, nextUnusedProvider } from '../providers.js';
 import CookLog from './CookLog.jsx';
 import InstructionSteps from './InstructionSteps.jsx';
 import CookMode from './CookMode.jsx';
+import PlanDays from './PlanDays.jsx';
 import RecipeCover from './RecipeCover.jsx';
 import { otherName } from '../people.js';
 
-export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onToggleFav, onSetRating, onSetStatus, onAuditRecipe, onApplyFix, onSuggestImprovement, onFetchPhoto, onRemovePhoto, onCooking, startCooking = false, pantry }) {
+export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onToggleFav, onSetRating, onSetStatus, onAuditRecipe, onApplyFix, onSuggestImprovement, onFetchPhoto, onRemovePhoto, onCooking, startCooking = false, pantry, onPlanned }) {
   // `startCooking`: opened by Today's Start cooking. A recipe with no steps just opens.
   const [cooking, showCooking] = useState(Boolean(startCooking && r.instructions));
   // The sheet is told, so nothing done in Cook mode closes it (kitchen's App).
@@ -18,6 +19,7 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
   // Said once, as it opens: after that setCooking says it.
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (cooking) onCooking?.(true); }, []);
+  const [planning, setPlanning] = useState(false);
   const [auditing, setAuditing] = useState(false);
   const [applyingFix, setApplyingFix] = useState(false);
   const [fetchingPhoto, setFetchingPhoto] = useState(false);
@@ -93,9 +95,13 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
       <p className="sheet-sub">{r.cat}</p>
       {/* At the top, since cooking is what most openings are for. The one by the
           instructions stays, for when you have read down to them. */}
-      {r.instructions && (
-        <button type="button" className="btn btn-primary cook-top" onClick={() => setCooking(true)}>Cook</button>
-      )}
+      <div className="cook-row">
+        {r.instructions && (
+          <button type="button" className="btn btn-primary cook-top" onClick={() => setCooking(true)}>Cook</button>
+        )}
+        <button type="button" className="btn" aria-expanded={planning} onClick={() => setPlanning((v) => !v)}>Plan</button>
+      </div>
+      {planning && <PlanDays recipe={r} onPlanned={onPlanned} />}
       <div className="favrow">
         <select
           className="status-select"

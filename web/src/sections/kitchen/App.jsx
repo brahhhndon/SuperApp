@@ -59,6 +59,7 @@ export default function App() {
   const [cooking, setCooking] = useState(false);   // Cook mode is open over the recipe
   const [formUnsaved, setFormUnsaved] = useState(false);
   const toastTimer = useRef(null);
+  const [plannedHere, setPlannedHere] = useState(0);     // meals planned from a recipe, so This week reads again
 
   const load = () => Promise.all([api.listRecipes(), api.getPantry()])
     .then(([r, p]) => { setRecipes(r); setPantry(p); setLoadError(null); })
@@ -430,7 +431,7 @@ export default function App() {
       )}
 
       {tab === 'week' ? (
-        <WeekTab recipes={recipes} pantry={pantry} onOpenRecipe={openDetail} toast={toast}
+        <WeekTab changes={plannedHere} recipes={recipes} pantry={pantry} onOpenRecipe={openDetail} toast={toast}
           onOpenList={(offset) => { setListWeek(offset); chooseTab('list'); }} />
       ) : tab === 'list' ? (
         <ListTab toast={toast} weekOffset={listWeek} />
@@ -462,7 +463,7 @@ export default function App() {
             {sheet?.kind === 'detail' && (() => {
               const r = recipes.find((x) => x.id === sheet.id);
               return r ? (
-                <DetailSheet key={`${r.id}:${sheet.cook ? 'cook' : ''}`} recipe={r} startCooking={sheet.cook} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} />
+                <DetailSheet key={`${r.id}:${sheet.cook ? 'cook' : ''}`} recipe={r} startCooking={sheet.cook} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} onPlanned={() => setPlannedHere((n) => n + 1)} />
               ) : null;
             })()}
             {sheet?.kind === 'form' && (

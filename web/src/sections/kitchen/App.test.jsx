@@ -219,6 +219,21 @@ describe('arriving from a link', () => {
     expect(screen.getByRole('button', { name: 'This week' })).toHaveAttribute('aria-current', 'page');
   });
 
+  it('a dinner planned from a recipe opened on This week is on the week behind it', async () => {
+    const user = userEvent.setup();
+    const today = new Date().toLocaleDateString('en-CA');
+    const week = [{ id: 'p1', date: today, recipeId: 'r3', title: 'Olive oil cake' }];
+    api.listPlanned.mockImplementation(async () => [...week]);
+    api.planMeal.mockImplementation(async (body) => { week.push({ id: 'p2', ...body }); return week.at(-1); });
+    render(<MemoryRouter initialEntries={['/kitchen#week']}><KitchenApp /></MemoryRouter>);
+    await user.click(await screen.findByRole('button', { name: 'Olive oil cake' }));
+    await user.click(await screen.findByRole('button', { name: 'Plan' }));
+    await user.click(await screen.findByRole('button', { name: /^Today/ }));
+    await screen.findByText(/Planned for today/);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Olive oil cake' })).toHaveLength(2));
+  });
+
   it('opens the tab named in the hash', async () => {
     render(<MemoryRouter initialEntries={['/kitchen#week']}><KitchenApp /></MemoryRouter>);
     expect(await screen.findByRole('button', { name: 'This week' })).toHaveAttribute('aria-current', 'page');

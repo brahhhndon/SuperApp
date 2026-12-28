@@ -21,7 +21,7 @@ Three columns: ingredients · current step large · timers. Space and Shift-Spac
 
 ## Week
 
-This week is today and the six days after it, so a Sunday plans the week ahead; the days since Monday fold away above it ("Earlier this week"), and Next week is the seven after (2026-12-28; it ran Monday to Sunday). Seven day rows and a Queue drawer of recipes you mean to cook; drag a recipe from the Queue onto a day (long-press on the phone; "Add to day…" as the tap alternative). Cooked recipes fade. Each day's dinner is a Plan. Taking one off a day has an Undo, and a recipe opened here closes back to here.
+This week is today and the six days after it, so a Sunday plans the week ahead; the days since Monday fold away above it ("Earlier this week"), and Next week is the seven after (2026-12-28; it ran Monday to Sunday). Seven day rows and a Queue drawer of recipes you mean to cook; drag a recipe from the Queue onto a day (long-press on the phone; "Add to day…" as the tap alternative). Plan, beside Cook on a recipe, puts it on one of the next seven days with a tap, says what is on each already, and has an Undo (2026-12-28). Cooked recipes fade. Each day's dinner is a Plan. Taking one off a day has an Undo, and a recipe opened here closes back to here.
 
 ## List
 
