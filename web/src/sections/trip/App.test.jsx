@@ -842,7 +842,7 @@ describe('editing from the app', () => {
       }
       if (method !== 'GET') {
         calls.push([method, path, options.body ? JSON.parse(options.body) : null]);
-        const body = path.endsWith('/api/trip/stops') ? { id: 'new-stop' } : {};
+        const body = path.endsWith('/api/trip/stops') ? { id: 'new-stop' } : path.endsWith('/booked') ? { undo: 'press-1' } : {};
         return { ok: true, status: 200, json: async () => body };
       }
       return { ok: true, status: 200, json: async () => editPlan() };
@@ -850,7 +850,7 @@ describe('editing from the app', () => {
     return calls;
   }
 
-  it('marks a stop booked, with its confirmation', async () => {
+  it('marks a stop booked, with its confirmation, and Undo takes that back', async () => {
     const calls = routes();
     render(<MemoryRouter><TripApp /></MemoryRouter>);
     await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
@@ -859,6 +859,9 @@ describe('editing from the app', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
     expect(calls).toEqual([['POST', '/api/trip/stops/m/booked', { confirmation: 'WhatsApp OK for 2' }]]);
     expect(await screen.findByText('Aperitivo at Bar Mauro: booked')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.queryByText('Aperitivo at Bar Mauro: booked')).not.toBeInTheDocument());
+    expect(calls[1]).toEqual(['POST', '/api/trip/stops/m/booked/undo', { undo: 'press-1' }]);
   });
 
   it('changes a time, which goes to Notion as a clock time', async () => {
@@ -955,6 +958,21 @@ describe('editing from the app', () => {
     setViewer({ person: 'partner' });
     try {
       await removeAnAddedStop();
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    } finally {
+      setViewer({ person: 'owner' });
+    }
+  });
+
+  it('offers the partner no Undo for a booking either', async () => {
+    setViewer({ person: 'partner' });
+    try {
+      routes();
+      render(<MemoryRouter><TripApp /></MemoryRouter>);
+      await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Mark booked' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
+      expect(await screen.findByText('Aperitivo at Bar Mauro: booked')).toBeInTheDocument();
       expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
     } finally {
       setViewer({ person: 'owner' });

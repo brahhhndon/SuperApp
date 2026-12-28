@@ -1096,7 +1096,8 @@ function StopEdits({ stop }) {
           <div className="trip-actions">
             <button type="button" className="btn btn-primary" disabled={busy}
               onClick={() => run(() => act(() => api.post(`/stops/${stop.id}/booked`, { confirmation }),
-                `${stop.name}: booked`))}>
+                `${stop.name}: booked`,
+                isPartner() ? undefined : ({ undo }) => api.post(`/stops/${stop.id}/booked/undo`, { undo })))}>
               {busy ? 'Saving…' : 'Save as booked'}
             </button>
             <button type="button" className="btn" onClick={() => setMode(null)} disabled={busy}>Cancel</button>
