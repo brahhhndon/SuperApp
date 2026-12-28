@@ -1,4 +1,4 @@
-import React from "react";
+import React, { useState } from "react";
 import StatusPill from "../../../shared/StatusPill.jsx";
 
 /**
@@ -18,6 +18,69 @@ export function agendaStatus(state) {
 
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+const NIGHTS = 14;
+
+/**
+ * The nights to come as a list, for a phone: seven columns of 11px mono was a grid
+ * you squinted at. Each row says what the cell said — free with a count, busy with
+ * its label, planned with its name — and one tap selects it as the cell would. The
+ * grid stays for a laptop; CSS shows one or the other.
+ *
+ * Two weeks at a time from today, across the month's end (2026-12-28): it listed one
+ * month, so on Dec 27 it stopped at Thursday and the coming weekend was behind an arrow.
+ */
+function Agenda({ months, selected, onSelect }) {
+  const [count, setCount] = useState(NIGHTS);
+  const coming = months.flatMap((m) => m.days.filter((day) => !day.is_past).map((day) => ({ month: m, day })));
+  const shown = coming.slice(0, count);
+  const groups = months
+    .map((m) => ({ month: m, days: shown.filter((n) => n.month === m).map((n) => n.day) }))
+    .filter((g) => g.days.length > 0);
+  return (
+    <div className="dn-agenda">
+      <h2 className="dn-month">Next {shown.length} nights</h2>
+      {groups.map(({ month, days }) => (
+        <React.Fragment key={`${month.year}-${month.month_name}`}>
+          <h3 className="dn-agenda-month">{month.month_name}</h3>
+          <ol aria-label={`${month.month_name} ${month.year}, as a list`}>
+            {days.map((day) => <AgendaRow key={day.date} day={day} selected={selected === day.date} onSelect={onSelect} />)}
+          </ol>
+        </React.Fragment>
+      ))}
+      {coming.length > shown.length && (
+        <button type="button" className="btn" onClick={() => setCount((n) => n + NIGHTS)}>Show more nights</button>
+      )}
+    </div>
+  );
+}
+
+function AgendaRow({ day, selected, onSelect }) {
+  const state = day.block_type || (day.planned_name ? "planned" : "free");
+  const what = day.block_label
+    ? day.block_label
+    : day.planned_name
+      ? day.planned_name
+      : day.winnable > 0
+        ? `${day.winnable} fast-selling spot${day.winnable === 1 ? "" : "s"} still winnable`
+        : "Nothing planned";
+  const dow = new Date(day.date + "T12:00:00").getDay();
+  const classes = [
+    "dn-agenda-row", `is-${state}`, selected && "sel", day.is_today && "today", (dow === 5 || dow === 6) && "is-weekend",
+  ].filter(Boolean).join(" ");
+  return (
+    <li>
+      <button type="button" className={classes} data-night={day.date} onClick={() => onSelect(day)} aria-pressed={selected}>
+        <span className="dn-agenda-date">
+          <span className="dn-agenda-dow">{day.is_today ? "Today" : DOW[dow]}</span>
+          <span className="dn-agenda-num">{day.day}</span>
+        </span>
+        <span className="dn-agenda-what">{what}</span>
+        <StatusPill className="dn-agenda-state" {...agendaStatus(state)} />
+      </button>
+    </li>
+  );
+}
+
 /**
  * The month grid. Every value shown — busy/booked/maybe, the winnable count,
  * the past — is computed by the backend, so this component
@@ -25,6 +88,7 @@ const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
  */
 export default function Calendar({
   month,
+  months = month ? [month] : [],
   selected,
   scanDates,
   onSelect,
@@ -79,6 +143,7 @@ export default function Calendar({
       <button
         key={day.date}
         type="button"
+        data-night={day.date}
         className={classes.join(" ")}
         style={{ animationDelay: `${Math.min(index * 8, 260)}ms` }}
         disabled={disabled}
@@ -137,42 +202,7 @@ export default function Calendar({
       </div>
       <div className="dn-grid">{cells}</div>
 
-      {/* The same month as a list, for a phone: seven columns of 11px mono
-          was a grid you squinted at. Upcoming nights only, each saying what
-          the cell said — free with a count, busy with its label, booked with
-          its name — and one tap selects it as the cell would. The grid stays
-          for a laptop; CSS shows one or the other. */}
-      <ol className="dn-agenda" aria-label={`${month.month_name} ${month.year}, as a list`}>
-        {month.days.filter((day) => !day.is_past).map((day) => {
-          const state = day.block_type || (day.planned_name ? "planned" : "free");
-          const what = day.block_label
-            ? day.block_label
-            : day.planned_name
-              ? day.planned_name
-              : day.winnable > 0
-                ? `${day.winnable} fast-selling spot${day.winnable === 1 ? "" : "s"} still winnable`
-                : "Nothing planned";
-          return (
-            <li key={day.date}>
-              <button
-                type="button"
-                className={`dn-agenda-row is-${state}${selected === day.date ? " sel" : ""}${day.is_today ? " today" : ""}`}
-                onClick={() => onSelect(day)}
-                aria-pressed={selected === day.date}
-              >
-                <span className="dn-agenda-date">
-                  <span className="dn-agenda-dow">{day.is_today ? "Today" : DOW[new Date(day.date + "T12:00:00").getDay()]}</span>
-                  <span className="dn-agenda-num">{day.day}</span>
-                </span>
-                <span className="dn-agenda-what">
-                  {what}
-                </span>
-                <StatusPill className="dn-agenda-state" {...agendaStatus(state)} />
-              </button>
-            </li>
-          );
-        })}
-      </ol>
+      <Agenda months={months} selected={selected} onSelect={onSelect} />
     </>
   );
 }

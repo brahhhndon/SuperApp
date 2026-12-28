@@ -501,6 +501,7 @@ def restaurant_nights(
     db: Session = Depends(get_db),
     limit: int = Query(default=8, ge=1, le=40),
     include_unavailable: bool = False,
+    soonest: bool = Query(default=False, description="The next nights in order, open or not (to plan one)"),
 ) -> RestaurantOpportunities:
     """"I want Torrisi — when do I set an alarm?"
 
@@ -579,8 +580,8 @@ def restaurant_nights(
     upcoming = [entry for entry in bookable if entry.state == "upcoming"]
     already_open = [entry for entry in bookable if entry.state != "upcoming"]
 
-    chosen = upcoming[:limit]
-    if len(chosen) < limit:
+    chosen = bookable[:limit] if soonest else upcoming[:limit]
+    if len(chosen) < limit and not soonest:
         chosen += already_open[: limit - len(chosen)]
 
     # Nights you are busy on are context, not candidates.
@@ -633,7 +634,7 @@ def restaurant_nights(
             "or the walk-in bar."
         )
     else:
-        first = next(entry for entry in nights if entry.state == "upcoming")
+        first = upcoming[0]          # may lie past the nights shown, when the soonest were asked for
         message = "Next winnable: {} — set an alarm for {} at {}.".format(
             first.date_label, first.opens_label, first.drop_label
         )

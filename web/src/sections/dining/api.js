@@ -12,7 +12,7 @@ import { noteNotShown } from "../../shared/store/status.js";
 
 const BASE = "/api/dining";
 
-async function request(path, { method = "GET", body, params } = {}) {
+async function request(path, { method = "GET", body, params, signal, keep = true } = {}) {
   let url = path.replace(/^\/api/, BASE);
   if (params) {
     const query = new URLSearchParams();
@@ -29,7 +29,8 @@ async function request(path, { method = "GET", body, params } = {}) {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
-  });
+    signal,
+  }, { keep });
 
   if (response.status === 204) return null;
 
@@ -52,7 +53,7 @@ async function request(path, { method = "GET", body, params } = {}) {
     if (/<!doctype html|<html/i.test(detail)) {
       detail = `The server returned ${response.status} — it may be restarting. Try again in a moment.`;
     }
-    throw new Error(detail);
+    throw Object.assign(new Error(detail), { status: response.status });
   }
   return payload;
 }
@@ -90,7 +91,7 @@ export const api = {
   deleteRestaurant: (id) => request(`/api/restaurants/${id}`, { method: "DELETE" }),
   // Your say on going: "yes" (Want to go), "no" (Not for me), or null to take it back.
   voteRestaurant: (id, vote) => request(`/api/restaurants/${id}/vote`, { method: "PUT", body: { vote } }),
-  restaurantNights: (id) => request(`/api/restaurants/${id}/nights`),
+  restaurantNights: (id, params) => request(`/api/restaurants/${id}/nights`, { params }),
   exportRestaurants: () => request("/api/restaurants/export"),
   importRestaurants: (payload) =>
     request("/api/restaurants/import", { method: "POST", body: payload }),
@@ -117,6 +118,9 @@ export const api = {
   deleteBlock: (id) => request(`/api/calendar/blocks/${id}`, { method: "DELETE" }),
 
   plans: () => request("/api/planned-nights"),
+  // The same from the server or not at all, for a write that depends on it: the device's
+  // saved copy may predate a booking.
+  plansNow: () => request("/api/planned-nights", { keep: false, signal: AbortSignal.timeout(15000) }),
   plan: (payload) => request("/api/planned-nights", { method: "POST", body: payload }),
   unplanDate: (date) => request(`/api/planned-nights/by-date/${date}`, { method: "DELETE" }),
   deletePlan: (id, removeHold) =>

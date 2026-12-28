@@ -94,6 +94,14 @@ describe('the demo copy', () => {
     expect(body).toMatchObject({ date: '2031-05-05', alarm: [], open_now: [], out: [], clashes: [] });
   });
 
+  it('answers a restaurant’s next nights, in order from the day after its own', () => {
+    const { status, body } = answer(demo, 'GET', '/api/dining/restaurants/7/nights');
+    expect(status).toBe(200);
+    expect(body.nights).toHaveLength(21);
+    expect(body.nights[0].date > demo.today).toBe(true);
+    expect(body.nights[0].date_label).toMatch(/^[A-Z][a-z]{2} [A-Z][a-z]{2} \d+$/);
+  });
+
   it('has no saved searches, sent arrangements or dinner costs, and says so as the server does', () => {
     expect(answer(demo, 'GET', '/api/prefs/searches')).toEqual({ status: 200, body: { searches: {} } });
     expect(answer(demo, 'GET', '/api/prefs/layouts')).toEqual({ status: 200, body: { layouts: {} } });

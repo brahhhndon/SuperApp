@@ -625,6 +625,25 @@ export function answer(demo, method, url, reqBody = null) {
   if (method === 'GET') {
     const day = /^\/api\/day\/(\d{4}-\d{2}-\d{2})$/.exec(pathname);
     if (day) return { status: 200, body: EMPTY_DAY(day[1]) };
+    // A restaurant's next nights, for its card: three weeks from the demo's day, all open.
+    const ahead = /^\/api\/dining\/restaurants\/(\d+)\/nights$/.exec(pathname);
+    if (ahead) {
+      const plans = answer(demo, 'GET', '/api/dining/planned-nights').body || [];
+      const taken = new Set(plans.map((p) => p.date));
+      const nights = Array.from({ length: 21 }, (_, i) => {
+        const d = new Date(`${demo.today}T12:00:00Z`);
+        d.setUTCDate(d.getUTCDate() + i + 1);
+        const date = d.toISOString().slice(0, 10);
+        return {
+          date,
+          date_label: d.toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric', timeZone: 'UTC' }).replace(',', ''),
+          state: 'open', opens: null, opens_label: null, drop_label: null,
+          verdict_head: 'Open now — should just be there', verdict_cls: 'ok',
+          block_type: null, block_label: null, already_planned: taken.has(date),
+        };
+      });
+      return { status: 200, body: { restaurant_id: Number(ahead[1]), message: '', starred: false, nights } };
+    }
     const night = /^\/api\/dining\/nights\/(\d{4}-\d{2}-\d{2})$/.exec(pathname);
     if (night) {
       const date = night[1];

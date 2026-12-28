@@ -378,11 +378,20 @@ class PlannedNightCreate(BaseModel):
     status: str = "planned"
     notes: Optional[str] = None
     surprise: bool = False
+    # A night already booked when it is put in: Undo of a removed one.
+    reservation_time: Optional[str] = None
 
     @field_validator("status")
     @classmethod
     def _status(cls, v):
         return _check(v, PLAN_STATUSES, "status")
+
+    @field_validator("reservation_time")
+    @classmethod
+    def _time(cls, value):
+        if value is None or value == "":
+            return None
+        return _time_of_day(value)
 
     @model_validator(mode="after")
     def _needs_a_subject(self):

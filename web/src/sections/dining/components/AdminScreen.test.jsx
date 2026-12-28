@@ -2,19 +2,26 @@
  * The Restaurants list (2026-11-04): the places waiting on Measure on Resy
  * are marked and can be shown alone, and the form keeps a place's meals.
  */
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { useState } from 'react';
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+
+const viewer = vi.hoisted(() => ({ partner: false }));
+vi.mock('../../../shared/viewer.js', async (actual) => ({ ...(await actual()), isPartner: () => viewer.partner }));
 
 import AdminScreen from './AdminScreen.jsx';
+import { usePlanning } from '../planning.jsx';
+import { adding as beingAdded, drafts } from '../drafts.js';
 import api from '../api.js';
 
 vi.mock('../api.js', () => ({
   default: {
-    restaurants: vi.fn(), updateRestaurant: vi.fn(), deleteRestaurant: vi.fn(), settings: vi.fn(), availableCalendars: vi.fn(),
+    restaurants: vi.fn(), createRestaurant: vi.fn(), discovery: vi.fn(), approveDiscovery: vi.fn(), updateRestaurant: vi.fn(), deleteRestaurant: vi.fn(), settings: vi.fn(), availableCalendars: vi.fn(),
     saveSettings: vi.fn(), previewWindow: vi.fn(), measureWindow: vi.fn(),
     measureAll: vi.fn(), measureAllProgress: vi.fn(),
+    restaurantNights: vi.fn(), plans: vi.fn(), plansNow: vi.fn(), plan: vi.fn(),
   },
 }));
 
@@ -32,14 +39,38 @@ const ROWS = [
   place({ id: 3, name: 'Torrisi', needs_measure: true, measurable: true, drop_hour: 22 }),
 ];
 
-function show() {
-  render(<MemoryRouter><AdminScreen say={vi.fn()} onClose={vi.fn()} /></MemoryRouter>);
+// As App has it: one planning for the section, its question drawn beside the screen.
+function Section({ say = () => {} }) {
+  const [planned, setPlanned] = useState(0);
+  const planning = usePlanning({ say: () => {}, onChanged: async () => setPlanned((n) => n + 1) });
+  return (
+    <>
+      <AdminScreen say={say} planning={planning} planned={planned} onClose={() => {}} />
+      {planning.ask}
+    </>
+  );
 }
+function show(props) {
+  render(<MemoryRouter><Section {...props} /></MemoryRouter>);
+}
+
+// A form or a place still open takes its history entry out as it goes, a moment later: here, not in the next test.
+afterEach(async () => {
+  cleanup();
+  const until = Date.now() + 500;
+  while (window.history.state?.sheet && Date.now() < until) await new Promise((resolve) => { setTimeout(resolve, 10); });
+});
 
 beforeEach(() => {
   window.history.replaceState(null, '', '#admin');
   vi.clearAllMocks();
+  drafts.clear();
+  beingAdded.clear();
+  viewer.partner = false;
   api.restaurants.mockResolvedValue(ROWS);
+  api.restaurantNights.mockResolvedValue({ message: '', nights: [] });
+  api.plans.mockResolvedValue([]);
+  api.plansNow.mockImplementation(() => api.plans());
   api.settings.mockResolvedValue({});
   api.availableCalendars.mockResolvedValue([]);
   api.previewWindow.mockResolvedValue({ ok: true, message: '', entries: [] });
@@ -66,7 +97,7 @@ describe('places to measure', () => {
     // A chore, not a search: nothing to save (seen in the demo copy, 2026-11-04).
     expect(screen.queryByRole('button', { name: /Save this search/ })).toBeNull();
     // The tag is its own word to a screen reader, not "BongMeasure".
-    expect(screen.getByRole('heading', { name: 'Bong Measure' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /^Bong Measure/ })).toBeInTheDocument();
     await userEvent.click(screen.getByRole('button', { name: '‹ Back to all restaurants' }));
     expect(screen.getByRole('searchbox', { name: 'Search restaurants' })).toBeInTheDocument();
     expect(screen.getByText('Ramen by Ra')).toBeInTheDocument();
@@ -93,11 +124,229 @@ describe('every place measured', () => {
   });
 });
 
-async function openRow(name) {
+async function openPlace(name) {
   const row = (await screen.findByText(name)).closest('.dn-card');
   await userEvent.click(within(row).getByRole('button', { expanded: false }));
   return row;
 }
+
+/** Its form, behind the card's Edit. */
+async function openRow(name) {
+  const row = await openPlace(name);
+  await userEvent.click(within(row).getByRole('button', { name: 'Edit' }));
+  return row;
+}
+
+describe('a place opened from the list (2026-12-28)', () => {
+  it('a night confirmed without a time is booked too', async () => {
+    api.plans.mockResolvedValue([{ id: 4, date: '2027-01-09', date_label: 'Sat Jan 9', restaurant_id: 3, display_name: 'Torrisi', status: 'confirmed', reservation_time: null }]);
+    show();
+    expect(await within(await openPlace('Torrisi')).findByText('✓ Booked for Sat Jan 9')).toBeInTheDocument();
+  });
+
+  const night = (date, date_label, over = {}) => ({ date, date_label, state: 'open', verdict_head: 'Open 3 days ago — good odds', verdict_cls: 'ok', already_planned: false, ...over });
+  const NIGHTS = [
+    night('2026-12-30', 'Wed Dec 30'), night('2027-01-01', 'Fri Jan 1'), night('2027-01-02', 'Sat Jan 2', { already_planned: true }),
+    night('2027-01-03', 'Sun Jan 3'), night('2027-01-08', 'Fri Jan 8'), night('2027-01-09', 'Sat Jan 9'), night('2027-01-10', 'Sun Jan 10'),
+  ];
+
+  it('is the place, not its form, and offers its next free weekend nights', async () => {
+    api.restaurantNights.mockResolvedValue({ message: '', nights: NIGHTS });
+    api.plan.mockResolvedValue({ id: 1, date_label: 'Fri Jan 1' });
+    show();
+    const row = await openPlace('Torrisi');
+    expect(within(row).queryByDisplayValue('East Village')).toBeNull();
+    expect(within(row).getByRole('link', { name: /Resy/ })).toHaveAttribute('href', 'https://resy.com/cities/new-york-ny/venues/x');
+    const plan = within(await within(row).findByRole('region', { name: 'Plan Torrisi' }));
+    await plan.findByRole('button', { name: /Fri Jan 1/ });
+    expect(plan.getAllByRole('button', { name: /^(Mon|Tue|Wed|Thu|Fri|Sat|Sun) / }).map((b) => b.querySelector('b').textContent))
+      .toEqual(['Fri Jan 1', 'Sun Jan 3', 'Fri Jan 8', 'Sat Jan 9']);
+    await userEvent.click(plan.getByRole('button', { name: /Fri Jan 1/ }));
+    await waitFor(() => expect(api.plan).toHaveBeenCalledExactlyOnceWith({ date: '2027-01-01', restaurant_id: 3 }));
+    // The nights are read again, so the one just planned leaves the row.
+    await waitFor(() => expect(api.restaurantNights).toHaveBeenCalledTimes(2));
+  });
+
+  it('each row’s name is a heading VoiceOver can list: it holds the button, not the other way round', async () => {
+    show();
+    await screen.findByText('Torrisi');
+    const names = screen.getAllByRole('heading', { level: 2 }).filter((h) => h.closest('.dn-card'));
+    expect(names).toHaveLength(ROWS.length);
+    for (const name of names) {
+      expect(within(name).getByRole('button')).toHaveAttribute('aria-expanded', 'false');
+      expect(name.closest('button')).toBeNull();
+    }
+  });
+
+  it('its “Plan it for” is one level under the restaurant’s name', async () => {
+    show();
+    const card = await openPlace('Torrisi');
+    expect(await within(card).findByRole('heading', { level: 3, name: 'Plan it for' })).toHaveClass('dn-planfor-title');
+  });
+
+  it('says a night already planned there, and asks before a booked night elsewhere goes', async () => {
+    api.plans.mockResolvedValue([
+      { id: 4, date: '2027-01-09', date_label: 'Sat Jan 9', restaurant_id: 3, display_name: 'Torrisi', status: 'confirmed', reservation_time: '20:00' },
+      { id: 5, date: '2027-01-15', date_label: 'Fri Jan 15', restaurant_id: 1, display_name: 'Bong', status: 'confirmed', reservation_time: '19:30' },
+    ]);
+    show();
+    const row = await openPlace('Torrisi');
+    expect(await within(row).findByText(/Booked for Sat Jan 9/)).toBeInTheDocument();
+    fireEvent.change(within(row).getByLabelText('Another night'), { target: { value: '2027-01-15' } });
+    await userEvent.click(within(row).getByRole('button', { name: 'Plan' }));
+    expect(await screen.findByRole('dialog', { name: 'Bong is booked for 7:30pm' })).toBeInTheDocument();
+    expect(api.plan).not.toHaveBeenCalled();
+  });
+
+  describe('has its own address and history entry', () => {
+    const back = () => act(async () => {
+      const gone = new Promise((resolve) => { window.addEventListener('popstate', resolve, { once: true }); });
+      window.history.back();
+      await gone;
+    });
+    const row = (name) => screen.getByText(name).closest('.dn-card');
+    const head = (name) => within(row(name)).getAllByRole('button')[0];
+
+    it.each([[false], [true]])('Back closes it, stays on the list, and gives its row the keyboard (partner: %s)', async (partner) => {
+      viewer.partner = partner;
+      window.history.replaceState(null, '', '#admin?cuisine=Japanese');
+      show();
+      await openPlace('Torrisi');
+      expect(window.location.hash).toBe('#admin?cuisine=Japanese&open=3');
+      await back();
+      expect(window.location.hash).toBe('#admin?cuisine=Japanese');
+      expect(head('Torrisi')).toHaveAttribute('aria-expanded', 'false');
+      expect(head('Torrisi')).toHaveFocus();
+    });
+
+    it('a second place takes the same entry, and closing by a tap takes it back out', async () => {
+      window.history.replaceState({ list: true }, '', '#admin');
+      show();
+      await openPlace('Torrisi');
+      await openPlace('Bong');
+      expect(window.location.hash).toBe('#admin?open=1');
+      expect(head('Torrisi')).toHaveAttribute('aria-expanded', 'false');
+      await userEvent.click(head('Bong'));
+      await waitFor(() => expect(window.location.hash).toBe('#admin'));
+      expect(window.history.state).toEqual({ list: true });
+    });
+
+    it('a filter changed while it is open stays when it closes', async () => {
+      show();
+      await openPlace('Torrisi');
+      fireEvent.change(screen.getByRole('searchbox'), { target: { value: 'Torr' } });
+      expect(window.location.hash).toBe('#admin?q=Torr&open=3');
+      await back();
+      expect(window.location.hash).toBe('#admin?q=Torr');
+      expect(screen.getByRole('searchbox')).toHaveValue('Torr');
+    });
+
+    it('Back from its form is back to the card, and the next Back to the list', async () => {
+      show();
+      await openRow('Torrisi');
+      await back();
+      expect(await within(row('Torrisi')).findByRole('button', { name: 'Edit' })).toBeInTheDocument();
+      expect(window.location.hash).toBe('#admin?open=3');
+      await back();
+      expect(head('Torrisi')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('Back from the form adds no entry: iOS may skip one added without a tap', async () => {
+      show();
+      await openRow('Torrisi');
+      await waitFor(() => expect(window.history.state.sheet).toBeTruthy());
+      const push = vi.spyOn(window.history, 'pushState');
+      await back();
+      await within(row('Torrisi')).findByRole('button', { name: 'Edit' });
+      expect(push).not.toHaveBeenCalled();
+      push.mockRestore();
+    });
+
+    it('another place tapped with the form open is the place open, and Back is the list', async () => {
+      window.history.replaceState({ list: true }, '', '#admin');
+      show();
+      await openRow('Torrisi');
+      await openPlace('Bong');
+      await waitFor(() => expect(window.location.hash).toBe('#admin?open=1'));
+      await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 60); }); });
+      expect(head('Bong')).toHaveAttribute('aria-expanded', 'true');
+      expect(window.history.state.sheet).toBeUndefined();
+      await back();
+      expect(window.location.hash).toBe('#admin');
+      expect(window.history.state).toEqual({ list: true });
+    });
+
+    it('Back closes the question over it, and leaves it open', async () => {
+      api.plans.mockResolvedValue([{ id: 5, date: '2027-01-15', date_label: 'Fri Jan 15', restaurant_id: 1, display_name: 'Bong', status: 'confirmed', reservation_time: '19:30' }]);
+      show();
+      const card = await openPlace('Torrisi');
+      await within(card).findByRole('region', { name: 'Plan Torrisi' });
+      fireEvent.change(within(card).getByLabelText('Another night'), { target: { value: '2027-01-15' } });
+      await userEvent.click(within(card).getByRole('button', { name: 'Plan' }));
+      await screen.findByRole('dialog', { name: 'Bong is booked for 7:30pm' });
+      await waitFor(() => expect(window.history.state.sheet).toBeTruthy());
+      await back();
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(head('Torrisi')).toHaveAttribute('aria-expanded', 'true');
+      expect(api.plan).not.toHaveBeenCalled();
+      await back();
+      expect(head('Torrisi')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('a reload opens it again, and closing it leaves the list', async () => {
+      window.history.replaceState(null, '', '#admin?open=3');
+      show();
+      await screen.findByText('Torrisi');
+      expect(head('Torrisi')).toHaveAttribute('aria-expanded', 'true');
+      await userEvent.click(head('Torrisi'));
+      expect(window.location.hash).toBe('#admin');
+      expect(head('Torrisi')).toHaveAttribute('aria-expanded', 'false');
+    });
+
+    it('one that is no longer on the list is dropped from the address', async () => {
+      window.history.replaceState(null, '', '#admin?open=99');
+      show();
+      await screen.findByText('Torrisi');
+      await waitFor(() => expect(window.location.hash).toBe('#admin'));
+    });
+
+    it('deleting it takes its entry out too', async () => {
+      window.history.replaceState({ list: true }, '', '#admin');
+      api.deleteRestaurant.mockResolvedValue(null);
+      show();
+      const open = await openRow('Torrisi');
+      await userEvent.click(within(open).getByRole('button', { name: /^Delete/ }));
+      const sheet = await screen.findByRole('dialog', { name: 'Delete Torrisi?' });
+      await waitFor(() => expect(window.history.state.sheet).toBeTruthy());
+      await userEvent.click(within(sheet).getByRole('button', { name: 'Delete Torrisi' }));
+      await waitFor(() => expect(window.history.state).toEqual({ list: true }));
+      expect(window.location.hash).toBe('#admin');
+    });
+  });
+
+  it('opens for the partner too, with no Edit', async () => {
+    viewer.partner = true;
+    show();
+    const row = await openPlace('Torrisi');
+    expect(await within(row).findByRole('region', { name: 'Plan Torrisi' })).toBeInTheDocument();
+    expect(within(row).queryByRole('button', { name: 'Edit' })).toBeNull();
+  });
+
+  it('in the To measure view a tap still opens the form', async () => {
+    show();
+    await userEvent.click(await screen.findByRole('button', { name: 'To measure (2)' }));
+    const row = await openPlace('Torrisi');
+    expect(within(row).getByDisplayValue('East Village')).toBeInTheDocument();
+  });
+
+  it('a star changes that row alone', async () => {
+    show();
+    const row = await openPlace('Torrisi');
+    await userEvent.click(within(row).getByRole('button', { name: '☆ Alarm me' }));
+    expect(api.updateRestaurant).toHaveBeenCalledExactlyOnceWith(3, { starred: true });
+    expect(await within(row).findByRole('button', { name: '★ Alarm on' })).toBeInTheDocument();
+  });
+});
 
 describe('deleting a place (2026-12-24)', () => {
   it('asks first, saying what goes with it, and Keep it deletes nothing', async () => {
@@ -142,8 +391,269 @@ describe('saving an edit (2026-12-24)', () => {
     show();
     const row = await openRow('Torrisi');
     await userEvent.click(within(row).getByRole('button', { name: /^Save/ }));
-    await waitFor(() => expect(within(screen.getByText('Torrisi').closest('.dn-card')).getByRole('button', { expanded: false })).toBeInTheDocument());
+    // Back to the place itself.
+    expect(await within(row).findByRole('button', { name: 'Edit' })).toBeInTheDocument();
     expect(api.updateRestaurant).not.toHaveBeenCalled();
+  });
+});
+
+describe('what was typed and not saved (2026-12-28)', () => {
+  const card = (name) => screen.getByText(name).closest('.dn-card');
+  const nameBox = (within_) => within(within_).getByLabelText('Name');
+  const back = () => act(async () => {
+    const gone = new Promise((resolve) => { window.addEventListener('popstate', resolve, { once: true }); });
+    window.history.back();
+    await gone;
+  });
+  const leave = async () => {
+    await waitFor(() => expect(window.history.state?.sheet).toBeTruthy());
+    await back();
+    await within(card('Torrisi')).findByRole('button', { name: 'Edit' });
+  };
+  const again = () => userEvent.click(within(card('Torrisi')).getByRole('button', { name: 'Edit' }));
+  const typeAndLeave = async () => {
+    show();
+    const row = await openRow('Torrisi');
+    await userEvent.type(nameBox(row), ' Bar');
+    await leave();
+    return row;
+  };
+
+  it('is there when Edit is opened again, says so, and only that is saved', async () => {
+    const row = await typeAndLeave();
+    await again();
+    expect(nameBox(row)).toHaveValue('Torrisi Bar');
+    expect(within(row).getByRole('status')).toHaveTextContent('What you typed before and didn’t save is filled in.');
+    expect(within(row).getByRole('status')).not.toHaveTextContent('changed since');
+    await userEvent.click(within(row).getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(api.updateRestaurant).toHaveBeenCalledExactlyOnceWith(3, { name: 'Torrisi Bar' }));
+    await within(row).findByRole('button', { name: 'Edit' });
+    await again();
+    expect(nameBox(row)).toHaveValue('Torrisi');
+    expect(within(row).queryByText(/filled in/)).toBeNull();
+  });
+
+  it('is only that restaurant’s', async () => {
+    await typeAndLeave();
+    const other = await openRow('Bong');
+    expect(nameBox(other)).toHaveValue('Bong');
+    expect(within(other).queryByText(/filled in/)).toBeNull();
+  });
+
+  it('can be discarded, and Cancel discards it too', async () => {
+    const row = await typeAndLeave();
+    await again();
+    await userEvent.click(within(row).getByRole('button', { name: 'Discard it' }));
+    expect(nameBox(row)).toHaveValue('Torrisi');
+    expect(nameBox(row)).toHaveFocus();
+    expect(within(row).queryByText(/filled in/)).toBeNull();
+    await userEvent.type(nameBox(row), ' Two');
+    await userEvent.click(within(row).getByRole('button', { name: 'Cancel' }));
+    await within(row).findByRole('button', { name: 'Edit' });
+    await again();
+    expect(nameBox(row)).toHaveValue('Torrisi');
+  });
+
+  it.each([
+    [{ tip: 'Sit at the bar' }, 'The restaurant has changed since.'],
+    [{ name: 'Torrisi NYC' }, 'what you typed was changed since, so check before you save'],
+  ])('a restaurant changed since (%o) says so, and its other changes stay', async (change, words) => {
+    await typeAndLeave();
+    cleanup();
+    api.restaurants.mockResolvedValue(ROWS.map((r) => (r.id === 3 ? { ...r, ...change } : r)));
+    window.history.replaceState(null, '', '#admin');
+    show();
+    const row = await openRow(change.name || 'Torrisi');
+    expect(nameBox(row)).toHaveValue('Torrisi Bar');
+    expect(within(row).getByRole('status')).toHaveTextContent(words);
+    await userEvent.click(within(row).getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(api.updateRestaurant).toHaveBeenCalledExactlyOnceWith(3, { name: 'Torrisi Bar' }));
+  });
+
+  it('still says so after it was left a second time with more typed', async () => {
+    await typeAndLeave();
+    cleanup();
+    api.restaurants.mockResolvedValue(ROWS.map((r) => (r.id === 3 ? { ...r, name: 'Torrisi NYC' } : r)));
+    window.history.replaceState(null, '', '#admin');
+    show();
+    const row = await openRow('Torrisi NYC');
+    await userEvent.type(nameBox(row), ' Two');
+    await userEvent.type(within(row).getByLabelText('Tip'), 'Bar seats');
+    await waitFor(() => expect(window.history.state?.sheet).toBeTruthy());
+    await back();
+    await userEvent.click(await within(row).findByRole('button', { name: 'Edit' }));
+    expect(nameBox(row)).toHaveValue('Torrisi Bar Two');
+    expect(within(row).getByLabelText('Tip')).toHaveValue('Bar seats');
+    expect(within(row).getByRole('status')).toHaveTextContent('what you typed was changed since');
+  });
+
+  const slowly = (mock, answer) => {
+    let finish;
+    mock.mockImplementationOnce(() => new Promise((resolve) => { finish = () => resolve(answer); }));
+    return () => act(async () => { finish(); });
+  };
+
+  it('typed while a save was still going, it outlives that save, whose own values are not news', async () => {
+    const saved = { ...ROWS[2], name: 'Torrisi Bar' };
+    const finish = slowly(api.updateRestaurant, saved);
+    show();
+    const row = await openRow('Torrisi');
+    await userEvent.type(nameBox(row), ' Bar');
+    await userEvent.click(within(row).getByRole('button', { name: /^Save/ }));
+    await leave();
+    await again();
+    await userEvent.type(nameBox(row), ' Two');
+    api.restaurants.mockResolvedValue([ROWS[0], ROWS[1], saved]);
+    await finish();
+    expect(nameBox(row)).toHaveValue('Torrisi Bar Two');
+    await waitFor(() => expect(within(row).getByRole('button', { name: 'Save' })).toBeEnabled());
+    await waitFor(() => expect(window.history.state?.sheet).toBeTruthy());
+    await back();
+    await userEvent.click(await within(row).findByRole('button', { name: 'Edit' }));
+    expect(nameBox(row)).toHaveValue('Torrisi Bar Two');
+    expect(within(row).getByRole('status')).not.toHaveTextContent('changed since');
+  });
+
+  it('reopened and left alone while a save was going, the save closes it', async () => {
+    const finish = slowly(api.updateRestaurant, ROWS[2]);
+    show();
+    const row = await openRow('Torrisi');
+    await userEvent.type(nameBox(row), ' Bar');
+    await userEvent.click(within(row).getByRole('button', { name: /^Save/ }));
+    await leave();
+    await again();
+    await finish();
+    await within(row).findByRole('button', { name: 'Edit' });
+    expect(drafts.size).toBe(0);
+  });
+
+  it('a save that finishes late leaves another restaurant’s form open', async () => {
+    const finish = slowly(api.updateRestaurant, ROWS[2]);
+    show();
+    const row = await openRow('Torrisi');
+    await userEvent.type(nameBox(row), ' Bar');
+    await userEvent.click(within(row).getByRole('button', { name: /^Save/ }));
+    await leave();
+    const other = await openRow('Bong');
+    await finish();
+    expect(nameBox(other)).toHaveValue('Bong');
+  });
+
+  describe('more typed while a new one is being added', () => {
+    const FIRST = { ...ROWS[2], id: 9, name: 'First Place', tip: null };
+    const add = async (name = 'First Place') => {
+      await userEvent.click(screen.getByRole('button', { name: '+ New restaurant' }));
+      await userEvent.type(screen.getByLabelText('Name'), name);
+      await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    };
+    const adding = async () => {
+      const finish = slowly(api.createRestaurant, FIRST);
+      show();
+      await screen.findByText('Torrisi');
+      await add();
+      await userEvent.type(screen.getByLabelText('Tip'), 'Cash only');
+      await waitFor(() => expect(drafts.get('new').typed.tip).toBe('Cash only'));
+      return async () => {
+        api.restaurants.mockResolvedValue([...ROWS, FIRST]);
+        await finish();
+      };
+    };
+
+    it('is in that restaurant’s own form when it has been added, and Save changes that one', async () => {
+      const finish = await adding();
+      await finish();
+      const row = (await screen.findByText('First Place')).closest('.dn-card');
+      await waitFor(() => expect(within(row).getByLabelText('Tip')).toHaveValue('Cash only'));
+      expect(screen.getAllByLabelText('Name')).toHaveLength(1);      // the new form is closed
+      expect(within(row).getByRole('status')).not.toHaveTextContent('changed since');
+      await userEvent.click(within(row).getByRole('button', { name: 'Save' }));
+      await waitFor(() => expect(api.updateRestaurant).toHaveBeenCalledExactlyOnceWith(9, { tip: 'Cash only' }));
+      expect(api.createRestaurant).toHaveBeenCalledTimes(1);
+      await waitFor(() => expect(drafts.size).toBe(0));
+    });
+
+    it('shows that form though a search hides the restaurant', async () => {
+      window.history.replaceState(null, '', '#admin?q=Torrisi');
+      const finish = await adding();
+      await finish();
+      const row = (await screen.findByText('First Place')).closest('.dn-card');
+      await waitFor(() => expect(within(row).getByLabelText('Tip')).toHaveValue('Cash only'));
+    });
+
+    it('left meanwhile, it opens nothing, and the next new one is empty and is added', async () => {
+      const finish = await adding();
+      cleanup();
+      const hash = window.location.hash;
+      await finish();
+      expect(window.location.hash).toBe(hash);
+      await waitFor(() => expect(drafts.has('new')).toBe(false));
+      expect(drafts.get(9).typed).toEqual({ tip: 'Cash only' });
+      show();
+      await screen.findByText('First Place');
+      api.createRestaurant.mockResolvedValue({ id: 10 });
+      await add('Second Place');
+      await waitFor(() => expect(api.createRestaurant).toHaveBeenCalledTimes(2));
+      expect(api.createRestaurant.mock.calls[1][0]).toMatchObject({ name: 'Second Place', tip: null });
+      expect(api.updateRestaurant).not.toHaveBeenCalled();
+    });
+
+    it('back before it was added, another new one waits for it', async () => {
+      const finish = await adding();
+      cleanup();
+      const say = vi.fn();
+      show({ say });
+      await screen.findByText('Torrisi');
+      await userEvent.click(screen.getByRole('button', { name: '+ New restaurant' }));
+      expect(screen.queryByLabelText('Name')).toBeNull();
+      expect(say).toHaveBeenCalledWith(expect.stringContaining('still being added'), true);
+      await finish();
+      await userEvent.click(screen.getByRole('button', { name: '+ New restaurant' }));
+      expect(screen.getByLabelText('Name')).toHaveValue('');
+    });
+  });
+
+  it('“+ New restaurant” over a discovery’s form is an empty one, and saving it approves nothing', async () => {
+    api.discovery.mockResolvedValue({ id: 42, name: 'Found Place' });
+    api.createRestaurant.mockResolvedValue({ id: 9 });
+    window.history.replaceState(null, '', '#admin?discovery=42');
+    show();
+    await waitFor(() => expect(screen.getByLabelText('Name')).toHaveValue('Found Place'));
+    await userEvent.click(screen.getByRole('button', { name: '+ New restaurant' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('');
+    await userEvent.type(screen.getByLabelText('Name'), 'Sal’s');
+    await userEvent.click(screen.getByRole('button', { name: /^Save/ }));
+    await waitFor(() => expect(screen.queryByLabelText('Name')).toBeNull());
+    expect(api.approveDiscovery).not.toHaveBeenCalled();
+  });
+
+  it('a new restaurant’s is kept too, and a save that failed keeps it', async () => {
+    api.createRestaurant.mockRejectedValue(new Error('No connection'));
+    show();
+    await screen.findByText('Torrisi');
+    await userEvent.click(screen.getByRole('button', { name: '+ New restaurant' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Sal’s');
+    await userEvent.click(screen.getByRole('button', { name: /^(Add|Save|Create)/ }));
+    await waitFor(() => expect(api.createRestaurant).toHaveBeenCalled());
+    cleanup();
+    show();
+    await screen.findByText('Torrisi');
+    await userEvent.click(screen.getByRole('button', { name: '+ New restaurant' }));
+    expect(screen.getByLabelText('Name')).toHaveValue('Sal’s');
+    expect(screen.getByText(/didn’t save is filled in/)).toBeInTheDocument();
+  });
+
+  it('nothing changed is nothing kept, and none of it is stored in the browser', async () => {
+    const set = vi.spyOn(Storage.prototype, 'setItem');
+    show();
+    const row = await openRow('Torrisi');
+    await userEvent.type(nameBox(row), 'x{Backspace}');
+    await leave();
+    expect(drafts.size).toBe(0);
+    await again();
+    await userEvent.type(nameBox(row), ' Bar');
+    expect(drafts.size).toBe(1);
+    expect(set.mock.calls.flat().join()).not.toContain('Torrisi Bar');
+    set.mockRestore();
   });
 });
 
@@ -152,7 +662,7 @@ describe('meals in the form', () => {
     show();
     const row = (await screen.findByText('Ramen by Ra')).closest('.dn-card');
     expect(within(row).getByText(/daytime only/)).toBeInTheDocument();
-    await userEvent.click(within(row).getByRole('button', { expanded: false }));
+    await openRow('Ramen by Ra');
     expect(within(row).getByRole('button', { name: 'Lunch' })).toHaveAttribute('aria-pressed', 'true');
     expect(within(row).getByText('daytime only: no dinner')).toBeInTheDocument();
     await userEvent.click(within(row).getByRole('button', { name: 'Dinner' }));
@@ -166,7 +676,7 @@ describe('meals in the form', () => {
   it('untick every meal and it is "not checked" again', async () => {
     show();
     const row = (await screen.findByText('Ramen by Ra')).closest('.dn-card');
-    await userEvent.click(within(row).getByRole('button', { expanded: false }));
+    await openRow('Ramen by Ra');
     await userEvent.click(within(row).getByRole('button', { name: 'Breakfast' }));
     await userEvent.click(within(row).getByRole('button', { name: 'Lunch' }));
     expect(within(row).getByText('not checked, so dinner')).toBeInTheDocument();

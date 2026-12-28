@@ -108,10 +108,12 @@ export default function Shell() {
   // A swipe in from the left edge goes back, in the installed app, which has
   // no browser to do it (edgeBack.js): an open sheet closes, else to the page
   // before, or Today. A sheet's own history entry has the page's `idx`, so on
-  // the first page of a visit the swipe left the page with the sheet open.
+  // the first page of a visit the swipe left the page with the sheet open. So
+  // has a pushed detail's (`detail`: a night or a restaurant in Date Night).
   const navigate = useNavigate();
   useEffect(() => installEdgeBack(() => {
-    if (globalThis.history?.state?.sheet) globalThis.history.back();
+    const { sheet, detail } = globalThis.history?.state || {};
+    if (sheet || detail) globalThis.history.back();
     else if ((globalThis.history?.state?.idx ?? 0) > 0) navigate(-1);
     else if (globalThis.location?.pathname !== '/today') navigate('/today');
   }), [navigate]);

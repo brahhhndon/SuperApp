@@ -61,7 +61,7 @@ More than a day: "Fri 10:00 ET · 1d 14h". Within a day: "10:00 · 2h 14m". Last
 ## Desktop (three panes)
 
 1. Month grid: each cell shows the winnable count as a number plus a five-level tint from the section ramp; past nights muted; a legend; tooltip "Sat Nov 22 · 3 winnable · both free".
-2. Night detail as a drop calculator: restaurants for that night sorted by open time; slots as filled chips, gone slots grayed; "checked 10:00:41"; a check that can't run says so instead of showing stale slots. The old tool panels live here or in the palette.
+2. Night detail as a drop calculator: restaurants for that night sorted by open time; slots as filled chips, gone slots grayed; "checked 10:00:41"; a check that can't run says so instead of showing stale slots. A night that can't be read (no signal, no saved copy) says why with Try again, in place of the night before, and opens by itself when the connection is back. The old tool panels live here or in the palette.
 3. Next seven days of drops, plus the rule editor with a live preview: "For Sat Nov 22 → opens Fri Oct 23 10:00 ET".
 
 The board (react-grid-layout) is allowed here, desktop only, with two presets (Month, This week) and a tap alternative for every move. (Release mornings are handled by Today's automatic Release mode, not a preset.)
@@ -73,6 +73,65 @@ Phone: "2 date nights this month", "Tables booked this season: 3". Desktop histo
 ## Partner input
 
 Default: free/busy from both Google Calendars answers "are we free". Each of you can also vote on a restaurant, Want to go or Not for me (built 2026-11-14, `components/Votes.jsx`).
+
+## One plan per night (2026-12-28)
+
+Planning another place on a night replaces what was there. When that was **booked** (it has a time, or was confirmed),
+the app asks first ("Don Angie is booked for 7:30pm") and says the table itself still has to be canceled with the
+restaurant. Every replaced or removed night offers Undo, which puts back the place, time, notes and calendar hold
+(`web/src/sections/dining/planning.jsx`, used by every screen that plans). Undo of a removed night never writes over
+one planned since. It makes the night again, so Notion gets a new page for it and "added by" names whoever tapped
+Undo; the partner's Undo can't put the owner's calendar hold back, and says so. A hold already on the calendar follows the night's place and time.
+
+## The phone's calendar (2026-12-28)
+
+Below 600px the calendar is a list of the next 14 nights from today, across the month's end, under a heading per month,
+with Friday and Saturday heavier; **Show more nights** adds 14 at a time, as far as the four months the first screen
+reads. The month grid and its arrows stay from 600px up.
+
+## Opening a restaurant (2026-12-28)
+
+A tap on the Restaurants list opens the place, not its form (`components/PlaceCard.jsx`): what it is like, any night
+already planned there, **Plan it for** with the next four free Fridays, Saturdays and Sundays in the coming three weeks
+(or any nights when it has none) and what each one's odds are, another date, Reserve, the star, and Edit (the owner's
+only). His partner gets the same card without Edit; a tap opened nothing for her before. In the To measure view a tap
+still opens the form, where Measure on Resy is. It is in the address
+(`#admin?cuisine=Thai&open=12`) with its own history entry (`useOpenPlace.js`): Back closes it and leaves the list and
+its filters where they were, Back from its form is back to the card, and a reload opens it again. The nights come from
+`GET /restaurants/{id}/nights?soonest=true`.
+
+## The open night's address (2026-12-28)
+
+Below 1200px, where a night is a sheet over the calendar, it is in the address (`/dining#tracker?night=2026-12-29`) with
+its own history entry (`useOpenNight.js`): Back closes it and leaves the calendar where it was. The order is what is on
+top: the replace question, then the table form, then the night. The open restaurant works the same way, and both are
+`useAddress.js`: the screen changes at once, and the address follows once any form over it has taken its own entry out. The Restaurants
+tab tapped with a restaurant open closes it.
+
+What was typed in a restaurant's form and not saved is kept in memory (`drafts.js`), not in the browser's storage, when
+Back, a swipe or another tab closes the form. Opened again, the form has it filled in, says so, and offers to discard
+it; Save and Cancel end it. Only what was typed goes over the restaurant as it is now, and the line says when the
+restaurant has changed since. A reload forgets it. A link or a reload opens the night too, and Back from a
+link goes where the person came from. Docked beside the calendar, a night tapped adds nothing to the history.
+
+## A night with a plan (2026-12-28)
+
+A planned night leads with its plan (`components/NightLead.jsx`): the time, the place, where it is, Booked or Not
+booked yet, and Maps; one not booked yet has its Reserve link too. Got it? or Change time (the owner's) and Remove are
+there as well. The other places stay below, and on a booked night **You can probably get** starts folded.
+
+**We have a table** (`components/TableForm.jsx`, the owner's), on any night without a booking, records one already made:
+a place from the list or any name, and the time. It goes through the same question and Undo as a plan, it never books,
+Back closes the form and leaves the night open. What was typed is kept for its night (`drafts.js`), so another night
+tapped or Back loses nothing, until it is saved or canceled. A place typed by name has no release to chase, so it gets no alarm.
+
+## A night's list (2026-12-28)
+
+A night opens on **You can probably get**, unfolded: the places whose window has opened and that are probably not gone,
+best chance first (a table a live check just found, then "should just be there", good odds, thinning out), eight at a
+time. **Set an alarm** follows, and **Mostly gone** is folded below it with the cancellation and
+walk-in tips; a slim chance leads it. The order is the server's (`booking_window.by_odds`); it was fastest-selling first until now, so a
+night this week opened on the places that were gone.
 
 ## Live checks (kept, 2026-10-22)
 

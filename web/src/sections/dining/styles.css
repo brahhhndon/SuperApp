@@ -128,6 +128,17 @@
 .section-dining .dn-dtitle { font-family: var(--display); font-size: var(--text-3xl); font-weight: var(--weight-strong); margin: 0; }
 .section-dining .dn-dnote { font-size: var(--text-md); color: var(--bone-dim); margin: 0 0 var(--space-5); line-height: 1.5; }
 
+/* What the night is: the time, the place, the way there. */
+.section-dining .dn-lead { padding: var(--space-4); margin: var(--space-2) 0 var(--space-4); border: 1px solid var(--hairline); border-radius: var(--radius-lg); background: var(--felt); }
+.section-dining .dn-lead.is-booked { border-color: var(--info); }
+.section-dining .dn-lead-time { margin: 0; font-size: var(--text-3xl); font-weight: var(--weight-strong); font-variant-numeric: tabular-nums; line-height: 1.1; }
+.section-dining .dn-lead-place { margin: 0; font-family: var(--display); font-size: var(--text-xl); font-weight: var(--weight-strong); overflow-wrap: anywhere; }
+.section-dining .dn-lead .dn-actions { margin-top: var(--space-3); }
+@media not (--medium) { .section-dining .dn-lead .btn { min-height: 44px; } }
+
+.section-dining .dn-table { margin-bottom: var(--space-3); }
+.section-dining .dn-table .dn-field.grow .dn-input { width: 100%; }
+
 .section-dining .dn-bucket { margin-bottom: var(--space-4); }
 
 .section-dining .dn-bhead {
@@ -160,6 +171,7 @@
 .section-dining .dn-subhead:first-child { padding-top: 0; }
 
 .section-dining .dn-bsub { font-size: var(--text-sm); color: var(--bone-dim); margin: var(--space-1-5) 0 var(--space-3); line-height: 1.45; }
+.section-dining .dn-more { margin-top: var(--space-2); }
 .section-dining .dn-bbody { animation: dn-fade var(--dur-base) var(--ease-out); }
 @keyframes dn-fade { from { opacity: 0; } }
 
@@ -176,6 +188,10 @@
 .section-dining .dn-card.cold { border-left-color: var(--ember); }
 
 .section-dining .dn-chead { display: block; width: 100%; background: none; border: none; padding: var(--space-3) var(--space-3); margin: 0; color: inherit; font-family: inherit; text-align: left; cursor: pointer; }
+/* A row whose heading holds the button (AdminScreen.jsx), drawn as the others are. */
+.section-dining .dn-cheading { margin: 0; font-size: inherit; font-weight: inherit; text-wrap: wrap; }
+.section-dining .dn-cheading .dn-cname { text-wrap: balance; }
+.section-dining .dn-cheading .dn-cwhere { display: block; text-wrap: pretty; }
 .section-dining .dn-crow { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-2-5); }
 .section-dining .dn-cname { font-family: var(--display); font-size: var(--text-xl); font-weight: var(--weight-strong); margin: 0; }
 .section-dining .dn-cmeta { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); color: var(--bone-dim); white-space: nowrap; }
@@ -212,6 +228,9 @@
 .section-dining .dn-mlabel.up { bottom: 11px; }
 .section-dining .dn-mlabel.down { top: 11px; }
 .section-dining .dn-mlabel.on { color: var(--brass); }
+/* The two ends read inward from their dots: centered, "Dinner" ran past the card and lost its r. */
+.section-dining .dn-mark:nth-child(2) .dn-mlabel { left: 0; transform: none; }
+.section-dining .dn-mark:last-child .dn-mlabel { left: auto; right: 0; transform: none; }
 
 .section-dining .dn-tip { font-size: var(--text-sm); color: var(--bone-dim); margin: var(--space-1-5) 0 0; line-height: 1.45; }
 .section-dining .dn-buzz { font-size: var(--text-sm); color: var(--brass); font-style: italic; margin: var(--space-1-5) 0 0; line-height: 1.45; }
@@ -220,6 +239,7 @@
 .section-dining .dn-badge.soon { color: var(--brass); border-color: var(--brass); }
 .section-dining .dn-badge.just { color: var(--sage); border-color: var(--sage); }
 .section-dining .dn-flag { font-size: var(--text-xs); color: var(--ember); margin: var(--space-1-5) 0 0; line-height: 1.4; }
+.section-dining .dn-detail > .dn-flag { margin-bottom: var(--space-3); }
 /* Notion's Sources: evidence, quiet until opened. */
 .section-dining .dn-sources { margin: var(--space-1-5) 0 0; font-size: var(--text-xs); color: var(--bone-dim); }
 .section-dining .dn-sources summary { cursor: pointer; min-height: var(--row-h-xs); display: flex; align-items: center; }
@@ -287,7 +307,17 @@
   font-variant-numeric: tabular-nums; font-size: var(--text-sm); padding: var(--space-2-5) var(--space-4); border-radius: var(--radius-sm);
   max-width: 90vw; z-index: var(--z-toast); box-shadow: var(--shadow);
 }
+.section-dining .dn-toast.has-action { display: flex; align-items: center; gap: var(--space-3); width: max-content; }
+.section-dining .dn-toast .btn { flex: none; }
 .section-dining .dn-toast.err { border-color: var(--ember); color: var(--ember); }
+
+.section-dining .dn-replace p { margin: 0 0 var(--space-4); line-height: 1.5; }
+
+/* A restaurant opened from the list: the next free evenings, each a full-width tap. */
+.section-dining .dn-planfor { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-4) 0; }
+.section-dining .dn-planfor-title { margin: 0; font-size: var(--text-sm); font-weight: var(--weight-strong); }
+.section-dining .dn-planfor-night { min-height: 44px; justify-content: space-between; gap: var(--space-3); text-align: left; white-space: normal; }
+.section-dining .dn-planfor-night span { font-size: var(--text-xs); font-weight: var(--weight-body); text-align: right; }
 
 .section-dining .dn-starred { color: var(--brass); }
 /* "Measure" on a Restaurants row: a Resy window still to read with Measure on Resy. */
@@ -324,6 +354,8 @@
 
 /* ── admin screen ───────────────────────────────────────────────────────── */
 
+.section-dining .dn-recalled { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); margin-bottom: var(--space-3); }
+.section-dining .dn-recalled .dn-tip { margin: 0; }
 .section-dining .dn-adminform { border: 1px solid var(--hairline); border-radius: var(--radius-sm); padding: var(--space-3); margin-bottom: var(--space-4); background: var(--felt-lo); }
 .section-dining .dn-adminform .dn-form { align-items: flex-end; }
 .section-dining .dn-adminform .dn-field { margin-top: var(--space-2); }
@@ -825,6 +857,12 @@
   padding: var(--space-1-5) var(--space-2-5);
 }
 
+/* Under a finger, the night's close button and its groups' headings are full height. */
+@media (pointer: coarse) {
+  .section-dining .dn-dclose { min-width: var(--row-h-sm); min-height: var(--row-h-sm); }
+  .section-dining button.dn-bhead { min-height: var(--row-h-sm); }
+}
+
 @media (--fine) { .section-dining .dn-dclose:hover { color: var(--bone); border-color: var(--bone-dim); } }
 
 /* ── Phone: shorten the masthead ────────────────────────────────────────────
@@ -945,16 +983,19 @@
 }
 
 
-/* ── The month as a list, on a phone ──────────────────────────────────────
+/* ── The nights to come as a list, on a phone ──────────────────────────────────────
    The grid is for a laptop. Under 600px the same days read as rows: date,
    what the night is, its state — the words the cell carried at 11px. */
 .section-dining .dn-agenda { display: none; }
 
 @media not (--medium) {
+  .section-dining .dn-monthbar,
   .section-dining .dn-dow,
   .section-dining .dn-grid { display: none; }
 
-  .section-dining .dn-agenda {
+  .section-dining .dn-agenda { display: flex; flex-direction: column; gap: var(--space-2); }
+  .section-dining .dn-agenda-month { margin: var(--space-1) 0 0; font-size: var(--text-sm); font-weight: var(--weight-strong); color: var(--bone-dim); }
+  .section-dining .dn-agenda ol {
     display: flex;
     flex-direction: column;
     gap: var(--space-1);
@@ -981,6 +1022,8 @@
     cursor: pointer;
   }
 
+  /* Before busy and booked, whose shading wins on a weekend too. */
+  .section-dining .dn-agenda-row.is-weekend { background: var(--surface-raised); }
   .section-dining .dn-agenda-row.is-busy,
   .section-dining .dn-agenda-row.is-booked { background: var(--felt-lo); color: var(--bone-dim); }
   .section-dining .dn-agenda-row.is-planned { border-color: var(--info); }
@@ -1006,6 +1049,7 @@
     font-weight: var(--weight-strong);
   }
 
+  .section-dining .dn-agenda-row.is-weekend .dn-agenda-dow { color: var(--bone); font-weight: var(--weight-strong); }
   .section-dining .dn-agenda-row.today .dn-agenda-num { color: var(--brass); }
 
   .section-dining .dn-agenda-what {
