@@ -27,6 +27,12 @@ afterEach(() => {
   resetFolds();
 });
 
+// No matchMedia unless a test sets one, so a screen a test says nothing about is a
+// phone's. jsdom 31.1 added its own, which answers for a 1024 x 768 computer: Money's
+// Activity then showed its filters without the Filters button, and other tests kept
+// passing while they looked at a different layout (Dec 28).
+delete globalThis.matchMedia;
+
 // Time travel, on request: SUPERAPP_TEST_NOW=2026-11-02T20:00 runs every test
 // as if it were then. Off by default. Twice in two nights a test written
 // before the trip broke when the real date walked into its fixture's trip
