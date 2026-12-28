@@ -6,8 +6,8 @@ import { apiFetch, failureMessage } from '../../shared/api.js';
 
 const BASE = '/api/kitchen';
 
-async function req(url, opts) {
-  const res = await apiFetch(url.replace(/^\/api/, BASE), opts);
+async function req(url, opts, copy) {
+  const res = await apiFetch(url.replace(/^\/api/, BASE), opts, copy);
   if (res.status === 204) return null;
   const body = await res.json().catch(() => null);
   if (!res.ok) {
@@ -115,5 +115,6 @@ export const api = {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }),
   // The free rungs and the model family each runs now (providers.js).
-  freeProviders: () => req('/api/generate/providers'),
+  // No saved copy: only a generation uses them, and that needs the network anyway.
+  freeProviders: () => req('/api/generate/providers', undefined, { keep: false }),
 };

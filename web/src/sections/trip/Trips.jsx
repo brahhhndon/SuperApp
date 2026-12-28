@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { setActiveTrip, trip as api } from '../../shared/api.js';
+import { useBackOnline } from '../../shared/store/status.js';
 import { isPartner } from '../../shared/viewer.js';
 import { dayDate } from '../../shared/time.js';
 import TripApp, { Notice } from './App.jsx';
@@ -247,6 +248,9 @@ export default function TripShell() {
   const [rev, setRev] = useState(0);                            // the trip on screen is drawn again after a change to it
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  // Not under an open Edit trip: it sends what differs from the trip as listed, so a newer list would have it put back
+  // what someone else changed meanwhile.
+  useBackOnline(() => { if (!editOpen) load(); });
   const openNew = () => { setNewKey((k) => k + 1); setNewOpen(true); setNewEver(true); };
   const openEdit = () => { setEditOpen(true); setEditEver(true); };
   // A sheet's trigger can be gone when it closes (the trip it changed is gone, or new): focus goes to the page's heading,

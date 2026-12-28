@@ -14,7 +14,9 @@ import { useEffect, useEffectEvent, useSyncExternalStore } from 'react';
  *              and only the screen is old.
  *
  * Saved copies are counted by address, and one goes only when that address is
- * answered live or the page is left. Any answer used to clear the label: the
+ * answered live, or what it drew leaves the screen (`noteNotShown`, or the page
+ * itself is left). What no screen reads again is compared with the server's answer
+ * a moment after the network is back (`checkTheRest`, api.js). Any answer used to clear the label: the
  * bell's read each minute took it away with days-old plans still on screen
  * (review, Dec 24 2026). The first answer after a copy was shown fires
  * `superapp:back`, and a screen using `useBackOnline` reads itself again.
@@ -60,6 +62,15 @@ export function noteOnline(url = '') {
   }
 }
 
+/** The addresses whose saved copy still counts as on screen. */
+export const copiesShown = () => [...fromCopy.keys()];
+
+/** What was read from `url` is no longer on screen (another day was chosen), or is current after all: its copy no longer matters. */
+export function noteNotShown(url) {
+  fromCopy.delete(url);
+  set({ savedAt: oldest(), reached: state.reached && fromCopy.size > 0 });
+}
+
 /** Another page is on screen: what the last one was drawn from no longer matters. */
 export function notePageLeft() {
   fromCopy = new Map();
@@ -79,9 +90,15 @@ export function useConnection() {
   return useSyncExternalStore(subscribe, connection, connection);
 }
 
-/** Read this screen again when the network is back and it was drawn from a saved copy. */
-export function useBackOnline(reload) {
+/**
+ * Read this screen again when the network is back and it was drawn from a saved copy.
+ * `drew`, for a screen inside a page (Restaurants in Date Night): the addresses that stop
+ * counting when it goes. Leaving a page itself needs none.
+ */
+export function useBackOnline(reload, drew = []) {
   const again = useEffectEvent(() => { reload(); });
+  const gone = useEffectEvent(() => { drew.forEach(noteNotShown); });
+  useEffect(() => () => gone(), []);
   useEffect(() => {
     const onBack = () => again();
     globalThis.addEventListener(BACK_EVENT, onBack);
