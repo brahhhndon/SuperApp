@@ -4,6 +4,9 @@ import { useEffect, useRef } from 'react';
 // The entries of what is open now.
 const live = new Set();
 
+/** Whether the entry with this state is a sheet's that is open now, not one it left behind. */
+export const sheetIsOpen = (state) => Boolean(state?.sheet && live.has(state.sheet));
+
 /**
  * Back over an entry whose sheet is gone goes one more. A link followed from inside a sheet goes
  * on top of the sheet's entry, which can then no longer be taken out: Back came to it later, the

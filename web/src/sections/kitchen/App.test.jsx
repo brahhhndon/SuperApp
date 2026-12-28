@@ -16,10 +16,10 @@
  * breaks this rather than passing against a fiction.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { BrowserRouter, MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import KitchenApp from './App.jsx';
 // Named export, not a default — kitchen and dining spell this differently.
@@ -206,20 +206,65 @@ describe('arriving from a link', () => {
     expect(screen.getByText(/Step 1 of 2/)).toBeInTheDocument();
   });
 
-  it('takes the link off the address once followed, so a reload after cooking does not cook again', async () => {
-    const user = userEvent.setup();
-    window.history.replaceState(null, '', '/kitchen?open=r1&cook=1');
+  /* The recipe stays in the address while it is open (CLAUDE.md rule 7); cook mode does not. */
+  describe('in the address', () => {
     const page = <BrowserRouter><KitchenApp /></BrowserRouter>;
-    const first = render(page);
-    await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
-    expect(window.location.search).toBe('');
-    expect(window.location.hash).toBe('#box');
-    expect(window.history.state.sheet).toBeTruthy();         // Back still has the sheet's own entry to close
-    first.unmount();
-    render(page);
-    await ready();
-    expect(screen.queryByRole('dialog')).toBeNull();
-    window.history.replaceState(null, '', '/');
+    const closed = () => waitFor(() => expect(screen.queryByRole('button', { name: /close recipe/i })).toBeNull());
+    // An entry of its own under the link, so Back out of the recipe has somewhere to be seen to stop.
+    const arrive = (search) => {
+      window.history.replaceState(null, '', '/today');
+      window.history.pushState(null, '', `/kitchen${search}`);
+    };
+    afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
+
+    it('a reload after cooking opens the recipe again, not cook mode', async () => {
+      const user = userEvent.setup();
+      arrive('?open=r1&cook=1');
+      const first = render(page);
+      await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
+      expect(window.location.search).toBe('?open=r1');
+      first.unmount();
+      render(page);
+      expect(await screen.findByRole('button', { name: /close recipe/i })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Start cooking' })).toBeNull();
+    });
+
+    it('closed with its button or with Back, the recipe leaves the address, and the next Back leaves the page', async () => {
+      for (const close of [() => fireEvent.click(screen.getByRole('button', { name: /close recipe/i })), () => window.history.back()]) {
+        arrive('?open=r3');
+        const { unmount } = render(page);
+        await screen.findByRole('button', { name: /close recipe/i });
+        await waitFor(() => expect(window.history.state?.sheet).toBeTruthy());
+        expect(window.location.search).toBe('?open=r3');
+        close();
+        await closed();
+        await waitFor(() => expect(window.location.search).toBe(''));
+        expect(window.location.pathname).toBe('/kitchen');
+        expect(window.history.state?.sheet).toBeUndefined();
+        unmount();
+        window.history.back();
+        await waitFor(() => expect(window.location.pathname).toBe('/today'));
+      }
+    });
+
+    it('reloaded with it open, then closed, no copy of it is left for Back', async () => {
+      arrive('?open=r3');
+      const first = render(page);
+      await screen.findByRole('button', { name: /close recipe/i });
+      await waitFor(() => expect(window.history.state?.sheet).toBeTruthy());
+      const before = window.history.state.sheet;
+      first.unmount();
+      await new Promise((done) => { setTimeout(done, 50); });     // unmounting takes its entry out; a reload does not
+      window.history.pushState({ ...window.history.state, sheet: before }, '', '/kitchen?open=r3#box');
+      render(page);
+      fireEvent.click(await screen.findByRole('button', { name: /close recipe/i }));
+      await closed();
+      await waitFor(() => expect(window.location.search).toBe(''));
+      expect(window.history.state?.sheet).toBeUndefined();
+      window.history.back();
+      await waitFor(() => expect(window.location.pathname).toBe('/today'));
+      expect(screen.queryByRole('button', { name: /close recipe/i })).toBeNull();
+    });
   });
 
   it('a recipe opened from This week closes back to This week', async () => {

@@ -537,10 +537,10 @@ _NOON_WORD = r"(?: ?\((?:noon|midnight)\))?"
 _SPAN_12_RE = re.compile(
     r"(?<!\d)(\d{1,2})(?::(\d{2}))? ?([ap])?(?:\.?m\b\.?)?" + _NOON_WORD + r" ?(?:-|–|—|to|until|till) ?"
     r"(\d{1,2})(?::(\d{2}))? ?([ap])\.?m\b", re.I)
-# The day of a date just before a span's first number: "Dec 12 - 8pm", "12/12 - 8pm".
+# The day of a date just before a span's first number: "Dec 12 - 8pm", "12/12 - 8pm", "2026-12-12 - 8pm".
 _DAY_BEFORE_RE = re.compile(
     r"(?:\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?"
-    r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? |\d/)$", re.I)
+    r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? |\d/|\d-\d{1,2}-)$", re.I)
 _CLOCK_12_RE = re.compile(r"(?<!\d)(\d{1,2})(?::(\d{2}))? ?([ap])\.?m\b", re.I)
 _SPAN_24_RE = re.compile(r"(\d{1,2}):(\d{2})\b(?: ?(?:-|–|—|to) ?(\d{1,2}):(\d{2})\b)?")
 

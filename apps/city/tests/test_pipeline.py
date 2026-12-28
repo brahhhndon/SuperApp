@@ -109,6 +109,7 @@ class TestStartMinutes:
         "time_str,expected",
         [("Dec 12 - 8pm", (1200, None)), ("December 12 \u2013 8:00 PM", (1200, None)),
          ("Fri, Dec. 12 to 8pm", (1200, None)), ("Sept 7 - 8pm", (1200, None)), ("12/12 - 8pm", (1200, None)),
+         ("2026-12-12 - 8pm", (1200, None)), ("2026-12-12 8-10pm", (1200, 1320)), ("8 - 10pm", (1200, 1320)),
          ("Dec 12 - 8-10pm", (1200, 1320)), ("Dec 12 - 8pm-10pm", (1200, 1320)), ("Dec 12, 7-9pm", (1140, 1260))],
     )
     def test_the_day_of_a_date_is_not_the_start_of_a_span(self, time_str, expected):

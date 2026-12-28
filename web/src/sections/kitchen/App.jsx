@@ -1,11 +1,12 @@
 import { haptic } from '../../shared/haptic.js';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation, useNavigate } from 'react-router';
+import { useLocation } from 'react-router';
 import SectionTabs, { useHashTab } from '../../shared/SectionTabs.jsx';
 import { tabsOf } from '../../shared/sections.js';
 import ArrangeButton from '../../shared/ArrangeButton.jsx';
 import MenuActions from '../../shared/MenuActions.jsx';
 import { useArrangement } from '../../shared/arrange.js';
+import { sheetIsOpen } from '../../shared/useBackCloses.js';
 import PullToRefresh from '../../shared/PullToRefresh.jsx';
 import { useBackOnline } from '../../shared/store/status.js';
 import CardGrid from './components/CardGrid.jsx';
@@ -31,6 +32,15 @@ const KITCHEN_TABS = tabsOf('kitchen').map((t) => t.id);
 // (arrange.js). A hidden tab still opens from a link to it.
 const TAB_ITEMS = tabsOf('kitchen').map((t) => ({ id: t.id, name: t.label }));
 const initialFilters = EMPTY_FILTERS;
+
+function dropFromAddress(name) {
+  const { pathname, search, hash } = globalThis.location;
+  const asked = new URLSearchParams(search);
+  if (!asked.has(name)) return;
+  asked.delete(name);
+  const rest = asked.toString();
+  globalThis.history.replaceState(globalThis.history.state, '', `${pathname}${rest ? `?${rest}` : ''}${hash}`);
+}
 
 export default function App() {
   const [recipes, setRecipes] = useState(null);
@@ -115,12 +125,29 @@ export default function App() {
   // link from Needs-you lands: /kitchen#week, /kitchen?open=<id>, and with
   // &cook=1 (Today's Start cooking) straight in cook mode. Each link is
   // followed once — the key changes on every navigation — so closing the sheet
-  // does not reopen it when the list reloads, and taken off the address, or a
-  // reload after cooking opened cook mode again (review, Dec 28 2026). Before
-  // the sheet opens, so its history entry is made over the clean address.
+  // does not reopen it when the list reloads. `cook` leaves the address as the
+  // link is followed, or a reload after cooking opened cook mode again (review,
+  // Dec 28 2026); `open` stays for a reload and leaves when the sheet closes.
+  // Both on the page's own entry, not through the router: the key stays.
   const location = useLocation();
-  const navigate = useNavigate();
   const followed = useRef('');
+  const shown = useRef('');       // the link whose sheet has been open
+  useEffect(() => {
+    if (sheet) { shown.current = followed.current; return undefined; }
+    if (shown.current !== location.key) return undefined;
+    // Still on the sheet's entry, it is about to be taken out: wait for that.
+    // One left by a reload has nobody to take it out. The router says nothing
+    // of either, the address being the same, so popstate does.
+    const settle = () => {
+      const { history, location: { search } } = globalThis;
+      if ((history.state?.key ?? 'default') !== location.key || !new URLSearchParams(search).has('open')) return;
+      if (!history.state?.sheet) dropFromAddress('open');
+      else if (!sheetIsOpen(history.state)) history.back();
+    };
+    settle();
+    globalThis.addEventListener('popstate', settle);
+    return () => globalThis.removeEventListener('popstate', settle);
+  }, [location, sheet]);
   useEffect(() => {
     const asked = new URLSearchParams(location.search);
     const open = asked.get('open');
@@ -128,13 +155,11 @@ export default function App() {
     followed.current = location.key;
     if (recipes.some((r) => r.id === open)) {
       chooseTab('box');
-      const cook = asked.get('cook') === '1';
-      asked.delete('open');
-      asked.delete('cook');
-      navigate({ pathname: location.pathname, search: asked.toString(), hash: '#box' }, { replace: true, state: location.state });
-      setSheet({ kind: 'detail', id: open, cook });
+      // Before the sheet opens: its own entry copies the address.
+      dropFromAddress('cook');
+      setSheet({ kind: 'detail', id: open, cook: asked.get('cook') === '1' });
     }
-  }, [location, navigate, recipes, chooseTab]);
+  }, [location, recipes, chooseTab]);
   // The form keeps the recipe as it opened it (`base`): a save sends only what
   // changed from that, with those fields' values then as `was`.
   const openForm = (id) => setSheet({ kind: 'form', id: id || null, base: id ? recipes.find((x) => x.id === id) : null });

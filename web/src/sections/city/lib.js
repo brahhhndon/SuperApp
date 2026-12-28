@@ -33,8 +33,8 @@ export function eventStatus(event) {
 // ── Time ─────────────────────────────────────────────────────────────────────
 
 const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
-// The 12 of "Dec 12 - 8pm" (or "12/12 - 8pm") is a day, not an hour.
-const SPAN = new RegExp(`(?<!\\b${MONTH}\\.?\\s+|\\d/)\\b(\\d{1,2})(?::(\\d{2}))?\\s*(?:-|–|—|to|until|till)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m\\b`, 'i');
+// The 12 of "Dec 12 - 8pm" (or "12/12 - 8pm", "2026-12-12 - 8pm") is a day, not an hour.
+const SPAN = new RegExp(`(?<!\\b${MONTH}\\.?\\s+|\\d/|\\d-\\d{1,2}-)\\b(\\d{1,2})(?::(\\d{2}))?\\s*(?:-|–|—|to|until|till)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m\\b`, 'i');
 
 /**
  * Minutes past midnight for an event's start, mirroring the server's parser.
