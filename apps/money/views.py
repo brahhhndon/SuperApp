@@ -1109,13 +1109,14 @@ def review(conn: sqlite3.Connection) -> Dict[str, Any]:
 def accounts(conn: sqlite3.Connection, today: Optional[date] = None) -> List[Dict[str, Any]]:
     today = today or date.today()
     rows = conn.execute(
-        "SELECT a.*, l.institution_name, l.status AS login_status, l.synced_at, l.consent_expires "
-        "FROM accounts a JOIN logins l ON l.id = a.login_id WHERE l.status != 'removed' "
+        "SELECT a.*, l.institution_name, l.status AS login_status, l.synced_at, l.consent_expires, "
+        "l.owner AS login_owner FROM accounts a JOIN logins l ON l.id = a.login_id WHERE l.status != 'removed' "
         "ORDER BY CASE a.role WHEN 'checking' THEN 0 WHEN 'savings' THEN 1 WHEN 'card' THEN 2 "
         "WHEN 'investment' THEN 3 ELSE 4 END, a.name").fetchall()
     suggested = {} if access.is_partner() else relink.suggested(conn)
     # `as_of`: when an old balance was read (freshness.py); None while it is current.
-    out = [dict(account_row(r), as_of=freshness.since(r["login_status"], r["balance_at"], today)) for r in rows]
+    out = [dict(account_row(r), as_of=freshness.account_since(
+        r["login_status"], r["login_owner"], r["balance_at"], today)) for r in rows]
     if not access.is_partner():
         # Looks linked by both people, from before that was noticed (relink.py): his to decide.
         for a in out:
@@ -1124,8 +1125,8 @@ def accounts(conn: sqlite3.Connection, today: Optional[date] = None) -> List[Dic
     return out
 
 
-# Kept for matching accounts (migration 045), and no screen's business.
-_ACCOUNT_KEEPS = ("persistent_id", "duplicate_hid", "duplicate_settled", "duplicate_of")
+# Whose sign-in it is, and what matches accounts (migration 045): no screen's business.
+_ACCOUNT_KEEPS = ("login_owner", "persistent_id", "duplicate_hid", "duplicate_settled", "duplicate_of")
 
 
 def account_row(row: Any) -> Dict[str, Any]:

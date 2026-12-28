@@ -48,6 +48,9 @@ class Plaid:
     def __init__(self, item, parts):
         self.item, self.parts = item, parts
 
+    def signed_in(self, _token):
+        return {}
+
     def transactions_sync(self, _token, cursor):
         at = int(cursor or 0)
         last = at == len(self.parts) - 1

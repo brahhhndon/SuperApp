@@ -11,6 +11,8 @@ from __future__ import annotations
 from datetime import date, datetime
 from typing import Optional
 
+from core import access
+
 # A bank that is fine is read several times a day. A day missed is an outage that
 # mends itself; from the second one on, the age is worth saying.
 MISSED_DAYS = 2
@@ -28,3 +30,11 @@ def since(status: str, read_at: Optional[str], today: date) -> Optional[str]:
     # Timestamps are UTC and days are his: 8pm in New York is already tomorrow there.
     age = (today - (read.astimezone() if read.tzinfo else read).date()).days
     return read_at if age >= (1 if status in ("reconnect", "error") else MISSED_DAYS) else None
+
+
+def account_since(status: str, owner: Optional[str], read_at: Optional[str], today: date) -> Optional[str]:
+    """`since` for an account's balance. `owner` is whose sign-in it came from: how his banks are doing
+    is his, so his partner is told only about hers."""
+    if access.is_partner() and (owner or "me") != "partner":
+        return None
+    return since(status, read_at, today)
