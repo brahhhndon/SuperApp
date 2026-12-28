@@ -72,7 +72,7 @@ From the Investments card on Overview:
 - **Day change** for each holding and in total.
 - **Income** by month: dividends and crypto rewards.
 - **Gains:** unrealized, and realized gains estimated from the activity Money has seen (first in, first out where it can, otherwise average cost, otherwise "unknown" and counted as such, never $0). Your broker's tax forms are the record; this is an estimate.
-- **Tax lots and tax year:** short- and long-term sales, possible wash sales, dividends and interest, with a CSV. Retirement accounts are left out. Another estimate: go by your 1099s.
+- **Tax lots and tax year:** short- and long-term sales, possible wash sales, dividends and interest, with a CSV. Retirement accounts are left out. Another estimate: go by your 1099s. It opens from the Investments sheet, from a year in Spending, and from Overview between January 1 and April 15.
 - **Benchmark:** your portfolio against the S&P 500, both indexed to 100 from the first day there's data for both.
 - **One holding's detail:** what you paid, when you bought and sold, how far up or down it is.
 

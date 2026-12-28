@@ -15,6 +15,8 @@ import { DayChange } from './Portfolio.jsx';
 import MonthReviewCard from './MonthReview.jsx';
 import LeftToSpend from './LeftToSpend.jsx';
 import Goals from './Goals.jsx';
+import { filingYear } from './periods.js';
+import { TaxLink } from './TaxYear.jsx';
 import { PaceChart, Sparkline } from './Pace.jsx';
 import { cardDue, dayHeading, daysBetween, inDays, isoDay, labelOf, monthShort, otherOwner, ownerLabel, parseDay, shortDate, share, usd, viewerOwner } from './lib.js';
 import Pending, { usePending } from '../../shared/Pending.jsx';
@@ -25,6 +27,7 @@ import AccountSheet from './AccountSheet.jsx';
 import NetWorthSheet from './NetWorthSheet.jsx';
 import NeedsActions, { NeedsTitle, UndoNotice } from '../../shared/NeedsActions.jsx';
 import { refreshAttention, useAttention } from '../../shared/store/attention.js';
+import { isPartner } from '../../shared/viewer.js';
 
 /**
  * Overview: am I OK until payday? Safe to spend first, as one bar, then what
@@ -513,7 +516,13 @@ export default function Overview({ status, onReconnected }) {
         <WorkedOut safe={safe} open={explain} onClose={() => setExplain(false)} />
       </>
     ),
-    review: <NeedsYou data={data} />,
+    review: (
+      <>
+        <NeedsYou data={data} />
+        {/* While the forms arrive and are filed, the year they are for. */}
+        {filingYear(data.today) && <TaxLink year={filingYear(data.today)} />}
+      </>
+    ),
     left: <LeftToSpend />,
     coming: (
       <section className="money-panel" aria-labelledby="money-coming">
@@ -575,11 +584,10 @@ export default function Overview({ status, onReconnected }) {
                   onOpen={(id) => setInvesting({ id, back: false })} />
               ))}
             </ul>
-            {data.holdings.items.length > 5 && (
-              <button type="button" className="money-link money-hold-more" onClick={() => setInvesting({ all: true })}>
-                See all {data.holdings.items.length}<Icon name="forward" />
-              </button>
-            )}
+            {/* Always: allocation, gains and the tax year are only in the sheet, however few the holdings. */}
+            <button type="button" className="money-link money-hold-more" onClick={() => setInvesting({ all: true })}>
+              {data.holdings.items.length > 5 ? `See all ${data.holdings.items.length}` : isPartner() ? 'Gains and allocation' : 'Gains, allocation and tax year'}<Icon name="forward" />
+            </button>
             <p className="money-dim money-small">Read-only: nothing here can buy or sell.</p>
           </section>
         )}
