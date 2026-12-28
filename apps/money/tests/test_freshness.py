@@ -179,3 +179,16 @@ def test_she_is_told_only_about_her_own_banks(conn, banks):
         assert [c["as_of"] for c in safe.compute(conn, TODAY)["checking"]] == [OLD]
     finally:
         access.reset_viewer(token)
+
+
+@pytest.mark.parametrize("viewer", [access.OWNER, access.PARTNER])
+def test_an_account_row_holds_what_the_screens_read(conn, banks, viewer):
+    token = access.set_viewer(viewer)
+    try:
+        rows = views.overview(conn, TODAY)["accounts"]
+    finally:
+        access.reset_viewer(token)
+    assert {a["name"] for a in rows} == {"Everyday", "Rainy day"}
+    for a in rows:
+        assert not {"login_status", "consent_expires"} & set(a)
+        assert {"current", "balance_at", "synced_at", "institution_name", "as_of"} <= set(a)

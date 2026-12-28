@@ -1125,8 +1125,9 @@ def accounts(conn: sqlite3.Connection, today: Optional[date] = None) -> List[Dic
     return out
 
 
-# Whose sign-in it is, and what matches accounts (migration 045): no screen's business.
-_ACCOUNT_KEEPS = ("login_owner", "persistent_id", "duplicate_hid", "duplicate_settled", "duplicate_of")
+# The sign-in's own columns, and what matches accounts (migration 045): no screen reads these.
+_ACCOUNT_KEEPS = ("login_owner", "login_status", "consent_expires", "persistent_id", "duplicate_hid",
+                  "duplicate_settled", "duplicate_of")
 
 
 def account_row(row: Any) -> Dict[str, Any]:
