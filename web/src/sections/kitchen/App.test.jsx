@@ -394,6 +394,22 @@ describe('leaving what is open over the Box', () => {
     expect(screen.getByRole('button', { name: /^Cook this/ })).toBeInTheDocument();
   });
 
+  it('stars given at Serve and left with Done cooking are said to be kept, and Cook brings them back', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter initialEntries={['/kitchen?open=r1']}><KitchenApp /></MemoryRouter>);
+    const cooking = () => within(screen.getByRole('dialog', { name: /^Cooking/ }));
+    await user.click(await screen.findByRole('button', { name: /^Cook this/ }));
+    await user.click(cooking().getByRole('button', { name: 'Start cooking' }));
+    await user.click(cooking().getByRole('button', { name: /^Next/ }));
+    await user.click(cooking().getByRole('button', { name: 'Serve' }));
+    await user.click(cooking().getByRole('button', { name: '4 stars' }));
+    await user.click(cooking().getByRole('button', { name: 'Done cooking' }));
+    expect(await screen.findByText('Not logged yet. Tap Cook to finish.')).toBeInTheDocument();
+    expect(api.addCookLog).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /^Cook this/ }));
+    expect(cooking().getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('asks before a form with something typed closes, and only then', async () => {
     const user = userEvent.setup();
     const ask = vi.spyOn(window, 'confirm').mockReturnValue(false);
