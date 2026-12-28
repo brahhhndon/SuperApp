@@ -590,7 +590,14 @@ export default function CityApp() {
     }
   }, []);
 
-  useBackOnline(() => { refreshSaved(); refreshFollows(); });
+  useBackOnline(() => {
+    refreshSaved();
+    refreshFollows();
+    // Only what the pickers offer: the borough chosen stays.
+    api.fetchBoroughs()
+      .then((payload) => setRegistry({ boroughs: (payload.boroughs || []).filter((b) => b.enabled) }))
+      .catch(() => { /* the ones already offered stay */ });
+  });
   useEffect(() => {
     let live = true;
     api.fetchFollows()

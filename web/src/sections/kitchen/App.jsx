@@ -63,7 +63,7 @@ export default function App() {
     .then(([r, p]) => { setRecipes(r); setPantry(p); setLoadError(null); })
     .catch((err) => setLoadError(err?.message || String(err)));
   useEffect(() => { load(); loadFamilies(); }, []);
-  useBackOnline(load);
+  useBackOnline(() => { load(); loadFamilies(); });
 
   // Stable, because the week reads again whenever it changes: a new toast
   // each render meant one failed read showed a toast, the toast re-rendered,

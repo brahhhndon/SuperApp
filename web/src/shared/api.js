@@ -24,7 +24,7 @@
 
 import { recallCopy, rememberCopy, whenRestored } from './store/copies.js';
 import { localDay, now } from './store/clock.js';
-import { noteOnline, noteServedFromCopy, noteSignedOut } from './store/status.js';
+import { BACK_EVENT, copiesShown, noteNotShown, noteOnline, noteServedFromCopy, noteSignedOut } from './store/status.js';
 
 /** Sent on every call: Cloudflare Access answers 401 to it instead of a login page. */
 export const XHR_HEADER = { 'X-Requested-With': 'XMLHttpRequest' };
@@ -124,6 +124,28 @@ function orHung(asked, url) {
   });
   return Promise.race([asked, hung]).finally(() => clearTimeout(timer));
 }
+
+/** Long enough for the screens to have read themselves again. */
+export const CHECK_AFTER_MS = 3000;
+
+/**
+ * Back online, and the screens have read themselves again: what is left was read once and is asked for
+ * by nobody (what a place costs, a write-up opened by hand). Each is asked for here, and one the server
+ * still answers the same is current as drawn. One it answers differently is old on screen, so it goes on
+ * counting, and its copy is left as it was: it is what was drawn, and what the next look compares with.
+ */
+async function checkTheRest() {
+  await Promise.all(copiesShown().map(async (url) => {
+    const drawn = recallCopy(url);
+    if (!drawn) return;
+    try {
+      const response = await fetch(url, { headers: XHR_HEADER, credentials: 'same-origin' });
+      if (response.ok && JSON.stringify(await response.json()) === JSON.stringify(drawn.data)) noteNotShown(url);
+    } catch { /* gone again: it still counts */ }
+  }));
+}
+
+globalThis.addEventListener?.(BACK_EVENT, () => { setTimeout(checkTheRest, CHECK_AFTER_MS); });
 
 /** Cloudflare's or a proxy's own "server not reachable" page, never the app's JSON. */
 function fromTheGateway(response) {
@@ -279,12 +301,22 @@ export function fetchDay(date, { brief = false } = {}) {
   return request('day', `/${encodeURIComponent(date)}`, brief ? { params: { brief: true } } : {});
 }
 
+/** That day is not on screen any more, so a saved copy of it says nothing about the screen (status.js). */
+export function dayLeft(date) {
+  [undefined, { brief: true }].forEach((params) => noteNotShown(buildUrl('day', `/${encodeURIComponent(date)}`, params)));
+}
+
 /**
  * One week's summary strip (`/api/week-strip`): 7 days of section density pips
  * around `around` (YYYY-MM-DD), or the current week when omitted.
  */
 export function fetchWeekStrip(around) {
   return request('week-strip', '', around ? { params: { around } } : {});
+}
+
+/** As `dayLeft`, for a week's strip. */
+export function weekStripLeft(around) {
+  noteNotShown(buildUrl('week-strip', '', { around }));
 }
 
 /**

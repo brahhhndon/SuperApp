@@ -299,25 +299,28 @@ export default function App() {
   // shift of 0.71 in Lighthouse's mobile run, where 0.1 is "poor". One answer
   // because index.html can start it before this code has run; five could not
   // (app/routers/first_screen.py).
+  const loadFirst = useCallback(async () => {
+    const first = await api.firstScreen();
+    setMonths(first.months);
+    setPlans(first.plans);
+    setStatus(first.status);
+    setAlarms(first.alarms);
+    setDropChecks(first.drop_checks);
+    // What the answers settled and nobody has applied yet: kept on this page
+    // alone, "Use 09:00" was lost on a reload.
+    setDropVerdicts(Object.fromEntries((first.drop_proposals || []).map((v) => [v.restaurant_id, v])));
+  }, []);
   useEffect(() => {
     (async () => {
       try {
-        const first = await api.firstScreen();
-        setMonths(first.months);
-        setPlans(first.plans);
-        setStatus(first.status);
-        setAlarms(first.alarms);
-        setDropChecks(first.drop_checks);
-        // What the answers settled and nobody has applied yet: kept on this page
-        // alone, "Use 09:00" was lost on a reload.
-        setDropVerdicts(Object.fromEntries((first.drop_proposals || []).map((v) => [v.restaurant_id, v])));
+        await loadFirst();
         setFatal(null);
         setLoaded(true);
       } catch (error) {
         setFatal(error.message || String(error));
       }
     })();
-  }, [attempt]);
+  }, [attempt, loadFirst]);
 
   const month = months[monthIndex];
   // Desktop master-detail (Wave 3): auto-select the first upcoming planned or
@@ -395,9 +398,10 @@ export default function App() {
     [loadMonths, loadPlans, reloadNight, loadAlarms],
   );
 
-  // The connection is back, or the app is: the same set again.
+  // The app is back: the same set again.
   const readAgain = () => { if (loaded) guard(pullRefresh); };
-  useBackOnline(readAgain);
+  // The connection is: that, and the first screen's own address, which the page may have been drawn from.
+  useBackOnline(() => { if (loaded) guard(() => Promise.all([loadFirst(), pullRefresh()])); });
   const again = useEffectEvent(readAgain);
   useEffect(() => {
     const back = () => { if (document.visibilityState === "visible") again(); };

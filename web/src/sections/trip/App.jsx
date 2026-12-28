@@ -1575,7 +1575,8 @@ export default function TripApp() {
   }, [load]);
 
   useEffect(() => { load(); }, [load]);
-  useBackOnline(load);
+  const [backs, setBacks] = useState(0);                        // times the network came back: the forecast and the rate are read again
+  useBackOnline(() => { load(); setBacks((n) => n + 1); });
   // Back on the app: the plan is read again, as Today is. An edit on the other phone, or the
   // morning's sync, was not seen until the app was closed and opened (review, Dec 24 2026).
   useEffect(() => {
@@ -1672,7 +1673,7 @@ export default function TripApp() {
     api.get('/weather').then((w) => { if (live && w?.days) setWeather(w); }).catch(() => {});
     api.get('/fx').then((f) => { if (live && f?.rate) setFx(f); }).catch(() => {});
     return () => { live = false; };
-  }, [data?.synced]);
+  }, [data?.synced, backs]);
 
   const chooseTab = useCallback((id) => {
     setTab(id);
