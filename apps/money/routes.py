@@ -636,7 +636,8 @@ def update_account(account_id: str, body: Dict[str, Any] = Body(...)) -> Dict[st
         if conn.execute("UPDATE accounts SET {} WHERE id=?".format(", ".join(sets)),
                         args + [account_id]).rowcount == 0:
             raise HTTPException(status_code=404, detail="no account {}".format(account_id))
-        return views.account_row(conn.execute("SELECT * FROM accounts WHERE id = ?", (account_id,)).fetchone())
+        return views.account_row(conn.execute("SELECT a.*, l.owner AS login_owner FROM accounts a "
+                                              "JOIN logins l ON l.id = a.login_id WHERE a.id = ?", (account_id,)).fetchone())
 
 
 # ── Screens ───────────────────────────────────────────────────────────────────

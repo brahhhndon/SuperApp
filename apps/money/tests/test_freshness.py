@@ -10,7 +10,7 @@ import pytest
 from fastapi import FastAPI
 from fastapi.testclient import TestClient
 
-from apps.money import freshness, plaid, safe, signals, store, sync, views
+from apps.money import agent, freshness, goals, plaid, safe, signals, store, sync, views
 from apps.money.routes import api_router
 from apps.money.tests.conftest import add_login, plaid_account
 from core import access
@@ -191,4 +191,39 @@ def test_an_account_row_holds_what_the_screens_read(conn, banks, viewer):
     assert {a["name"] for a in rows} == {"Everyday", "Rainy day"}
     for a in rows:
         assert not {"login_status", "consent_expires"} & set(a)
-        assert {"current", "balance_at", "synced_at", "institution_name", "as_of"} <= set(a)
+        assert {"current", "institution_name", "as_of"} <= set(a)
+
+
+def test_an_accounts_dates_go_to_whoever_signed_in_and_to_the_owner(conn, banks):
+    """Whose sign-in it is decides, not whose account: a joint one read through his is his to date."""
+    def dates():
+        return {a["name"]: (a.get("balance_at"), a.get("synced_at")) for a in views.overview(conn, TODAY)["accounts"]}
+
+    conn.execute("UPDATE logins SET owner = 'partner' WHERE id = ?", (banks["Contoso"],))
+    conn.execute("UPDATE accounts SET owner = 'both' WHERE id = 'chk'")
+    both = {"Everyday": (OLD, OLD), "Rainy day": (NOW, NOW)}
+    assert dates() == both
+    token = access.set_viewer(access.PARTNER)
+    try:
+        assert dates() == {**both, "Everyday": (None, None)}
+        rows = {a["name"]: a for a in views.accounts(conn, TODAY)}
+        assert not {"balance_at", "synced_at"} & set(rows["Everyday"]) and rows["Everyday"]["current"] == 100
+    finally:
+        access.reset_viewer(token)
+
+
+@pytest.mark.parametrize("signed_in, told", [("me", False), ("partner", True)])
+def test_a_goals_account_and_ask_money_date_it_by_the_same_rule(conn, banks, signed_in, told):
+    conn.execute("UPDATE logins SET owner = ? WHERE id = ?", (signed_in, banks["Contoso"]))
+    conn.execute("UPDATE accounts SET owner = 'partner' WHERE id = 'sav'")
+    token = access.set_viewer(access.PARTNER)
+    try:
+        goals.create(conn, {"name": "Trip", "target": 900, "account_id": "sav"}, TODAY)
+        out = goals.every(conn, TODAY)
+        [asked] = agent.TOOLS["accounts"]["run"](conn, {}, TODAY)["accounts"]
+    finally:
+        access.reset_viewer(token)
+    read = NOW if told else None
+    assert [a["balance_at"] for a in out["accounts"]] == [read]
+    assert [g["account"]["balance_at"] for g in out["items"]] == [read] and out["items"][0]["has"] == 500
+    assert asked["as_of"] == (read and read[:10]) and asked["balance"] == 500
