@@ -505,16 +505,17 @@ output is safe to paste into a conversation. Never pass a secret to
 `set-env.sh` on the command line — it lands in shell history; pass the name
 with an empty value and fill it in with `nano`.
 
-**Against a throwaway instance.**
+**Against a copy of its own.**
 
 ```bash
-python3 scripts/fuzz-api.py http://127.0.0.1:8127
+.venv/bin/python scripts/fuzz-api.py
 ```
 
-Points every route in the running app's own `/openapi.json` at hostile input and
-reports only the 5xx — a 4xx is a route doing its job. It sends writes and
-deletes, so it needs its own empty data directory and must never be aimed at the
-deployment.
+Points every route in the app's own OpenAPI document at hostile input and
+reports every 500 — a 4xx is a route doing its job. It sends writes and
+deletes, so it loads its own copy of the app over made-up data with the network
+blocked, and takes no address. (Until Dec 28 it asked a running app for
+`/openapi.json`, which the app stopped serving on Nov 5.)
 
 It found `PATCH /api/dining/restaurants/1` returning 500 from
 `IntegrityError: NOT NULL constraint failed` on `{"name": null}`, which the
