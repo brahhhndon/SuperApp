@@ -387,6 +387,7 @@ def site(monkeypatch, tmp_path):
         if tls:
             pem = certificate_for("a.test", tmp_path / "a.pem")
             context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+            context.minimum_version = ssl.TLSVersion.TLSv1_2
             context.load_cert_chain(pem)
             server.socket = context.wrap_socket(server.socket, server_side=True, do_handshake_on_connect=False)
             monkeypatch.setenv("SSL_CERT_FILE", pem)
