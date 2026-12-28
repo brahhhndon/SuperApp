@@ -25,7 +25,7 @@ from fastapi import APIRouter, Body, HTTPException, Query, Request
 
 from core import access, cooldown
 
-from apps.money import (work, agent, batch, changes, coinbase, db, debts, goals, insights, left, merges, names, passkeys,
+from apps.money import (work, agent, batch, changes, coinbase, db, debts, freshness, goals, insights, left, merges, names, passkeys,
                         plaid, portfolio, privacy, recurring, relink, safe, shops, signals, sorting, splits, staking, store,
                         sync, tags, taxes, vault, views, who)
 
@@ -145,6 +145,11 @@ def status() -> Dict[str, Any]:
     # the header's "Updated" read these, since her `logins` lists only her own (review Nov 15).
         ending = relink.ending(conn, _partner())
     connected = bool(logins)
+    # The banks "Updated" is not true of, by name: hers only for her, as `logins` is.
+    today = date.today()
+    behind = [{"name": l["institution_name"] or "A bank", "since": l["synced_at"]} for l in logins
+              if (not access.is_partner() or (l.get("owner") or "me") == "partner")
+              and freshness.since(l["status"], l["synced_at"], today)]
     synced = max((l["synced_at"] for l in logins if l.get("synced_at")), default=None)
     if access.is_partner():
         # His connections (which banks, whether each is healthy, when each syncs, what the last
@@ -153,11 +158,12 @@ def status() -> Dict[str, Any]:
         return {"plaid": {"ready": not problem, "problem": None, "env": None},
                 "vault": {"ready": vault.configured()},
                 "logins": [l for l in logins if (l.get("owner") or "me") == "partner"],
-                "ending": ending, "last_run": None, "partner_name": partner, "connected": connected, "synced_at": synced}
+                "ending": ending, "last_run": None, "partner_name": partner, "connected": connected, "synced_at": synced,
+                "behind": behind}
     return {"plaid": {"ready": not problem, "problem": problem, "env": plaid.Config.from_env().env},
             "vault": {"ready": vault.configured()},
             "logins": logins, "ending": ending, "last_run": dict(last) if last else None, "partner_name": partner,
-            "connected": connected, "synced_at": synced}
+            "connected": connected, "synced_at": synced, "behind": behind}
 
 
 @api_router.post("/link/token")

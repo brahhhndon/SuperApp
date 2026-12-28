@@ -11,7 +11,7 @@ import Spending from './Spending.jsx';
 import Recurring from './Recurring.jsx';
 import Connect from './Connect.jsx';
 import Settings from './Settings.jsx';
-import { setPartnerName, whenLocal } from './lib.js';
+import { asOfList, setPartnerName, whenLocal } from './lib.js';
 import Icon from '../../shared/Icon.jsx';
 import { useHideAmounts } from './hideAmounts.js';
 import Pending, { usePending } from '../../shared/Pending.jsx';
@@ -134,6 +134,8 @@ export default function MoneyApp() {
           </button>
         </div>
       </header>
+      {/* "Updated" is the newest bank's. One that hasn't been read since is named, on every tab. */}
+      {status.behind?.length > 0 && <p className="money-dim">Not updated: {asOfList(status.behind)}</p>}
       {note}
       <SectionTabs label="Money" tabs={TABS} current={tab} onChoose={setTab} />
       {tab === 'overview' && <Overview key={version} status={status} onReconnected={() => setVersion((v) => v + 1)} />}
