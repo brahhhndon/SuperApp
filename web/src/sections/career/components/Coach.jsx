@@ -673,13 +673,17 @@ function Capture({ roles, onDone }) {
   const [body, setBody] = useState('');
   const [roleId, setRoleId] = useState('');
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   async function add() {
     setBusy(true);
+    setError('');
     try {
       await career.post('/notes', { body, role_id: roleId ? Number(roleId) : null });
       setBody('');
       await onDone();
+    } catch (err) {
+      setError(err.message || 'Could not keep that.');
     } finally {
       setBusy(false);
     }
@@ -715,6 +719,7 @@ function Capture({ roles, onDone }) {
         <button type="button" className="btn btn-primary" disabled={busy || !body.trim()} onClick={add}>
           Keep it
         </button>
+        {error && <span className="career-error" role="alert">{error}</span>}
       </div>
     </Fold>
   );
