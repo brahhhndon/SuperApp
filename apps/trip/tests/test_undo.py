@@ -4,7 +4,9 @@ What is under test: the page goes back as it was, the app's copy with it, and an
 someone changed in between.
 """
 
+import copy
 import json
+import threading
 
 import pytest
 from fastapi import FastAPI
@@ -325,8 +327,6 @@ class TestUndoMarkBooked:
 class TestThePartnersUndo:
     """The partner takes back only their own removal or booking (the owner, 2026-12-28); the owner takes back either."""
 
-    OTHER = "bbbbbbbb-0000-0000-0000-00000000000b"
-
     @pytest.fixture
     def both(self, fake):
         """The routes as each person: who is asking is set around the request, as the gate does."""
@@ -410,7 +410,7 @@ class TestThePartnersUndo:
         stop = a_stop()
         partner.delete("/api/trip/stops/" + stop)
         now = edits.time.time()
-        monkeypatch.setattr(edits.time, "time", lambda: now + edits.JUST_REMOVED + 1)
+        monkeypatch.setattr(edits.time, "time", lambda: now + edits.UNDO_SECONDS + 1)
         assert self.restore(partner, stop).status_code == 400
         assert fake.pages[stop]["in_trash"] is True
 
@@ -441,3 +441,115 @@ class TestThePartnersUndo:
             assert self.restore(partner, gone, params=params).status_code == 404
             assert self.undo(partner, stop, token, params=params).status_code == 404
         assert fake.pages[gone]["in_trash"] is True and columns(fake, stop)["Booking"] == "Booked"
+
+    def test_a_stop_changed_in_notion_since_they_removed_it_stays_as_it_is(self, fake, both):
+        """Put back there and removed again: the page is in the trash, and its last edit is not theirs."""
+        owner, partner = both
+        stop = a_stop()
+        partner.delete("/api/trip/stops/" + stop)
+        fake.pages[stop]["last_edited_time"] = "2026-11-11T12:04:00.000Z"
+        answer = self.restore(partner, stop)
+        assert answer.status_code == 400 and "changed in Notion after it was removed" in answer.json()["detail"]
+        assert fake.pages[stop]["in_trash"] is True and held(stop) is None
+        assert self.restore(owner, stop).status_code == 200
+
+    def test_only_a_booking_they_just_made(self, fake, both, monkeypatch):
+        owner, partner = both
+        stop = a_stop()
+        token = self.book(partner, stop)
+        now = edits.time.time()
+        monkeypatch.setattr(edits.time, "time", lambda: now + edits.UNDO_SECONDS + 1)
+        answer = self.undo(partner, stop, token)
+        assert answer.status_code == 400 and "no longer be undone" in answer.json()["detail"]
+        assert columns(fake, stop)["Booking"] == "Booked"
+        assert self.undo(owner, stop, token).status_code == 200          # the owner's has no such limit
+
+    def test_a_press_with_no_time_kept_is_the_owners_to_undo(self, fake, both):
+        owner, partner = both
+        stop = a_stop()
+        token = self.book(partner, stop)
+        conn = trip_db.connect()
+        kept = json.loads(conn.execute("SELECT value FROM settings WHERE key = 'booked_undo'").fetchone()["value"])
+        conn.execute("UPDATE settings SET value = ? WHERE key = 'booked_undo'",
+                     (json.dumps([{k: v for k, v in r.items() if k != "at"} for r in kept]),))
+        conn.commit()
+        conn.close()
+        assert self.undo(partner, stop, token).status_code == 400
+        assert self.undo(owner, stop, token).status_code == 200
+
+    @pytest.mark.parametrize("trashed", [True, False])
+    def test_a_page_moved_to_another_database_is_not_put_back(self, fake, both, trashed):
+        _, partner = both
+        stop = a_stop()
+        partner.delete("/api/trip/stops/" + stop)
+        fake.pages[stop].update(parent={"type": "data_source_id", "data_source_id": PLACES}, in_trash=trashed)
+        answer = self.restore(partner, stop)
+        assert answer.status_code == 400 and "no longer in this trip's itinerary" in answer.json()["detail"]
+        assert fake.pages[stop]["in_trash"] is trashed and held(stop) is None
+
+    def test_a_booking_on_a_page_moved_to_another_database_is_left(self, fake, both):
+        _, partner = both
+        stop = a_stop()
+        token = self.book(partner, stop)
+        fake.pages[stop]["parent"] = {"type": "data_source_id", "data_source_id": PLACES}
+        answer = self.undo(partner, stop, token)
+        assert answer.status_code == 400 and "no longer in this trip's itinerary" in answer.json()["detail"]
+        assert columns(fake, stop)["Booking"] == "Booked"
+
+    # ── Two people at once: one change to a stop at a time ──
+
+    @staticmethod
+    def during_the_read(fake, monkeypatch, press):
+        """Run `press` in another thread once the next page has been read and before anything is written."""
+        real, threads = fake._call, []
+
+        def call(method, path, what, json=None):
+            answer = copy.deepcopy(real(method, path, what, json))       # as it was read, whatever comes next
+            if method == "GET" and not threads:
+                threads.append(threading.Thread(target=press))
+                threads[0].start()
+                threads[0].join(0.5)                      # it finishes now, or waits its turn
+            return answer
+
+        monkeypatch.setattr(fake, "_call", call)
+        return threads
+
+    def test_the_owners_booking_during_their_undo_stands(self, fake, both, monkeypatch):
+        owner, partner = both
+        stop = a_stop()
+        token = self.book(partner, stop)
+        threads = self.during_the_read(fake, monkeypatch, lambda: owner.post(
+            "/api/trip/stops/{}/booked".format(stop), json={"confirmation": "XYZ-9"}))
+        self.undo(partner, stop, token)
+        threads[0].join(5)
+        assert columns(fake, stop) == {"Booking": "Booked", "Reservation status": "Booked", "Confirmation": "XYZ-9"}
+        assert held(stop)["Confirmation"] == "XYZ-9"
+
+    def test_the_owners_removal_during_their_restore_stands(self, fake, both, monkeypatch):
+        owner, partner = both
+        stop = a_stop()
+        partner.delete("/api/trip/stops/" + stop)
+        threads = self.during_the_read(fake, monkeypatch, lambda: owner.delete("/api/trip/stops/" + stop))
+        self.restore(partner, stop)
+        threads[0].join(5)
+        assert fake.pages[stop]["in_trash"] is True and held(stop) is None
+        assert self.restore(partner, stop).status_code == 400
+
+    def test_a_stop_busy_too_long_is_said_and_others_are_free(self, fake, both, monkeypatch):
+        owner, partner = both
+        stop, other = a_stop(), a_stop("Lunch")
+        monkeypatch.setattr(edits, "STOP_WAIT", 0.01)
+        with edits._one_at_a_time(stop):
+            answer = owner.delete("/api/trip/stops/" + stop)
+            assert answer.status_code == 400 and "being changed" in answer.json()["detail"]
+            assert partner.delete("/api/trip/stops/" + other).status_code == 200
+        assert owner.delete("/api/trip/stops/" + stop).status_code == 200
+
+    def test_the_calendar_is_updated_after_the_turn_is_over(self, fake, both, monkeypatch):
+        _, partner = both
+        stop, waiting = a_stop(), []
+        monkeypatch.setattr(calendar_sync, "after_sync", lambda trip_id=None: waiting.append(dict(edits._STOP_LOCKS)))
+        self.undo(partner, stop, self.book(partner, stop))
+        partner.delete("/api/trip/stops/" + stop)
+        self.restore(partner, stop)
+        assert waiting == [{}] * 4
