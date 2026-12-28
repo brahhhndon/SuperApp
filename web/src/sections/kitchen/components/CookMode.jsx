@@ -4,9 +4,10 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ingredientsIn, namesAnAmount, scaleLine, splitSteps, timerName, timesIn } from '../utils.js';
 import { useBusy } from '../../../shared/useBusy.js';
-import { useNow } from '../../../shared/store/clock.js';
+import { now as clockNow, useNow } from '../../../shared/store/clock.js';
 import StarPicker from './StarPicker.jsx';
-import { startTimer, useTimers } from '../../../shared/store/timers.js';
+import { clearLocal } from '../../../shared/store/attention.js';
+import { addMinute, dismissTimer, remaining, startTimer, useTimers } from '../../../shared/store/timers.js';
 import { TimerChip } from '../../../shared/TimerChip.jsx';
 import { useBackCloses } from '../../../shared/useBackCloses.js';
 import { useFullScreenDialog } from '../../../shared/useFullScreenDialog.js';
@@ -28,7 +29,9 @@ import './cook-workbench.css';
  *             bread"), one for each time it names (utils.js, timesIn, has
  *             the rules for fractions, "1 hr 10 min" and ranges). Timers live in the app's timer store, not here, so they
  *             keep running on the next step and on every other screen, and the
- *             server pushes when one ends with the phone locked.
+ *             server pushes when one ends with the phone locked. One that ends
+ *             while this is open, or just before, fills the top of it until it
+ *             is answered.
  *   Served    Serve asks how it was: stars and a note for the cook log. "Don't
  *             log it", Back and Escape leave without writing anything.
  *
@@ -39,6 +42,7 @@ import './cook-workbench.css';
 
 const FACTORS = [0.5, 1, 2, 3];
 const KEEP_MS = 6 * 60 * 60 * 1000;
+const JUST_MS = 10 * 60 * 1000;                     // a timer that ended this long before opening is still news
 
 /** Seconds of the first time a step names ("20 minutes", "1–2 hours" → the longer), or null. */
 export function timerFor(step) {
@@ -113,12 +117,53 @@ function Servings({ factor, onChange }) {
   );
 }
 
-function RunningTimers({ emptyHint }) {
+function RunningTimers({ emptyHint, openedAt }) {
   const timers = useTimers();
   if (!timers.length) {
     return emptyHint ? <p className="cook-pane-empty">{emptyHint}</p> : null;
   }
-  return <TimerList timers={timers} />;
+  return <TimerList timers={timers} emptyHint={emptyHint} openedAt={openedAt} />;
+}
+
+/** Over, and while this was open or just before. One left from yesterday stays a chip. */
+function justOver(timer, nowMs, openedAt) {
+  if (!timer.done && remaining(timer, nowMs) > 0) return false;
+  return (timer.endsAt ?? timer.doneAt ?? 0) >= openedAt - JUST_MS;
+}
+
+/** Each finished timer, across the top: from the stove, a chip that changed was too small to see. */
+function FinishedTimers({ openedAt }) {
+  const timers = useTimers();
+  return timers.length ? <FinishedList timers={timers} openedAt={openedAt} /> : null;
+}
+
+function FinishedList({ timers, openedAt }) {
+  const nowMs = useNow();
+  const over = timers.filter((t) => justOver(t, nowMs, openedAt));
+  // The button goes with its timer, so focus returns to the view, where the arrow keys work.
+  const answer = (e, timer, act) => {
+    // Not from someone typing the note: a tap on an iPhone leaves focus where it was.
+    if (!e.currentTarget.closest('[role="dialog"]')?.querySelector('textarea:focus')) {
+      e.currentTarget.closest('[role="dialog"]')?.focus({ preventScroll: true });
+    }
+    clearLocal(`timer-${timer.id}`);
+    act(timer.id);
+  };
+  if (!over.length) return null;
+  return (
+    <div className="cook-finished-all">
+      {over.map((t) => (
+        <section key={t.id} className="cook-finished" role="alert">
+          <p className="cook-finished-name">{t.name}</p>
+          <p className="cook-finished-time">Time&rsquo;s up</p>
+          <div className="cook-finished-actions">
+            <button type="button" className="btn" aria-label={`+1 min for ${t.name}`} onClick={(e) => answer(e, t, addMinute)}>+1 min</button>
+            <button type="button" className="btn" aria-label={`OK, ${t.name} is done`} onClick={(e) => answer(e, t, dismissTimer)}>OK</button>
+          </div>
+        </section>
+      ))}
+    </div>
+  );
 }
 
 function IngredientChecklist({ lines, factor, got, onToggle, activeSet, itemClass = '' }) {
@@ -135,12 +180,14 @@ function IngredientChecklist({ lines, factor, got, onToggle, activeSet, itemClas
     )));
 }
 
-/** Mounted only while a timer exists, so the clock ticks only then. */
-function TimerList({ timers }) {
+/** Mounted only while a timer exists, so the clock ticks only then. Those at the top are not here too. */
+function TimerList({ timers, emptyHint, openedAt }) {
   const nowMs = useNow();
+  const rest = timers.filter((t) => !justOver(t, nowMs, openedAt));
+  if (!rest.length) return emptyHint ? <p className="cook-pane-empty">{emptyHint}</p> : null;
   return (
     <ul className="timer-list cook-timers" aria-label="Timers">
-      {timers.map((t) => <TimerChip key={t.id} timer={t} nowMs={nowMs} />)}
+      {rest.map((t) => <TimerChip key={t.id} timer={t} nowMs={nowMs} />)}
     </ul>
   );
 }
@@ -184,6 +231,7 @@ export default function CookMode({ recipe, onClose, onServed }) {
   const steps = splitSteps(recipe?.instructions);
   const lines = (recipe?.ingredients || '').split('\n').map((l) => l.trim()).filter(Boolean);
   const kit = [...(recipe?.equipment || []), ...(recipe?.tools || [])].filter(Boolean);
+  const [openedAt] = useState(() => clockNow());
   const [kept] = useState(() => readPlace(recipe));
   const [stage, setStage] = useState(kept ? 'cook' : 'gather');
   const [i, setI] = useState(() => Math.min(kept?.step ?? 0, Math.max(steps.length - 1, 0)));
@@ -294,6 +342,7 @@ export default function CookMode({ recipe, onClose, onServed }) {
   return createPortal(
     <div className="section-kitchen">
       <div className={`cook${isWorkbench ? ' is-workbench' : ''}`} ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Cooking ${recipe.title}`}>
+        <FinishedTimers openedAt={openedAt} />
         <div className="cook-head">
           <button type="button" className="btn btn-ghost" onClick={onClose}>Done cooking</button>
           <span className="cook-title">{recipe.title}</span>
@@ -375,7 +424,7 @@ export default function CookMode({ recipe, onClose, onServed }) {
               {timers.length > 0 && (
                 <div className="cook-pane-timer-actions">{timerButtons}</div>
               )}
-              <RunningTimers emptyHint="Timers you start from any step appear here" />
+              <RunningTimers emptyHint="Timers you start from any step appear here" openedAt={openedAt} />
             </aside>
           </div>
         ) : (
@@ -395,7 +444,7 @@ export default function CookMode({ recipe, onClose, onServed }) {
               {/* One button per time in the step; with two or more, each says
                   which ("Rest · 10 min", "Bake · 25 min"). */}
               {timerButtons}
-              <RunningTimers />
+              <RunningTimers openedAt={openedAt} />
             </div>
             <nav className="cook-nav" aria-label="Steps">
               <button type="button" className="btn btn-ghost cook-prev" onClick={() => go(-1)} disabled={i === 0}>‹ Back</button>

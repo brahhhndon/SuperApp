@@ -188,10 +188,50 @@ describe('cooking', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Start cooking' }));
       fireEvent.click(screen.getByRole('button', { name: 'Start timer · 3 sec' }));
       act(() => { vi.advanceTimersByTime(3100); });
-      expect(screen.getByRole('timer')).toHaveTextContent('Time');
+      expect(screen.getByRole('alert')).toHaveTextContent('Time’s up');
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('a finished timer fills the top on any step until it is answered', () => {
+    vi.useFakeTimers();
+    try {
+      render(<CookMode recipe={{ ...RECIPE, id: 'r3', instructions: 'Rest 3 seconds\nBake 20 minutes' }} onClose={() => {}} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Start cooking' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Start timer · 3 sec' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.keyDown(document, { key: 'ArrowRight' });
+      fireEvent.click(screen.getByRole('button', { name: 'Start timer · 20 min' }));
+      act(() => { vi.advanceTimersByTime(3100); });
+      const banner = screen.getByRole('alert');
+      expect(banner).toHaveTextContent(/Rest.*Time’s up/);
+      expect(within(screen.getByRole('list', { name: 'Timers' })).getAllByRole('listitem')).toHaveLength(1);
+
+      const more = within(banner).getByRole('button', { name: /^\+1 min/ });
+      more.focus();
+      fireEvent.click(more);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByRole('dialog')).toHaveFocus();
+      expect(screen.getAllByRole('timer')).toHaveLength(2);
+
+      act(() => { vi.advanceTimersByTime(61500); });
+      fireEvent.click(screen.getByRole('button', { name: /^OK, Rest/ }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(allTimers().map((t) => t.base)).toEqual(['Bake']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a timer left over from yesterday stays a chip, one that just ended does not', () => {
+    const kept = (id, ago) => ({ id, name: id, base: id, url: '/kitchen', total: 60, left: 0, done: true, endsAt: null, doneAt: Date.now() - ago });
+    globalThis.localStorage.setItem(timerStore.KEY, JSON.stringify([kept('Old', 20 * 3600e3), kept('Fresh', 60e3)]));
+    timerStore.reload();
+    render(<CookMode recipe={{ ...RECIPE, id: 'r4' }} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start cooking' }));
+    expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual([expect.stringMatching(/^Fresh/)]);
+    expect(screen.getByRole('list', { name: 'Timers' })).toHaveTextContent('Old');
   });
 
   it('arrow keys move and Escape leaves', async () => {
