@@ -7,8 +7,8 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { money } from '../../shared/api.js';
 import { resetArrangements } from '../../shared/arrange.js';
+import { asOfDay, asOfList } from '../../shared/asOf.js';
 import App from './App.jsx';
-import { asOfDay, asOfList } from './lib.js';
 
 vi.mock('../../shared/api.js', async (real) => {
   const actual = await real();

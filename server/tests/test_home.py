@@ -377,6 +377,15 @@ class TestMoneyTilePacing:
         assert t["line"] == "$1,500 safe to spend"
         assert t["pacing"] == {"ratio": 0.75, "days_left": 10, "per_day": 150.0, "short": False}
 
+    def test_an_old_checking_balance_comes_with_its_day_and_a_current_one_changes_nothing(self):
+        old = "2026-10-20T17:00:00Z"
+        money = {"connected": True, "safe": 1500.0, "leaving": [], "checking_total": 3000.0}
+        checking = [{"name": "Everyday", "amount": 1000.0, "as_of": old}, {"name": "Bills", "amount": 2000.0, "as_of": None}]
+        t = build(money={**money, "checking": checking})["tiles"]["money"]
+        assert t["old_checking"] == [{"name": "Everyday", "since": old}]
+        now = build(money={**money, "checking": [{**a, "as_of": None} for a in checking]})["tiles"]["money"]
+        assert now == build(money=money)["tiles"]["money"] and "old_checking" not in now
+
     def test_disconnected_money_omits_pacing(self):
         t = build(money={"connected": False})["tiles"]["money"]
         assert "pacing" not in t

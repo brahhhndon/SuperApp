@@ -388,6 +388,10 @@ def money_tile(money: Optional[Dict[str, Any]]) -> Dict[str, Any]:
     if money.get("short"):
         more = "${:,.0f} short on {}".format(money["short"], short_date(_iso(money["low"]["date"])))
     out = tile(line, "/money", more or "Nothing leaving before payday")
+    # The checking balances under the figure that are old, as Money's own card names them (apps/money/freshness.py).
+    old = [{"name": a["name"], "since": a["as_of"]} for a in money.get("checking") or [] if a.get("as_of")]
+    if old:
+        out["old_checking"] = old
     checking = float(money.get("checking_total") or 0)
     cushion = float(money.get("cushion") or 0)
     pool = max(0.0, checking - cushion)

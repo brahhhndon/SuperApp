@@ -87,7 +87,7 @@ From the Investments card on Overview:
 - A restaurant charge is linked to the Date Night plan it belongs to, so Date Night can show what a night cost and what a place usually costs.
 - A night marked as a **surprise** in Date Night has its charges made private, including a deposit or ticket paid ahead.
 - A trip's dates come from the Trip section, so Money can say what each trip cost.
-- Today shows safe to spend; Needs you shows what Money wants from you (a new subscription to confirm, a price rise, a card due, a double charge).
+- Today shows safe to spend, and says so when it starts from an old balance; Needs you shows what Money wants from you (a new subscription to confirm, a price rise, a card due, a double charge).
 
 ### Turn on notifications
 
