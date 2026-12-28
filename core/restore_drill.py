@@ -39,7 +39,7 @@ from datetime import datetime
 from typing import Any, Dict, List, Optional, Tuple
 
 from core import offsite, shared_stores
-from core.backup_loss import SHRINK_MIN_ROWS, SHRINK_RATIO, lasting_counts, lost, open_ro, shrunk, table_counts
+from core.backup_loss import SHRINK_MIN_ROWS, SHRINK_RATIO, count, fell, lost, open_ro, table_counts
 
 log = logging.getLogger("core.restore_drill")
 
@@ -122,8 +122,8 @@ def check_sqlite(path: str, live: Optional[str]) -> Dict[str, Any]:
         try:
             row = conn.execute("PRAGMA integrity_check").fetchone()
             result["integrity"] = row[0] if row else "no answer"
-            backup_counts = table_counts(conn)
-            backup_lasting = lasting_counts(conn, target)
+            backup = count(conn, target)
+            backup_counts = backup.every
         finally:
             conn.close()
     except sqlite3.Error as exc:
@@ -140,8 +140,8 @@ def check_sqlite(path: str, live: Optional[str]) -> Dict[str, Any]:
     try:
         conn = open_ro(live, immutable=False)
         try:
-            live_counts = table_counts(conn)
-            live_lasting = lasting_counts(conn, target)
+            live_now = count(conn, target)
+            live_counts = live_now.every
         finally:
             conn.close()
     except sqlite3.Error as exc:
@@ -154,15 +154,13 @@ def check_sqlite(path: str, live: Optional[str]) -> Dict[str, Any]:
         compared[table] = [backup_count, live_count]
         if table not in backup_counts:
             result["notes"].append("{}: in live, not in the backup (a migration since?)".format(table))
-    for table, live_count in live_lasting.items():
-        backup_count = backup_lasting.get(table)
-        if shrunk(table, live_count, backup_count):
-            result["problems"].append("{}: {} rows in the backup, {} live".format(
-                table, backup_count, live_count))
-        elif shrunk(table, backup_count, live_count):
+    for label in live_now.lasting:
+        short, gone = fell(label, live_now, backup), fell(label, backup, live_now)
+        if short:
+            result["problems"].append("{}: {} rows in the backup, {} live".format(short[0], short[2], short[1]))
+        elif gone:
             # The backup is the good one: the live file was lost and made again empty.
-            result["problems"].append("{}: only {} rows live, {} in the backup".format(
-                table, live_count, backup_count))
+            result["problems"].append("{}: only {} rows live, {} in the backup".format(gone[0], gone[2], gone[1]))
     for table in backup_counts:
         if table not in live_counts:
             result["notes"].append("{}: in the backup, not live".format(table))

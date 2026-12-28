@@ -54,6 +54,7 @@ from html import unescape
 from typing import Any, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
+from core import backup_loss
 from core import image_url as _image_url
 from core import llm
 from core import page as corepage
@@ -129,6 +130,7 @@ def _connect() -> sqlite3.Connection:
     conn.execute("CREATE TABLE IF NOT EXISTS captures (id TEXT PRIMARY KEY, at TEXT NOT NULL, "
                  "source TEXT NOT NULL, text TEXT NOT NULL, status TEXT NOT NULL, filed TEXT NOT NULL, "
                  "saved TEXT NOT NULL DEFAULT '{}', saved_at REAL)")
+    backup_loss.stamp(conn)
     return conn
 
 

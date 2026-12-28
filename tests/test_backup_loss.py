@@ -5,13 +5,15 @@ from __future__ import annotations
 
 import os
 import sqlite3
+import time
 from datetime import datetime, timedelta
 
 import pytest
 
-from core import backup_loss, offsite, restore_drill
+from core import backup_loss, offsite, restore_drill, shared_stores, sync_notes
 from core.backup import SQLITE, BackupStore, BackupTarget
 from fake_s3 import FakeS3  # tests/fake_s3.py
+from server import capture
 
 NOW = datetime(2026, 12, 25, 4, 52)
 
@@ -124,6 +126,58 @@ def test_what_should_last_is_still_missed(folder, target, table, column, before,
     fill_kinds(folder / "{}-20261225-042200.db".format(target), table, column, after)
     assert backup_loss.lost(str(folder), target) == [
         "{} has 2 rows, 30 in {}-20261224-042200.db".format(says, target)]
+
+
+@pytest.mark.parametrize("target,table,column,before,after", [
+    ("capture", "captures", "status", {"kept": 15, "draft": 25}, {}),
+    ("capture", "captures", "status", {"kept": 15, "draft": 25}, {"kept": 2, "draft": 1}),    # used again since
+    ("capture", "captures", "status", {"kept": 1, "saved": 19}, {}),
+    ("trip", "findings", "kind", {"hours": 10, "event": 15}, {}),
+    # The filter itself no longer fits the table: judged whole, not passed over.
+    ("capture", "captures", "state", {"kept": 15, "draft": 25}, {})])
+def test_a_few_rows_that_should_last_are_missed_when_the_table_goes_with_them(
+        folder, tmp_path, monkeypatch, target, table, column, before, after):
+    fill_kinds(folder / "{}-20261224-042200.db".format(target), table, column, before)
+    fill_kinds(tmp_path / "live.db", table, column, after)
+    monkeypatch.setattr(restore_drill, "live_path", lambda t: str(tmp_path / "live.db") if t == target else None)
+    assert any(table in p for p in drill(tmp_path)), "the drill, with the live file the empty one"
+    fill_kinds(folder / "{}-20261225-042200.db".format(target), table, column, after)
+    assert table in "".join(backup_loss.lost(str(folder), target))
+
+
+def test_a_kept_note_let_go_by_hand_is_no_loss(folder):
+    fill_kinds(folder / "capture-20261224-042200.db", "captures", "status", {"kept": 3, "draft": 25})
+    fill_kinds(folder / "capture-20261225-042200.db", "captures", "status", {"kept": 1, "draft": 25})
+    assert backup_loss.lost(str(folder), "capture") == []
+
+
+@pytest.mark.parametrize("target,table", [("recipes", "shopping_items"), ("trip", "calendar_events")])
+def test_an_exempt_table_does_not_hide_a_database_made_anew(folder, target, table):
+    night(folder, 1, {table: 30}, began="2026-09-01 10:00:00", target=target)
+    night(folder, 0, {table: 0}, began="2026-12-24 22:00:00", target=target)
+    assert "made anew on 2026-12-24" in backup_loss.lost(str(folder), target)[0]
+
+
+@pytest.mark.parametrize("target", ["capture", "sync-notes"])
+def test_a_store_with_no_migrations_made_anew_is_caught(folder, tmp_path, monkeypatch, target):
+    """Only drafts, or a sync's notes: rows that may all go, so only the file's own date can tell."""
+    monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
+    module = capture if target == "capture" else sync_notes
+
+    def copy(day):
+        module._connect().close()
+        made = folder / shared_stores.store().create(target).name
+        made.rename(folder / "{}-202612{}-042200.db".format(target, day))
+
+    clock = [1_790_000_000]
+    monkeypatch.setattr(time, "time", lambda: clock[0])
+    copy(23)
+    clock[0] += 86_400
+    copy(24)
+    assert backup_loss.lost(str(folder), target) == [], "the same file, opened again"
+    os.unlink(module.path())
+    copy(25)
+    assert "made anew on" in backup_loss.lost(str(folder), target)[0]
 
 
 def test_accepting_a_loss_stops_it_and_a_later_one_is_caught(folder, capsys):
