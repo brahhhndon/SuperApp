@@ -21,7 +21,7 @@ Three columns: ingredients · current step large · timers. Space and Shift-Spac
 
 ## Week
 
-Seven day rows and a Queue drawer of recipes you mean to cook; drag a recipe from the Queue onto a day (long-press on the phone; "Add to day…" as the tap alternative). Cooked recipes fade. Each day's dinner is a Plan. Taking one off a day has an Undo, and a recipe opened here closes back to here.
+This week is today and the six days after it, so a Sunday plans the week ahead; the days since Monday fold away above it ("Earlier this week"), and Next week is the seven after (2026-12-28; it ran Monday to Sunday). Seven day rows and a Queue drawer of recipes you mean to cook; drag a recipe from the Queue onto a day (long-press on the phone; "Add to day…" as the tap alternative). Cooked recipes fade. Each day's dinner is a Plan. Taking one off a day has an Undo, and a recipe opened here closes back to here.
 
 ## List
 
@@ -43,4 +43,5 @@ Pantry with expiry dates; auto-generated meal plans (Today offers one dinner ins
 - [ ] Every drag in Week has a tap alternative; keyboard moves steps on desktop with no animation.
 - [x] Aisle corrections persist and apply next time the item appears. (2026-11-14: a line's Aisle picker; remembered per item in `shopping_aisles`, applied on both phones, to planned and typed lines; `pytests/test_shopping.py` TestAisleCorrections.)
 - [x] The List (2026-11-14): one list for both cooks (the partner too), built from the week's planned meals. Lines parsed into amount, unit and thing (`apps/kitchen/kitchen/grocery.py`, the number grammar of cook mode's `parseAmount`), scaled by servings, added up across meals only when the units can meet (same unit, or tsp/tbsp/cup, ml/l, oz/lb, g/kg), otherwise side by side ("flour (1 cup + 200 g)"); the pantry taken off. Typed lines too. Checked item by item on both phones (a poll every 8 seconds while open), fading and sinking; "for which meals" under each; grouped by a fixed aisle map; Clear checked and Have it, each with an Undo; Copy, or Share where the phone has a share sheet. Tests: `pytests/test_grocery.py` (table-driven parser and combiner), `pytests/test_shopping.py`, `ListTab.test.jsx`.
+- [x] The List moves on with the week (2026-12-28): opened from This week, or by its This week chip, a list made some days ago drops the days that are over and gets the days it lacks. A thing bought stays checked unless an added day needs it too. The same for Next week. A list for other days is still only offered for replacing. Tests: `pytests/test_shopping.py`, `ListTab.test.jsx`.
 - [ ] Still open on the List: the "Have it" swipe adds nothing to the pantry (it only takes the line off, and a later build keeps it off until a meal needs more); a Staples list; offline check-off; live push between phones instead of the poll.

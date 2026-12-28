@@ -8,6 +8,8 @@ and an aisle correction that is remembered.
 
 from __future__ import annotations
 
+import pytest
+
 from core import attribution
 from test_api import client, create  # noqa: F401 — the API fixture and a valid recipe body
 
@@ -198,6 +200,59 @@ class TestTheWeekChanging:
         plan(client, recipe(client, "Tacos", "1 onion")["id"], MON)
         build(client)
         assert client.post("/api/shopping/build", json={"start": MON, "end": SUN}).status_code == 200
+
+    def test_days_added_to_its_end_keep_the_checks_and_need_no_replace(self, client):
+        """This week starts today, so the list moves on a day at a time."""
+        plan(client, recipe(client, "Tacos", "1 onion\n1 lime")["id"], "2031-09-17")
+        onion = by_name(build(client))["onion"]
+        client.patch("/api/shopping/items/{}".format(onion["id"]), json={"checked": True})
+        plan(client, recipe(client, "Burgers", "1 lb buns")["id"], "2031-09-23")
+        for start in (MON, "2031-09-17"):
+            r = client.post("/api/shopping/build", json={"start": start, "end": "2031-09-23"})
+            assert r.status_code == 200
+            got = by_name(r.json())
+            assert set(got) == {"onion", "lime", "buns"}
+            assert got["onion"]["checked"] is True and got["buns"]["checked"] is False
+            assert r.json()["window"] == {"start": start, "end": "2031-09-23"}
+
+    @pytest.mark.parametrize("cleared", [False, True])
+    @pytest.mark.parametrize("line", ["1 onion", "cilantro"])
+    def test_a_thing_bought_for_a_meal_that_is_over_is_wanted_again_by_an_added_day(self, client, line, cleared):
+        """The total is the same, but it is another onion."""
+        plan(client, recipe(client, "Tacos", line)["id"], MON)
+        [item] = build(client)["items"]
+        client.patch("/api/shopping/items/{}".format(item["id"]), json={"checked": True})
+        if cleared:
+            client.post("/api/shopping/clear-checked", json={"ids": None})
+        plan(client, recipe(client, "Soup", line)["id"], "2031-09-23")
+        [again] = client.post("/api/shopping/build", json={"start": "2031-09-17", "end": "2031-09-23"}).json()["items"]
+        assert again["id"] == item["id"] and again["checked"] is False and again["forMeals"] == ["Soup"]
+
+    def test_a_meal_that_is_over_takes_its_share_and_leaves_the_check(self, client):
+        plan(client, recipe(client, "Tacos", "1 onion")["id"], MON)
+        plan(client, recipe(client, "Soup", "1 onion")["id"], "2031-09-19")
+        onions = by_name(build(client))["onions"]
+        client.patch("/api/shopping/items/{}".format(onions["id"]), json={"checked": True})
+        got = client.post("/api/shopping/build", json={"start": "2031-09-16", "end": "2031-09-22"}).json()
+        assert texts(got) == ["1 onion"] and got["items"][0]["checked"] is True
+
+    def test_days_added_before_it_carry_it_on_too(self, client):
+        """Next week's list, opened from This week the day before it starts."""
+        plan(client, recipe(client, "Tacos", "1 onion\n1 lime")["id"], MON)
+        items = by_name(build(client))
+        for name in ("onion", "lime"):
+            client.patch("/api/shopping/items/{}".format(items[name]["id"]), json={"checked": True})
+        plan(client, recipe(client, "Soup", "1 lime")["id"], "2031-09-14")
+        r = client.post("/api/shopping/build", json={"start": "2031-09-14", "end": SUN})
+        assert r.status_code == 200
+        got = by_name(r.json())
+        assert got["onion"]["checked"] is True and got["limes"]["checked"] is False
+
+    @pytest.mark.parametrize("start,end", [(MON, "2031-09-20"), ("2031-09-14", "2031-09-20"), ("2031-09-08", "2031-09-14")])
+    def test_a_list_that_would_lose_days_still_needs_replace(self, client, start, end):
+        plan(client, recipe(client, "Tacos", "1 onion")["id"], MON)
+        build(client)
+        assert client.post("/api/shopping/build", json={"start": start, "end": end}).status_code == 409
 
     def test_a_check_survives_when_only_the_meal_wanting_it_changed(self, client):
         """Same amount, a different meal: what was bought is still bought."""

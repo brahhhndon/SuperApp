@@ -47,7 +47,8 @@ export default function App() {
   const tabs = useArrangement('kitchen:tabs', TAB_ITEMS);
   const [tab, chooseTab] = useHashTab(KITCHEN_TABS, { storageKey: 'kitchen.tab', fallback: tabs.shown[0].id });
   const [filters, setFilters] = useState(initialFilters);
-  // The week "Open the list" came from, for the List to be built for.
+  // The week "Open the list" came from, for the List to be built for. A tab tapped forgets
+  // it: the List only looked at builds nothing.
   const [listWeek, setListWeek] = useState(null);
   const [sheet, setSheet] = useState(null); // {kind:'detail'|'form'|'audit', id?, cook?}
   // Mounted from the first opening on, so that closing still animates.
@@ -407,7 +408,7 @@ export default function App() {
       <header className="masthead">
         <h1>Recipe Box</h1>
         <div className="tabrow">
-          <SectionTabs label="Recipe Box" current={tab} onChoose={chooseTab}
+          <SectionTabs label="Recipe Box" current={tab} onChoose={(id) => { setListWeek(null); chooseTab(id); }}
             tabs={tabs.all.filter((t) => !t.hidden || t.id === tab).map((t) => ({ id: t.id, label: t.name }))} />
           {/* Four numbers that had a row of their own under the masthead, for
               four short facts, on a screen you open to scan a grid. The tab row
