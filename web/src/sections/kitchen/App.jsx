@@ -65,7 +65,7 @@ export default function App() {
     .then(([r, p]) => { setRecipes(r); setPantry(p); setLoadError(null); })
     .catch((err) => setLoadError(err?.message || String(err)));
   useEffect(() => { load(); loadFamilies(); }, []);
-  useBackOnline(load);
+  useBackOnline(() => { load(); loadFamilies(); });
 
   // Stable, because the week reads again whenever it changes: a new toast
   // each render meant one failed read showed a toast, the toast re-rendered,
@@ -463,7 +463,7 @@ export default function App() {
             {sheet?.kind === 'detail' && (() => {
               const r = recipes.find((x) => x.id === sheet.id);
               return r ? (
-                <DetailSheet key={`${r.id}:${sheet.cook ? 'cook' : ''}`} recipe={r} startCooking={sheet.cook} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} onPlanned={() => setPlannedHere((n) => n + 1)} />
+                <DetailSheet key={`${r.id}:${sheet.cook ? 'cook' : ''}`} recipe={r} startCooking={sheet.cook} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} onPlanned={() => setPlannedHere((n) => n + 1)} toast={toast} />
               ) : null;
             })()}
             {sheet?.kind === 'form' && (

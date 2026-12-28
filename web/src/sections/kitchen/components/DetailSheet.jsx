@@ -9,9 +9,11 @@ import InstructionSteps from './InstructionSteps.jsx';
 import CookMode from './CookMode.jsx';
 import PlanDays from './PlanDays.jsx';
 import RecipeCover from './RecipeCover.jsx';
+import StarPicker from './StarPicker.jsx';
+import { api } from '../api.js';
 import { otherName } from '../people.js';
 
-export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onToggleFav, onSetRating, onSetStatus, onAuditRecipe, onApplyFix, onSuggestImprovement, onFetchPhoto, onRemovePhoto, onCooking, startCooking = false, pantry, onPlanned }) {
+export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onToggleFav, onSetRating, onSetStatus, onAuditRecipe, onApplyFix, onSuggestImprovement, onFetchPhoto, onRemovePhoto, onCooking, startCooking = false, pantry, onPlanned, toast }) {
   // `startCooking`: opened by Today's Start cooking. A recipe with no steps just opens.
   const [cooking, showCooking] = useState(Boolean(startCooking && r.instructions));
   // The sheet is told, so nothing done in Cook mode closes it (kitchen's App).
@@ -20,6 +22,15 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
   // eslint-disable-next-line react-hooks/exhaustive-deps
   useEffect(() => { if (cooking) onCooking?.(true); }, []);
   const [planning, setPlanning] = useState(false);
+  const [logChanges, setLogChanges] = useState(0);         // the cook log below reads again
+  const logCook = async (cook) => {
+    const entry = await api.addCookLog(r.id, cook);
+    setLogChanges((n) => n + 1);
+    toast?.('Saved to the cook log', {
+      label: 'Undo',
+      run: async () => { await api.deleteCookLog(r.id, entry.id); setLogChanges((n) => n + 1); },
+    });
+  };
   const [auditing, setAuditing] = useState(false);
   const [applyingFix, setApplyingFix] = useState(false);
   const [fetchingPhoto, setFetchingPhoto] = useState(false);
@@ -114,18 +125,7 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
         <button className={`favtoggle ${r.fav ? 'on' : ''}`} aria-pressed={r.fav} onClick={() => onToggleFav(r.id)}>
           {r.fav ? '♥ Favorited' : '♡ Favorite'}
         </button>
-        <div className="starpicker" role="group" aria-label="Rate this recipe">
-          {[1, 2, 3, 4, 5].map((n) => (
-            <button
-              key={n}
-              className={n <= r.rating ? 'on' : ''}
-              aria-label={`${n} star${n > 1 ? 's' : ''}`}
-              onClick={() => onSetRating(r.id, r.rating === n ? 0 : n)}
-            >
-              {n <= r.rating ? '★' : '☆'}
-            </button>
-          ))}
-        </div>
+        <StarPicker label="Rate this recipe" value={r.rating} onChange={(n) => onSetRating(r.id, n)} />
       </div>
       {/* Each cook's own (Nov 14): yours above, the other's here. */}
       {(r.otherRating > 0 || r.otherFav) && (
@@ -202,7 +202,7 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
               <InstructionSteps instructions={r.instructions} />
             </div>
           )}
-          {cooking && <CookMode recipe={r} onClose={() => setCooking(false)} />}
+          {cooking && <CookMode recipe={r} onClose={() => setCooking(false)} onServed={logCook} />}
         </>
       ) : (
         <div className="field">
@@ -306,7 +306,7 @@ export default function DetailSheet({ recipe: r, onClose, onEdit, onDelete, onTo
         </div>
       )}
 
-      <CookLog recipeId={r.id} recipe={r} />
+      <CookLog recipeId={r.id} recipe={r} changes={logChanges} />
 
       <div className="sheet-actions">
         {/* To the trash, with Undo. Hers to delete are the ones she added. */}
