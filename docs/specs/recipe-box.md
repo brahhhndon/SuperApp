@@ -13,7 +13,8 @@ Opened by Cook at the top of a recipe, by the button beside its instructions, or
 3. Times written in steps ("bake 25 minutes") become tap-to-start **named** timers ("Bread crust", not "Timer 2"), each with +1 min and pause. Running timers live in the accessory slot above the dock on every screen. Each timer's end is scheduled on the server as a push, so it fires with the phone locked.
 4. Tap the left or right third of the screen to move; servings scale (×½, ×1, ×2, custom) in the header and update every amount.
 5. Screen Wake Lock on while in cook mode.
-6. Hands-free (optional toggle): listens only for "next", "back" and "timer", behind a feature check (Safari's speech recognition is partial). Never required.
+6. Serve, on the last step, asks how it was: stars and a note, saved to the cook log with an Undo. "Don't log it", Back and Escape write nothing (2026-12-28).
+7. Hands-free (optional toggle): listens only for "next", "back" and "timer", behind a feature check (Safari's speech recognition is partial). Never required.
 
 ## Cook mode, desktop
 

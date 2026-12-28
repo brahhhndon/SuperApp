@@ -3,7 +3,9 @@ import { haptic } from '../../../shared/haptic.js';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { ingredientsIn, namesAnAmount, scaleLine, splitSteps, timerName, timesIn } from '../utils.js';
+import { useBusy } from '../../../shared/useBusy.js';
 import { useNow } from '../../../shared/store/clock.js';
+import StarPicker from './StarPicker.jsx';
 import { startTimer, useTimers } from '../../../shared/store/timers.js';
 import { TimerChip } from '../../../shared/TimerChip.jsx';
 import { useBackCloses } from '../../../shared/useBackCloses.js';
@@ -27,10 +29,12 @@ import './cook-workbench.css';
  *             the rules for fractions, "1 hr 10 min" and ranges). Timers live in the app's timer store, not here, so they
  *             keep running on the next step and on every other screen, and the
  *             server pushes when one ends with the phone locked.
+ *   Served    Serve asks how it was: stars and a note for the cook log. "Don't
+ *             log it", Back and Escape leave without writing anything.
  *
  * The screen stays awake while this is open (Screen Wake Lock), and where you
  * were is kept on this phone for six hours, so a reload or a call picks up at
- * the same step. It writes nothing else: it is a way of reading a recipe.
+ * the same step. Only Save on the Served screen writes anything.
  */
 
 const FACTORS = [0.5, 1, 2, 3];
@@ -141,7 +145,42 @@ function TimerList({ timers }) {
   );
 }
 
-export default function CookMode({ recipe, onClose }) {
+/** How it was. `onSave({ rating, notes })` is the cook log's; a failure is said here and the words stay. */
+function Served({ onSave, onSkip }) {
+  const [rating, setRating] = useState(0);
+  const [notes, setNotes] = useState('');
+  const [failed, setFailed] = useState('');
+  const { run, props, busy } = useBusy();
+  const title = useRef(null);
+  // The Serve button went with the step, so focus comes here rather than to the page.
+  useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
+  const save = () => run('save', async () => {
+    setFailed('');
+    try {
+      await onSave({ rating, notes: notes.trim() });
+    } catch (err) {
+      setFailed(`Not logged: ${err?.message || 'try again'}`);
+    }
+  });
+  return (
+    <section className="cook-served" aria-labelledby="cook-served-title">
+      <h2 id="cook-served-title" className="cook-gather-title" ref={title} tabIndex={-1}>How was it?</h2>
+      <StarPicker label="Rate this cook" value={rating} onChange={setRating} />
+      <label className="field">
+        <span className="field-label">Note for next time</span>
+        <textarea rows={3} value={notes} placeholder="Less salt, ten minutes more" onChange={(e) => setNotes(e.target.value)} />
+      </label>
+      {failed && <p className="cooklog-error" role="alert">{failed}</p>}
+      <div className="cook-served-actions">
+        <button type="button" className="btn btn-ghost" disabled={Boolean(busy)} onClick={onSkip}>Don&rsquo;t log it</button>
+        <button type="button" className="btn btn-primary" onClick={save} {...props('save')}>{busy ? 'Saving…' : 'Save to the cook log'}</button>
+      </div>
+    </section>
+  );
+}
+
+/** `onServed({ rating, notes })` logs the cook; without it Serve only leaves. */
+export default function CookMode({ recipe, onClose, onServed }) {
   const steps = splitSteps(recipe?.instructions);
   const lines = (recipe?.ingredients || '').split('\n').map((l) => l.trim()).filter(Boolean);
   const kit = [...(recipe?.equipment || []), ...(recipe?.tools || [])].filter(Boolean);
@@ -179,7 +218,10 @@ export default function CookMode({ recipe, onClose }) {
     if (stage === 'cook') keepPlace(recipe, { step: i, factor });
   }, [recipe, stage, i, factor]);
 
-  const serve = () => { keepPlace(recipe, null); onClose(); };
+  const serve = () => {
+    keepPlace(recipe, null);
+    if (onServed) setStage('served'); else onClose();
+  };
 
   useEffect(() => {
     if (stage !== 'cook') return undefined;
@@ -260,7 +302,9 @@ export default function CookMode({ recipe, onClose }) {
           </span>
         </div>
 
-        {stage === 'gather' ? (
+        {stage === 'served' ? (
+          <Served onSave={async (cook) => { await onServed(cook); onClose(); }} onSkip={onClose} />
+        ) : stage === 'gather' ? (
           <section className="cook-gather" aria-labelledby="cook-gather-title">
             <h2 id="cook-gather-title" className="cook-gather-title">Gather</h2>
             <Servings factor={factor} onChange={setFactor} />

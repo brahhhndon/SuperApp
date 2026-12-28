@@ -461,7 +461,7 @@ export default function App() {
             {sheet?.kind === 'detail' && (() => {
               const r = recipes.find((x) => x.id === sheet.id);
               return r ? (
-                <DetailSheet key={`${r.id}:${sheet.cook ? 'cook' : ''}`} recipe={r} startCooking={sheet.cook} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} />
+                <DetailSheet key={`${r.id}:${sheet.cook ? 'cook' : ''}`} recipe={r} startCooking={sheet.cook} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} toast={toast} />
               ) : null;
             })()}
             {sheet?.kind === 'form' && (

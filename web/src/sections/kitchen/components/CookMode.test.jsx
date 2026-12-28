@@ -265,6 +265,46 @@ describe('cooking', () => {
   });
 });
 
+describe('Serve asks how it was', () => {
+  const toServe = async (onServed, onClose = vi.fn()) => {
+    render(<CookMode recipe={{ ...RECIPE, instructions: 'Shred and serve.' }} onClose={onClose} onServed={onServed} />);
+    await start();
+    await userEvent.click(screen.getByRole('button', { name: 'Serve' }));
+    return onClose;
+  };
+
+  it('saves the stars and the note, then closes', async () => {
+    const onServed = vi.fn(async () => {});
+    const onClose = await toServe(onServed);
+    expect(screen.getByRole('heading', { name: 'How was it?' })).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note for next time' }), 'Less salt ');
+    await userEvent.click(screen.getByRole('button', { name: 'Save to the cook log' }));
+    expect(onServed).toHaveBeenCalledWith({ rating: 4, notes: 'Less salt' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(readPlace(RECIPE)).toBeNull();
+  });
+
+  it('writes nothing for "Don’t log it" or Escape', async () => {
+    const onServed = vi.fn();
+    const onClose = await toServe(onServed);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await userEvent.click(screen.getByRole('button', { name: 'Don’t log it' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onServed).not.toHaveBeenCalled();
+  });
+
+  it('keeps what was typed when it does not save', async () => {
+    const onClose = await toServe(vi.fn(async () => { throw new Error('offline'); }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note for next time' }), 'Less salt');
+    await userEvent.click(screen.getByRole('button', { name: 'Save to the cook log' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not logged: offline');
+    expect(screen.getByRole('textbox', { name: 'Note for next time' })).toHaveValue('Less salt');
+    expect(onClose).not.toHaveBeenCalled();
+  });
+});
+
 describe('desktop 3-pane cook workbench', () => {
   const originalMatchMedia = window.matchMedia;
 
