@@ -2,7 +2,6 @@ import React, { useState } from "react";
 import StatusPill from "../../../shared/StatusPill.jsx";
 import { googleDirections, linkProps } from "../../../shared/links.js";
 import { twelveHour } from "../../../shared/time.js";
-import { isPartner } from "../../../shared/viewer.js";
 import { isBooked } from "../planning.jsx";
 import { ReserveLink } from "./RestaurantCard.jsx";
 import { ConfirmForm } from "./PlannedNights.jsx";
@@ -35,7 +34,7 @@ export default function NightLead({ plan, restaurant, onConfirm, onRemove }) {
             aria-label={`Directions to ${plan.display_name} in Maps`}>Maps ↗</a>
         )}
         {!booked && restaurant && <ReserveLink restaurant={restaurant} />}
-        {onConfirm && !isPartner() && (
+        {onConfirm && (
           <button type="button" className="btn" aria-expanded={timing} onClick={() => setTiming((on) => !on)}>
             {plan.reservation_time ? "Change time" : booked ? "Add the time" : "Got it?"}
           </button>

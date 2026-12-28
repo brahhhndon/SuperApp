@@ -22,7 +22,7 @@ from sqlalchemy.orm import Session
 
 from app import viewer
 from app.database import get_db
-from app.models import PlannedNight
+from app.models import PlannedNight, now_stamp
 from app.services import board as service
 from app.services import planned_nights_sync
 from app.services.booking_window import fmt_short, now_local
@@ -152,6 +152,14 @@ def _mark_night_booked(db: Session, target: service.Target, row, night: date_typ
             # her with the old surprise's time (second review of 2026-11-20,
             # M2). Undo puts it back as it was.
             change["was_surprise"] = {key: getattr(held, key) for key in viewer.SURPRISE_FIELDS}
+            if viewer.locked(held):
+                # Hers is a night of its own (planned_nights.create_night): the event
+                # left on his calendar is not hers, nor is the row's first date.
+                change["was_event"] = {"calendar_event_id": held.calendar_event_id, "calendar_id": held.calendar_id,
+                                       "created_at": change["made"]}
+                held.calendar_event_id = held.calendar_id = None
+                held.created_at = now_stamp()
+                change.update(_which(held))
             for key in viewer.SURPRISE_FIELDS:
                 setattr(held, key, False if key == "surprise" else None)
         row.booked_change = json.dumps(change)
@@ -188,6 +196,9 @@ def _undo_booked(db: Session, row) -> bool:
         return False
     if any(key in change and change[key] != value for key, value in _which(held).items()):
         return False
+    event = change.get("was_event")
+    if isinstance(event, dict) and held.calendar_event_id:
+        return False                               # a hold of its own since: it stays, as below
     if change.get("created"):
         if held.calendar_event_id:
             # A hold was added to it since: deleting the night would leave the
@@ -207,6 +218,10 @@ def _undo_booked(db: Session, row) -> bool:
             for key in viewer.SURPRISE_FIELDS:
                 if key in was:
                     setattr(held, key, was[key])
+        if isinstance(event, dict):
+            held.calendar_event_id, held.calendar_id = event.get("calendar_event_id"), event.get("calendar_id")
+            made = event.get("created_at")
+            held.created_at = datetime.fromisoformat(made) if made else None
     return True
 
 

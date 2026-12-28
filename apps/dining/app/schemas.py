@@ -413,6 +413,18 @@ def _time_of_day(value: str) -> str:
     return "{:02d}:{:02d}".format(hour, minute)
 
 
+class PlannedNightLeft(BaseModel):
+    """A night as an action left it, sent with that action's Undo."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    restaurant_id: Optional[int] = None
+    custom_name: Optional[str] = None
+    status: str
+    notes: Optional[str] = None
+    reservation_time: Optional[str] = None
+
+
 class PlannedNightUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -422,6 +434,8 @@ class PlannedNightUpdate(BaseModel):
     notes: Optional[str] = None
     reservation_time: Optional[str] = None
     surprise: Optional[bool] = None
+    # With an Undo: refused (409) when the night is no longer what it undoes.
+    left_as: Optional[PlannedNightLeft] = None
 
     @field_validator("status")
     @classmethod

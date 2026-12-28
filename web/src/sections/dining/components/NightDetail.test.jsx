@@ -12,6 +12,7 @@ beforeEach(() => { viewer.partner = false; });
 
 import NightDetail from './NightDetail.jsx';
 import { drafts } from '../drafts.js';
+import { setViewer } from '../../../shared/viewer.js';
 
 const NIGHT = {
   date: '2026-09-11', date_label: 'Fri Sep 11', days_out: 1, block: null, plan: null, scans: [],
@@ -73,15 +74,18 @@ it('the plan comes first, and a booked night keeps the other places folded', () 
   expect(screen.getByRole('button', { name: /You can probably get/ })).toHaveAttribute('aria-expanded', 'true');
 });
 
-it('a partner reads the plan and may take it off, but does not record the time', () => {
+it('a partner reads the plan, records its time and may take it off', async () => {
+  const onConfirm = vi.fn().mockResolvedValue();
   viewer.partner = true;
-  show({ plan: { id: 5, display_name: 'Rolo’s', status: 'planned' } }, { onConfirm: () => {}, onRemove: () => {} });
+  show({ plan: { id: 5, display_name: 'Rolo’s', status: 'planned' } }, { onConfirm, onRemove: () => {} });
   const lead = within(screen.getByRole('region', { name: 'The plan' }));
   expect(lead.getByRole('button', { name: 'Remove' })).toBeInTheDocument();
-  expect(lead.queryByRole('button', { name: 'Got it?' })).toBeNull();
+  fireEvent.click(lead.getByRole('button', { name: 'Got it?' }));
+  await act(async () => { fireEvent.click(lead.getByRole('button', { name: 'Confirm time' })); });
+  expect(onConfirm).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ id: 5 }), '19:00');
 });
 
-it('"We have a table" is on a night with no booking, and the owner’s', () => {
+it('"We have a table" is on a night with no booking, for them both, and never on a surprise', () => {
   const button = () => screen.queryByRole('button', { name: 'We have a table' });
   const onTable = () => {};
   let { unmount } = show({}, { onTable });
@@ -91,8 +95,28 @@ it('"We have a table" is on a night with no booking, and the owner’s', () => {
   expect(button()).toBeNull();
   unmount();
   viewer.partner = true;
-  show({}, { onTable });
-  expect(button()).toBeNull();
+  ({ unmount } = show({}, { onTable }));
+  expect(button()).toBeInTheDocument();
+  unmount();
+  show({ plan: { id: 5, display_name: 'Busy', status: 'planned', locked: true } }, { onTable, onConfirm: () => {} });
+  expect(screen.queryByRole('button', { name: /table|Got it|time/ })).toBeNull();
+});
+
+it('says who can fill in a missing release time: the partner cannot, so it never tells them to', () => {
+  const unknown = { out: [{ restaurant: { id: 1, name: 'Unsaid' }, window: { state: 'unknown' }, verdict: { cls: '', head: 'Release time not known' } }] };
+  const open = { openBuckets: { unknown: true } };
+  const { container, unmount } = show(unknown, open);
+  expect(container).toHaveTextContent('Fill in the drop on the Restaurants screen.');
+  unmount();
+  try {
+    setViewer({ person: 'partner', ownerName: 'Robin' });
+    viewer.partner = true;
+    const hers = show(unknown, open).container;
+    expect(hers).toHaveTextContent('Robin can fill in the drop on the Restaurants screen.');
+    expect(hers).not.toHaveTextContent('Fill in the drop');
+  } finally {
+    setViewer({ person: 'owner', ownerName: 'Owner' });
+  }
 });
 
 describe('Escape', () => {

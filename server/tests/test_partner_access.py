@@ -332,6 +332,7 @@ PARTNER_OPEN = [
     "POST /api/dining/drop-checks",
     "POST /api/dining/drop-checks/{restaurant_id}/accept",
     "POST /api/dining/planned-nights",
+    "POST /api/dining/planned-nights/{night_id}/confirm",
     "POST /api/dining/scans",
     "POST /api/dining/scans/live",
     "POST /api/dining/scans/queue",
@@ -553,14 +554,15 @@ REFUSED_TO_THE_PARTNER = [
     ("POST", "/api/handoff"),
     # Today (PR 3) is open with its filters; the ones that are not.
     ("GET", "/api/search"), ("POST", "/api/attention/act"), ("POST", "/api/review/done"), ("PUT", "/api/review/goals"),
-    # Date Night's tools and its writes: the calendar hold and its confirm write to HIS Google
+    # Date Night's tools and its writes: the calendar hold is made and removed on HIS Google
     # Calendar; the rest is his tooling, his quota or his settings.
     ("POST", "/api/dining/restaurants"), ("DELETE", "/api/dining/restaurants/1"),
     ("GET", "/api/dining/restaurants/export"), ("GET", "/api/dining/restaurants/measure-all"),
     ("POST", "/api/dining/restaurants/measure-all"), ("POST", "/api/dining/restaurants/import"),
     ("GET", "/api/dining/settings"), ("PATCH", "/api/dining/settings"), ("GET", "/api/dining/backups"),
     ("POST", "/api/dining/planned-nights/1/hold"), ("DELETE", "/api/dining/planned-nights/1/hold"),
-    ("POST", "/api/dining/planned-nights/1/confirm"),
+    ("POST", "/api/dining/planned-nights/export.ics/confirm"), ("POST", "/api/dining/planned-nights/1/confirm/2"),
+    ("GET", "/api/dining/planned-nights/1/confirm"), ("POST", "/api/dining/planned-nights/1%3F/confirm"),
     # Date Night's tools are hers (2026-11-13); which calendars, discoveries' decisions and the
     # prime-speed recompute stay his.
     ("GET", "/api/dining/calendar/available"), ("PATCH", "/api/dining/calendar/blocks/1"),
@@ -1745,7 +1747,7 @@ class TestShePlansAroundIt:
             assert partner.patch("/api/dining/planned-nights/{}".format(made["id"]), json={"surprise": True}).status_code == 403
             assert partner.delete("/api/dining/planned-nights/{}?remove_hold=true".format(made["id"])).status_code == 403
             assert refused(partner.post("/api/dining/planned-nights/{}/hold".format(made["id"]), json={}))
-            assert refused(partner.post("/api/dining/planned-nights/{}/confirm".format(made["id"]), json={}))
+            assert refused(partner.delete("/api/dining/planned-nights/{}/hold".format(made["id"])))
         finally:
             owner.delete("/api/dining/planned-nights/{}".format(made["id"]))
 
@@ -1759,6 +1761,340 @@ class TestShePlansAroundIt:
     def test_the_owner_replaces_a_night_on_a_date_as_he_always_could(self, owner, evening):
         r = owner.post("/api/dining/planned-nights", json={"date": NIGHT, "custom_name": "Home", "surprise": False})
         assert r.status_code == 201 and r.json()["custom_name"] == "Home"
+
+
+BOOKED_DAY = "2031-11-24"
+BUSY_WORDS = ("Busy", "surprise", "Google", "calendar", "hold")
+
+
+@pytest.fixture
+def his_calendar(gate, monkeypatch):
+    """His Google Calendar, faked: what was written to it, as whom, and nothing that reaches Google."""
+    from app.services import google_calendar
+
+    from core import access
+
+    seen = {"patched": [], "made": [], "deleted": [], "fails": None, "meanwhile": None, "events": {}}
+
+    def wait():
+        """What someone else does, once, while Google is being waited for."""
+        act, seen["meanwhile"] = seen["meanwhile"], None
+        if act:
+            act()
+
+    def patch(db, event_id, body, calendar=None):
+        seen["patched"].append((event_id, body, access.viewer()))
+        wait()
+        if seen["fails"]:
+            raise RuntimeError(seen["fails"])
+        seen["events"].setdefault(event_id, {}).update(body)       # as it lands: after what was written meanwhile
+
+    def make(db, body):
+        seen["made"].append(body)
+        event = "evt-{}".format(len(seen["made"]))
+        seen["events"][event] = dict(body)
+        return event
+
+    monkeypatch.setattr(google_calendar, "patch_event", patch)
+    monkeypatch.setattr(google_calendar, "insert_event", make)
+
+    def delete(db, event_id, calendar=None):
+        seen["deleted"].append(event_id)
+        wait()
+
+    monkeypatch.setattr(google_calendar, "delete_event", delete)
+    return seen
+
+
+@pytest.fixture
+def on_his_calendar(owner, his_calendar):
+    """His ordinary night, with a hold on his calendar."""
+    night = owner.post("/api/dining/planned-nights", json={"date": BOOKED_DAY, "custom_name": "Don Angie"}).json()
+    held = owner.post("/api/dining/planned-nights/{}/hold".format(night["id"]), json={})
+    assert held.status_code == 200 and held.json()["calendar_event_id"] == "evt-1", held.text
+    yield night
+    owner.delete("/api/dining/planned-nights/{}".format(night["id"]))
+
+
+def _hours(body):
+    return body["start"]["dateTime"], body["end"]["dateTime"]
+
+
+class TestSheRecordsATable:
+    """The owner, 2026-12-28: his partner may record a booking already made, and the time she gives it
+    moves that night's event on his calendar. Nothing is booked, and no event is made."""
+
+    def _confirm(self, who, night, time="20:15", **more):
+        return who.post("/api/dining/planned-nights/{}/confirm".format(night["id"]), json={"reservation_time": time, **more})
+
+    def test_her_time_moves_the_start_and_end_of_that_nights_event_and_nothing_else(self, partner, owner, his_calendar, on_his_calendar):
+        r = self._confirm(partner, on_his_calendar)
+        assert r.status_code == 200 and (r.json()["reservation_time"], r.json()["status"]) == ("20:15", "confirmed"), r.text
+        [(event, body, by)] = his_calendar["patched"]
+        assert event == "evt-1" and set(body) == {"start", "end"}
+        assert _hours(body) == (BOOKED_DAY + "T20:15:00", BOOKED_DAY + "T22:15:00")
+        assert by == "owner", "the app's write, not hers"
+        assert len(his_calendar["made"]) == 1 and his_calendar["deleted"] == []
+        assert owner.get("/api/dining/planned-nights/{}".format(on_his_calendar["id"])).json()["reservation_time"] == "20:15"
+
+    def test_her_undo_of_the_time_moves_it_back(self, partner, his_calendar, on_his_calendar):
+        self._confirm(partner, on_his_calendar)
+        r = partner.patch("/api/dining/planned-nights/{}".format(on_his_calendar["id"]),
+                          json={"status": "planned", "reservation_time": None})
+        assert r.status_code == 200, r.text
+        _, body, by = his_calendar["patched"][-1]
+        assert set(body) == {"start", "end"} and by == "owner"
+        assert _hours(body) == (BOOKED_DAY + "T19:00:00", BOOKED_DAY + "T21:00:00")
+
+    def test_her_undo_of_a_replaced_booking_moves_it_back(self, partner, owner, his_calendar, on_his_calendar):
+        booked = self._confirm(owner, on_his_calendar, "19:30").json()
+        over = partner.post("/api/dining/planned-nights", json={
+            "date": BOOKED_DAY, "custom_name": "Sal's", "status": "confirmed", "reservation_time": "18:15"})
+        assert over.status_code == 201, over.text
+        event, body, by = his_calendar["patched"][-1]
+        assert (event, by) == ("evt-1", "owner") and _hours(body)[0] == BOOKED_DAY + "T18:15:00" and "Sal's" in body["summary"]
+        kept = {k: booked[k] for k in ("restaurant_id", "custom_name", "status", "notes", "reservation_time")}
+        assert partner.patch("/api/dining/planned-nights/{}".format(on_his_calendar["id"]), json=kept).status_code == 200
+        event, body, by = his_calendar["patched"][-1]
+        assert (event, by) == ("evt-1", "owner") and body["summary"] == "Dinner — Don Angie"
+        assert _hours(body) == (BOOKED_DAY + "T19:30:00", BOOKED_DAY + "T21:30:00")
+        assert len(his_calendar["made"]) == 1
+
+    def test_a_table_on_a_free_night_or_one_with_no_event_makes_none(self, partner, his_calendar):
+        made = partner.post("/api/dining/planned-nights", json={
+            "date": "2031-11-25", "custom_name": "Sal's", "status": "confirmed", "reservation_time": "18:15"})
+        assert made.status_code == 201 and made.json()["reservation_time"] == "18:15", made.text
+        try:
+            assert self._confirm(partner, made.json(), "19:00").status_code == 200
+            assert (his_calendar["patched"], his_calendar["made"], his_calendar["deleted"]) == ([], [], [])
+        finally:
+            partner.delete("/api/dining/planned-nights/{}".format(made.json()["id"]))
+
+    def test_google_down_the_table_is_kept_and_she_reads_nothing_of_his_account(self, partner, owner, his_calendar, on_his_calendar):
+        his_calendar["fails"] = "404 for calendars/him@example.invalid/events"
+        night = on_his_calendar["id"]
+        for r in (self._confirm(partner, on_his_calendar),
+                  partner.patch("/api/dining/planned-nights/{}".format(night), json={"reservation_time": "21:00"}),
+                  partner.post("/api/dining/planned-nights", json={"date": BOOKED_DAY, "custom_name": "Sal's", "reservation_time": "21:30"})):
+            assert r.status_code in (500, 502) and r.json()["detail"].startswith("Saved"), r.text
+            assert not _leaks(r, "example.invalid", "404"), r.text
+        assert owner.get("/api/dining/planned-nights/{}".format(night)).json()["reservation_time"] == "21:30"
+        his = owner.patch("/api/dining/planned-nights/{}".format(night), json={"reservation_time": "20:00"})
+        assert "example.invalid" in his.text, "his own error still says why"
+
+    def test_the_owners_confirm_is_what_it_was(self, owner, his_calendar, on_his_calendar):
+        assert self._confirm(owner, on_his_calendar, "19:30", duration_minutes=90).status_code == 200
+        _, body, _ = his_calendar["patched"][-1]
+        assert (body["summary"], body["status"]) == ("Dinner — Don Angie", "confirmed")
+        assert _hours(body) == (BOOKED_DAY + "T19:30:00", BOOKED_DAY + "T21:00:00")
+
+    def test_who_recorded_it_is_kept(self, partner, owner, his_calendar, on_his_calendar):
+        assert self._confirm(partner, on_his_calendar).status_code == 200
+        url = "/api/dining/added-by?kind=night&history=true&id={}".format(on_his_calendar["id"])
+        assert '"partner"' in owner.get(url).text
+        assert refused(partner.get(url)), "who did what stays the owner's"
+
+    def test_a_surprise_is_refused_by_id_and_by_date_and_nothing_moves(self, partner, owner, evening, his_calendar):
+        night = evening["night"]
+        assert owner.post("/api/dining/planned-nights/{}/hold".format(night["id"]), json={}).status_code == 200
+        r = self._confirm(partner, night, notes="mine")
+        assert r.status_code == 403 and r.json() == partner.patch(
+            "/api/dining/planned-nights/{}".format(night["id"]), json={"notes": "x"}).json()
+        by_date = partner.post("/api/dining/planned-nights", json={
+            "date": NIGHT, "custom_name": "Sal's", "status": "confirmed", "reservation_time": "18:15"})
+        assert by_date.status_code == 409 and by_date.json()["detail"] == "That evening is already taken."
+        for answer in (r, by_date):
+            assert not _leaks(answer, SECRET_PLACE, SECRET_NOTE, *BUSY_WORDS), answer.text
+        assert his_calendar["patched"] == []
+        his = owner.get("/api/dining/planned-nights/{}".format(night["id"])).json()
+        assert (his["reservation_time"], his["status"], his["notes"], his["surprise"]) == (None, "planned", SECRET_NOTE, True)
+
+    def test_a_surprise_called_off_answers_her_as_no_night_does(self, partner, owner, evening, his_calendar):
+        night = evening["night"]
+        assert owner.post("/api/dining/planned-nights/{}/hold".format(night["id"]), json={}).status_code == 200
+        owner.patch("/api/dining/planned-nights/{}".format(night["id"]), json={"status": "cancelled"})
+        nothing = self._confirm(partner, {"id": 999999})
+        called_off = self._confirm(partner, night)
+        assert nothing.status_code == called_off.status_code == 404
+        assert called_off.json()["detail"].replace(str(night["id"]), "999999") == nothing.json()["detail"]
+        assert owner.get("/api/dining/planned-nights/{}".format(night["id"])).json()["status"] == "cancelled"
+        # Her table on that evening goes ahead, and Google failing on what he left there is not hers to hear.
+        his_calendar["fails"] = "gone"
+        hers = partner.post("/api/dining/planned-nights", json={
+            "date": NIGHT, "custom_name": "Sal's", "status": "confirmed", "reservation_time": "18:15"})
+        assert hers.status_code == 201 and hers.json()["display_name"] == "Sal's", hers.text
+        assert not _leaks(hers, SECRET_PLACE, SECRET_NOTE)
+        # A night of its own: not the event left there, which stays as it is, nor the row's first date.
+        assert hers.json()["calendar_event_id"] is None and hers.json()["created_at"] > night["created_at"]
+        assert self._confirm(partner, night, "19:00").status_code == 200
+        assert his_calendar["patched"] == [] and his_calendar["deleted"] == []
+
+    def _her_changes(self, partner, night):
+        url = "/api/dining/planned-nights/{}".format(night["id"])
+        return {"confirm": lambda: self._confirm(partner, night),
+                "patch": lambda: partner.patch(url, json={"reservation_time": "20:15"}),
+                "post": lambda: partner.post("/api/dining/planned-nights", json={
+                    "date": BOOKED_DAY, "custom_name": "Sal's", "reservation_time": "20:15"})}
+
+    @pytest.mark.parametrize("how", ["confirm", "patch", "post"])
+    @pytest.mark.parametrize("fails", [None, "gone"])
+    def test_a_surprise_made_while_google_answers_is_busy_to_her_and_keeps_what_he_gave_it(
+            self, partner, owner, his_calendar, on_his_calendar, how, fails):
+        night = on_his_calendar
+        url = "/api/dining/planned-nights/{}".format(night["id"])
+        his = {"surprise": True, "custom_name": SECRET_PLACE, "notes": SECRET_NOTE, "reservation_time": "21:45"}
+
+        def surprise():
+            assert owner.patch(url, json=his).status_code == 200
+            his_calendar["fails"] = fails
+
+        his_calendar["meanwhile"] = surprise
+        r = self._her_changes(partner, night)[how]()
+        assert not _leaks(r, SECRET_PLACE, SECRET_NOTE, "21:45"), r.text
+        if fails is None:
+            assert r.status_code in (200, 201) and r.json()["locked"] is True, r.text
+        now = owner.get(url).json()
+        assert {k: now[k] for k in his} == his
+
+    @pytest.mark.parametrize("how", ["confirm", "patch", "post"])
+    def test_the_event_says_what_the_night_is_when_a_change_lands_last(self, partner, owner, his_calendar, on_his_calendar, how):
+        url = "/api/dining/planned-nights/{}".format(on_his_calendar["id"])
+        his_calendar["meanwhile"] = lambda: owner.patch(url, json={
+            "surprise": True, "custom_name": SECRET_PLACE, "notes": SECRET_NOTE, "reservation_time": "21:45"})
+        self._her_changes(partner, on_his_calendar)[how]()
+        event = his_calendar["events"]["evt-1"]
+        assert (event["summary"], event["description"], event["visibility"]) == ("Busy", "", "private")
+        assert _hours(event) == (BOOKED_DAY + "T21:45:00", BOOKED_DAY + "T23:45:00")
+        assert len(his_calendar["patched"]) == 3 and his_calendar["patched"][-1][2] == "owner"
+
+    def test_the_event_is_written_again_once_and_no_more(self, partner, owner, his_calendar, on_his_calendar):
+        url, times = "/api/dining/planned-nights/{}".format(on_his_calendar["id"]), iter(["21:00", "21:15", "21:30", "21:45"])
+
+        def again():
+            from app.database import SessionLocal
+            from app.models import PlannedNight
+
+            with SessionLocal() as db:
+                db.get(PlannedNight, on_his_calendar["id"]).reservation_time = next(times)
+                db.commit()
+            his_calendar["meanwhile"] = again
+
+        his_calendar["meanwhile"] = again
+        assert partner.patch(url, json={"reservation_time": "20:15"}).status_code == 200
+        his_calendar["meanwhile"] = None
+        assert len(his_calendar["patched"]) == 2
+
+    def test_a_hold_with_hours_of_its_own_keeps_them_when_it_is_written_again(self, partner, owner, his_calendar, on_his_calendar):
+        url = "/api/dining/planned-nights/{}".format(on_his_calendar["id"])
+        hours = {k: his_calendar["events"]["evt-1"][k] for k in ("start", "end")}
+        his_calendar["meanwhile"] = lambda: owner.patch(url, json={"surprise": True})
+        assert owner.patch(url, json={"custom_name": "Sal's"}).status_code == 200
+        event = his_calendar["events"]["evt-1"]
+        assert event["summary"] == "Busy" and {k: event[k] for k in hours} == hours
+        assert all("start" not in body for _, body, _ in his_calendar["patched"])
+
+    def test_a_new_night_that_became_a_surprise_as_it_was_saved_is_busy_to_her(self, partner, owner, his_calendar):
+        from sqlalchemy import event
+
+        from app.database import SessionLocal
+
+        seen = []
+
+        def then(session):
+            if seen:
+                return
+            seen.append(None)
+            night = next(n for n in owner.get("/api/dining/planned-nights").json() if n["date"] == "2031-11-26")
+            seen[0] = night["id"]
+            assert owner.patch("/api/dining/planned-nights/{}".format(night["id"]), json={
+                "surprise": True, "custom_name": SECRET_PLACE, "notes": SECRET_NOTE}).status_code == 200
+
+        event.listen(SessionLocal, "after_commit", then)
+        try:
+            r = partner.post("/api/dining/planned-nights", json={"date": "2031-11-26", "custom_name": "Sal's"})
+            assert r.status_code == 201 and r.json()["locked"] is True, r.text
+            assert not _leaks(r, SECRET_PLACE, SECRET_NOTE)
+        finally:
+            event.remove(SessionLocal, "after_commit", then)
+            owner.delete("/api/dining/planned-nights/{}".format(seen[0]))
+
+    @pytest.mark.parametrize("change", [{"notes": "By the window"}, {"reservation_time": "21:00"},
+                                        {"custom_name": "Rolo's"}, {"status": "planned"}])
+    @pytest.mark.parametrize("undoes", ["partner", "owner"])
+    def test_an_undo_leaves_a_night_changed_since_as_it_is(self, partner, owner, his_calendar, on_his_calendar, undoes, change):
+        mine, theirs = (partner, owner) if undoes == "partner" else (owner, partner)
+        url = "/api/dining/planned-nights/{}".format(on_his_calendar["id"])
+        assert self._confirm(mine, on_his_calendar).status_code == 200
+        before = {"restaurant_id": None, "custom_name": "Don Angie", "status": "planned", "notes": None, "reservation_time": None}
+        undo = {**before, "left_as": {**before, "status": "confirmed", "reservation_time": "20:15"}}
+        assert theirs.patch(url, json=change).status_code == 200
+        event = dict(his_calendar["events"]["evt-1"])
+        r = mine.patch(url, json=undo)
+        assert r.status_code == 409 and r.json()["detail"] == "That night was changed since, so it was left as it is.", r.text
+        now = owner.get(url).json()
+        assert {k: now[k] for k in before} == {**undo["left_as"], **change}
+        assert his_calendar["events"]["evt-1"] == event
+
+    def test_an_undo_of_what_is_still_there_goes_ahead_and_again_changes_nothing(self, partner, his_calendar, on_his_calendar):
+        url = "/api/dining/planned-nights/{}".format(on_his_calendar["id"])
+        self._confirm(partner, on_his_calendar)
+        before = {"restaurant_id": None, "custom_name": "Don Angie", "status": "planned", "notes": None, "reservation_time": None}
+        undo = {**before, "left_as": {**before, "status": "confirmed", "reservation_time": "20:15"}}
+        for _ in range(2):                                 # the second: its first answer was lost on the way
+            r = partner.patch(url, json=undo)
+            assert r.status_code == 200 and {k: r.json()[k] for k in before} == before, r.text
+        assert _hours(his_calendar["events"]["evt-1"])[0] == BOOKED_DAY + "T19:00:00"
+
+    def test_an_undo_on_a_surprise_says_only_that_it_is_not_hers(self, partner, evening):
+        left = {"restaurant_id": None, "custom_name": "Sal's", "status": "planned", "notes": None, "reservation_time": None}
+        r = partner.patch("/api/dining/planned-nights/{}".format(evening["night"]["id"]), json={"status": "planned", "left_as": left})
+        assert r.status_code == 403 and r.json()["detail"] == "That night isn't yours to change."
+
+    @pytest.mark.parametrize("how", ["confirm", "patch", "post"])
+    def test_a_surprise_made_as_her_change_is_saved_moves_no_event(
+            self, partner, owner, his_calendar, on_his_calendar, monkeypatch, how):
+        from app.services import surprises
+
+        from core import attribution
+
+        real, night = attribution.note, on_his_calendar
+
+        def note(db, what, kind, entry, **more):
+            real(db, what, kind, entry, **more)
+            act, his_calendar["meanwhile"] = his_calendar["meanwhile"], None
+            if act:
+                act()
+
+        def surprise():
+            assert owner.patch("/api/dining/planned-nights/{}".format(night["id"]), json={
+                "surprise": True, "custom_name": SECRET_PLACE, "notes": SECRET_NOTE}).status_code == 200
+            his_calendar["patched"].clear()
+
+        monkeypatch.setattr(surprises, "CHANGED", [])
+        monkeypatch.setattr(attribution, "note", note)
+        his_calendar["meanwhile"] = surprise
+        r = self._her_changes(partner, night)[how]()
+        assert r.status_code == 403 and not _leaks(r, SECRET_PLACE, SECRET_NOTE), r.text
+        assert his_calendar["patched"] == []
+
+    @pytest.mark.parametrize("how", ["confirm", "patch", "post"])
+    @pytest.mark.parametrize("fails", [None, "gone"])
+    def test_a_night_he_removed_while_google_answers_is_a_404(self, partner, owner, his_calendar, on_his_calendar, how, fails):
+        def remove():
+            assert owner.delete("/api/dining/planned-nights/{}".format(on_his_calendar["id"])).status_code == 204
+            his_calendar["fails"] = fails
+
+        his_calendar["meanwhile"] = remove
+        r = self._her_changes(partner, on_his_calendar)[how]()
+        assert r.status_code == 404, r.text
+
+    @pytest.mark.parametrize("by", ["id", "date"])
+    def test_a_night_she_removes_is_gone_before_google_is_waited_for(self, partner, owner, his_calendar, on_his_calendar, by):
+        url, during = "/api/dining/planned-nights/{}".format(on_his_calendar["id"]), []
+        his_calendar["meanwhile"] = lambda: during.append(owner.patch(url, json={"surprise": True}).status_code)
+        path = url if by == "id" else "/api/dining/planned-nights/by-date/" + BOOKED_DAY
+        assert partner.delete(path).status_code == 204
+        assert during == [404] and his_calendar["deleted"] == ["evt-1"]
 
 
 class TestTheStar:

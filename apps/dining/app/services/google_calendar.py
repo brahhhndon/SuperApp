@@ -766,6 +766,14 @@ def surprise_fields(night: PlannedNight) -> Dict[str, Any]:
     }
 
 
+def hold_titles(night: PlannedNight) -> Tuple[str, ...]:
+    """The titles this night's event may have. The time the partner records moves an
+    event and leaves its title, so a booked night's may still say "Date night"."""
+    if night.surprise:
+        return (SURPRISE_TITLE,)
+    return tuple("{} — {}".format(kind, night.display_name) for kind in ("Dinner", "Date night"))
+
+
 def delete_hold(db: Session, event_id: str, calendar: Optional[str] = None) -> None:
     if calendar:
         delete_event(db, event_id, calendar=calendar)

@@ -78,9 +78,9 @@ Default: free/busy from both Google Calendars answers "are we free". Each of you
 
 Planning another place on a night replaces what was there. When that was **booked** (it has a time, or was confirmed),
 the app asks first ("Don Angie is booked for 7:30pm") and says the table itself still has to be canceled with the
-restaurant. Every replaced or removed night offers Undo, which puts back the place, time, notes and calendar hold
+restaurant. Every replaced or removed night offers Undo, as Got it? and Change time do; it puts back the place, time, notes and calendar hold
 (`web/src/sections/dining/planning.jsx`, used by every screen that plans). Undo of a removed night never writes over
-one planned since. It makes the night again, so Notion gets a new page for it and "added by" names whoever tapped
+one planned since, and Undo of a place or a time is refused, saying so, when the night was changed since. It makes the night again, so Notion gets a new page for it and "added by" names whoever tapped
 Undo; the partner's Undo can't put the owner's calendar hold back, and says so. A hold already on the calendar follows the night's place and time.
 
 ## The phone's calendar (2026-12-28)
@@ -117,10 +117,10 @@ link goes where the person came from. Docked beside the calendar, a night tapped
 ## A night with a plan (2026-12-28)
 
 A planned night leads with its plan (`components/NightLead.jsx`): the time, the place, where it is, Booked or Not
-booked yet, and Maps; one not booked yet has its Reserve link too. Got it? or Change time (the owner's) and Remove are
+booked yet, and Maps; one not booked yet has its Reserve link too. Got it? or Change time and Remove are
 there as well. The other places stay below, and on a booked night **You can probably get** starts folded.
 
-**We have a table** (`components/TableForm.jsx`, the owner's), on any night without a booking, records one already made:
+**We have a table** (`components/TableForm.jsx`, for them both, never on a surprise), on any night without a booking, records one already made:
 a place from the list or any name, and the time. It goes through the same question and Undo as a plan, it never books,
 Back closes the form and leaves the night open. What was typed is kept for its night (`drafts.js`), so another night
 tapped or Back loses nothing, until it is saved or canceled. A place typed by name has no release to chase, so it gets no alarm.
