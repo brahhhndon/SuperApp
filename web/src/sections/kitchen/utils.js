@@ -104,6 +104,9 @@ export function formatAmount(n) {
   return String(Math.round(n * 10) / 10);
 }
 
+// "1⁄2" with the slash many recipe sites write, and "1,500", as parse_line in grocery.py reads them.
+const plainNumbers = (line) => String(line || '').replaceAll('\u2044', '/').replace(/(\d),(?=\d{3}\b)/g, '$1');
+
 /**
  * An ingredient line with its leading amount scaled: ("1 1/2 cups flour", 2)
  * → "3 cups flour", ("2-3 cloves garlic", ½) → "1–1½ cloves garlic". A line
@@ -114,14 +117,15 @@ export function formatAmount(n) {
  */
 export function scaleLine(line, factor) {
   if (!factor || factor === 1) return line;
-  const m = LEADING.exec(line || '');
+  const plain = plainNumbers(line);
+  const m = LEADING.exec(plain);
   if (!m) return line;
   const a = parseAmount(m[2]);
   if (!Number.isFinite(a)) return line;
   const times = (low, high) => (high && Number.isFinite(parseAmount(high))
     ? `${formatAmount(parseAmount(low) * factor)}–${formatAmount(parseAmount(high) * factor)}`
     : formatAmount(parseAmount(low) * factor));
-  const rest = line.slice(m[0].length);
+  const rest = plain.slice(m[0].length);
   const measured = new RegExp(`^\\s*-?${MEASURE}\\b`, 'i').test(rest);
   return `${m[1]}${times(m[2], m[3])}${measured ? rest.replace(ALSO, (_, before, low, high) => before + times(low, high)) : rest}`;
 }
