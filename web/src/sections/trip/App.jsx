@@ -1142,7 +1142,9 @@ function StopEdits({ stop }) {
           <button type="button" className="btn" onClick={openEdit}>Edit time &amp; notes</button>
           {stop.added_here && (
             <button type="button" className="btn" disabled={busy}
-              onClick={() => run(() => act(() => api.del(`/stops/${stop.id}`), `${stop.name}: removed`))}>
+              onClick={() => run(() => act(() => api.del(`/stops/${stop.id}`), `${stop.name}: removed`,
+                // The routes that put these back are the owner's: no Undo that the server would refuse her.
+                isPartner() ? undefined : () => api.post(`/stops/${stop.id}/restore`)))}>
               Remove
             </button>
           )}

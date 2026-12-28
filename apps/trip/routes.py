@@ -17,6 +17,7 @@ there (see edits.py):
   * `GET|POST /calendar`     — the trip in Google Calendar: status, on, off.
   * `POST /stops/{id}/booked`, `PATCH /stops/{id}`, `POST /stops`,
     `DELETE /stops/{id}`, `POST /places/{id}/status` — the edits.
+  * `POST /stops/{id}/restore` — Undo for a removed stop. The owner's.
 
 **Any route is for one trip**: `?trip=<id>` (a trip from `GET /trips`), Mexico City when
 none is named (`/plan` alone answers for the current trip instead, or says there is none).
@@ -586,6 +587,13 @@ def remove_stop(stop_id: str) -> dict:
     _page_is_visible(stop_id)
     _editing(lambda e: e.remove_added_stop(stop_id))
     return {"ok": True}
+
+
+@api_router.post("/stops/{stop_id}/restore")
+def restore_stop(stop_id: str) -> dict:
+    """Undo of a removal: a stop the app added comes back out of Notion's trash, as it was."""
+    _page_is_visible(stop_id)
+    return _editing(lambda e: e.restore_added_stop(stop_id))
 
 
 @api_router.post("/places")

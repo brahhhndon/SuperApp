@@ -259,6 +259,8 @@ REVIEWED = {
         'Face ID is reached from his privacy controls only',
     ('sections/trip/App.jsx', 'POST', '/api/trip/calendar'):
         'the Calendar card is drawn for him only',
+    ('sections/trip/App.jsx', 'POST', '/api/trip/stops/x1/restore'):
+        "Remove's Undo is offered to him only (StopEdits, isPartner())",
     ('sections/trip/Bookings.jsx', 'GET', '/api/trip/bookings/unfiled'):
         'the Unfiled tray is drawn for him only (Bookings `owner`, and UnfiledTray checks isPartner())',
     ('sections/trip/Bookings.jsx', 'POST', '/api/trip/bookings/x1/add'):

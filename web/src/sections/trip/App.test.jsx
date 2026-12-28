@@ -14,6 +14,7 @@ import TripApp from './App.jsx';
 import { recallPlaces, recallPlan, rememberPlaces, rememberPlan } from './lib.js';
 import { setActiveTrip } from '../../shared/api.js';
 import { connection } from '../../shared/store/status.js';
+import { setViewer } from '../../shared/viewer.js';
 
 const minutesAgo = (n) => new Date(Date.now() - n * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -923,6 +924,41 @@ describe('editing from the app', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(await screen.findByText('Aperitivo at Bar Mauro: saved')).toBeInTheDocument();
     expect(Boolean(screen.queryByRole('button', { name: 'Undo' }))).toBe(offered);
+  });
+
+  async function removeAnAddedStop() {
+    const calls = routes();
+    const plain = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options = {}) => {
+      const answer = await plain(url, options);
+      if ((options.method || 'GET') !== 'GET' || String(url).includes('/nearby')) return answer;
+      const plan = await answer.json();
+      plan.days[0].stops[0].added_here = true;
+      return { ok: true, status: 200, json: async () => plan };
+    });
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: removed')).toBeInTheDocument();
+    return calls;
+  }
+
+  it('offers Undo after a stop is removed, which puts it back', async () => {
+    const calls = await removeAnAddedStop();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.queryByText('Aperitivo at Bar Mauro: removed')).not.toBeInTheDocument());
+    expect(calls.map(([method, path]) => [method, path])).toEqual([
+      ['DELETE', '/api/trip/stops/m'], ['POST', '/api/trip/stops/m/restore']]);
+  });
+
+  it('offers the partner no Undo that the server would refuse', async () => {
+    setViewer({ person: 'partner' });
+    try {
+      await removeAnAddedStop();
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    } finally {
+      setViewer({ person: 'owner' });
+    }
   });
 
   it('saves nothing when nothing was changed', async () => {

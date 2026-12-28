@@ -17,6 +17,7 @@ Four things, chosen because they are what happens on the move:
 Only columns the app already reads are written. A stop added here can be taken
 back out (to Notion's trash, which keeps it recoverable), but only one the app
 itself added: removing a stop you wrote in Notion is a decision for Notion.
+Undo brings it back out of the trash (`restore_added_stop`).
 """
 
 from __future__ import annotations
@@ -515,6 +516,35 @@ def remove_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Op
     finally:
         conn.close()
     _follow(trip)
+
+
+def restore_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> Dict[str, Any]:
+    """Undo of `remove_added_stop`: the page out of Notion's trash, and back in the snapshot as Notion has it.
+    No column is written. The page is read first: one already out of the trash (put back in Notion, or a second
+    press) is only read back in, so nothing changed there in between is touched."""
+    trip = scope.resolve(trip_id)
+    conn = db.connect()
+    try:
+        if stop_id not in _created(conn, trip):
+            raise EditRefused("only a stop added from the app can be put back from the app; "
+                              "restore the others from Notion's trash")
+
+        def back(c: Client) -> Dict[str, Any]:
+            try:
+                page = c.page(stop_id)
+            except NotionError as exc:
+                if exc.status == 404:
+                    raise EditRefused("this stop is no longer in Notion's trash, so it cannot be put back") from exc
+                raise
+            if page.get("in_trash") or page.get("archived"):
+                page = c.update_page(stop_id, in_trash=False)
+            return page
+
+        flat = _store(conn, "itinerary", _send(client, back, trip), trip)
+    finally:
+        conn.close()
+    _follow(trip)
+    return flat
 
 
 def remove_added_place(place_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> None:

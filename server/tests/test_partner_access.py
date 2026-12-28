@@ -650,6 +650,10 @@ class TestWhatThePartnerMayCall:
         assert not refused(partner.patch("/api/trip/stops/1", json={}))
         assert refused(partner.post("/api/trip/calendar", json={}))
 
+    def test_putting_back_a_removed_stop_is_the_owners(self, partner, owner):
+        assert refused(partner.post("/api/trip/stops/1/restore", json={}))
+        assert not refused(owner.post("/api/trip/stops/1/restore", json={}))
+
     def test_the_restaurants_are_read_and_only_the_star_is_hers_to_write(self, partner):
         assert partner.get("/api/dining/restaurants").status_code == 200
         # The gate lets the star's PATCH through (the route holds it to the star: TestDateNight).
