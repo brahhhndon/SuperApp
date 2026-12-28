@@ -69,9 +69,10 @@ def table_counts(conn: sqlite3.Connection) -> Dict[str, Optional[int]]:
 
 
 def stamp(conn: sqlite3.Connection) -> None:
-    """Record in the file itself when it was made (or first stamped), for a store with no migrations: without
-    it a lost one, made again empty, looks like one whose rows were all cleared."""
-    if not conn.execute("PRAGMA user_version").fetchone()[0]:
+    """Record in a new file when it was made, for a store with no migrations: without it a lost one, made
+    again empty, looks like one whose rows were all cleared. Call it before the first CREATE TABLE. A file that
+    has tables is left alone: no stamp means older than any, which stays true of a copy that is restored."""
+    if conn.execute("SELECT 1 FROM sqlite_master LIMIT 1").fetchone() is None:
         conn.execute("PRAGMA user_version = {}".format(int(time.time())))
 
 
@@ -122,7 +123,8 @@ def fell(label: str, was: Counts, now: Counts) -> Optional[Tuple[str, int, int]]
 class Facts:
     name: str
     counts: Counts
-    began: str                                  # when its first migration ran or it was stamped, or ""
+    began: str                                  # when its first migration ran, or ""
+    stamped: int                                # when it was made (`stamp`); 0 for one from before stamps
 
 
 def facts(path: str, target: str) -> Optional[Facts]:
@@ -134,24 +136,24 @@ def facts(path: str, target: str) -> Optional[Facts]:
             began = ""
             if "schema_migrations" in counts.every:
                 began = conn.execute("SELECT MIN(applied_at) FROM schema_migrations").fetchone()[0] or ""
-            else:
-                made = conn.execute("PRAGMA user_version").fetchone()[0]
-                if made > 0:
-                    began = datetime.fromtimestamp(made, timezone.utc).strftime("%Y-%m-%d %H:%M:%S")
+            stamped = conn.execute("PRAGMA user_version").fetchone()[0]
         finally:
             conn.close()
     except sqlite3.Error:
         return None
-    return Facts(os.path.basename(path), counts, str(began))
+    return Facts(os.path.basename(path), counts, str(began), stamped)
 
 
 def compare(newest: Facts, older: Sequence[Facts]) -> List[str]:
     """What `newest` has lost against any of `older`, in words."""
     out: List[str] = []
-    recreated = next((f for f in older if f.began and newest.began and newest.began > f.began), None)
+    # Each date only against its own kind: a store that gains migrations later is not a new file.
+    remigrated = next((f for f in older if f.began and newest.began and newest.began > f.began), None)
+    restamped = next((f for f in older if newest.stamped > f.stamped), None)
+    recreated = remigrated or restamped
     if recreated is not None:
-        out.append("the database was made anew on {}; {} is from before that".format(
-            newest.began[:10], recreated.name))
+        day = newest.began[:10] if remigrated else datetime.fromtimestamp(newest.stamped, timezone.utc).date()
+        out.append("the database was made anew on {}; {} is from before that".format(day, recreated.name))
     most: Dict[str, Tuple[int, int, str]] = {}
     for f in older:
         for label in f.counts.lasting:

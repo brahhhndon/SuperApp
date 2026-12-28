@@ -180,6 +180,71 @@ def test_a_store_with_no_migrations_made_anew_is_caught(folder, tmp_path, monkey
     assert "made anew on" in backup_loss.lost(str(folder), target)[0]
 
 
+@pytest.fixture(params=["capture", "sync-notes"])
+def small_store(request, folder, tmp_path, monkeypatch):
+    """(its module, `copy(day)`: open it as the app does that day, then back it up)."""
+    monkeypatch.setenv("SCHEDULES_DB_PATH", str(tmp_path / "schedules.db"))
+    module = capture if request.param == "capture" else sync_notes
+
+    def copy(day, opened=True):
+        monkeypatch.setattr(time, "time", lambda: 1_790_000_000 + day * 86_400)
+        if opened:
+            module._connect().close()
+        made = folder / shared_stores.store().create(request.param).name
+        return made.rename(folder / "{}-202612{}-042200.db".format(request.param, day))
+
+    return request.param, module, copy
+
+
+def before_stamps(module):
+    """The file as the code before `stamp` made it, with five rows."""
+    module._connect().close()
+    with sqlite3.connect(module.path()) as conn:
+        conn.execute("PRAGMA user_version = 0")
+        if module is capture:
+            conn.executemany("INSERT INTO captures (id, at, source, text, status, filed) "
+                             "VALUES (?, '2026-12-20', 'text', 'x', 'kept', '{}')", [(str(i),) for i in range(5)])
+        else:
+            conn.executemany("INSERT INTO notes (key, section, level, title, at) "
+                             "VALUES (?, 'dining', 'fyi', 'x', '2026-12-20')", [(str(i),) for i in range(5)])
+    conn.close()
+
+
+def test_restoring_a_copy_from_before_stamps_is_no_new_database(folder, small_store):
+    target, module, copy = small_store
+    before_stamps(module)
+    old = copy(22, opened=False).read_bytes()          # by the code before stamps
+    copy(23)
+    with open(module.path(), "wb") as live:
+        live.write(old)
+    copy(24)
+    assert backup_loss.lost(str(folder), target) == []
+
+
+def test_a_small_file_lost_before_its_first_start_with_stamps_is_caught(folder, small_store):
+    target, module, copy = small_store
+    before_stamps(module)
+    copy(23, opened=False)
+    os.unlink(module.path())
+    copy(24)
+    assert "made anew on" in "".join(backup_loss.lost(str(folder), target))
+
+
+def test_a_store_that_gains_migrations_is_not_made_anew(folder, small_store):
+    target, module, copy = small_store
+    before_stamps(module)
+    copy(23, opened=False)
+    with sqlite3.connect(module.path()) as conn:
+        conn.execute("CREATE TABLE schema_migrations (name TEXT, applied_at TEXT)")
+        conn.execute("INSERT INTO schema_migrations VALUES ('001.sql', '2026-12-24 10:00:00')")
+    conn.close()
+    copy(24)
+    assert backup_loss.lost(str(folder), target) == []
+    os.unlink(module.path())
+    copy(25)
+    assert "made anew on" in "".join(backup_loss.lost(str(folder), target)), "still caught by its stamp"
+
+
 def test_accepting_a_loss_stops_it_and_a_later_one_is_caught(folder, capsys):
     night(folder, 2, {"tx": 100})
     night(folder, 1, {"tx": 40})
