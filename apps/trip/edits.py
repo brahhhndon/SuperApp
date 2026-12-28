@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import logging
+import time
 import uuid
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
@@ -31,6 +32,7 @@ from typing import Any, Dict, List, Optional
 from apps.trip import db, scope, template, when
 from apps.trip.notion import Client, NotionError, flatten
 from apps.trip.sync import configured, ids_for
+from core import attribution
 from core.notion import p_place
 
 log = logging.getLogger("trip.edits")
@@ -280,7 +282,7 @@ def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Option
 
         was, rich, sent, page = _send(client, book, trip)
         flat = _store(conn, "itinerary", page, trip)
-        press = {"id": uuid.uuid4().hex, "stop": stop_id, "was": was, "wrote": _booking_columns(page),
+        press = {"id": uuid.uuid4().hex, "stop": stop_id, "by": attribution.current_person(), "was": was, "wrote": _booking_columns(page),
                  "was_rich": None, "wrote_rich": None}
         sure = not was["Booking"] == was["Reservation status"] == "Booked"
         if "Confirmation" in sent:
@@ -298,7 +300,8 @@ def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Option
 def undo_booked(stop_id: str, press_id: str, client: Optional[Client] = None) -> Dict[str, Any]:
     """Undo of one `mark_booked`: Booking, Reservation status and Confirmation back together as they were, the
     empty ones empty and the Confirmation with its links and formatting. The page is read first, and if any of the
-    three is not what that press left, someone has changed it since: nothing is written, and the refusal says so."""
+    three is not what that press left, someone has changed it since: nothing is written, and the refusal says so.
+    The partner undoes only their own press; the owner, either's."""
     conn = db.connect()
     try:
         if _row(conn, "itinerary", stop_id) is None:
@@ -307,6 +310,8 @@ def undo_booked(stop_id: str, press_id: str, client: Optional[Client] = None) ->
         press = next((r for r in _booked_undos(conn, trip) if r["id"] == press_id and r["stop"] == stop_id), None)
         if press is None:
             raise EditRefused("this can no longer be undone here; change the stop in Notion")
+        if attribution.current_person() == "partner" and press.get("by") != "partner":
+            raise EditRefused("only the person who marked this stop booked can undo it")
         was, wrote = press["was"], press["wrote"]
         properties: Dict[str, Any] = {
             name: {"select": {"name": was[name]} if was[name] else None} for name in ("Booking", "Reservation status")}
@@ -628,8 +633,30 @@ def add_place(name: Optional[str], *, kind: Optional[str] = None, address: Optio
     return flat
 
 
-def remove_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> None:
-    """Take back a stop this app added — to Notion's trash, recoverable there."""
+REMOVALS = 20                    # how many of the partner's removals are remembered for their Undo, a trip
+JUST_REMOVED = 600               # seconds their Undo is taken for: what they just removed, not any stop of the past
+
+
+def _their_removals(conn, trip_id: str) -> List[Dict[str, Any]]:
+    row = conn.execute("SELECT value FROM settings WHERE key = ?",
+                       (scope.setting_key("partner_removed_stops", trip_id),)).fetchone()
+    return json.loads(row["value"]) if row else []
+
+
+def _note_removal(conn, trip_id: str, stop_id: str, theirs: bool) -> None:
+    """Whether the stop's latest removal is the partner's: anyone else's, or a restore, ends an earlier one."""
+    kept = [r for r in _their_removals(conn, trip_id) if r["stop"] != stop_id]
+    kept += [{"stop": stop_id, "at": time.time()}] if theirs else []
+    conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                 (scope.setting_key("partner_removed_stops", trip_id), json.dumps(kept[-REMOVALS:])))
+    conn.commit()
+
+
+def remove_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> bool:
+    """Take back a stop this app added — to Notion's trash, recoverable there. Whether this person may undo it:
+    not the partner when the page was in the trash already, since that removal may be someone else's."""
+    partner = attribution.current_person() == "partner"
     conn = db.connect()
     try:
         # The stop's own trip decides, when it is in the snapshot; `trip_id` names it otherwise.
@@ -638,24 +665,41 @@ def remove_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Op
         if stop_id not in _created(conn, trip):
             raise EditRefused("only a stop added from the app can be removed from the app; "
                               "remove the others in Notion")
-        _send(client, lambda c: c.update_page(stop_id, in_trash=True), trip)
+
+        def remove(c: Client) -> bool:
+            if partner:                                  # only their Undo depends on it
+                page = c.page(stop_id)
+                if page.get("in_trash") or page.get("archived"):
+                    return False
+            c.update_page(stop_id, in_trash=True)
+            return True
+
+        undoable = _send(client, remove, trip)
         conn.execute("DELETE FROM pages WHERE source = 'itinerary' AND id = ? AND trip_id = ?", (stop_id, trip))
-        conn.commit()
+        _note_removal(conn, trip, stop_id, partner and undoable)
     finally:
         conn.close()
     _follow(trip)
+    return undoable
 
 
 def restore_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> Dict[str, Any]:
     """Undo of `remove_added_stop`: the page out of Notion's trash, and back in the snapshot as Notion has it.
     No column is written. The page is read first: one already out of the trash (put back in Notion, or a second
-    press) is only read back in, so nothing changed there in between is touched."""
+    press) is only read back in, so nothing changed there in between is touched. The partner puts back only a stop
+    they just removed themselves; the owner, either's."""
     trip = scope.resolve(trip_id)
     conn = db.connect()
     try:
         if stop_id not in _created(conn, trip):
             raise EditRefused("only a stop added from the app can be put back from the app; "
                               "restore the others from Notion's trash")
+        if attribution.current_person() == "partner":
+            theirs = next((r for r in _their_removals(conn, trip) if r["stop"] == stop_id), None)
+            if theirs is None:
+                raise EditRefused("only the person who removed this stop can put it back")
+            if time.time() - theirs["at"] > JUST_REMOVED:
+                raise EditRefused("this can no longer be undone here; restore the stop from Notion's trash")
 
         def back(c: Client) -> Dict[str, Any]:
             try:
@@ -669,6 +713,7 @@ def restore_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: O
             return page
 
         flat = _store(conn, "itinerary", _send(client, back, trip), trip)
+        _note_removal(conn, trip, stop_id, False)
     finally:
         conn.close()
     _follow(trip)

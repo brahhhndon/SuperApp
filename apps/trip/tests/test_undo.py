@@ -14,6 +14,7 @@ from apps.trip import calendar_sync, edits
 from apps.trip import db as trip_db
 from apps.trip.routes import api_router
 from apps.trip.tests.fake_notion import FakeNotion
+from core import access
 
 ITIN = "6e2f0b22-0123-4567-89ab-cdef01234567"
 PLACES = "7e3f0c33-0123-4567-89ab-cdef01234567"
@@ -70,7 +71,7 @@ class TestRestoreARemovedStop:
         assert fake.pages[stop]["in_trash"] and held(stop) is None
         fake.followed.clear()
         answer = api.post("/api/trip/stops/{}/restore".format(stop))
-        assert answer.status_code == 200 and answer.json()["id"] == stop
+        assert answer.status_code == 200
         assert fake.pages[stop]["in_trash"] is False
         assert held(stop) == before
         assert len(fake.followed) == 1                       # the calendar follows
@@ -319,3 +320,124 @@ class TestUndoMarkBooked:
         fake.pages[stop]["properties"]["Confirmation"] = {"id": "p", "type": "rich_text", "rich_text": self.RICH[1:2]}
         answer = self.undo(api, stop, token)
         assert answer.status_code == 400 and "changed after it was marked booked" in answer.json()["detail"]
+
+
+class TestThePartnersUndo:
+    """The partner takes back only their own removal or booking (the owner, 2026-12-28); the owner takes back either."""
+
+    OTHER = "bbbbbbbb-0000-0000-0000-00000000000b"
+
+    @pytest.fixture
+    def both(self, fake):
+        """The routes as each person: who is asking is set around the request, as the gate does."""
+        app = FastAPI()
+        app.include_router(api_router, prefix="/api/trip")
+
+        def asked_by(person):
+            async def gate(scope, receive, send):
+                token = access.set_viewer(person)
+                try:
+                    await app(scope, receive, send)
+                finally:
+                    access.reset_viewer(token)
+            return TestClient(gate)
+
+        return asked_by(access.OWNER), asked_by(access.PARTNER)
+
+    @staticmethod
+    def restore(who, stop, **more):
+        return who.post("/api/trip/stops/{}/restore".format(stop), **more)
+
+    @staticmethod
+    def book(who, stop):
+        return who.post("/api/trip/stops/{}/booked".format(stop), json={"confirmation": "ABC-1"}).json()["undo"]
+
+    @staticmethod
+    def undo(who, stop, token, **more):
+        return who.post("/api/trip/stops/{}/booked/undo".format(stop), json={"undo": token}, **more)
+
+    def test_a_stop_they_removed_comes_back(self, fake, both):
+        _, partner = both
+        stop = a_stop()
+        assert partner.delete("/api/trip/stops/" + stop).json() == {"ok": True}
+        answer = self.restore(partner, stop)
+        assert answer.status_code == 200 and answer.json() == {"ok": True}      # none of the page's other columns
+        assert fake.pages[stop]["in_trash"] is False and held(stop)
+
+    def test_a_stop_the_owner_removed_does_not(self, fake, both):
+        owner, partner = both
+        stop = a_stop()
+        owner.delete("/api/trip/stops/" + stop)
+        answer = self.restore(partner, stop)
+        assert answer.status_code == 400 and answer.json()["detail"] == "only the person who removed this stop can put it back"
+        assert fake.pages[stop]["in_trash"] is True and held(stop) is None
+        assert self.restore(owner, stop).status_code == 200
+
+    def test_the_owner_takes_back_either(self, fake, both):
+        owner, partner = both
+        stop = a_stop()
+        partner.delete("/api/trip/stops/" + stop)
+        assert self.restore(owner, stop).status_code == 200
+        token = self.book(partner, stop)
+        assert self.undo(owner, stop, token).status_code == 200
+        assert columns(fake, stop)["Booking"] == "No booking needed"
+
+    def test_their_removal_counts_once(self, fake, both):
+        """Put back, then removed by the owner or in Notion: the earlier removal is not a key to that one."""
+        owner, partner = both
+        stop = a_stop()
+        partner.delete("/api/trip/stops/" + stop)
+        assert self.restore(partner, stop).status_code == 200
+        fake.pages[stop]["in_trash"] = True
+        assert self.restore(partner, stop).status_code == 400
+        fake.pages[stop]["in_trash"] = False
+        partner.delete("/api/trip/stops/" + stop)
+        self.restore(owner, stop)
+        owner.delete("/api/trip/stops/" + stop)
+        assert self.restore(partner, stop).status_code == 400
+
+    def test_a_stop_already_in_the_trash_was_not_removed_by_them(self, fake, both):
+        """In Notion, or by a press whose answer was lost: they are told there is no Undo."""
+        _, partner = both
+        stop = a_stop()
+        fake.pages[stop]["in_trash"] = True
+        assert partner.delete("/api/trip/stops/" + stop).json() == {"ok": True, "undo": None}
+        assert self.restore(partner, stop).status_code == 400
+        assert fake.pages[stop]["in_trash"] is True
+
+    def test_only_what_they_just_removed(self, fake, both, monkeypatch):
+        _, partner = both
+        stop = a_stop()
+        partner.delete("/api/trip/stops/" + stop)
+        now = edits.time.time()
+        monkeypatch.setattr(edits.time, "time", lambda: now + edits.JUST_REMOVED + 1)
+        assert self.restore(partner, stop).status_code == 400
+        assert fake.pages[stop]["in_trash"] is True
+
+    def test_a_booking_of_theirs_is_undone_and_the_owners_is_not(self, fake, both):
+        owner, partner = both
+        stop, other = a_stop(), a_stop("Lunch")
+        answer = self.undo(partner, stop, self.book(partner, stop))
+        assert answer.status_code == 200 and answer.json() == {"ok": True}
+        assert columns(fake, stop)["Booking"] == "No booking needed"
+        token = self.book(owner, other)
+        answer = self.undo(partner, other, token)
+        assert answer.status_code == 400 and answer.json()["detail"] == "only the person who marked this stop booked can undo it"
+        assert columns(fake, other)["Booking"] == "Booked"
+        assert self.undo(owner, other, token).status_code == 200
+
+    def test_a_trip_hidden_since_is_a_404(self, fake, both):
+        """Made private after they removed one stop and booked another: named or not, neither is there for them."""
+        _, partner = both
+        gone, stop = a_stop(), a_stop("Lunch")
+        partner.delete("/api/trip/stops/" + gone)
+        token = self.book(partner, stop)
+        conn = trip_db.connect()
+        conn.execute("INSERT INTO trips (id, name, created_by) VALUES (?, 'Other', 'me') ON CONFLICT(id) DO NOTHING", (edits.scope.DEFAULT_TRIP_ID,))
+        conn.execute("UPDATE trips SET private = 1 WHERE id = ?", (edits.scope.DEFAULT_TRIP_ID,))
+        conn.commit()
+        conn.close()
+        for params in ({}, {"trip": edits.scope.DEFAULT_TRIP_ID}):
+            assert self.restore(partner, gone, params=params).status_code == 404
+            assert self.undo(partner, stop, token, params=params).status_code == 404
+        assert fake.pages[gone]["in_trash"] is True and columns(fake, stop)["Booking"] == "Booked"
