@@ -369,6 +369,19 @@ def _effective(restaurant: Any) -> int:
     return 2 if speed is None else speed
 
 
+_BY_ODDS = {"ok": 0, "": 1, "cold": 2}
+
+
+def by_odds(verdict: Dict[str, Any], window: Dict[str, Any]) -> tuple:
+    """Where a place whose window has opened goes in the night's list: the ones
+    you can probably still get first, the ones that are gone last (2026-12-28;
+    it was fastest-selling first, which opened every night on a list of
+    refusals). Within a group, a table the platform just said is there leads,
+    then the slower a place sells and the fresher its window, the better."""
+    group = _BY_ODDS.get(verdict["cls"], 1)
+    return (group, not (group == 0 and verdict.get("live")), -(verdict["speed_used"] or 0), window["since_days"] or 0)
+
+
 def build_night(
     restaurants: Sequence[Any], target: date_type, now: Optional[datetime] = None
 ) -> Night:
@@ -400,7 +413,7 @@ def build_night(
         alarm=alarm,
         open_now=sorted(
             [row for row in rows if row.window.state == "open"],
-            key=lambda row: _effective(row.restaurant),
+            key=lambda row: by_odds(row.verdict.as_dict(), row.window.as_dict()),
         ),
         out=[row for row in rows if row.window.state in ("closed", "guestlist", "unknown")],
         clashes=clashes,

@@ -4,6 +4,8 @@ import PullToRefresh from "../../shared/PullToRefresh.jsx";
 import { useBackOnline } from "../../shared/store/status.js";
 import { shortMoment, twelveHour } from "../../shared/time.js";
 import api from "./api.js";
+import { usePlanning } from "./planning.jsx";
+import { readNight, useOpenNight } from "./useOpenNight.js";
 import AdminScreen from "./components/AdminScreen.jsx";
 import AlarmsPanel from "./components/AlarmsPanel.jsx";
 import NextUp from "./components/NextUp.jsx";
@@ -108,11 +110,18 @@ export function ConnectSteps({ canWebFlow, message }) {
   );
 }
 
-/** What an action answered. Announced: three of the four screens drew it silently. */
-function Said({ toast }) {
+/** What an action answered, with its Undo when it has one. Announced: three of the four screens drew it silently. */
+function Said({ toast, onAct }) {
   return (
     <div role="status">
-      {toast && <div className={`dn-toast${toast.isError ? " err" : ""}`}>{toast.message}</div>}
+      {toast && (
+        <div className={`dn-toast${toast.isError ? " err" : ""}${toast.action ? " has-action" : ""}`}>
+          {toast.message}
+          {toast.action && (
+            <button type="button" className="btn" onClick={() => onAct(toast.action)}>{toast.action.label}</button>
+          )}
+        </div>
+      )}
     </div>
   );
 }
@@ -120,7 +129,10 @@ function Said({ toast }) {
 export default function App() {
   const [months, setMonths] = useState([]);
   const [monthIndex, setMonthIndex] = useState(0);
-  const [picked, setSelected] = useState(null);
+  // A board of panels on a wide screen (Board.jsx); the page's own layout below it.
+  const wide = useWideScreen();
+  // The night tapped: in the address where it is a sheet (useOpenNight.js).
+  const { picked, pick, close: closeNight, readAddress } = useOpenNight(wide);
   // The night a wide screen opened on by itself, kept once chosen (below).
   const [auto, setAuto] = useState(null);
   const [night, setNight] = useState(null);
@@ -162,24 +174,29 @@ export default function App() {
   // moves with pushState too, which neither event above sees. The trip's
   // "Open the trip" did nothing for the same reason (Oct 25).
   const location = useLocation();
-  useEffect(() => { setRoute(window.location.hash); }, [location.key]);
+  useEffect(() => { setRoute(window.location.hash); readAddress(); }, [location.key, readAddress]);
 
   // Moving between screens sets the screen itself, then the address. Setting
   // only the hash and waiting for hashchange was "Back to the tracker", and
   // on the phone that tap sometimes did nothing at all.
+  // `went` counts the taps, for a screen that is open already to follow its new address.
+  const [went, setWent] = useState(0);
   const go = useCallback((hash) => {
     const { pathname, search } = window.location;
     try {
-      window.history.pushState(window.history.state, "", pathname + search + (hash || ""));
+      // The marks of what is open (a night, a form over it) are its own entry's, not this one's. A
+      // form's entry is taken over: it goes with its tab, and Back would stop on it for nothing.
+      const { sheet, detail: _, ...state } = window.history.state || {};
+      window.history[sheet ? "replaceState" : "pushState"](state, "", pathname + search + (hash || ""));
     } catch {
       /* the screen still changes */
     }
     setRoute(hash || "");
+    setWent((n) => n + 1);
+    readAddress();
     window.scrollTo(0, 0);
-  }, []);
+  }, [readAddress]);
   const nav = <DiningNav route={route} go={go} />;
-  // A board of panels on a wide screen (Board.jsx); the page's own layout below it.
-  const wide = useWideScreen();
   const phonePanels = useArrangement("dining:panels", PHONE_PANELS);
 
 
@@ -188,13 +205,20 @@ export default function App() {
   // fired on schedule and took the *second* message off screen early — a
   // "Saved" that vanished after a second because a "Synced" preceded it.
   const toastTimer = useRef(null);
-  const say = useCallback((message, isError = false) => {
+  // `action`, an Undo ({ label, run }), stays long enough to reach.
+  const say = useCallback((message, isError = false, action = null) => {
     if (toastTimer.current) clearTimeout(toastTimer.current);
-    setToast({ message: twelveHour(message), isError });
+    setToast({ message: twelveHour(message), isError, action });
     toastTimer.current = setTimeout(() => {
       toastTimer.current = null;
       setToast(null);
-    }, isError ? 6000 : 3000);
+    }, action ? 8000 : isError ? 6000 : 3000);
+  }, []);
+  const runAction = useCallback((action) => {
+    if (toastTimer.current) clearTimeout(toastTimer.current);
+    toastTimer.current = null;
+    setToast(null);
+    action.run();
   }, []);
 
   useEffect(() => () => {
@@ -275,14 +299,29 @@ export default function App() {
   // is dropped, not drawn under the newer one's highlight, where "Plan this
   // night" then planned the earlier night (review, 2026-11-15).
   const nightAsked = useRef(0);
+  // The night on the screen, and one that could not be read: { date, message }. The night before used to
+  // stay under the new one's outline, and nothing read the new one again (2026-12-28).
+  const drawn = useRef(null);
+  const [nightProblem, setNightProblem] = useState(null);
   const loadNight = useCallback(async (date) => {
     const ask = ++nightAsked.current;
+    const draw = (next, problem = null) => {
+      drawn.current = next && date;
+      setNight(next);
+      setNightProblem(problem);
+    };
     if (!date) {
-      setNight(null);
+      draw(null);
       return;
     }
-    const answer = await api.night(date);
-    if (ask === nightAsked.current) setNight(answer);
+    try {
+      const answer = await api.night(date);
+      if (ask === nightAsked.current) draw(answer);
+    } catch (error) {
+      if (ask !== nightAsked.current) return;
+      if (drawn.current === date) throw error;            // read again: what is there stays
+      draw(null, { date, message: error.message || String(error) });
+    }
   }, []);
 
   // First paint, and whatever `retry` re-triggers.
@@ -309,11 +348,16 @@ export default function App() {
     // What the answers settled and nobody has applied yet: kept on this page
     // alone, "Use 09:00" was lost on a reload.
     setDropVerdicts(Object.fromEntries((first.drop_proposals || []).map((v) => [v.restaurant_id, v])));
+    return first;
   }, []);
   useEffect(() => {
     (async () => {
       try {
-        await loadFirst();
+        const first = await loadFirst();
+        // A night the address opened: its month under it.
+        const asked = readNight(window.location.hash);
+        const at = first.months.findIndex((m) => asked?.startsWith(`${m.year}-${String(m.month).padStart(2, "0")}`));
+        if (at > 0) setMonthIndex(at);
         setFatal(null);
         setLoaded(true);
       } catch (error) {
@@ -345,8 +389,17 @@ export default function App() {
   const showing = useRef(selected);
   useEffect(() => { showing.current = selected; }, [selected]);
   const reloadNight = useCallback(() => loadNight(showing.current), [loadNight]);
+  // `useBackOnline` speaks only when a saved copy was on the screen, and this night has none.
+  const problem = nightProblem?.date === selected ? nightProblem : null;
+  const readFailed = useEffectEvent(() => { if (problem) reloadNight(); });
+  useEffect(() => {
+    const online = () => readFailed();
+    window.addEventListener("online", online);
+    return () => window.removeEventListener("online", online);
+  }, []);
 
-  // Every new date starts fully collapsed — categories and cards alike.
+  // Every new date starts folded, categories and cards alike, but for what the
+  // night itself unfolds (NightDetail: the places you can probably still book).
   useEffect(() => {
     setOpenBuckets({});
     setOpenCards({});
@@ -378,14 +431,15 @@ export default function App() {
       );
       return;
     }
-    setSelected(day.date);
+    if (problem?.date === day.date) reloadNight();
+    else pick(day.date);
   };
 
   const jumpTo = (date) => {
     const index = months.findIndex((m) => date.startsWith(`${m.year}-${String(m.month).padStart(2, "0")}`));
     if (index >= 0) setMonthIndex(index);
     setScanMode(false);
-    setSelected(date);
+    pick(date);
   };
 
   const refreshAfterChange = async () => {
@@ -421,17 +475,15 @@ export default function App() {
     }
   }, [route]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const planRestaurant = async (restaurant) => {
-    const alreadyPlanned = plannedHere(night, restaurant);
-    await guard(async () => {
-      if (alreadyPlanned) {
-        await api.unplanDate(night.date);
-      } else {
-        await api.plan({ date: night.date, restaurant_id: restaurant.id });
-      }
-      await refreshAfterChange();
-    });
-  };
+  // One for every tab, so an Undo tapped after leaving Restaurants still refreshes the calendar.
+  // `planned` counts the changes, for the open restaurant to read its nights again.
+  const [planned, setPlanned] = useState(0);
+  const planning = usePlanning({
+    say,
+    onChanged: async () => { setPlanned((n) => n + 1); await refreshAfterChange(); },
+  });
+  const planRestaurant = (restaurant) =>
+    plannedHere(night, restaurant) ? planning.unplan(night.date) : planning.plan(restaurant, night.date);
 
   const toggleStar = async (restaurant) =>
     guard(async () => {
@@ -505,12 +557,6 @@ export default function App() {
       await api.deleteBlock(block.id);
       await refreshAfterChange();
     }, "Calendar updated.");
-
-  const removePlan = async (plan) =>
-    guard(async () => {
-      await api.deletePlan(plan.id, Boolean(plan.calendar_event_id));
-      await refreshAfterChange();
-    });
 
   const addHold = async (plan) => {
     setBusyPlanId(plan.id);
@@ -608,7 +654,7 @@ export default function App() {
       <>
         {nav}
         <AirportBoard route={route} go={go} say={say} />
-        <Said toast={toast} />
+        <Said toast={toast} onAct={runAction} />
       </>
     );
   }
@@ -628,8 +674,10 @@ export default function App() {
     return (
       <>
         {nav}
-        <AdminScreen say={say} onClose={() => go("")} />
-        <Said toast={toast} />
+        <AdminScreen say={say} planning={planning} planned={planned} went={went}
+          onClose={() => go("")} />
+        {planning.ask}
+        <Said toast={toast} onAct={runAction} />
       </>
     );
   }
@@ -639,7 +687,7 @@ export default function App() {
       <>
         {nav}
         <DiscoveriesScreen say={say} onClose={() => go("")} />
-        <Said toast={toast} />
+        <Said toast={toast} onAct={runAction} />
       </>
     );
   }
@@ -667,16 +715,17 @@ export default function App() {
       <div className="dn-plan-main">
       <Calendar
         month={month}
+        months={months}
         selected={selected}
         scanDates={scanDates}
         onSelect={selectDay}
         onPrev={() => {
           setMonthIndex((i) => Math.max(0, i - 1));
-          setSelected(null);
+          closeNight();
         }}
         onNext={() => {
           setMonthIndex((i) => Math.min(months.length - 1, i + 1));
-          setSelected(null);
+          closeNight();
         }}
         canPrev={monthIndex > 0}
         canNext={monthIndex < months.length - 1}
@@ -711,18 +760,24 @@ export default function App() {
   const nightNode = (
       <NightDetail
         night={night}
+        problem={problem}
+        onRetry={reloadNight}
         docked={wide}
+        covered={planning.asking}
         openBuckets={openBuckets}
-        toggleBucket={(id) => setOpenBuckets((prev) => ({ ...prev, [id]: !prev[id] }))}
+        toggleBucket={(id, open) => setOpenBuckets((prev) => ({ ...prev, [id]: open ?? !prev[id] }))}
         openCards={openCards}
         toggleCard={(id) => setOpenCards((prev) => ({ ...prev, [id]: !prev[id] }))}
         onPlan={planRestaurant}
+        onConfirm={confirmPlan}
+        onRemove={planning.remove}
+        onTable={planning.plan}
         onLogScan={logScan}
         onLiveCheck={liveCheck}
         onToggleStar={toggleStar}
         onSaveBlock={saveBlock}
         onDeleteBlock={deleteBlock}
-        onClose={() => { nightAsked.current += 1; setSelected(null); setAuto(null); setNight(null); }}
+        onClose={() => { nightAsked.current += 1; closeNight(); setAuto(null); setNight(null); setNightProblem(null); }}
       />
   );
   const nextUpNode = <NextUp alarms={alarms} dropChecks={dropChecks} plans={plans} />;
@@ -767,7 +822,7 @@ export default function App() {
         plans={plans}
         googleReady={Boolean(status && status.authorized)}
         onJump={jumpTo}
-        onRemove={removePlan}
+        onRemove={planning.remove}
         onHold={addHold}
         onRemoveHold={dropHold}
         onConfirm={confirmPlan}
@@ -846,7 +901,8 @@ export default function App() {
       )}
       </>)}
 
-      <Said toast={toast} />
+      {planning.ask}
+      <Said toast={toast} onAct={runAction} />
     </div>
     </>
   );

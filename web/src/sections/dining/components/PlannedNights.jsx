@@ -7,7 +7,7 @@ import StatusPill from "../../../shared/StatusPill.jsx";
 import { isPartner } from "../../../shared/viewer.js";
 
 /** Recording the time you actually got, so the hold stops saying 7:00pm. */
-function ConfirmForm({ plan, onConfirm }) {
+export function ConfirmForm({ plan, onConfirm }) {
   const [time, setTime] = useState(plan.reservation_time || "19:00");
   const [saving, setSaving] = useState(false);
 

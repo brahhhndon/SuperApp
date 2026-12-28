@@ -88,6 +88,29 @@ def _not_hers(night: PlannedNight, missing: str) -> None:
         raise HTTPException(status_code=403, detail="That night isn't yours to change.")
 
 
+def _hold_times(night: PlannedNight, minutes: int = 120) -> dict:
+    """When a hold runs: from the reservation, or the 7-9 PM placeholder without one."""
+    hour, minute = (int(part) for part in (night.reservation_time or "19:00").split(":"))
+    start = datetime(night.date.year, night.date.month, night.date.day, hour, minute)
+    zone = env_settings.app_timezone
+    return {
+        "start": {"dateTime": start.isoformat(), "timeZone": zone},
+        "end": {"dateTime": (start + timedelta(minutes=minutes)).isoformat(), "timeZone": zone},
+    }
+
+
+def _hold_follows(db: Session, night: PlannedNight, fields: dict) -> None:
+    """Patch the night's own hold. The night is saved either way, and says so."""
+    try:
+        google_calendar.patch_event(db, night.calendar_event_id, fields,
+                                    **google_calendar.event_calendar(db, night))
+    except Exception as exc:                       # noqa: BLE001 — the night is saved either way
+        raise HTTPException(
+            status_code=502,
+            detail="Saved, but the calendar still shows the old plan: {}".format(exc),
+        )
+
+
 @router.post("", response_model=PlannedNightRead, status_code=201)
 def create_night(payload: PlannedNightCreate, db: Session = Depends(get_db)) -> PlannedNight:
     """One plan per night, so posting a date you've already planned replaces it.
@@ -115,6 +138,7 @@ def create_night(payload: PlannedNightCreate, db: Session = Depends(get_db)) -> 
         was_live = existing.status != "cancelled"
         was_surprise = was_live and bool(existing.surprise)
         same_place = (existing.restaurant_id, existing.custom_name) == (payload.restaurant_id, payload.custom_name)
+        old_time = existing.reservation_time
         existing.restaurant_id = payload.restaurant_id
         existing.custom_name = payload.custom_name
         existing.status = payload.status
@@ -122,8 +146,8 @@ def create_night(payload: PlannedNightCreate, db: Session = Depends(get_db)) -> 
         # The old night's table is not the new one's: a reservation time reads
         # as booked (drop_alarms.booked), so keeping it would leave the new
         # place unchased, no alarm and no push (review of 2026-11-20, M2).
-        if not (was_live and same_place):
-            existing.reservation_time = None
+        if payload.reservation_time or not (was_live and same_place):
+            existing.reservation_time = payload.reservation_time
         # A live surprise stays a surprise unless the post says otherwise: the
         # Plan button on a card never sends the flag, and planning another
         # place over a surprise's evening must not name it to her (review of
@@ -142,15 +166,10 @@ def create_night(payload: PlannedNightCreate, db: Session = Depends(get_db)) -> 
         # The hold follows the night it now holds (its title, or "Busy").
         if before is not None:
             after = google_calendar.surprise_fields(existing)
+            if payload.reservation_time or existing.reservation_time != old_time:
+                after = {**after, **_hold_times(existing)}
             if after != before:
-                try:
-                    google_calendar.patch_event(db, existing.calendar_event_id, after,
-                                                **google_calendar.event_calendar(db, existing))
-                except Exception as exc:           # noqa: BLE001 — the night is saved either way
-                    raise HTTPException(
-                        status_code=502,
-                        detail="Saved, but the calendar still shows the old title: {}".format(exc),
-                    )
+                _hold_follows(db, existing, after)
         return existing
 
     night = PlannedNight(id=planned_nights_sync.next_id(db), **payload.model_dump())
@@ -206,6 +225,7 @@ def update_night(
         raise HTTPException(status_code=422, detail="No restaurant with id {}".format(changes["restaurant_id"]))
     was_surprise = bool(night.surprise)
     chased = (night.date, night.restaurant_id, night.status == "cancelled")
+    held = (night.restaurant_id, night.custom_name, night.reservation_time)
     for key, value in changes.items():
         setattr(night, key, value)
     db.commit()
@@ -217,15 +237,14 @@ def update_night(
         db.commit()
     # A hold already on the calendar follows the night: made a surprise, it
     # says only "Busy" from now on; a surprise no longer, its title is back.
-    if night.calendar_event_id and bool(night.surprise) != was_surprise:
-        try:
-            google_calendar.patch_event(db, night.calendar_event_id, google_calendar.surprise_fields(night),
-                                        **google_calendar.event_calendar(db, night))
-        except Exception as exc:                   # noqa: BLE001 — the night is saved either way
-            raise HTTPException(
-                status_code=502,
-                detail="Saved, but the calendar still shows the old title: {}".format(exc),
-            )
+    # Another place or time (Undo of a replaced plan sets both back) moves it too.
+    if night.calendar_event_id and (
+            bool(night.surprise) != was_surprise
+            or held != (night.restaurant_id, night.custom_name, night.reservation_time)):
+        fields = google_calendar.surprise_fields(night)
+        if night.reservation_time != held[2]:
+            fields = {**fields, **_hold_times(night)}
+        _hold_follows(db, night, fields)
     return night
 
 
@@ -372,23 +391,13 @@ def confirm_night(
 
     warning = None
     if night.calendar_event_id:
-        hour, minute = (int(part) for part in payload.reservation_time.split(":"))
-        start = datetime(night.date.year, night.date.month, night.date.day, hour, minute)
-        end = start + timedelta(minutes=payload.duration_minutes)
         try:
             google_calendar.patch_event(
                 db,
                 night.calendar_event_id,
                 {
                     "summary": google_calendar.surprise_fields(night)["summary"],
-                    "start": {
-                        "dateTime": start.isoformat(),
-                        "timeZone": env_settings.app_timezone,
-                    },
-                    "end": {
-                        "dateTime": end.isoformat(),
-                        "timeZone": env_settings.app_timezone,
-                    },
+                    **_hold_times(night, payload.duration_minutes),
                     "status": "confirmed",
                 },
                 **google_calendar.event_calendar(db, night),

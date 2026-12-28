@@ -17,7 +17,7 @@
  * fiction.
  */
 
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi, onTestFinished } from 'vitest';
@@ -26,18 +26,19 @@ import { installOpener } from '../../shared/opener.js';
 import DiningApp from './App.jsx';
 import { plannedHere } from './components/NightDetail.jsx';
 import api from './api.js';
+import { drafts } from './drafts.js';
 
 vi.mock('./api.js', () => ({
   url: (path) => path,
   default: {
-    firstScreen: vi.fn(), months: vi.fn(), plans: vi.fn(), syncStatus: vi.fn(), alarms: vi.fn(),
+    firstScreen: vi.fn(), months: vi.fn(), plans: vi.fn(), plansNow: vi.fn(), syncStatus: vi.fn(), alarms: vi.fn(),
     dropChecksPending: vi.fn(), night: vi.fn(), scanQueue: vi.fn(),
     recordDropCheck: vi.fn(), acceptDropCheck: vi.fn(), syncAlarms: vi.fn(),
     deleteAlarm: vi.fn(), sync: vi.fn(), primeSpeedPreview: vi.fn(),
     primeSpeedApply: vi.fn(), logScan: vi.fn(), saveBlock: vi.fn(),
     deleteBlock: vi.fn(), plan: vi.fn(), unplanDate: vi.fn(), deletePlan: vi.fn(),
     liveCheck: vi.fn(), confirmPlan: vi.fn(), updatePlan: vi.fn(), createHold: vi.fn(), removeHold: vi.fn(),
-    updateRestaurant: vi.fn(), restaurants: vi.fn(), settings: vi.fn(),
+    updateRestaurant: vi.fn(), restaurants: vi.fn(), restaurantNights: vi.fn(), previewWindow: vi.fn(), measureAllProgress: vi.fn(), settings: vi.fn(),
     availableCalendars: vi.fn(), launchpadUpcoming: vi.fn(),
   },
 }));
@@ -423,6 +424,401 @@ describe('the night a wide screen opens on (review, 2026-11-23)', () => {
   });
 });
 
+describe('Back with a night open (2026-12-28)', () => {
+  const back = () => act(async () => {
+    const gone = new Promise((resolve) => { window.addEventListener('popstate', resolve, { once: true }); });
+    window.history.back();
+    await gone;
+  });
+  const square = (n) => within(document.querySelector('.dn-grid')).getByText(String(n)).closest('button');
+  const panel = () => document.querySelector('.dn-detail.is-open');
+  const arrive = async (hash = '') => {
+    window.history.replaceState({ here: true }, '', `/dining${hash}`);
+    render(<MemoryRouter><DiningApp /></MemoryRouter>);
+    await ready();
+  };
+  beforeEach(() => {
+    api.night.mockImplementation(async (date) => ({
+      date, date_label: date, days_out: 9, block: null, plan: null, scans: [], alarm: [], open_now: [], out: [], clashes: [],
+    }));
+    api.restaurants.mockResolvedValue([]);
+    onTestFinished(async () => {
+      cleanup();
+      // What was open steps back as it goes: here, not in the next test.
+      const until = Date.now() + 500;
+      while (window.history.state?.sheet && Date.now() < until) await new Promise((resolve) => { setTimeout(resolve, 10); });
+      window.history.replaceState(null, '', '/');
+    });
+  });
+  const wideScreen = () => {
+    const original = window.matchMedia;
+    window.matchMedia = (query) => ({ matches: query === '(width >= 1200px)', addEventListener() {}, removeEventListener() {} });
+    onTestFinished(() => { window.matchMedia = original; });
+  };
+
+  it('closes the night, and leaves the calendar and the keyboard where they were', async () => {
+    await arrive();
+    const entries = window.history.length;
+    await userEvent.click(square(11));
+    await screen.findByRole('heading', { name: '2026-09-11' });
+    await userEvent.click(square(12));                 // the same entry
+    await screen.findByRole('heading', { name: '2026-09-12' });
+    expect(window.location.hash).toBe('#tracker?night=2026-09-12');
+    expect(window.history.length).toBeLessThanOrEqual(entries + 1);
+    await back();
+    expect(panel()).toBeNull();
+    expect(window.location.pathname + window.location.hash).toBe('/dining');
+    expect(window.history.state).toEqual({ here: true });
+    expect(document.activeElement.dataset.night).toBe('2026-09-12');
+  });
+
+  it('its Close takes the entry out, so Back afterwards goes where it would have', async () => {
+    await arrive();
+    await userEvent.click(square(11));
+    await userEvent.click(await screen.findByRole('button', { name: 'Close 2026-09-11' }));
+    expect(panel()).toBeNull();
+    await waitFor(() => expect(window.history.state).toEqual({ here: true }));
+  });
+
+  it('the table form over it closes first, then the night', async () => {
+    await arrive();
+    await userEvent.click(square(11));
+    await userEvent.click(await screen.findByRole('button', { name: 'We have a table' }));
+    await waitFor(() => expect(window.history.state.sheet).toBeTruthy());
+    await back();
+    expect(screen.queryByLabelText('Where')).toBeNull();
+    expect(panel()).toBeTruthy();
+    await back();
+    expect(panel()).toBeNull();
+    expect(window.history.state).toEqual({ here: true });
+  });
+
+  it('Close with the table form open takes both entries out', async () => {
+    await arrive();
+    await userEvent.click(square(11));
+    await userEvent.click(await screen.findByRole('button', { name: 'We have a table' }));
+    await waitFor(() => expect(window.history.state.sheet).toBeTruthy());
+    await userEvent.click(screen.getByRole('button', { name: 'Close 2026-09-11' }));
+    await waitFor(() => expect(window.history.state).toEqual({ here: true }));
+  });
+
+  it('the question over it closes first, then the night', async () => {
+    const booked = { id: 5, date: '2026-09-11', date_label: 'Fri Sep 11', restaurant_id: 1, custom_name: null, display_name: 'Don Angie', status: 'confirmed', reservation_time: '19:30' };
+    api.plansNow.mockResolvedValue([booked]);
+    await arrive();
+    await userEvent.click(square(11));
+    await userEvent.click(await screen.findByRole('button', { name: 'We have a table' }));
+    await userEvent.type(screen.getByLabelText('Where'), 'Rolo’s');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await screen.findByRole('dialog', { name: 'Don Angie is booked for 7:30pm' });
+    await back();
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(screen.getByLabelText('Where')).toHaveValue('Rolo’s');
+    await back();
+    expect(screen.queryByLabelText('Where')).toBeNull();
+    expect(panel()).toBeTruthy();
+    await back();
+    expect(panel()).toBeNull();
+  });
+
+  it('an address opens the night, and closing it leaves the calendar without stepping back', async () => {
+    await arrive('#tracker?night=2026-09-12');
+    await screen.findByRole('heading', { name: '2026-09-12' });
+    await userEvent.click(screen.getByRole('button', { name: 'Close 2026-09-12' }));
+    expect(window.location.pathname + window.location.hash).toBe('/dining');
+    expect(window.history.state).toEqual({ here: true });
+  });
+
+  it('another tab, then Back, is the night again', async () => {
+    await arrive();
+    await userEvent.click(square(11));
+    await userEvent.click(await screen.findByRole('button', { name: 'We have a table' }));
+    const tabs = screen.getByRole('navigation', { name: 'Date Night' });
+    await userEvent.click(within(tabs).getByRole('link', { name: 'Restaurants' }));
+    await screen.findByRole('heading', { name: 'Restaurants' });
+    await act(async () => { await new Promise((resolve) => { setTimeout(resolve, 30); }); });
+    expect(window.location.hash).toBe('#admin');
+    await back();
+    expect(await screen.findByRole('heading', { name: '2026-09-11' })).toBeInTheDocument();
+  });
+
+  const withForm = async (n = 11) => {
+    await userEvent.click(square(n));
+    await userEvent.click(await screen.findByRole('button', { name: 'We have a table' }));
+    await waitFor(() => expect(window.history.state.sheet).toBeTruthy());
+  };
+  const BASE = { here: true };
+  const atBase = () => waitFor(() => {
+    expect(window.location.pathname + window.location.hash).toBe('/dining');
+    expect(window.history.state).toEqual(BASE);
+    expect(panel()).toBeNull();
+  });
+  const settle = () => act(async () => { await new Promise((resolve) => { setTimeout(resolve, 60); }); });
+
+  it.each([['Back'], ['Close']])('another night tapped with the table form open is the night open, and %s closes it', async (how) => {
+    await arrive();
+    await withForm();
+    await userEvent.click(square(12));
+    await screen.findByRole('heading', { name: '2026-09-12' });
+    await waitFor(() => expect(window.history.state.sheet).toBeUndefined());      // the form's entry is out
+    await settle();
+    expect(screen.getByRole('heading', { name: '2026-09-12' })).toBeInTheDocument();
+    expect(window.location.hash).toBe('#tracker?night=2026-09-12');
+    if (how === 'Back') await back();
+    else await userEvent.click(screen.getByRole('button', { name: 'Close 2026-09-12' }));
+    await atBase();
+  });
+
+  it('a night tapped right after Close is the one open', async () => {
+    await arrive();
+    await userEvent.click(square(11));
+    const shut = await screen.findByRole('button', { name: 'Close 2026-09-11' });
+    act(() => { shut.click(); square(12).click(); });
+    await screen.findByRole('heading', { name: '2026-09-12' });
+    await settle();
+    expect(window.location.hash).toBe('#tracker?night=2026-09-12');
+    await back();
+    await atBase();
+  });
+
+  it.each([['Back'], ['Close']])('another tab from the table form, back to the night, then %s', async (how) => {
+    await arrive();
+    await withForm();
+    const tabs = screen.getByRole('navigation', { name: 'Date Night' });
+    await userEvent.click(within(tabs).getByRole('link', { name: 'Restaurants' }));
+    await screen.findByRole('heading', { name: 'Restaurants' });
+    await settle();
+    expect(window.history.state).toEqual(BASE);        // none of the night's marks
+    await back();
+    await screen.findByRole('heading', { name: '2026-09-11' });
+    if (how === 'Back') await back();
+    else await userEvent.click(screen.getByRole('button', { name: 'Close 2026-09-11' }));
+    await atBase();
+  });
+
+  it('a night opened on a page reloaded with a sheet open does not take the sheet’s mark', async () => {
+    window.history.replaceState({ ...BASE, sheet: 'sheet-before' }, '', '/dining');
+    render(<MemoryRouter><DiningApp /></MemoryRouter>);
+    await ready();
+    await userEvent.click(square(11));
+    await screen.findByRole('heading', { name: '2026-09-11' });
+    expect(window.history.state).toEqual({ ...BASE, detail: true });
+  });
+
+  describe('the Restaurants tab tapped on Restaurants', () => {
+    const PLACE = {
+      id: 3, name: 'Torrisi', neighborhood: 'Nolita', borough: 'Manhattan', cuisine: 'Italian', price_tier: '$$$',
+      platform: 'resy', platform_name: 'Resy', drop_type: 'rolling', days_out: 14, drop_hour: 9, drop_minute: 0,
+      drop_label: '9:00am', open_days: null, meals: null, starred: false, closed: false, cuisine_families: ['Italian'], booking_url: null,
+    };
+    const head = () => within(screen.getByText('Torrisi').closest('.dn-card')).getAllByRole('button')[0];
+    const tab = (name) => within(screen.getByRole('navigation', { name: 'Date Night' })).getByRole('link', { name });
+    const openPlace = async () => {
+      api.restaurants.mockResolvedValue([PLACE]);
+      api.settings.mockResolvedValue({});
+      api.restaurantNights.mockResolvedValue({ message: '', nights: [] });
+      api.previewWindow.mockResolvedValue({ ok: true, message: '', entries: [] });
+      api.measureAllProgress.mockResolvedValue({ running: false, done: 0, total: 0, results: [] });
+      api.availableCalendars.mockResolvedValue([]);
+      window.history.replaceState(BASE, '', '/dining#admin');
+      render(<MemoryRouter><DiningApp /></MemoryRouter>);
+      await screen.findByText('Torrisi');
+      await userEvent.click(head());
+      expect(window.location.hash).toBe('#admin?open=3');
+    };
+    const form = () => document.querySelector('.dn-adminform');
+    const edit = async () => {
+      await openPlace();
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      await waitFor(() => expect(window.history.state.sheet).toBeTruthy());
+    };
+    const answer = (yes) => {
+      const ask = vi.spyOn(window, 'confirm').mockReturnValue(yes);
+      onTestFinished(() => ask.mockRestore());
+      return ask;
+    };
+
+    it('closes the open place, and Back opens it again', async () => {
+      await openPlace();
+      await userEvent.click(tab('Restaurants'));
+      expect(window.location.hash).toBe('#admin');
+      await waitFor(() => expect(head()).toHaveAttribute('aria-expanded', 'false'));
+      await back();
+      expect(window.location.hash).toBe('#admin?open=3');
+      expect(head()).toHaveAttribute('aria-expanded', 'true');
+    });
+
+    it('closes its form too, unasked when nothing was typed', async () => {
+      const ask = answer(true);
+      await edit();
+      await userEvent.click(tab('Restaurants'));
+      await waitFor(() => expect(form()).toBeNull());
+      await settle();
+      expect(ask).not.toHaveBeenCalled();
+      expect(head()).toHaveAttribute('aria-expanded', 'false');
+      expect(window.location.hash).toBe('#admin');
+      expect(window.history.state).toEqual(BASE);
+    });
+
+    it('typed in the form, another tab leaves unasked, and it is there on the way back', async () => {
+      const ask = answer(false);
+      await edit();
+      await userEvent.type(within(form()).getByLabelText('Name'), ' Bar');
+      await userEvent.click(tab('Tracker'));
+      await waitFor(() => expect(form()).toBeNull());
+      expect(ask).not.toHaveBeenCalled();
+      await userEvent.click(tab('Restaurants'));
+      await screen.findByText('Torrisi');
+      await userEvent.click(head());
+      await userEvent.click(screen.getByRole('button', { name: 'Edit' }));
+      expect(within(form()).getByLabelText('Name')).toHaveValue('Torrisi Bar');
+      drafts.clear();
+    });
+  });
+
+  it.each([['Back'], ['Close']])('after Replace from the table form, %s closes the night and its address', async (how) => {
+    const booked = { id: 5, date: '2026-09-11', date_label: 'Fri Sep 11', restaurant_id: 1, custom_name: null, display_name: 'Don Angie', status: 'confirmed', reservation_time: '19:30' };
+    api.plansNow.mockResolvedValue([booked]);
+    api.plan.mockResolvedValue({ id: 9, date_label: 'Fri Sep 11' });
+    await arrive();
+    await withForm();
+    // Saved, the night has a booking, so its form is gone.
+    api.night.mockImplementation(async (date) => ({
+      date, date_label: date, days_out: 9, block: null, plan: { ...booked, id: 9, restaurant_id: null, display_name: 'Rolo’s' },
+      scans: [], alarm: [], open_now: [], out: [], clashes: [],
+    }));
+    await userEvent.type(screen.getByLabelText('Where'), 'Rolo’s');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Replace with Rolo’s' }));
+    await waitFor(() => expect(screen.queryByLabelText('Where')).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await waitFor(() => expect(window.history.state.sheet).toBeUndefined());
+    await settle();
+    if (how === 'Back') await back();
+    else await userEvent.click(screen.getByRole('button', { name: 'Close 2026-09-11' }));
+    await atBase();
+  });
+
+  it('a linked night closed with the table form open stays closed', async () => {
+    await arrive('#tracker?night=2026-09-12');
+    await userEvent.click(await screen.findByRole('button', { name: 'We have a table' }));
+    await waitFor(() => expect(window.history.state.sheet).toBeTruthy());
+    await userEvent.click(screen.getByRole('button', { name: 'Close 2026-09-12' }));
+    await settle();
+    await atBase();
+  });
+
+  it('reloaded with the table form open, Close takes both entries out', async () => {
+    window.history.replaceState(BASE, '', '/dining');
+    window.history.pushState({ ...BASE, detail: true }, '', '/dining#tracker?night=2026-09-12');
+    window.history.pushState({ ...BASE, detail: true, sheet: 'sheet-before' }, '');
+    render(<MemoryRouter><DiningApp /></MemoryRouter>);
+    await ready();
+    await userEvent.click(await screen.findByRole('button', { name: 'Close 2026-09-12' }));
+    await atBase();
+  });
+
+  it('docked beside the calendar, a night tapped adds nothing to the history', async () => {
+    wideScreen();
+    await arrive();
+    const push = vi.spyOn(window.history, 'pushState');
+    onTestFinished(() => push.mockRestore());
+    await userEvent.click(square(11));
+    await userEvent.click(square(12));
+    await screen.findByRole('heading', { name: '2026-09-12' });
+    expect(push).not.toHaveBeenCalled();
+    expect(window.location.hash).toBe('');
+  });
+
+  it('a night opened by its address on a wide screen is the one docked', async () => {
+    wideScreen();
+    await arrive('#tracker?night=2026-09-12');
+    await screen.findByRole('heading', { name: '2026-09-12' });
+  });
+});
+
+describe('a night that could not be read (2026-12-28)', () => {
+  const answer = (date) => ({
+    date, date_label: date, days_out: 10, block: null, plan: null, scans: [], alarm: [], open_now: [], out: [], clashes: [],
+  });
+  const OFFLINE = 'No connection, and this device has no saved copy of this yet.';
+  let down;
+  beforeEach(() => {
+    down = false;
+    api.night.mockImplementation(async (date) => { if (down) throw new Error(OFFLINE); return answer(date); });
+  });
+  const square = (n) => within(document.querySelector('.dn-grid')).getByText(String(n)).closest('button');
+  const arrive = async () => {
+    render(<MemoryRouter><DiningApp /></MemoryRouter>);
+    await ready();
+  };
+  const failed = async () => {
+    await arrive();
+    down = true;
+    await userEvent.click(square(11));
+    await screen.findByRole('heading', { name: 'Fri, Sep 11' });
+    expect(within(document.querySelector('.dn-detail.is-open')).getByRole('alert')).toHaveTextContent(OFFLINE);
+  };
+
+  it('says so with Try again, which opens it', async () => {
+    await failed();
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    await waitFor(() => expect(api.night).toHaveBeenCalledTimes(2));
+    expect(await screen.findByRole('button', { name: 'Try again' })).toBeEnabled();
+    down = false;
+    await userEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByRole('heading', { name: '2026-09-11' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+
+  it('opens by itself when the connection is back', async () => {
+    await failed();
+    down = false;
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(await screen.findByRole('heading', { name: '2026-09-11' })).toBeInTheDocument();
+  });
+
+  it('opens when it is tapped again', async () => {
+    await failed();
+    down = false;
+    await userEvent.click(square(11));
+    expect(await screen.findByRole('heading', { name: '2026-09-11' })).toBeInTheDocument();
+  });
+
+  it('can be closed, and stays closed when the connection is back', async () => {
+    await failed();
+    await userEvent.click(screen.getByRole('button', { name: 'Close Fri, Sep 11' }));
+    expect(document.querySelector('.dn-detail.is-open')).toBeNull();
+    down = false;
+    const asked = api.night.mock.calls.length;
+    act(() => { window.dispatchEvent(new Event('online')); });
+    expect(api.night).toHaveBeenCalledTimes(asked);
+  });
+
+  it('beside the calendar, the night before does not stay under the new one’s outline', async () => {
+    const original = window.matchMedia;
+    window.matchMedia = (query) => ({ matches: query === '(width >= 1200px)', addEventListener() {}, removeEventListener() {} });
+    onTestFinished(() => { window.matchMedia = original; });
+    await arrive();
+    await screen.findByRole('heading', { name: '2026-09-10' });
+    down = true;
+    await userEvent.click(square(11));
+    await screen.findByRole('heading', { name: 'Fri, Sep 11' });
+    expect(screen.queryByRole('heading', { name: '2026-09-10' })).toBeNull();
+  });
+
+  it('a night already open stays when reading it again fails', async () => {
+    await arrive();
+    await userEvent.click(square(11));
+    await screen.findByRole('heading', { name: '2026-09-11' });
+    down = true;
+    act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+    await screen.findByText(OFFLINE);
+    expect(screen.getByRole('heading', { name: '2026-09-11' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Try again' })).toBeNull();
+  });
+});
+
 describe('choosing a night (review, 2026-11-15)', () => {
   const night = (date, label) => ({
     date, date_label: label, days_out: 10, block: null, plan: null, scans: [], alarm: [], open_now: [], out: [], clashes: [],
@@ -467,7 +863,7 @@ describe('choosing a night (review, 2026-11-15)', () => {
     const grid = () => within(document.querySelector('.dn-grid'));
     await waitFor(() => grid().getByText('11'));
     await user.click(grid().getByText('11').closest('button'));
-    await user.click(await screen.findByRole('button', { name: /already open/i }));
+    await user.click(await screen.findByRole('button', { name: /mostly gone|you can probably get/i }));
     await user.click(await screen.findByRole('button', { name: /^Le Bernardin/ }));
     await user.click(await screen.findByRole('button', { name: 'Check now' }));
     await user.click(grid().getByText('12').closest('button'));
@@ -548,10 +944,10 @@ describe('the buttons on a planned night', () => {
     await waitFor(() => expect(api.plans).toHaveBeenCalled());
   };
 
-  it.each([[null, false], ['evt', true]])('remove takes its calendar hold (%s) with it: %s', async (event, held) => {
+  it.each([[null], ['evt']])('remove leaves its calendar hold (%s) to the server, which takes it off', async (event) => {
     const { user, row } = await arrive({ calendar_event_id: event });
     await user.click(row.getByRole('button', { name: 'Remove the plan for 2026-09-11' }));
-    await wrote('deletePlan', 5, held);
+    await wrote('deletePlan', 5);
   });
 
   it('adds a hold', async () => {
@@ -605,7 +1001,7 @@ it.each([[false, '☆ Alarm me'], [true, '★ Alarm on']])('a star that is %s is
   await ready();
   await waitFor(() => within(document.querySelector('.dn-grid')).getByText('11'));
   await user.click(within(document.querySelector('.dn-grid')).getByText('11').closest('button'));
-  await user.click(await screen.findByRole('button', { name: /already open/i }));
+  await user.click(await screen.findByRole('button', { name: /mostly gone|you can probably get/i }));
   await user.click(await screen.findByRole('button', { name: /^Torrisi/ }));
   await user.click(await screen.findByRole('button', { name }));
   await waitFor(() => expect(api.updateRestaurant).toHaveBeenCalledExactlyOnceWith(7, { starred: !starred }));

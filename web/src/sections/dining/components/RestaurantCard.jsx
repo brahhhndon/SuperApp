@@ -34,7 +34,7 @@ const RESULTS = [
   ["unknown", "Couldn't tell"],
 ];
 
-function SpeedMeter({ speed }) {
+export function SpeedMeter({ speed }) {
   if (speed === null || speed === undefined) return null;
   return (
     <div className="dn-speed">
@@ -45,6 +45,34 @@ function SpeedMeter({ speed }) {
       </div>
       <span>{SPEED_NAME[speed]}</span>
     </div>
+  );
+}
+
+export function Sources({ restaurant: r }) {
+  if (!r.sources && !r.researched_on) return null;
+  return (
+    <details className="dn-sources">
+      <summary>
+        Sources{r.researched_on ? ` · researched ${researchedDay(r.researched_on)}` : ""}
+      </summary>
+      {r.sources && (
+        <ul>
+          {r.sources.split("\n").map((line) => line.trim()).filter(Boolean).map((line, i) => (
+            <li key={`${i}-${line.slice(0, 20)}`}>{twelveHour(line)}</li>
+          ))}
+        </ul>
+      )}
+    </details>
+  );
+}
+
+/** Out to the booking page. The app never books. */
+export function ReserveLink({ restaurant: r }) {
+  if (!r.booking_url) return <span className="dn-nobook">No public booking page</span>;
+  return (
+    <a className={`btn${r.link_verified ? " btn-accent" : ""}`} href={r.booking_url} {...linkProps(r.booking_url)}>
+      {r.link_verified ? `Reserve on ${r.platform_name}` : `Search ${r.platform_name}`} ↗
+    </a>
   );
 }
 
@@ -226,20 +254,7 @@ export default function RestaurantCard({
           {/* The research jobs' evidence, one line per fact, and when a job
               last checked the row (Notion's Sources and Last researched,
               2026-11-06). Read-only here: research owns them. */}
-          {(r.sources || r.researched_on) && (
-            <details className="dn-sources">
-              <summary>
-                Sources{r.researched_on ? ` · researched ${researchedDay(r.researched_on)}` : ""}
-              </summary>
-              {r.sources && (
-                <ul>
-                  {r.sources.split("\n").map((line) => line.trim()).filter(Boolean).map((line, i) => (
-                    <li key={`${i}-${line.slice(0, 20)}`}>{twelveHour(line)}</li>
-                  ))}
-                </ul>
-              )}
-            </details>
-          )}
+          <Sources restaurant={r} />
 
           {priorScans.length > 0 && (
             <p className="dn-scanline">
@@ -265,22 +280,7 @@ export default function RestaurantCard({
             >
               {isPlanned ? "✓ Planned" : "Plan this night"}
             </button>
-            {r.booking_url ? (
-              <a
-                className={`btn${r.link_verified ? " btn-accent" : ""}`}
-                href={r.booking_url}
-                {...linkProps(r.booking_url)}
-              >
-                {r.link_verified
-                  ? `Reserve on ${r.platform_name}`
-                  : `Search ${r.platform_name}`}{" "}
-                ↗
-              </a>
-            ) : (
-              <span className="dn-nobook">
-                No public booking page
-              </span>
-            )}
+            <ReserveLink restaurant={r} />
             {r.live_check && onLiveCheck && (
               <button type="button" className="btn btn-accent" onClick={checkNow} disabled={checking}
                 title={`Ask ${r.platform_name} what is open this night — read-only, never books`}>
