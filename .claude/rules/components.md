@@ -9,7 +9,7 @@ paths:
 - Navigation transitions: wrap the router outlet in React's `<ViewTransition>`. Animate pointer-initiated navigations only (tag them with `addTransitionType('pointer')`); keyboard and palette jumps cut instantly. Never combine React Router's `viewTransition` prop with `<ViewTransition>`.
 - `<Activity>` may keep hidden tabs alive, but never wrap the Leaflet map in it: a hidden Activity runs effect cleanup, which removes the map. Keep the map mounted and hide it with CSS.
 - Every sheet and pushed detail adds a history entry, so the iOS edge-swipe and the in-app Back both close it. Every pushed page has a visible Back button.
-- Data: read through TanStack Query hooks backed by the persisted local copy. Never `fetch` app data directly in components. Writes go through the mutation helpers, which are optimistic and register Undo.
+- Data: read through the section's API client, which goes through `apiFetch` (`web/src/shared/api.js`) and so keeps the saved copy screens are drawn from offline. Never `fetch` app data directly in components.
 - API calls send `X-Requested-With: XMLHttpRequest` and `credentials: 'same-origin'`. A 401 shows the shared "Sign in again" banner; never retry in a loop.
 - Countdowns read from the shared server-offset clock (`useNow()`), not `Date.now()`, and render with `tabular-nums`.
 - Single-key shortcuts go through the shared shortcut registry, which ignores them while focus is in an editable field and respects the "Single-key shortcuts" setting.

@@ -44,9 +44,9 @@ No. It's one good way to reach the app from anywhere with an identity check in f
 
 It used to be three separate apps. Merging them gave one hostname (one sign-in per device instead of three) and one shared budget for AI calls, which lives in memory and only works within one process. For one household's traffic, one process with one worker is plenty.
 
-### Why Notion and a SQLite mirror, instead of just a database?
+### Why Notion and SQLite, instead of just a database?
 
-Notion is a comfortable place to edit and browse records, and it's reachable from everywhere. It's also slow and rate-limited, so the app never reads from it directly: the server keeps a mirror, devices keep their own copy, and edits flow back to Notion in the background. You get Notion's editing with the app opening instantly, even offline.
+Notion is a comfortable place to edit and browse records, and it's reachable from everywhere. It's also slow and rate-limited, so the app never reads from it directly: each section keeps its own database, devices keep their own copy, and edits flow both ways in the background. You get Notion's editing with the app opening instantly, even offline.
 
 ### Why are there so many notes addressed to AI assistants?
 

@@ -2079,7 +2079,7 @@ class TestNoGetRouteIs500:
             if not path or "{" in path or not path.startswith("/api/"):
                 continue
             # A stream answers forever by design; tested on its own in
-            # server/tests/test_sync_api.py.
+            # server/tests/test_events_api.py.
             if path == "/api/events":
                 continue
             names = [q.name for q in route.dependant.query_params] if getattr(

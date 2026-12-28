@@ -104,7 +104,7 @@ include = [
   "server/mcp.py",
   "server/money_trips.py",
   "server/nights.py",
-  "server/sync_api.py",
+  "server/events_api.py",
   "server/today_brief.py",
   "server/widgets.py",
 ]

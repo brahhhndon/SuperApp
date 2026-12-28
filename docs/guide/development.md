@@ -39,7 +39,7 @@ The README's pictures come from the same copy. With `npm run demo:preview` runni
    .venv/bin/uvicorn server.main:app --port 8080
    ```
 
-   It creates its SQLite files under `./data`, seeds sample recipes and restaurants, and reads settings from the environment. With no keys set, every integration stays quiet. To keep it from reaching out at all while you work, set `MIRROR_SYNC_ENABLED=false`, `SYNC_ON_STARTUP=false`, `DISCOVERY_ENABLED=false` and `MONEY_SYNC_ENABLED=false`. With no access settings nothing is checked, so there is no login; uvicorn answers only your own machine.
+   It creates its SQLite files under `./data`, seeds sample recipes and restaurants, and reads settings from the environment. With no keys set, every integration stays quiet. To keep it from reaching out at all while you work, set `SYNC_ON_STARTUP=false`, `DISCOVERY_ENABLED=false` and `MONEY_SYNC_ENABLED=false`. With no access settings nothing is checked, so there is no login; uvicorn answers only your own machine.
 
 3. **Start the frontend** in another terminal:
 

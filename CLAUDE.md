@@ -31,7 +31,7 @@ If a spec and this file disagree, this file wins. If two specs disagree, stop an
 
 - One owner, and since 2026-11-11, at his request, his partner: two people, no sign-up, no other roles, sharing or multi-tenant patterns. The owner is the default for every request nothing identifies (the tailnet, the jobs the scheduler runs). The partner is only ever a verified Access token naming an address in `CF_ACCESS_PARTNER_EMAILS`, held to an allow-list whose default is no (`core/access.py` `PARTNER_RULES`); a route nobody has decided about is refused to her. Each has a profile of their own (`core/prefs.py`). Read `docs/runbooks/partner-access.md` before touching access, prefs, or any browser-storage key.
 - Frontend: React 19, React Router, Vite, plain CSS on design tokens. No Tailwind, no component kit. Small focused libraries are allowed when listed in `docs/ARCHITECTURE.md`; ask before adding any other dependency.
-- Server: Python. The kit's server design (mirror, outbox, queue, webhooks, SSE) is built in Python, not ported to Node (decided 2026-10-22; see `docs/ARCHITECTURE.md` §1).
+- Server: Python. The kit's server design (sync, queue, SSE) is built in Python, not ported to Node (decided 2026-10-22; see `docs/ARCHITECTURE.md` §1).
 - Every color, size, space, radius, z-index, duration and easing comes from a token. Section stylesheets may set their accent and nothing else of the palette.
 - The frame (top bar, dock, sidebar) looks identical in every section and never changes typeface or shape. Only content takes a section's color.
 - Notion rules:
@@ -42,7 +42,7 @@ If a spec and this file disagree, this file wins. If two specs disagree, stop an
   - The app's gate trusts only the tailnet (`TRUSTED_NETWORKS` = 100.64.0.0/10). Never add a 172.x range: tunnel traffic arrives as 172.x and would skip the Access check.
   - The partner signs in through the tunnel only. A tailnet request carries no identity and is the owner's, so her devices never join the tailnet, and `ACCESS_SHADOW_MODE` is off before she signs in (the app refuses to start with her address set and shadow mode on).
   - The container publishes host port 8090 on 0.0.0.0 and that must stay; the Cloudflare tunnel container runs in bridge mode.
-  - A path that bypasses Access (for example the Notion webhook) must also be exempted explicitly in the app gate, authenticate by signature, and do nothing else.
+  - A path that bypasses Access (for example a webhook; none does today) must also be exempted explicitly in the app gate, authenticate by signature, and do nothing else.
 - Bookings are never automated. The app links out to book. **Live availability checks are allowed and wanted** (`core/availability.py`: Resy, OpenTable via Apify, SevenRooms, Tock via the server's Byparr): read-only, anonymous, one per button press, never on a schedule. One exception, the owner's (2026-11-05): **Measure all** reads, on one press, the Resy calendar of each place still marked Measure (or of every rolling Resy place, to check earlier measures), in turn and a few seconds apart, and saves nothing until he has reviewed the list. The owner wants the highest capability that stays inside that line.
 - Personal data (career, voice notes, the /now note) never goes to a free-tier model.
 - Secrets: never print, paste or ask for a value from `.env`; inspect by name and length (`scripts/show-env.sh`). A setting read in code must be forwarded in `docker-compose.yml` (a test enforces it).

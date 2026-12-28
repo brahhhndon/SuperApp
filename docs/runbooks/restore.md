@@ -32,16 +32,21 @@ twice. The old connections can then only be ended at my.plaid.com, and bill unti
 | `money` | `/data/money/money.db` | `MONEY_DB_PATH` |
 | `push` | `/data/push.db` | `PUSH_DB_PATH` |
 | `saved-events` | `/data/city/saved_events.db` | `SAVED_DB` |
-| `capture`, `notion-base`, `prefs`, `review`, `schedules`, `sync-notes`, `today` | `/data/<name>.db` | beside `SCHEDULES_DB_PATH` |
+| `capture`, `mirror`, `notion-base`, `prefs`, `review`, `schedules`, `sync-notes`, `today` | `/data/<name>.db` | beside `SCHEDULES_DB_PATH` |
 | `source-health` | `/data/city/source_health.db` | `HEALTH_DB`, else beside `DIGEST_DIR` |
 | `digests` (`.tar.gz`) | `/data/city/digests/` | `DIGEST_DIR` |
 | `host.env.enc` (R2 only) | `/mnt/user/appdata/super-app/.env` on the host | |
 
 **In no backup on purpose** (`EXCUSED` in `core/shared_stores.py`, which a test
-holds complete): `mirror.db` (a copy of Notion; it also holds the Gmail link and
-the AI cost log, and whether to keep it is not decided), `meaning.db` and
+holds complete): `meaning.db` and
 `cache/search.db` (built again), and `timers.db` (over within hours). Only the
 plugin's 7-day tarball has them, and it is on-box.
+
+**`mirror` is a chosen copy** (`core/records.py`): the app's speed on your devices,
+how often each section is opened, your "that felt slow" notes, and every model
+call's cost. The words of prompts and replies are blank in it, and the Gmail link
+and its messages are left out, because an email's text is deleted here after a few
+days and a backup would keep it for months.
 
 **The Google connections are in no backup either**: `data/token.json` (your
 Calendar) and the Gmail link in `mirror.db`. After losing the server you connect
@@ -68,8 +73,9 @@ container for a few seconds. A backup or bank sync that was due while the app
 was down, or was cut short, runs a few minutes after the next start. A retired target makes `backup_check` fail every night until
 you list it in `BACKUP_CHECK_IGNORE=name1,name2`. After rolling back to a
 version from before 2026-12-23, add
-`capture,notion-base,prefs,review,schedules,sync-notes,today` there, and take
-them out again when you roll forward.
+`capture,mirror,notion-base,prefs,review,schedules,sync-notes,today` there; to a
+version from before 2026-12-28, `mirror` alone. Take them out again when you roll
+forward.
 
 ## One-time setup (you)
 
@@ -254,8 +260,6 @@ makes empty databases, and those start syncing with Notion.
    - **Google Calendar**: Date Night, **Connect Google**.
    - **Gmail**, if you used it: the Display menu, **Connect Gmail**
      ([gmail.md](gmail.md)).
-   - **Notion's webhook**, if you used it ([notion-webhook.md](notion-webhook.md)).
-     Without it Notion is still read every five minutes.
 6. Delete `restore/` on the server and `~/restore` on the Mac: both hold the
    `.env` and every database, unencrypted.
 

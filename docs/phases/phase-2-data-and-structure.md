@@ -10,6 +10,8 @@ Branch: `phase-2-data-and-structure`.
 - One rate-limited queue (~2.5 req/s) honoring `Retry-After`; 503-on-write re-read.
 - Accept: existing hourly syncs (Career, Date Night restaurants) run unchanged through the queue; app-owned property rules unchanged; no `/v1/databases/:id/query` in the codebase.
 
+> **2026-12-27:** the shared mirror, outbox and webhook of 2.2 and 2.3, and 2.4's TanStack Query, were built, never switched on, and removed. Each section syncs with Notion itself (2.9). `docs/ARCHITECTURE.md` §2 has what is there now.
+
 ## 2.2 Mirror and sync worker
 
 - Add the rest of the SQLite schema from `docs/ARCHITECTURE.md` to the file phase 1.7 created; initial full sync; 5-minute `last_edited_time` reconciliation; nightly sweep.
