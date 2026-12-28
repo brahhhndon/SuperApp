@@ -648,6 +648,11 @@ class TestWhatThePartnerMayCall:
         assert not refused(partner.patch("/api/trip/stops/1", json={}))
         assert refused(partner.post("/api/trip/calendar", json={}))
 
+    @pytest.mark.parametrize("path", ["/api/trip/stops/1/restore", "/api/trip/stops/1/booked/undo"])
+    def test_undoing_a_removal_or_a_booking_is_the_owners(self, partner, owner, path):
+        assert refused(partner.post(path, json={}))
+        assert not refused(owner.post(path, json={}))
+
     def test_the_restaurants_are_read_and_only_the_star_is_hers_to_write(self, partner):
         assert partner.get("/api/dining/restaurants").status_code == 200
         # The gate lets the star's PATCH through (the route holds it to the star: TestDateNight).

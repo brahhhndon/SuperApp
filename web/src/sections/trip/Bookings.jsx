@@ -1,5 +1,6 @@
 import { useCallback, useContext, useEffect, useState } from 'react';
 import { trip as api } from '../../shared/api.js';
+import { useBackOnline } from '../../shared/store/status.js';
 import { isPartner } from '../../shared/viewer.js';
 import { Chip, Fold } from './parts.jsx';
 import { EditContext } from './editing.js';
@@ -266,6 +267,7 @@ export default function Bookings() {
     return () => { live = false; };
   }, [version]);
   const refresh = () => setVersion((v) => v + 1);
+  useBackOnline(refresh);
   const list = data?.bookings || [];
   const flights = data?.flights || {};
   return (

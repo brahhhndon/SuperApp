@@ -842,6 +842,27 @@
 .section-kitchen .cook-check-head{margin:var(--space-3) 0 0;color:var(--k-muted);font-size:var(--text-sm);}
 .section-kitchen .cook-start{align-self:stretch;min-height:3rem;font-size:var(--text-lg);}
 /* Servings: ×½ ×1 ×2 ×3, every amount follows. */
+/* A finished timer, across the top until it is answered. */
+.section-kitchen .cook-finished-all{
+  position:sticky;top:env(safe-area-inset-top);z-index:var(--z-raised);flex:none;
+  display:flex;flex-direction:column;gap:var(--space-2);
+}
+.section-kitchen .cook-finished .btn:focus-visible{outline-color:var(--on-fill);}
+.section-kitchen .cook-finished{
+  display:flex;flex-direction:column;align-items:center;gap:var(--space-2);
+  padding:var(--space-5);border-radius:var(--radius-lg);
+  background:var(--k-accent);color:var(--on-fill);text-align:center;
+}
+.section-kitchen .cook-finished p{margin:0;}
+.section-kitchen .cook-finished-name{font-size:var(--text-xl);font-weight:var(--weight-strong);overflow-wrap:anywhere;}
+.section-kitchen .cook-finished-time{font-size:var(--text-3xl);font-weight:var(--weight-strong);}
+.section-kitchen .cook-finished-actions{display:flex;gap:var(--space-3);width:100%;}
+.section-kitchen .cook-finished-actions .btn{flex:1 1 0;min-height:3rem;}
+/* Serve: how it was, for the cook log. */
+.section-kitchen .cook-served{display:flex;flex-direction:column;gap:var(--space-4);}
+.section-kitchen .cook-served .starpicker button{min-width:44px;min-height:44px;font-size:var(--text-3xl);}
+.section-kitchen .cook-served-actions{display:flex;flex-wrap:wrap;justify-content:space-between;gap:var(--space-3);}
+.section-kitchen .cook-served-actions .btn{min-height:3rem;}
 .section-kitchen .cook-servings{display:flex;gap:var(--space-2);}
 .section-kitchen .cook-factor{min-width:44px;min-height:44px;padding:0 var(--space-3);border:1px solid var(--k-rule);border-radius:var(--radius-pill);background:none;color:var(--k-text);font:inherit;font-variant-numeric:tabular-nums;cursor:pointer;}
 .section-kitchen .cook-factor.is-on{border-color:var(--k-accent);color:var(--k-accent);font-weight:var(--weight-strong);}

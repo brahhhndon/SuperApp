@@ -130,6 +130,10 @@ def test_during_mexico_citys_trip_every_consumer_says_what_it_said(world):
         pytest.skip("recorded")
     with open(GOLDEN) as handle:
         want = json.load(handle)
+    # "Free morning" is no longer something to book (2026-12-28: apps/trip/plan.wants_booking).
+    tile = want["home"]["tile"]
+    assert tile["more"] == "3 stops left today · 2 to book"
+    tile["more"] = "3 stops left today · 1 to book"
     assert sorted(got) == sorted(want)
     for key in want:
         assert got[key] == want[key], key

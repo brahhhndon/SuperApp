@@ -18,11 +18,22 @@ async function rowAndBar(page) {
   });
 }
 
-// Steps, not one jump: the row follows the page's travel, as a thumb moves it.
+// Steps, not one jump: the row follows the page's travel, as a thumb moves it. Each step waits
+// until the page has heard of it (its scroll event, then the frame tabsAway.js answers in), not a
+// fixed 50ms: on a busy server no event came for 200ms, so the last step down and the three up
+// arrived as one, 840 to 900, which is still down, and the row rightly stayed away (Dec 2026).
 async function scrollBy(page, dy, steps) {
   for (let i = 0; i < steps; i += 1) {
-    await page.evaluate((by) => window.scrollBy(0, by), dy);
-    await page.waitForTimeout(50);
+    await page.evaluate((by) => new Promise((done) => {
+      const was = window.scrollY;
+      const heard = () => requestAnimationFrame(() => done());
+      window.addEventListener('scroll', heard, { once: true });
+      window.scrollBy(0, by);
+      if (window.scrollY !== was) return;
+      // Already at the page's end: no event is coming.
+      window.removeEventListener('scroll', heard);
+      done();
+    }), dy);
   }
 }
 

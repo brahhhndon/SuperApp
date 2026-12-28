@@ -8,6 +8,7 @@
 // The section prefix lives here and nowhere else -- see the note in
 // sections/kitchen/api.js. Every call below still says "/api/restaurants".
 import { apiFetch } from "../../shared/api.js";
+import { noteNotShown } from "../../shared/store/status.js";
 
 const BASE = "/api/dining";
 
@@ -71,6 +72,15 @@ export function url(path) {
   return path.replace(/^\/api/, BASE);
 }
 
+let nightShown = null;
+
+/** The night being asked for. One is on screen at a time, so a saved copy of the last says nothing (store/status.js). */
+function showing(date) {
+  if (nightShown && nightShown !== date) noteNotShown(url(`/api/nights/${nightShown}`));
+  nightShown = date;
+  return date;
+}
+
 export const api = {
   restaurants: () => request("/api/restaurants"),
   updateRestaurant: (id, patch) =>
@@ -100,7 +110,7 @@ export const api = {
   // answer, which index.html may already have asked for (first_screen.py).
   firstScreen: () => request("/api/first-screen"),
   months: (start, count) => request("/api/calendar/months", { params: { start, count } }),
-  night: (date) => request(`/api/nights/${date}`),
+  night: (date) => request(`/api/nights/${showing(date)}`),
 
   blocks: (start, end) => request("/api/calendar/blocks", { params: { start, end } }),
   saveBlock: (block) => request("/api/calendar/blocks", { method: "POST", body: block }),

@@ -591,6 +591,52 @@ class TestADocumentRecordsWhetherItWentAnywhere:
         client.put("/api/career/documents/{}".format(doc), json={"sent_at": ""})
         assert client.get("/api/career/documents").json()["documents"][0]["sent_at"] == ""
 
+    def test_one_marked_sent_is_not_removed_whatever_the_screen_asking_knew(self, seeded):
+        """Marked sent on the phone, removed from a Mac still showing the old list."""
+        client = seeded["client"]
+        url = "/api/career/documents/{}".format(self._saved(client, seeded["achievement"]))
+        client.put(url, json={"sent_at": "2026-09-08"})
+
+        refused = client.delete(url)
+        assert refused.status_code == 409
+        assert "marked sent" in refused.json()["detail"]
+        assert client.get(url).json()["sent_at"] == "2026-09-08"
+
+        # Another layout, asked for from that same old list, leaves the date alone.
+        client.put(url, json={"template": "modern"})
+        assert client.delete(url).status_code == 409
+
+        client.put(url, json={"sent_at": ""})
+        assert client.delete(url).status_code == 200
+        assert client.delete(url).status_code == 404
+
+    def test_marking_one_that_was_just_removed_is_a_404(self, seeded):
+        """Removed on one device; marked sent, or "Not sent" undone, on the other."""
+        client = seeded["client"]
+        url = "/api/career/documents/{}".format(self._saved(client, seeded["achievement"]))
+        client.delete(url)
+        assert client.put(url, json={"sent_at": "2026-09-08"}).status_code == 404
+
+    def test_a_removal_between_the_look_and_the_write_is_a_404_too(self, seeded, monkeypatch):
+        client = seeded["client"]
+        doc = self._saved(client, seeded["achievement"])
+        connect = career_db.connect
+
+        class Raced:
+            def __init__(self):
+                self.conn = connect()
+
+            def __getattr__(self, name):
+                return getattr(self.conn, name)
+
+            def execute(self, sql, *args):
+                if sql.startswith("UPDATE documents"):
+                    self.conn.execute("DELETE FROM documents WHERE id = ?", (doc,))
+                return self.conn.execute(sql, *args)
+
+        monkeypatch.setattr(career_db, "connect", Raced)
+        assert client.put("/api/career/documents/{}".format(doc), json={"sent_at": "2026-09-08"}).status_code == 404
+
     def test_a_stored_document_cannot_have_its_text_rewritten(self, seeded):
         """The point of keeping the content is that it says what was sent. An
         editable stored document is one that agrees with whatever you last

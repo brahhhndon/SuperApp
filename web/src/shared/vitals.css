@@ -21,6 +21,7 @@
 .vitals-name { display: block; font-weight: var(--weight-strong); }
 .vitals-about { display: block; color: var(--ink-dim); font-size: var(--text-sm); font-weight: var(--weight-body); }
 .vitals-value { display: block; font-size: var(--text-lg); font-weight: var(--weight-strong); }
+.vitals-device { display: none; color: var(--ink-dim); font-size: var(--text-sm); }
 .vitals-count { display: block; color: var(--ink-dim); font-size: var(--text-xs); }
 .vitals-budget { color: var(--ink-dim); font-size: var(--text-sm); }
 
@@ -36,10 +37,12 @@
 .vitals-route-figure { font-variant-numeric: tabular-nums; }
 
 @media not (--medium) {
-  .vitals-table thead { display: none; }
+  /* Off the screen, not gone: VoiceOver still names the column of each figure. */
+  .vitals-table thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
   .vitals-table, .vitals-table tbody, .vitals-table tr, .vitals-table th, .vitals-table td { display: block; }
   .vitals-table tr { padding: var(--space-2) 0; border-bottom: 1px solid var(--rule); }
   .vitals-table th, .vitals-table td { padding: var(--space-1) 0; border: 0; }
+  .vitals-device { display: block; }
 }
 
 /* The AI log's tables (AiLog.jsx) share these; wide ones scroll on their own. */
