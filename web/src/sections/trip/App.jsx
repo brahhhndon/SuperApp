@@ -1557,14 +1557,16 @@ export default function TripApp() {
   }, [load]);
 
   // One edit: send it, refresh from Notion, say what changed. `undo` receives
-  // what the edit returned (a created stop's id, say) and reverses it.
+  // what the edit returned (a created stop's id, say) and reverses it. An answer
+  // of `undo: null` is the server's word that it cannot be: said, not offered.
   const act = useCallback(async (send, message, undo) => {
     const result = await send();
     await load();
     setVersion((v) => v + 1);
+    const cannot = Boolean(undo) && result?.undo === null;
     setNotice({
-      message,
-      undo: undo ? async () => { await undo(result); await load(); setVersion((v) => v + 1); } : null,
+      message: cannot ? `${message}. This one can only be undone in Notion.` : message,
+      undo: undo && !cannot ? async () => { await undo(result); await load(); setVersion((v) => v + 1); } : null,
     });
     return result;
   }, [load]);

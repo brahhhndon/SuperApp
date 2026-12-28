@@ -171,13 +171,13 @@ class TestUndoMarkBooked:
         assert held(stop)["Notes"] == "Newer words" and held(stop)["Booking"] == "No booking needed"
 
     def test_only_the_last_time_it_was_marked_booked(self, fake, api):
-        """Both phones marked it booked: the first one's Undo would take the other's away."""
+        """Both phones marked it booked: the first one's Undo would take the other's away, and the second changed
+        nothing that could go back."""
         stop = a_stop()
-        first, second = self.book(api, stop), self.book(api, stop, "ABC-2")
+        first = self.book(api, stop)
+        assert self.book(api, stop) is None
         assert self.undo(api, stop, first).status_code == 400
-        assert columns(fake, stop)["Confirmation"] == "ABC-2"
-        assert self.undo(api, stop, second).status_code == 200
-        assert columns(fake, stop) == {"Booking": "Booked", "Reservation status": "Booked", "Confirmation": "ABC-1"}
+        assert columns(fake, stop)["Booking"] == "Booked"
 
     def test_a_stop_in_the_trash_and_a_press_nobody_made_are_refused(self, fake, api):
         stop, other = a_stop(), a_stop("Lunch")
@@ -209,45 +209,71 @@ class TestUndoMarkBooked:
             conn.close()
         assert len(json.loads(kept)) == edits.BOOKED_UNDOS
 
-    # ── A reply lost on the way back, and a press that changed nothing (review of 16e2ae1) ──
+    # ── No Undo where the app cannot be sure what was there before (reviews of 16e2ae1 and e44957e) ──
+
+    BOOKED = {"Booking": ("select", {"name": "Booked"}), "Reservation status": ("select", {"name": "Booked"})}
+
+    def press(self, api, stop, confirmation="ABC-1"):
+        return api.post("/api/trip/stops/{}/booked".format(stop), json={"confirmation": confirmation})
 
     @pytest.mark.parametrize("again", ["ABC-1", "ABC-2"])
-    def test_a_press_after_a_lost_answer_still_undoes_to_before_the_first(self, fake, api, again):
-        """The write landed and its answer did not: the second press finds the stop booked by the first."""
+    def test_none_after_a_lost_answer(self, fake, api, again):
+        """The write landed and its answer did not: "booked" may be the app's own doing, so it is not a before."""
         stop = a_stop()
-        for _ in range(2):                                   # lost twice, even
-            fake.fail("PATCH /pages/", status=502, after_write=True)
-            assert api.post("/api/trip/stops/{}/booked".format(stop), json={"confirmation": "ABC-1"}).status_code == 502
-        assert columns(fake, stop)["Booking"] == "Booked"
-        token = self.book(api, stop, again)
+        fake.fail("PATCH /pages/", status=502, after_write=True)
+        assert self.press(api, stop).status_code == 502
+        assert self.book(api, stop, again) is None
+        assert columns(fake, stop) == {"Booking": "Booked", "Reservation status": "Booked", "Confirmation": again}
+
+    def test_none_after_a_lost_answer_and_a_press_that_did_not_land(self, fake, api):
+        stop = a_stop()
+        fake.fail("PATCH /pages/", status=502, after_write=True)
+        self.press(api, stop, "A")
+        fake.fail("PATCH /pages/", status=502)
+        assert self.press(api, stop, "B").status_code == 502
+        assert self.book(api, stop, "C") is None
+
+    def test_none_for_a_stop_booked_by_hand_after_a_press_was_refused(self, fake, api):
+        stop = a_stop()
+        fake.fail("PATCH /pages/", status=403)
+        assert self.press(api, stop).status_code == 502
+        fake.pages[stop]["properties"].update({n: fake._prop(k, raw) for n, (k, raw) in self.BOOKED.items()})
+        fake.pages[stop]["properties"]["Confirmation"] = fake._prop("rich_text", "ABC-1")
+        assert self.book(api, stop) is None
+
+    @pytest.mark.parametrize("status", [403, 502])
+    def test_a_press_that_failed_leaves_the_one_before_its_undo(self, fake, api, status):
+        stop = a_stop()
+        token = self.book(api, stop)
+        fake.fail("PATCH /pages/", status=status)
+        assert self.press(api, stop, "ABC-2").status_code == 502
         assert self.undo(api, stop, token).status_code == 200
-        assert held(stop)["Booking"] == "No booking needed" and held(stop)["Reservation status"] is None
-        assert not held(stop)["Confirmation"]
+        assert columns(fake, stop)["Booking"] == "No booking needed"
 
     def test_a_press_after_one_that_never_landed_keeps_what_the_page_says(self, fake, api):
         stop = a_stop()
         fake.fail("PATCH /pages/", status=502)
-        assert api.post("/api/trip/stops/{}/booked".format(stop), json={"confirmation": "ABC-1"}).status_code == 502
+        assert self.press(api, stop).status_code == 502
         fake.pages[stop]["properties"]["Reservation status"] = fake._prop("select", {"name": "Waitlist"})
         assert self.undo(api, stop, self.book(api, stop)).status_code == 200
         assert columns(fake, stop)["Reservation status"] == "Waitlist"
 
-    def test_a_lost_press_someone_changed_since_is_not_what_was_there(self, fake, api):
+    @pytest.mark.parametrize("rich", [
+        [{"type": "text", "text": {"content": "x" * 2001, "link": None}, "plain_text": "x" * 2001}],
+        [{"type": "text", "text": {"content": "x", "link": None}, "plain_text": "x"}] * 101,
+        [{"type": "mention", "mention": {"type": "link_preview", "link_preview": {"url": "https://example.test/p"}},
+          "plain_text": "https://example.test/p", "href": "https://example.test/p"}],
+    ], ids=["a part over the limit", "too many parts", "a kind Notion does not take back"])
+    def test_none_when_the_confirmation_could_not_go_back_as_it_was(self, fake, api, rich):
         stop = a_stop()
-        fake.fail("PATCH /pages/", status=502, after_write=True)
-        api.post("/api/trip/stops/{}/booked".format(stop), json={"confirmation": "ABC-1"})
-        fake.pages[stop]["properties"]["Reservation status"] = fake._prop("select", {"name": "Reconfirmed"})
-        assert self.undo(api, stop, self.book(api, stop)).status_code == 200
-        assert columns(fake, stop) == {"Booking": "Booked", "Reservation status": "Reconfirmed", "Confirmation": "ABC-1"}
-
-    def test_an_undo_with_nothing_to_change_says_so(self, fake, api):
-        """It was booked already, on the other phone: this press changed nothing, and neither can its Undo."""
-        stop = a_stop()
-        self.book(api, stop)
-        token, written = self.book(api, stop), len(patches(fake))
-        answer = self.undo(api, stop, token)
-        assert answer.status_code == 400 and "already booked" in answer.json()["detail"]
-        assert len(patches(fake)) == written and columns(fake, stop)["Booking"] == "Booked"
+        fake.pages[stop]["properties"]["Confirmation"] = {"id": "p", "type": "rich_text", "rich_text": rich}
+        assert self.book(api, stop) is None
+        # Left alone, it does not have to go back: that press has its Undo.
+        other = a_stop("Lunch")
+        fake.pages[other]["properties"]["Confirmation"] = {"id": "p", "type": "rich_text", "rich_text": rich}
+        token = self.book(api, other, "".join(p["plain_text"] for p in rich))
+        assert self.undo(api, other, token).status_code == 200
+        assert fake.pages[other]["properties"]["Confirmation"]["rich_text"] == rich
 
     # ── The Confirmation's links and formatting ──
 
@@ -262,8 +288,6 @@ class TestUndoMarkBooked:
          "annotations": BOLD, "plain_text": "@Robin", "href": None},
         {"type": "mention", "mention": {"type": "date", "date": {"start": "2026-10-20", "end": None, "time_zone": None}},
          "plain_text": "2026-10-20", "href": None},
-        {"type": "mention", "mention": {"type": "link_preview", "link_preview": {"url": "https://example.test/p"}},
-         "plain_text": "https://example.test/p", "href": "https://example.test/p"},
     ]
     WRITABLE = [
         {"type": "text", "text": {"content": "Asked ", "link": None}, "annotations": BOLD},
@@ -271,8 +295,6 @@ class TestUndoMarkBooked:
         {"type": "text", "text": {"content": " or ", "link": {"url": "https://www.notion.so/0123456789abcdef0123456789abcdef"}}},
         {"type": "mention", "mention": {"type": "user", "user": {"id": "u1"}}, "annotations": BOLD},
         {"type": "mention", "mention": {"type": "date", "date": {"start": "2026-10-20", "end": None, "time_zone": None}}},
-        # Notion takes no link preview back: its words, still a link.
-        {"type": "text", "text": {"content": "https://example.test/p", "link": {"url": "https://example.test/p"}}},
     ]
 
     def test_links_and_formatting_go_back_too(self, fake, api):

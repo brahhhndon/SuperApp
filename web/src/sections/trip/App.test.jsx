@@ -964,6 +964,19 @@ describe('editing from the app', () => {
     }
   });
 
+  it('says so when the server cannot undo a booking, and offers no Undo', async () => {
+    routes();
+    const plain = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options = {}) => (String(url).endsWith('/booked')
+      ? { ok: true, status: 200, json: async () => ({ undo: null }) } : plain(url, options)));
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark booked' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: booked. This one can only be undone in Notion.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
   it('offers the partner no Undo for a booking either', async () => {
     setViewer({ person: 'partner' });
     try {
