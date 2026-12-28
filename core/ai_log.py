@@ -1,11 +1,9 @@
 """Every model call, written down (docs/specs/ai.md: "every call to ai_log").
 
-The table has been in the mirror database since phase 2 (`mirror_migrations/
-002_mirror.sql`) and nothing wrote to it. The capture filer is the first
-feature to: feature, model, the prompt and the reply, how long it took, and
-how it ended. It stays on this server — the mirror database is the app's own
-file, backed up with the rest — so a personal prompt logged here goes nowhere
-it had not already gone.
+Feature, model, the prompt and the reply, how long it took, and how it ended,
+in the app's own records (`core.records`). The words stay on this server:
+the nightly backup holds each call's cost and leaves the prompt and the reply
+blank, so a personal prompt logged here goes nowhere it had not already gone.
 
 Never raises: a call that worked must not fail because its log line could not
 be written.
@@ -30,9 +28,8 @@ log = logging.getLogger("core.ai_log")
 MAX_TEXT = 8000
 
 # How long a call is kept (decided Nov 15): long enough to look back over a
-# season of use, short enough that the file stops growing. Pruned nightly by
-# the mirror's sweep, and at most once a day by `record` itself, so the log is
-# held to this even where the mirror's jobs are off (review Nov 15, core F2).
+# season of use, short enough that the file stops growing. Pruned at
+# most once a day, by `record` itself (review Nov 15, core F2).
 RETAIN_DAYS = 90
 _pruned_on = ""
 
@@ -53,19 +50,19 @@ def record(feature: str, model: str, prompt: str, response: str, latency_ms: int
     the call cost, priced per response by core.llm; when a caller does not
     say, it is priced here from the tokens (core/pricing.py)."""
     if "PYTEST_CURRENT_TEST" in os.environ and not os.environ.get("MIRROR_DB_PATH"):
-        # A test that makes a model call without pointing the mirror somewhere
+        # A test that makes a model call without pointing the records somewhere
         # would otherwise write into the repository's own data/mirror.db. The
         # tests about this log set MIRROR_DB_PATH, so they still write.
         return
     if cost_usd is None:
         cost_usd = pricing.cost(model, tokens_in, tokens_out, cached_tokens, cache_write_tokens)
-    # Counted before the insert is tried, so a row the mirror cannot take
-    # ("database is locked" during a long sweep) still counts against the cap.
+    # Counted before the insert is tried, so a row the file cannot take
+    # ("database is locked") still counts against the cap.
     _add_to_tally(cost_usd)
     try:
-        from core import mirror
+        from core import records
 
-        conn = mirror.connect()
+        conn = records.connect()
         try:
             conn.execute(
                 "INSERT INTO ai_log (id, feature, model, prompt, response, tokens_in, tokens_out, "
@@ -91,10 +88,10 @@ def record(feature: str, model: str, prompt: str, response: str, latency_ms: int
 def prune(days: int = RETAIN_DAYS) -> int:
     """Delete calls older than `days`. Never raises; returns how many went."""
     try:
-        from core import mirror
+        from core import records
 
         cutoff = (datetime.now(timezone.utc) - timedelta(days=days)).strftime("%Y-%m-%dT%H:%M:%SZ")
-        conn = mirror.connect()
+        conn = records.connect()
         try:
             cur = conn.execute("DELETE FROM ai_log WHERE at < ?", (cutoff,))
             conn.commit()
@@ -116,9 +113,9 @@ def forget(feature: str) -> int:
     reconnect let the cap through again (review Nov 20, L1). The text is
     what Disconnect promised to remove, and it is gone."""
     try:
-        from core import mirror
+        from core import records
 
-        conn = mirror.connect()
+        conn = records.connect()
         try:
             cur = conn.execute("UPDATE ai_log SET prompt = '', response = '' WHERE feature = ? "
                                "AND (prompt != '' OR response != '')", (feature,))
@@ -145,9 +142,9 @@ _COLUMNS = ("feature", "model", "latency_ms", "outcome", "at", "tokens_in", "tok
 
 
 def recent(limit: int = 50, feature: str = "") -> list:
-    from core import mirror
+    from core import records
 
-    conn = mirror.connect()
+    conn = records.connect()
     try:
         sql = "SELECT {} FROM ai_log".format(", ".join(_COLUMNS))
         args: tuple = ()
@@ -164,9 +161,9 @@ def recent(limit: int = 50, feature: str = "") -> list:
 
 
 def _rows_since(since: str) -> List[Dict[str, Any]]:
-    from core import mirror
+    from core import records
 
-    conn = mirror.connect()
+    conn = records.connect()
     try:
         rows = conn.execute("SELECT {} FROM ai_log WHERE at >= ? ORDER BY at".format(", ".join(_COLUMNS)),
                             (since,)).fetchall()
@@ -225,16 +222,16 @@ def _local_midnight_utc(days_back: int = 0) -> str:
 # What this process has recorded today, whether or not the row was written
 # (review Nov 20, L1). The cap uses the larger of this and the ledger: the
 # ledger alone under-counts when an insert fails, and this alone forgets what
-# was spent before a restart. Keyed by the mirror's path as well as the day,
-# so a test pointing the mirror at a fresh file starts from nothing.
+# was spent before a restart. Keyed by the file's path as well as the day,
+# so a test pointing it at a fresh file starts from nothing.
 _tally_lock = threading.Lock()
 _tally: Dict[Any, float] = {}
 
 
 def _tally_key():
-    from core import mirror
+    from core import records
 
-    return (datetime.now(_zone()).strftime("%Y-%m-%d"), mirror.path())
+    return (datetime.now(_zone()).strftime("%Y-%m-%d"), records.path())
 
 
 def _add_to_tally(cost_usd: Optional[float]) -> None:
@@ -259,7 +256,7 @@ def tallied_today() -> float:
 def spent_today() -> float:
     """Dollars spent on model calls since local midnight (core/budget.py's
     daily cap): the ledger's sum, or this process's own tally when that is
-    larger. 0 for a test that has not pointed the mirror anywhere. Raises
+    larger. 0 for a test that has not pointed the records anywhere. Raises
     when the ledger cannot be read; the cap decides what that means."""
     if "PYTEST_CURRENT_TEST" in os.environ and not os.environ.get("MIRROR_DB_PATH"):
         return 0.0

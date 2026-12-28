@@ -386,9 +386,9 @@ class TestTheLog:
         monkeypatch.setattr(llm, "_post", post)
         first = agent.ask("Cash flow?", TODAY, background=False)
         agent.ask("And now?", TODAY, background=False, thread=first["id"])
-        from core import mirror
+        from core import records
 
-        db_ = mirror.connect()
+        db_ = records.connect()
         try:
             by_prompt = {r[0]: dict(zip(("prompt", "feature", "tokens_in", "tokens_out", "cached_tokens"), r))
                          for r in db_.execute("SELECT prompt, feature, tokens_in, tokens_out, cached_tokens "

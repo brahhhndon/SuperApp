@@ -38,7 +38,7 @@ def world(tmp_path_factory):
         "SCHEDULES_DB_PATH": str(root / "schedules.db"), "TRIP_DB_PATH": str(root / "trip.db"),
         "MONEY_DB_PATH": str(root / "money.db"), "MONEY_SYNC_ENABLED": "false",
         "MIRROR_DB_PATH": str(root / "mirror.db"), "SEED_ON_STARTUP": "false", "BACKUP_ENABLED": "false",
-        "MIRROR_SYNC_ENABLED": "false", "BRIEF_PUSH_ENABLED": "false", "TRIP_DIGEST_ENABLED": "false", "MODEL_CHECK_ENABLED": "false",
+        "BRIEF_PUSH_ENABLED": "false", "TRIP_DIGEST_ENABLED": "false", "MODEL_CHECK_ENABLED": "false",
         "TRIP_PUSH_ALERTS_ENABLED": "false", "TRIP_WATCH_ENABLED": "false", "TRIP_FLIGHTS_ENABLED": "false",
     }
     saved = {k: os.environ.get(k) for k in values}

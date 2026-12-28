@@ -1,20 +1,16 @@
 /**
  * The client data layer (phase 2.4): the server-corrected clock, the API
- * client's offline copy and sign-in signal, the mirror sync, and edits that
- * are optimistic, pausable offline and undoable.
+ * client's offline copy and sign-in signal, and the stream from the server.
  */
 import { act, render, renderHook, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { QueryClientProvider, onlineManager } from '@tanstack/react-query';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { apiFetch, clientFor } from '../api.js';
 import ConnectionBanner, { agoLabel } from '../ConnectionBanner.jsx';
-import { queryClient, restoreCache } from './client.js';
 import { KEEP_MS, MAX_COPIES, __testing as copiesTesting, recallCopy, rememberCopy, stopSaving } from './copies.js';
 import { __testing as clockTesting, clockOffset, noteServerTime, now, useNow } from './clock.js';
 import { connection } from './status.js';
-import { MIRROR, __testing as syncTesting, mirrorState, syncMirror } from './sync.js';
-import { undoEdit, useMirrorEdit } from './mutations.js';
+import { __testing as eventsTesting, startEvents } from './events.js';
 
 const json = (body, status = 200) => ({
   ok: status >= 200 && status < 300, status, statusText: '',
@@ -24,8 +20,6 @@ const json = (body, status = 200) => ({
 });
 
 afterEach(() => {
-  syncTesting.reset();
-  onlineManager.setOnline(true);
   vi.useRealTimers();
 });
 
@@ -184,118 +178,78 @@ describe('the banner', () => {
   });
 });
 
-const PAGE = 'page-1';
-const row = (props, seq = 1) => ({ page_id: PAGE, data_source: 'ds', seq, deleted: false, props });
+/** The stream the app opens, driven by hand. */
+class Stream {
+  static open = [];
+  constructor(url) { this.url = url; this.on = {}; this.closed = false; Stream.open.push(this); }
+  addEventListener(type, fn) { this.on[type] = fn; }
+  say(type, data) { this.on[type]({ data: typeof data === 'string' ? data : JSON.stringify(data) }); }
+  close() { this.closed = true; }
+}
 
-describe('the mirror on the device', () => {
-  it('catches up page by page, drops tombstones, and notes the server clock', async () => {
-    const pages = [
-      { rows: [row({ Name: 'Contramar' }), { ...row(null, 2), page_id: 'gone', props: { Name: 'x' } }], next: 2, more: true },
-      { rows: [{ page_id: 'gone', data_source: 'ds', seq: 3, deleted: true, props: null }], next: 3, more: false },
-    ];
-    global.fetch = vi.fn(async () => json({ ...pages.shift(), latest: 3,
-      now: new Date(Date.now() + 5000).toISOString() }));
-    await syncMirror();
-    expect(global.fetch.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/api/sync'))).toEqual(
-      ['/api/sync?since=0', '/api/sync?since=2']);
-    expect(Object.keys(mirrorState().rows)).toEqual([PAGE]);
-    expect(mirrorState().seq).toBe(3);
-    expect(clockOffset()).toBeGreaterThan(4000);
-    // Its answers are the mirror, not a page to keep as a GET copy.
-    expect(recallCopy('/api/sync?since=0')).toBeNull();
-  });
-
-  it('offline, keeps what it had', async () => {
-    queryClient.setQueryData(MIRROR, { seq: 5, rows: { [PAGE]: row({ Name: 'Contramar' }, 5) } });
-    global.fetch = vi.fn(async () => { throw new TypeError('offline'); });
-    expect((await syncMirror()).offline).toBe(true);
-    expect(mirrorState().seq).toBe(5);
-  });
-
-  it('drops a copy held under another scope and reads again from the start', async () => {
-    // The partner's sources or rules moved (a trip made private): nothing of the old copy stays.
-    queryClient.setQueryData(MIRROR, { seq: 9, rows: { kept: row({ Name: 'Private trip stop' }, 9) }, scope: 'old' });
-    const answers = [
-      { rows: [], next: 9, latest: 4, more: false, scope: 'new' },
-      { rows: [row({ Name: 'Contramar' }, 4)], next: 4, latest: 4, more: false, scope: 'new' },
-    ];
-    global.fetch = vi.fn(async () => json({ ...answers.shift(), now: new Date().toISOString() }));
-    await syncMirror();
-    expect(global.fetch.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/api/sync'))).toEqual(
-      ['/api/sync?since=9', '/api/sync?since=0']);
-    expect(Object.keys(mirrorState().rows)).toEqual([PAGE]);
-    expect(mirrorState()).toMatchObject({ seq: 4, scope: 'new' });
-  });
-
-  it("keeps the owner's copy, which has no scope, as it is", async () => {
-    queryClient.setQueryData(MIRROR, { seq: 5, rows: { [PAGE]: row({ Name: 'Contramar' }, 5) } });
-    global.fetch = vi.fn(async () => json({ rows: [], next: 5, latest: 5, more: false, scope: null,
-      now: new Date().toISOString() }));
-    await syncMirror();
-    expect(global.fetch.mock.calls.map((c) => c[0]).filter((u) => u.startsWith('/api/sync'))).toEqual(
-      ['/api/sync?since=5']);
-    expect(mirrorState()).toMatchObject({ seq: 5, scope: null });
-    expect(Object.keys(mirrorState().rows)).toEqual([PAGE]);
-  });
-
-  it('restoring never fails the launch', async () => {
-    await expect(restoreCache({ timeoutMs: 10 })).resolves.toBeTypeOf('function');
-  });
-});
-
-describe('editing a mirrored row', () => {
-  const wrapper = ({ children }) => <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>;
+describe('the stream from the server', () => {
+  let visibility;
+  const show = (state) => { visibility = state; document.dispatchEvent(new Event('visibilitychange')); };
 
   beforeEach(() => {
-    queryClient.setQueryData(MIRROR, { seq: 1, rows: { [PAGE]: row({ Name: 'Contramar', Status: 'Want to go' }) } });
+    visibility = 'visible';
+    Stream.open = [];
+    vi.stubGlobal('EventSource', Stream);
+    vi.spyOn(document, 'visibilityState', 'get').mockImplementation(() => visibility);
+    global.fetch = vi.fn(async () => json({ items: [] }));
+  });
+  afterEach(() => {
+    eventsTesting.reset();
+    vi.unstubAllGlobals();
+    vi.restoreAllMocks();
   });
 
-  it('shows the edit at once, pending, and sends it with a fixed key', async () => {
-    let release;
-    global.fetch = vi.fn((url) => (url === '/api/mutations'
-      ? new Promise((resolve) => { release = () => resolve(json({ entry: { id: 'e1' }, seq: 2 })); })
-      : Promise.resolve(json({ rows: [], next: 1, more: false, now: new Date().toISOString() }))));
-    const { result } = renderHook(() => useMirrorEdit(), { wrapper });
-    act(() => { result.current.mutate({ pageId: PAGE, patch: { Status: 'Booked' } }); });
-    await waitFor(() => expect(mirrorState().rows[PAGE].props.Status).toBe('Booked'));
-    expect(mirrorState().rows[PAGE].pending).toBe(true);
-    release();
-    await waitFor(() => expect(mirrorState().rows[PAGE].pending).toBe(false));
-    const body = JSON.parse(global.fetch.mock.calls.find((c) => c[0] === '/api/mutations')[1].body);
-    expect(body).toMatchObject({ page_id: PAGE, patch: { Status: 'Booked' }, base_seq: 1 });
-    expect(body.idem_key).toBeTruthy();
+  it('corrects the clock by the first greeting, and only the first', () => {
+    vi.useFakeTimers({ now: new Date('2026-12-28T15:00:00Z') });
+    startEvents();
+    const [stream] = Stream.open;
+    expect(stream.url).toBe('/api/events');
+    vi.advanceTimersByTime(400);
+    stream.say('hello', { now: '2026-12-28T15:01:00.200Z' });
+    expect(clockOffset()).toBe(60000);
+    stream.say('hello', { now: '2026-12-28T16:00:00.000Z' });
+    expect(clockOffset()).toBe(60000);
   });
 
-  it('a refused edit is put back', async () => {
-    global.fetch = vi.fn(async () => json({ detail: '"Rating" cannot be edited' }, 422));
-    const { result } = renderHook(() => useMirrorEdit(), { wrapper });
-    act(() => { result.current.mutate({ pageId: PAGE, patch: { Status: 'Booked' } }); });
-    await waitFor(() => expect(result.current.isError).toBe(true));
-    expect(mirrorState().rows[PAGE].props.Status).toBe('Want to go');
+  it('hands a page sent from another device to the app, and ignores what it cannot read', () => {
+    const got = [];
+    const listen = (e) => got.push(e.detail);
+    window.addEventListener('superapp:handoff', listen);
+    startEvents();
+    Stream.open[0].say('hello', 'not json');
+    Stream.open[0].say('handoff', 'not json');
+    Stream.open[0].say('handoff', { path: '/trip', title: 'Mexico City' });
+    window.removeEventListener('superapp:handoff', listen);
+    expect(got).toEqual([{ path: '/trip', title: 'Mexico City' }]);
+    expect(clockOffset()).toBe(0);
   });
 
-  it('offline, it waits, and goes once the connection is back, as the same edit', async () => {
-    onlineManager.setOnline(false);
-    global.fetch = vi.fn(async (url) => (url === '/api/mutations'
-      ? json({ entry: { id: 'e1' }, seq: 2 })
-      : json({ rows: [], next: 1, more: false, now: new Date().toISOString() })));
-    const { result } = renderHook(() => useMirrorEdit(), { wrapper });
-    act(() => { result.current.mutate({ pageId: PAGE, patch: { Status: 'Booked' } }); });
-    await waitFor(() => expect(result.current.isPaused).toBe(true));
-    expect(mirrorState().rows[PAGE].props.Status).toBe('Booked');
+  it('closes when the app is hidden; back in front, opens again and asks for the bell', async () => {
+    startEvents();
+    show('hidden');
+    expect(Stream.open[0].closed).toBe(true);
     expect(global.fetch).not.toHaveBeenCalled();
-    onlineManager.setOnline(true);
-    await act(async () => { await syncMirror(); });
-    await waitFor(() => expect(global.fetch.mock.calls.filter((c) => c[0] === '/api/mutations')).toHaveLength(1));
+    show('visible');
+    expect(Stream.open).toHaveLength(2);
+    await waitFor(() => expect(global.fetch.mock.calls.map((c) => c[0])).toEqual(['/api/attention']));
   });
 
-  it('undo goes to the server and then catches up', async () => {
-    global.fetch = vi.fn(async (url) => (url.startsWith('/api/undo/')
-      ? json({ undone: 'cancelled' })
-      : json({ rows: [], next: 1, more: false, now: new Date().toISOString() })));
-    expect(await undoEdit('e1')).toEqual({ undone: 'cancelled' });
-    expect(global.fetch.mock.calls[0][0]).toBe('/api/undo/e1');
-    expect(global.fetch.mock.calls[1][0]).toBe('/api/sync?since=1');
+  it('a dropped stream is tried again half a minute later, and once at a time', () => {
+    vi.useFakeTimers();
+    startEvents();
+    Stream.open[0].onerror();
+    expect(Stream.open[0].closed).toBe(true);
+    vi.advanceTimersByTime(29000);
+    expect(Stream.open).toHaveLength(1);
+    window.dispatchEvent(new Event('online'));
+    expect(Stream.open).toHaveLength(2);
+    vi.advanceTimersByTime(60000);
+    expect(Stream.open).toHaveLength(2);
   });
 });
 

@@ -28,7 +28,7 @@ import tarfile
 import threading
 from dataclasses import dataclass
 from datetime import datetime
-from typing import Dict, List, Optional
+from typing import Callable, Dict, List, Optional
 
 log = logging.getLogger(__name__)
 
@@ -55,6 +55,9 @@ class BackupTarget:
     kind: str
     source: str
     keep: int = 14
+    # Writes this target's copy itself, (source, destination), when a whole snapshot
+    # would hold something a backup must not (core/records.py).
+    write: Optional[Callable[[str, str], None]] = None
 
     @property
     def prefix(self) -> str:
@@ -253,7 +256,10 @@ class BackupStore:
                keep: Optional[int]) -> BackupFile:
         try:
             if target.kind == SQLITE:
-                self._snapshot_sqlite(target.source, tmp_path)
+                if target.write:
+                    self._chosen_sqlite(target.write, target.source, tmp_path)
+                else:
+                    self._snapshot_sqlite(target.source, tmp_path)
             elif target.kind == DIRECTORY:
                 self._archive_directory(target.source, tmp_path)
             else:
@@ -344,6 +350,27 @@ class BackupStore:
                 destination.close()
         finally:
             source.close()
+
+    @staticmethod
+    def _chosen_sqlite(write: Callable[[str, str], None], source_path: str, destination_path: str) -> None:
+        """A database's own copy of itself, held to what a snapshot is: a source that
+        exists, tables, and a file that checks out."""
+        if not os.path.isfile(source_path):
+            raise BackupError("no database at {!r}".format(source_path))
+        try:
+            write(source_path, destination_path)
+            conn = sqlite3.connect(destination_path)
+            try:
+                result = conn.execute("PRAGMA integrity_check").fetchone()
+                tables = conn.execute("SELECT COUNT(*) FROM sqlite_master WHERE type = 'table'").fetchone()[0]
+            finally:
+                conn.close()
+        except sqlite3.Error as exc:
+            raise BackupError("could not copy {!r}: {}".format(source_path, exc))
+        if not result or result[0] != "ok":
+            raise BackupError("backup failed integrity check: {}".format(result))
+        if not tables:
+            raise BackupError("{!r} holds no tables: not backed up".format(source_path))
 
     @staticmethod
     def _archive_directory(source_path: str, destination_path: str) -> None:

@@ -89,7 +89,6 @@ include = [
   "core/availability.py",
   "core/llm.py",
   "core/mail.py",
-  "core/mirror.py",
   "core/notion.py",
   "core/offsite.py",
   "core/push.py",

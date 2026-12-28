@@ -10,8 +10,7 @@ database is rebuilt from it by sync, but a fact such as "the partner added
 this from the app" is nowhere in Notion and cannot be rebuilt from it. So it is
 kept in two small tables inside the database of the section that owns the
 entry (dining's `tracker.db`, kitchen's `recipes.db`): sync never deletes from
-them and the section's nightly backup already covers them. The mirror
-(`core.mirror`) is a cache and is deliberately not where this goes.
+them and the section's nightly backup already covers them.
 
     entry_attribution   one row per entry: who added it, how, when; who last
                         changed it, how, when; the page it is in Notion

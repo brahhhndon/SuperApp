@@ -770,11 +770,11 @@ class TestTheModel:
         connect(google)
         google.add("m1", html="<p>Your table for two is confirmed, note 7781</p>", sender="a@b.example")
         mail.run_once()
-        from core import ai_log, mirror
+        from core import ai_log, records
 
         ai_log.record("capture", "m", "not mail", "", 1, "ok")
         mail.disconnect()
-        conn = mirror.connect()
+        conn = records.connect()
         try:
             prompts = [(r[0], r[1]) for r in conn.execute("SELECT feature, prompt FROM ai_log")]
         finally:

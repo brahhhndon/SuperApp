@@ -73,19 +73,6 @@ def test_trip_deadlines_by_how_soon(monkeypatch):
     ]
 
 
-def test_conflict_and_failed_edit_actions(monkeypatch):
-    from core import outbox
-
-    monkeypatch.setattr(outbox, "open_conflicts", lambda: [
-        {"id": "c1", "page_id": "p", "property": "Status", "source": "dining / Restaurants",
-         "ours": "Been", "theirs": "Booked", "at": "2026-10-22T20:00:00Z"}])
-    [conflict] = attention.mirror_conflicts()
-    assert conflict["level"] == "today"
-    assert conflict["detail"] == "In the app: Been. In Notion: Booked."
-    assert [a["keep"] for a in conflict["actions"]] == ["ours", "theirs"]
-    assert attention.failed_edits() == []           # an empty outbox has nothing failed
-
-
 class TestBookingsThatWait:
     def test_both_kinds_say_how_many_and_where(self, monkeypatch):
         from apps.trip import bookings

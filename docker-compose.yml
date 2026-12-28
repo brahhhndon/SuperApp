@@ -100,13 +100,9 @@ services:
       # keeping. PUSH_CONTACT is the address the push services may write to
       # about the sender; blank derives it from CF_ACCESS_ALLOWED_EMAILS.
       PUSH_DB_PATH: /data/push.db
-      # Web vitals and friction reports (core/vitals.py); phase 2.2 grows this
-      # file into the full mirror. Its own file, like push and schedules.
+      # The app's own records: web vitals, the AI cost log, the Gmail link
+      # (core/records.py). Named for the Notion mirror it also held until Dec 2026.
       MIRROR_DB_PATH: /data/mirror.db
-      # The mirror's schedule (core/mirror_jobs.py): a poll of every Notion
-      # source every 5 minutes, webhook hints every 15 seconds, a sweep nightly.
-      # Off unless .env says true (docs/runbooks/mirror.md has the turn-on steps).
-      MIRROR_SYNC_ENABLED: "${MIRROR_SYNC_ENABLED:-false}"
       PUSH_CONTACT: "${PUSH_CONTACT:-}"
 
       # A one-time history import, read at startup and renamed to

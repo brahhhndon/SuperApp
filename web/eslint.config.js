@@ -36,8 +36,8 @@ export default [
     rules: {
       // JSX identifiers count as used (no eslint-plugin-react here).
       'no-unused-vars': ['error', { varsIgnorePattern: '^[A-Z_]', argsIgnorePattern: '^_', caughtErrors: 'none', ignoreRestSiblings: true }],
-      // Data loading with setState in an effect is the pattern phase 2.4
-      // replaces with TanStack Query; reported, not blocking, until then.
+      // Loading data with setState in an effect is how the screens read the API
+      // client; reported, not blocking.
       // Likewise a component the Compiler skips keeps its hand memoization.
       'react-hooks/set-state-in-effect': 'warn',
       'react-hooks/preserve-manual-memoization': 'warn',

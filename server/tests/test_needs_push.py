@@ -111,8 +111,8 @@ class TestOnceAndOnlyNew:
         push.subscribe(PHONE)
         started()
         send = Sender()
-        needs_push.run(now=at(7, 12), items=[item("conflict:abc", title="Status changed: Been / Booked")], send=send)
-        assert (send.calls[0]["title"], send.calls[0]["body"]) == ("Notion sync", "An edit changed in the app and in Notion")
+        needs_push.run(now=at(7, 12), items=[item("note:abc", title="Status changed: Been / Booked")], send=send)
+        assert (send.calls[0]["title"], send.calls[0]["body"]) == ("Notion sync", "A Notion sync needs a decision")
         assert send.calls[0]["kind"] == "needs-sync"
 
 
@@ -287,7 +287,7 @@ class TestWhatTheLockScreenSays:
                     href="/money?from=2026-11-01&to=2026-11-02&shop=m%3Acatbird&shopname=Catbird#activity")
         assert needs_push.link(shop) == "/money?from=2026-11-01&to=2026-11-02&needs=1#activity"
         assert needs_push.link(item("money:pace:x", href="/money#spending")) == "/money?needs=1#spending"
-        assert needs_push.link({"id": "conflict:1", "actions": [{"label": "Keep mine", "op": "conflict"}]}) == "/?needs=1"
+        assert needs_push.link({"id": "money:x:1", "actions": [{"label": "Not a mistake", "op": "money-ok"}]}) == "/?needs=1"
         assert needs_push.link(item("money:fee:1", href="https://elsewhere.example/x")) == "/?needs=1"
 
     def test_every_kind_money_raises_is_mapped(self):

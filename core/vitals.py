@@ -2,8 +2,7 @@
 
 The browser reports Core Web Vitals (web-vitals, with attribution) and the
 app's own `today-ready` mark; the owner can flag a moment that felt slow. Both
-land here, in the mirror database (`MIRROR_DB_PATH`), which phase 2.2 grows
-into the full SQLite mirror. The `/vitals` screen reads the summary.
+land here, in the app's own records (`core.records`). The `/vitals` screen reads the summary.
 
 Nothing here is personal: a metric name, a number, the first segment of the
 route, whether it was a phone. Rows older than RETAIN_DAYS are dropped as new
@@ -51,9 +50,9 @@ _lock = threading.Lock()
 
 
 def _connect() -> sqlite3.Connection:
-    # The mirror's own connection (phase 2.2): one file, one migration runner.
-    from core import mirror
-    return mirror.connect()
+    # One file, one migration runner.
+    from core import records
+    return records.connect()
 
 
 def _now() -> datetime:

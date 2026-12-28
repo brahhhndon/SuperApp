@@ -1,4 +1,4 @@
-"""Today, Home, the brief, search, the MCP, meaning, capture, Money and the mirror follow the current
+"""Today, Home, the brief, search, the MCP, meaning, capture, and Money follow the current
 trip (2026-11-11), with two trips in the trip database: Mexico City, over since Nov 2, and Lisbon,
 Nov 9 to 14. On Nov 11 Lisbon is current; on Nov 20 nothing is.
 
@@ -35,7 +35,7 @@ def world(tmp_path_factory):
         "SCHEDULES_DB_PATH": str(root / "schedules.db"), "TRIP_DB_PATH": str(root / "trip.db"),
         "MONEY_DB_PATH": str(root / "money.db"), "MONEY_SYNC_ENABLED": "false",
         "MIRROR_DB_PATH": str(root / "mirror.db"), "SEED_ON_STARTUP": "false", "BACKUP_ENABLED": "false",
-        "MIRROR_SYNC_ENABLED": "false", "BRIEF_PUSH_ENABLED": "false", "TRIP_DIGEST_ENABLED": "false", "MODEL_CHECK_ENABLED": "false",
+        "BRIEF_PUSH_ENABLED": "false", "TRIP_DIGEST_ENABLED": "false", "MODEL_CHECK_ENABLED": "false",
         "TRIP_PUSH_ALERTS_ENABLED": "false", "TRIP_WATCH_ENABLED": "false", "TRIP_FLIGHTS_ENABLED": "false",
     }
     saved = {k: os.environ.get(k) for k in values}
@@ -347,18 +347,6 @@ class TestMoney:
                             ("Rome", "2026-01-05", "2026-01-09")]
         finally:
             conn.close()
-
-
-class TestTheMirror:
-    def test_the_trips_in_use_are_in_the_offline_pack_and_the_past_one_is_not_added(self, world):
-        from core import mirror_sources
-
-        from apps.trip import trips
-
-        found = {s["label"]: s["data_source"] for s in mirror_sources._other_trips(ON)}
-        assert set(found) == {"trip: Lisbon / Itinerary", "trip: Lisbon / Places"}
-        assert found["trip: Lisbon / Itinerary"].replace("-", "") == ITIN.replace("-", "")
-        assert trips.listing(ON)["current"] == LISBON
 
 
 class TestWhoseClock:

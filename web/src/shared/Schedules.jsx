@@ -168,7 +168,6 @@ export default function Schedules() {
       </header>
 
       <Degraded health={health} />
-      <MirrorLine mirror={health?.mirror} />
 
       {Object.entries(byFeature).map(([feature, rows]) => (
         <Fold key={feature} id={`schedules:${feature}`} className="sched-group" title={SECTION_NAME[feature] || feature}>
@@ -203,35 +202,6 @@ export function Degraded({ health }) {
     <p className="sched-degraded" role="status">
       <strong>Degraded:</strong> {named.join(', ') || 'a section'}{' '}
       {failed.length > 1 ? 'cannot read their data' : 'cannot read its data'}. Everything else is running.
-    </p>
-  );
-}
-
-/**
- * The Notion mirror in one line (docs/runbooks/mirror.md): off, on and not
- * running, or how many sources and rows and when it last asked Notion.
- */
-export function MirrorLine({ mirror, now }) {
-  if (!mirror) return null;
-  let said;
-  if (!mirror.enabled) {
-    said = 'off (MIRROR_SYNC_ENABLED is not true).';
-  } else if (!mirror.running) {
-    said = mirror.configured ? 'on, but not running: restart the app.' : 'on, but not running: no Notion token.';
-  } else if (!mirror.sources) {
-    said = 'on; the first read of Notion starts within 5 minutes.';
-  } else {
-    const polled = sinceWhen(mirror.polled_at, now);   // now: tests; left out, sinceWhen reads the clock
-    said = `${mirror.sources} ${mirror.sources === 1 ? 'source' : 'sources'}, `
-      + `${Number(mirror.rows || 0).toLocaleString('en-US')} rows`
-      + (polled ? `, last read ${polled}` : '')
-      + (mirror.failing ? `; ${mirror.failing} cannot be read` : '')
-      + '.';
-  }
-  const hook = { 'set up': 'Webhook set up.', waiting: 'Webhook waiting for its token.' }[mirror.webhook];
-  return (
-    <p className="sched-sub" role="status">
-      <strong>Notion mirror:</strong> {said}{hook ? ` ${hook}` : ''}
     </p>
   );
 }

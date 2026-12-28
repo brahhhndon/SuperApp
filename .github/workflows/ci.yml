@@ -319,8 +319,15 @@ jobs:
           assert pypdf.PdfReader(io.BytesIO(pdf)).pages[0].extract_text().startswith("CI")
           print("PDF round trip ok:", len(pdf), "bytes, weasyprint", render._weasyprint.__version__, "pypdf", pypdf.__version__)
           PY
-              # The change feed's first message. It reads the mirror database, so a data path with
-              # no default in the Dockerfile fails here; /healthz answered 200 all the same.
+              # The app's own records, read from their database: a data path with no default in the
+              # Dockerfile fails here; /healthz answered 200 all the same.
+              if ! curl -fsS --max-time 10 "http://127.0.0.1:${{ matrix.port }}/api/vitals" > /dev/null; then
+                echo "/api/vitals did not answer"
+                docker logs probe 2>&1 | tail -40
+                docker rm -f probe > /dev/null
+                exit 1
+              fi
+              # The event stream's first message, through the server as it runs in the image.
               # curl is cut off at 10 s because the stream never ends.
               feed="$(curl -sN --max-time 10 "http://127.0.0.1:${{ matrix.port }}/api/events" | head -n 1)" || true
               if [ "$feed" != "event: hello" ]; then
@@ -329,7 +336,7 @@ jobs:
                 docker rm -f probe > /dev/null
                 exit 1
               fi
-              echo "change feed ok"
+              echo "event stream ok"
               docker rm -f probe > /dev/null
               exit 0
             fi

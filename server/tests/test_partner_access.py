@@ -56,7 +56,6 @@ def env(tmp_path_factory):
         "MIRROR_DB_PATH": str(root / "mirror.db"),
         "SEED_ON_STARTUP": "false",
         "BACKUP_ENABLED": "false",
-        "MIRROR_SYNC_ENABLED": "false",
         "BRIEF_PUSH_ENABLED": "false", "MODEL_CHECK_ENABLED": "false",
     }
     saved = {k: os.environ.get(k) for k in values}
@@ -280,7 +279,6 @@ PARTNER_OPEN = [
     "GET /api/prefs/layouts",
     "GET /api/prefs/searches",
     "GET /api/push/status",
-    "GET /api/sync",
     "GET /api/timers",
     "GET /api/trip/bookings",
     "GET /api/trip/digest",
@@ -549,8 +547,8 @@ REFUSED_TO_THE_PARTNER = [
     ("GET", "/api/mcp"), ("POST", "/api/mcp"), ("GET", "/api/ai-log"), ("GET", "/api/review"),
     ("GET", "/api/usage"), ("GET", "/api/vitals"), ("GET", "/api/widgets"), ("GET", "/api/access-shadow"),
     ("GET", "/api/nights/costs"), ("POST", "/api/undo"),
-    # The mirror's writes (Career's rows travel through them too), and the rows it holds.
-    ("POST", "/api/mutations"), ("GET", "/api/conflicts"), ("GET", "/api/mirror"),
+    # A page he sends to his other devices.
+    ("POST", "/api/handoff"),
     # Today (PR 3) is open with its filters; the ones that are not.
     ("GET", "/api/search"), ("POST", "/api/attention/act"), ("POST", "/api/review/done"), ("PUT", "/api/review/goals"),
     # Date Night's tools and its writes: the calendar hold and its confirm write to HIS Google
@@ -621,7 +619,7 @@ class TestWhatThePartnerMayCall:
 
     @pytest.mark.parametrize("path", [
         "/api/career/stats", "/api/home", "/api/brief", "/api/attention", "/api/schedules", "/api/money/overview",
-        "/api/day/2031-11-07", "/api/sync", "/api/dining/first-screen", "/api/dining/calendar/months",
+        "/api/day/2031-11-07", "/api/dining/first-screen", "/api/dining/calendar/months",
         "/api/money/private-shops", "/api/dining/planned-nights", "/api/dining/settings", "/api/review",
         "/api/prefs/layouts", "/api/city/backups", "/api/access-shadow",
     ])
@@ -637,7 +635,7 @@ class TestWhatThePartnerMayCall:
         "/api/prefs/accents", "/api/prefs/searches", "/api/prefs/layouts",
         "/api/city/boroughs", "/api/trip/plan", "/api/trip/status", "/api/dining/restaurants",
         # Today and Date Night (PR 3), each served to her with its filter.
-        "/api/home", "/api/brief", "/api/attention", "/api/day/2031-11-07", "/api/sync",
+        "/api/home", "/api/brief", "/api/attention", "/api/day/2031-11-07",
         "/api/dining/first-screen", "/api/dining/planned-nights", "/api/dining/calendar/months",
         "/api/dining/calendar/blocks", "/api/dining/alarms", "/api/dining/scans", "/api/dining/scans/summary",
         "/api/dining/launchpad/upcoming", "/api/push/status",
@@ -1105,8 +1103,6 @@ class TestEveryRoute:
 
         wrong = []
         for method, path in _gated_routes(app):
-            # The Notion webhook is exempt from the gate on purpose: it proves itself by signature
-            # and records page ids and nothing else (core/access.py EXEMPT_PATHS).
             if access.partner_allows(method, _filled(path)) or path in access.EXEMPT_PATHS:
                 continue
             r = partner.request(method, _filled(path), json={} if method in ("POST", "PUT", "PATCH") else None)
@@ -1459,8 +1455,7 @@ class TestSchedulesAreHisAlone:
 # with a real signed-in request, and what each route holds for her holds there:
 # a surprise night is "Busy" and nothing more; Career is not in any answer; a
 # calendar block's title (a day on his calendar) is not hers; Needs-you is the
-# trip's and the tables', and the mirror's rows are the four sections', never
-# Career's. The secrets below are planted once and searched for in every answer.
+# trip's and the tables'. The secrets below are planted once and searched for in every answer.
 
 NIGHT = "2031-11-07"
 SECRET_PLACE = "Le Bernardin Zeta"
@@ -1858,14 +1853,14 @@ class TestHerNeedsYou:
         def one(id_, section):
             return lambda: [attention.item(id_, "now", section, "title " + id_)]
 
-        for name, section in (("money", "money"), ("conflicts", "sync"), ("failed_edits", "sync"), ("jobs", "schedules"),
+        for name, section in (("money", "money"), ("notion", "sync"), ("jobs", "schedules"),
                               ("captures", "capture"), ("trip", "trip"), ("dining", "dining")):
             monkeypatch.setitem(attention.SOURCES, name, one(name, section))
         attention.forget()
         mine = {i["id"] for i in owner.get("/api/attention").json()["items"]}
         hers = {i["id"] for i in partner.get("/api/attention").json()["items"]}
         attention.forget()
-        assert {"money", "conflicts", "failed_edits", "jobs", "captures", "trip", "dining"} <= mine
+        assert {"money", "notion", "jobs", "captures", "trip", "dining"} <= mine
         # Money is on hers since 2026-11-14, read as her (signals.PARTNER_SOURCES: her own connections and cards).
         assert hers == {"trip", "dining", "money"}
 
@@ -1949,65 +1944,13 @@ class TestThePullToRefreshWorks:
         assert r.status_code == 200 and not refused(r), (route, r.status_code)
 
 
-CAREER_DS, DINING_DS = "c" * 32, "d" * 32
-
-
-@pytest.fixture
-def mirror_rows(env):
-    """A Career row and a Date Night row in the mirror, each in a source with its label."""
-    from core import mirror
-
-    def page(id_, title):
-        return {"id": id_ * 32, "last_edited_time": "2031-01-01T00:00:00.000Z",
-                "properties": {"Name": {"type": "title", "title": [{"plain_text": title, "text": {"content": title}}]}}}
-
-    conn = mirror.connect()
-    try:
-        for ds, label, pid, title in ((CAREER_DS, "career / Roles", "1", CAREER_ROW),
-                                      (DINING_DS, "dining / Restaurants", "2", "Contramar Zeta")):
-            mirror.upsert(conn, ds, page(pid, title), "sweep")
-            mirror._advance(conn, ds, [], label=label)
-        conn.commit()
-        yield
-    finally:
-        conn.execute("DELETE FROM rows WHERE data_source IN (?, ?)", (CAREER_DS, DINING_DS))
-        conn.execute("DELETE FROM sync_cursors WHERE data_source IN (?, ?)", (CAREER_DS, DINING_DS))
-        conn.commit()
-        conn.close()
-
-
-class TestTheMirrorHasNoCareerForHer:
-    def test_her_sync_carries_her_sections_and_never_career(self, partner, owner, mirror_rows):
-        hers, his = partner.get("/api/sync"), owner.get("/api/sync")
-        assert hers.status_code == 200 and not _leaks(hers, CAREER_ROW, "career")
-        assert "Contramar Zeta" in hers.text
-        assert CAREER_ROW in his.text and "Contramar Zeta" in his.text
-        for row in hers.json()["rows"]:
-            assert row["data_source"] != CAREER_DS
-
-    def test_she_is_caught_up_to_the_newest_change_so_she_does_not_ask_again_for_each_career_edit(self, partner, mirror_rows):
-        body = partner.get("/api/sync").json()
-        assert body["next"] == body["latest"] and body["more"] is False
-        again = partner.get("/api/sync", params={"since": body["next"]}).json()
-        assert again["rows"] == [] and again["next"] == body["latest"]
-
-    def test_a_source_with_no_label_is_the_owners_alone(self, partner, owner, env):
-        from core import mirror
-
-        conn = mirror.connect()
-        try:
-            mirror.upsert(conn, "e" * 32, {"id": "3" * 32, "last_edited_time": "2031-01-01T00:00:00.000Z", "properties": {
-                "Name": {"type": "title", "title": [{"plain_text": "Unlabeled", "text": {"content": "Unlabeled"}}]}}}, "sweep")
-            conn.commit()
-            assert "Unlabeled" not in partner.get("/api/sync").text and "Unlabeled" in owner.get("/api/sync").text
-        finally:
-            conn.execute("DELETE FROM rows WHERE data_source = ?", ("e" * 32,))
-            conn.commit()
-            conn.close()
-
-    def test_what_writes_to_the_mirror_stays_his(self, partner):
-        assert refused(partner.post("/api/mutations", json={"idem_key": "k", "page_id": "1" * 32, "patch": {"Name": "x"}}))
-        assert refused(partner.get("/api/conflicts")) and refused(partner.post("/api/undo/x"))
+class TestHerRestaurantHasNoEditTime:
+    def test_her_restaurant_has_no_edit_time_that_dates_his_checks(self, partner, owner, evening):
+        place = evening["place"]["id"]
+        assert partner.get("/api/dining/restaurants/{}".format(place)).json()["updated_at"] is None
+        assert owner.get("/api/dining/restaurants/{}".format(place)).json()["updated_at"]
+        listed = [r for r in partner.get("/api/dining/restaurants").json() if r["id"] == place]
+        assert listed and listed[0]["updated_at"] is None
 
 
 class TestPushIsPerPerson:
@@ -2138,15 +2081,15 @@ class TestPushIsPerPerson:
 
 
 class TestNothingSheCanReadHoldsASecret:
-    """The sweep: with the surprise, the Career role, the calendar title and the mirror's Career row all in place,
-    every route open to her in Today, Date Night, push, the mirror and the shell is read, and none of them
+    """The sweep: with the surprise, the Career role, and the calendar title all in place,
+    every route open to her in Today, Date Night, push and the shell is read, and none of them
     holds a word of any. A route added later under these prefixes is read here too."""
 
-    PREFIXES = ("/api/dining", "/api/home", "/api/day", "/api/brief", "/api/attention", "/api/sync", "/api/push",
+    PREFIXES = ("/api/dining", "/api/home", "/api/day", "/api/brief", "/api/attention", "/api/push",
                 "/api/timers", "/api/prefs", "/api/me")
     SECRETS = (SECRET_NOTE, "the ring", CAREER_CO, CAREER_ROW, "Zyntrax", BLOCK_TITLE, "Reyes")
 
-    def test_every_open_read_is_clean(self, app, partner, owner, evening, career, mirror_rows):
+    def test_every_open_read_is_clean(self, app, partner, owner, evening, career):
         from core import access
 
         fill = {"night_id": evening["night"]["id"], "restaurant_id": evening["place"]["id"],
@@ -2176,7 +2119,6 @@ class TestNothingSheCanReadHoldsASecret:
         assert not leaks, leaks
         # The same sweep is not vacuous: the owner's own reads of these do carry them.
         assert _leaks(owner.get("/api/dining/planned-nights"), SECRET_NOTE)
-        assert _leaks(owner.get("/api/sync"), CAREER_ROW)
 
     def test_the_first_screen_lists_the_restaurant_only_as_a_restaurant(self, partner, evening):
         body = partner.get("/api/dining/first-screen").json()

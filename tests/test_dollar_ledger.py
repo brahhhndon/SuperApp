@@ -10,7 +10,7 @@ from __future__ import annotations
 
 import pytest
 
-from core import ai_log, budget, llm, mirror, pricing
+from core import ai_log, budget, llm, pricing, records
 
 
 class FakeResponse:
@@ -29,7 +29,7 @@ def claude_reply(text='["ok"]', model="claude-haiku-5-5", **usage):
 
 
 @pytest.fixture(autouse=True)
-def own_mirror(tmp_path, monkeypatch):
+def own_records(tmp_path, monkeypatch):
     monkeypatch.setenv("MIRROR_DB_PATH", str(tmp_path / "mirror.db"))
     monkeypatch.delenv("AI_DAILY_DOLLAR_CAP", raising=False)
     monkeypatch.setattr(ai_log, "_pruned_on", "")
@@ -147,7 +147,7 @@ def test_a_fallback_is_priced_as_the_model_that_answered():
 
 def test_a_row_logged_before_the_ledger_is_priced_from_its_tokens():
     ai_log.record("old", "claude-haiku-5-5", "p", "r", 1, "ok", tokens_in=100_000, tokens_out=0)
-    conn = mirror.connect()
+    conn = records.connect()
     try:
         conn.execute("UPDATE ai_log SET cost_usd = NULL")
         conn.commit()

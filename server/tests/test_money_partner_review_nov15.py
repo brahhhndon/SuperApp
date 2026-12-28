@@ -194,7 +194,7 @@ def _paths(app, renamed):
     fills = _fills(renamed)
     for method, path in _gated_routes(app):
         if method != "GET" or not path.startswith(("/api/money", "/api/home", "/api/brief", "/api/attention",
-                                                    "/api/day", "/api/sync")):
+                                                    "/api/day")):
             continue
         names = re.findall(r"\{([^}:]+)(?::[^}]*)?\}", path)
         options = [fills.get(n, ["1"]) for n in names] or [[]]

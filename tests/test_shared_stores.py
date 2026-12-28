@@ -36,7 +36,7 @@ def test_every_store_that_exists_is_backed_up_checked_and_drilled(data):
         make(data, name)
     assert shared_stores.run_backup_job() == "backed up: " + ", ".join(shared_stores.STORES)
     assert set(offsite.scan()) == set(shared_stores.STORES), "the off-site run sends what this scan finds"
-    assert offsite.run_backup_check(now=datetime.now()).startswith("7 targets fresh")
+    assert offsite.run_backup_check(now=datetime.now()).startswith("{} targets fresh".format(len(shared_stores.STORES)))
     report = restore_drill.run_drill(source="local", scratch_root=str(data / "drill"))
     assert report["ok"] and all(t["live_rows"] == 1 for t in report["targets"].values())
 

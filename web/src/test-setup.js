@@ -1,7 +1,6 @@
 import '@testing-library/jest-dom/vitest';
 import { configure } from '@testing-library/react';
 import { afterEach, beforeEach, vi } from 'vitest';
-import { queryClient } from './shared/store/client.js';
 import { __testing as clock } from './shared/store/clock.js';
 import { __testing as status } from './shared/store/status.js';
 import { __testing as attention } from './shared/store/attention.js';
@@ -19,7 +18,6 @@ configure({ asyncUtilTimeout: 5000 });
 // The device copy of the app's data lives in memory under test. Cleared after
 // each one, so a test that goes offline meets only what it saved itself.
 afterEach(() => {
-  queryClient.clear();
   status.reset();
   clock.reset();
   attention.reset();

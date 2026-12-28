@@ -7,11 +7,11 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from core import ai_log, mirror
+from core import ai_log, records
 
 
 @pytest.fixture(autouse=True)
-def own_mirror(tmp_path, monkeypatch):
+def own_records(tmp_path, monkeypatch):
     monkeypatch.setenv("MIRROR_DB_PATH", str(tmp_path / "mirror.db"))
     monkeypatch.setattr(ai_log, "_pruned_on", "")
 
@@ -21,7 +21,7 @@ def _at(days_ago: int) -> str:
 
 
 def _backdate(feature: str, days_ago: int) -> None:
-    conn = mirror.connect()
+    conn = records.connect()
     try:
         conn.execute("UPDATE ai_log SET at = ? WHERE feature = ?", (_at(days_ago), feature))
         conn.commit()
@@ -30,7 +30,7 @@ def _backdate(feature: str, days_ago: int) -> None:
 
 
 def _features():
-    conn = mirror.connect()
+    conn = records.connect()
     try:
         return sorted(r[0] for r in conn.execute("SELECT feature FROM ai_log"))
     finally:
@@ -46,22 +46,12 @@ def test_calls_older_than_ninety_days_are_pruned():
     assert _features() == ["recent"]
 
 
-def test_recording_prunes_once_a_day_even_with_the_mirror_jobs_off():
+def test_recording_prunes_once_a_day():
     ai_log.record("old", "m", "p", "r", 1, "ok")
     _backdate("old", 120)
     ai_log._pruned_on = ""
     ai_log.record("new", "m", "p", "r", 1, "ok")
     assert _features() == ["new"]
-
-
-def test_the_nightly_sweep_prunes_before_it_reads_notion(monkeypatch):
-    from core import mirror_jobs
-
-    ai_log.record("old", "m", "p", "r", 1, "ok")
-    _backdate("old", 100)
-    monkeypatch.setattr(mirror_jobs, "_each", lambda how: {"sources": []})
-    mirror_jobs.run_sweep_job()
-    assert _features() == []
 
 
 def test_forget_blanks_one_features_text_and_keeps_its_cost():
@@ -71,7 +61,7 @@ def test_forget_blanks_one_features_text_and_keeps_its_cost():
     ai_log.record("capture", "m", "p", "r", 1, "ok")
     before = ai_log.spent_today()
     assert ai_log.forget("mail") == 1
-    conn = mirror.connect()
+    conn = records.connect()
     try:
         rows = sorted(tuple(r) for r in conn.execute("SELECT feature, prompt, response FROM ai_log"))
     finally:
@@ -87,7 +77,7 @@ def test_a_call_whose_row_cannot_be_written_still_counts_against_the_cap(monkeyp
         raise sqlite3.OperationalError("database is locked")
 
     with monkeypatch.context() as patched:
-        patched.setattr(mirror, "connect", locked)
+        patched.setattr(records, "connect", locked)
         ai_log.record("money-ask", "claude-opus-5-5", "p", "r", 1, "ok", tokens_out=15_000)   # $0.30
     assert ai_log.spent_today() == pytest.approx(0.30)
 

@@ -1626,7 +1626,7 @@ class TestEveryCallIsLogged:
     feature cannot forget."""
 
     @pytest.fixture(autouse=True)
-    def _mirror(self, tmp_path, monkeypatch):
+    def _records(self, tmp_path, monkeypatch):
         monkeypatch.setenv("MIRROR_DB_PATH", str(tmp_path / "mirror.db"))
 
     def test_a_personal_call_and_a_failed_one(self, monkeypatch):
@@ -1707,7 +1707,7 @@ class TestEveryProviderCallIsLoggedWithTokens:
     logger, with the tokens the provider reported."""
 
     @pytest.fixture(autouse=True)
-    def _mirror(self, tmp_path, monkeypatch):
+    def _records(self, tmp_path, monkeypatch):
         monkeypatch.setenv("MIRROR_DB_PATH", str(tmp_path / "mirror.db"))
 
     def _rows(self):
@@ -1781,9 +1781,9 @@ class TestEveryProviderCallIsLoggedWithTokens:
             llm.embed(["secret words", "more"], LLMConfig(gemini_api_key="g"))
         row = self._rows()[0]
         assert row["feature"] == "meaning" and row["model"] == llm.EMBED_MODEL
-        from core import mirror
+        from core import records
 
-        conn = mirror.connect()
+        conn = records.connect()
         try:
             prompts = [r[0] for r in conn.execute("SELECT prompt FROM ai_log")]
         finally:

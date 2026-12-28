@@ -37,7 +37,8 @@ const ME_KEY = 'super-app:me';
 /** Every section id the server can name ("today" is Home). */
 export const ALL_SECTIONS = ['today', 'dining', 'kitchen', 'city', 'trip', 'money', 'career'];
 
-const DATA_KEYS = ['superapp-data', 'superapp-copies'];     // IndexedDB (store/client.js, store/copies.js)
+// IndexedDB (store/copies.js). `superapp-data` was the removed mirror's (Dec 2026): a device may still hold one.
+const DATA_KEYS = ['superapp-data', 'superapp-copies'];
 const OWNER_NAME = 'Owner';
 const PARTNER_NAME = 'Partner';
 const named = (value, fallback) => (typeof value === 'string' && value.trim() ? value.trim() : fallback);

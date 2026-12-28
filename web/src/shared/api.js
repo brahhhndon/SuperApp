@@ -51,7 +51,7 @@ export function takeEarly(url) {
  * this instead of `fetch`). Adds the header and credentials, raises the
  * signed-out banner on a 401, keeps each GET's JSON answer, and answers a GET
  * from that copy when there is no network at all. `keep: false` skips the
- * copy, for `/api/sync`, whose answers become the mirror rather than a page.
+ * copy, for an answer that is only true now (`/api/attention`).
  */
 export async function apiFetch(url, init = {}, { keep = true } = {}) {
   const method = (init.method || 'GET').toUpperCase();

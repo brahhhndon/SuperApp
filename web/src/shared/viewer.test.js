@@ -321,7 +321,7 @@ describe('what the app keeps under a person’s name', () => {
     expect(localStorage.getItem('superapp.arrange.v1')).toBeNull();
   });
 
-  it('the data stores name their IndexedDB keys for the person, so hers is a different copy from his', async () => {
+  it('the saved answers name their IndexedDB key for the person, so hers is a different copy from his', async () => {
     const seen = [];
     vi.doMock('idb-keyval', () => ({
       get: vi.fn(async (k) => { seen.push(['get', k]); }), set: vi.fn(async (k) => { seen.push(['set', k]); }), del: vi.fn(),
@@ -330,11 +330,9 @@ describe('what the app keeps under a person’s name', () => {
     vi.resetModules();
     viewer = await import('./viewer.js');
     await viewer.resolveViewer({ fetchMe: async () => PARTNER_ME });
-    const { persister } = await import('./store/client.js');
-    await persister.restoreClient();
     const copies = await import('./store/copies.js');
     await copies.restoreCopies();
-    expect(seen.map(([, k]) => k).sort()).toEqual(['partner:superapp-copies', 'partner:superapp-data']);
+    expect(seen.map(([, k]) => k).sort()).toEqual(['partner:superapp-copies']);
     vi.doUnmock('idb-keyval');
   });
 });

@@ -277,10 +277,6 @@ async def lifespan(merged: FastAPI):
         trip.boot()
         # money: migrate, then its syncs and backup (apps/money/jobs.py).
         money.boot()
-        # The mirror of Notion (phase 2.2): poll, webhook hints, nightly sweep.
-        from core import mirror_jobs
-
-        mirror_jobs.start_scheduler()
         # The morning brief's push (server/brief.py): its facts come from here.
         from server import brief as morning
 
@@ -365,32 +361,11 @@ app.include_router(mail_api.router)
 app.include_router(mail_api.oauth_router)
 
 
-# ── The mirror (phase 2.2) ───────────────────────────────────────────────────
+# ── Between the owner's devices ──────────────────────────────────────────────
+# /api/events and /api/handoff (server/events_api.py).
+from server.events_api import router as events_router  # noqa: E402
 
-@app.post("/hooks/notion", include_in_schema=False)
-async def notion_webhook(request: Request) -> JSONResponse:
-    """Notion's change hints. Exempt from the gate by name; authenticated by
-    signature in `core.notion_webhook`, which only records page ids."""
-    from core import notion_webhook
-    # Read at most one byte past the limit: the route is public, so a body
-    # is never held whole before it is known to be small.
-    raw = b""
-    async for chunk in request.stream():
-        raw += chunk
-        if len(raw) > notion_webhook.MAX_BODY:
-            break
-    # File and SQLite writes: off the event loop (review Nov 15, server-deploy F9).
-    from starlette.concurrency import run_in_threadpool
-
-    out = await run_in_threadpool(notion_webhook.handle, raw, request.headers.get(notion_webhook.SIGNATURE_HEADER))
-    return JSONResponse(out["body"], status_code=out["status"])
-
-
-# /api/sync, /api/mutations, /api/undo, /api/events, /api/conflicts,
-# /api/mirror: the app's side of the mirror (phase 2.3).
-from server.sync_api import router as sync_router  # noqa: E402
-
-app.include_router(sync_router)
+app.include_router(events_router)
 
 
 # ── Needs-you (phase 2.7) ────────────────────────────────────────────────────
@@ -404,41 +379,30 @@ def attention() -> dict:
 
 @app.post("/api/attention/act")
 def attention_act(body: Dict[str, Any] = Body(...)) -> dict:
-    """An item's action: keep a side of a conflict, retry or drop a failed
-    edit, or settle a Money item ("Not a mistake")."""
-    from core import outbox
+    """An item's action: settle a Money item ("Not a mistake"), or undo that."""
     from server import attention as needs
     op, item_id = body.get("op"), body.get("id") or ""
-    try:
-        if op == "conflict":
-            result = outbox.resolve(item_id, body.get("keep"))
-        elif op == "retry":
-            result = outbox.retry(item_id)
-        elif op == "drop":
-            result = outbox.drop(item_id)
-        elif op == "money-undo":
-            # The bell's Undo: what a Money action below answered as `undo`.
-            from apps.money import signals as money_signals
-            try:
-                result = money_signals.undo(body.get("undo"))
-            except ValueError as exc:
-                raise HTTPException(status_code=422, detail=str(exc))
-            except LookupError as exc:
-                raise HTTPException(status_code=404, detail=str(exc))
-        elif str(op).startswith("money-"):
-            # A Money item's own answer, here in the bell: Not a mistake, Yes,
-            # Count it as a bill, I paid it … (apps/money/signals.py `act`).
-            from apps.money import signals as money_signals
-            try:
-                result = money_signals.act(op, item_id)
-            except ValueError as exc:
-                raise HTTPException(status_code=422, detail=str(exc))
-            except LookupError as exc:
-                raise HTTPException(status_code=404, detail=str(exc))
-        else:
-            raise HTTPException(status_code=422, detail="no such action")
-    except outbox.MutationError as exc:
-        raise HTTPException(status_code=exc.status, detail=str(exc))
+    if op == "money-undo":
+        # The bell's Undo: what a Money action below answered as `undo`.
+        from apps.money import signals as money_signals
+        try:
+            result = money_signals.undo(body.get("undo"))
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+    elif str(op).startswith("money-"):
+        # A Money item's own answer, here in the bell: Not a mistake, Yes,
+        # Count it as a bill, I paid it … (apps/money/signals.py `act`).
+        from apps.money import signals as money_signals
+        try:
+            result = money_signals.act(op, item_id)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
+        except LookupError as exc:
+            raise HTTPException(status_code=404, detail=str(exc))
+    else:
+        raise HTTPException(status_code=422, detail="no such action")
     needs.forget()
     return {"done": op, "result": result, "attention": needs.collect(fresh=True)}
 
@@ -2413,10 +2377,7 @@ def section_status() -> Dict[str, Any]:
     (the partner is refused, as for /schedules), and always a 200: one
     section being down is something to show, not an error of this request."""
     sections, failed = _section_health()
-    from core import mirror_jobs
-    # The Notion mirror's one line on /schedules (docs/runbooks/mirror.md): counts and times only.
-    return {"status": "degraded" if failed else "ok", "sections": sections, "failed": failed,
-            "mirror": mirror_jobs.state()}
+    return {"status": "degraded" if failed else "ok", "sections": sections, "failed": failed}
 
 
 # ── Vitals: how fast the app is on the devices it is used on ────────────────

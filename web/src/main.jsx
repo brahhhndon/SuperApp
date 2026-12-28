@@ -4,7 +4,7 @@ import { BrowserRouter } from 'react-router';
 import App, { resolveStartBeforeRender } from './App.jsx';
 import Boundary from './shared/Boundary.jsx';
 import { installUpdateReload, watchForUpdate } from './shared/updateReload.js';
-import { restoreCopies, stopSaving } from './shared/store/copies.js';
+import { askToPersist, restoreCopies, stopSaving } from './shared/store/copies.js';
 import { isPartner, keepAskingWho, resolveViewer } from './shared/viewer.js';
 // The generated color scales first: tokens.css names steps of them.
 import './shared/palette.css';
@@ -60,14 +60,14 @@ if (import.meta.env.PROD && !isPartner()) {
   else window.addEventListener('load', idle, { once: true });
 }
 
-// The mirror and its catch-up (TanStack Query, sync.js) start a few seconds
-// after the page has loaded. Not "when idle": on a fast machine that is at
+// The open stream to the server (events.js) and what goes with it start a few
+// seconds after the page has loaded. Not "when idle": on a fast machine that is at
 // once, before a screen's own data, and Lighthouse's slow-phone simulation
 // counted the extra script and requests against the largest paint — 0.45 s
 // on the trip (2026-10-22). Nothing on screen waits for them.
-export const SYNC_AFTER_LOAD_MS = 4000;
+export const AFTER_LOAD_MS = 4000;
 const afterLoad = (fn) => {
-  const later = () => setTimeout(fn, SYNC_AFTER_LOAD_MS);
+  const later = () => setTimeout(fn, AFTER_LOAD_MS);
   if (document.readyState === 'complete') later();
   else window.addEventListener('load', later, { once: true });
 };
@@ -80,7 +80,8 @@ function start() {
   // first render, not before it: no screen draws from it, and a request the
   // network cannot answer waits for it (api.js).
   restoreCopies();
-  afterLoad(() => { import('./shared/store/sync.js').then((sync) => sync.startSync()).catch(() => {}); });
+  afterLoad(() => { import('./shared/store/events.js').then((events) => events.startEvents()).catch(() => {}); });
+  afterLoad(askToPersist);
   // This phone's push subscription, told to the server again once a day (push.js resync).
   afterLoad(() => { import('./shared/push.js').then((push) => push.resync()).catch(() => {}); });
 
@@ -93,8 +94,7 @@ function start() {
     <React.StrictMode>
       {/* No future flags: this is React Router 8, where the behaviors they
           opted into are simply how it works. Taking them early on v6 and v7 is
-          what made each upgrade a version bump rather than a migration. The
-          data layer's hooks take their query client directly, so no provider. */}
+          what made each upgrade a version bump rather than a migration. */}
       {/* The last resort: an error in the frame itself. Screens have their own,
           inside the shell, which keeps the frame (Boundary.jsx). */}
       <Boundary whole>

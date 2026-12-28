@@ -298,7 +298,7 @@ def _defaults(db: Session) -> Tuple[int, str, str]:
 
 def utc_iso(local: datetime) -> str:
     """A New York wall-clock moment as a UTC instant, to the millisecond: the
-    shape /api/sync's `now` has (core/mirror.iso), so the board's countdown
+    shape /api/events' `now` has (server/events_api.py), so the board's countdown
     and the app's clock offset (shared/store/clock.js) speak the same time,
     on a phone in Mexico City as in New York."""
     utc = local.replace(tzinfo=app_tz()).astimezone(timezone.utc)

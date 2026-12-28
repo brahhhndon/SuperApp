@@ -73,7 +73,7 @@ def test_host_is_allowed():
 # Every database a section opens, and the switches that fill or sync one at startup.
 SANDBOXED = ("DINING_DB_PATH", "KITCHEN_DB_PATH", "PUSH_DB_PATH", "SCHEDULES_DB_PATH", "TRIP_DB_PATH",
              "MONEY_DB_PATH", "MIRROR_DB_PATH", "CAREER_DB_PATH", "DIGEST_DIR")
-QUIET = {"SEED_ON_STARTUP": "false", "BACKUP_ENABLED": "false", "MIRROR_SYNC_ENABLED": "false",
+QUIET = {"SEED_ON_STARTUP": "false", "BACKUP_ENABLED": "false",
          "MONEY_SYNC_ENABLED": "false", "BRIEF_PUSH_ENABLED": "false", "MODEL_CHECK_ENABLED": "false"}
 
 

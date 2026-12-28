@@ -75,11 +75,10 @@ def env(tmp_path_factory):
         "TRIP_DB_PATH": str(root / "trip.db"),
         "MONEY_DB_PATH": str(root / "money.db"),
         "MONEY_SYNC_ENABLED": "false",
-        # And the vitals' mirror file, or /api/vitals tests write data/mirror.db.
+        # And the app's own records, or /api/vitals tests write data/mirror.db.
         "MIRROR_DB_PATH": str(root / "mirror.db"),
         "SEED_ON_STARTUP": "false",
         "BACKUP_ENABLED": "false",
-        "MIRROR_SYNC_ENABLED": "false",
         "BRIEF_PUSH_ENABLED": "false",
         "MODEL_CHECK_ENABLED": "false",
     }
@@ -276,10 +275,7 @@ class TestHealthzReadsTheData:
         assert client.get("/healthz").status_code == 200
         assert client.get("/healthz").json()["status"] == "ok"
         status = client.get("/api/status").json()
-        assert status == {"status": "ok", "sections": status["sections"], "failed": [], "mirror": status["mirror"]}
-        # The mirror's line (docs/runbooks/mirror.md): off here, counts and times only.
-        assert status["mirror"]["enabled"] is False and set(status["mirror"]) == {
-            "enabled", "running", "configured", "sources", "rows", "failing", "polled_at", "webhook"}
+        assert status == {"status": "ok", "sections": status["sections"], "failed": []}
 
     def test_the_container_check_is_liveness_not_section_health(self):
         """Both places that define the container's healthcheck ask `/livez`.
@@ -1031,28 +1027,6 @@ class TestItCanBeInstalledOnAPhone:
             got_w, got_h = struct.unpack(">II", data[16:24])
             assert (got_w, got_h) == (exp_w, exp_h), "{} is {}x{}, expected {}x{}".format(
                 rel, got_w, got_h, exp_w, exp_h)
-
-
-# ── The Notion webhook (phase 2.2) ───────────────────────────────────────────
-
-
-class TestNotionHook:
-    """The one route open to the internet. Unit-tested in tests/
-    test_notion_webhook.py; here, that the route is wired to it."""
-
-    def test_an_unsigned_delivery_is_refused_through_the_app(self, client):
-        response = client.post("/hooks/notion", content=b'{"type": "page.created"}')
-        assert response.status_code == 401
-        assert response.json() == {"ok": False}
-
-    def test_an_oversized_body_is_refused_without_being_read_whole(self, client):
-        from core import notion_webhook
-        response = client.post("/hooks/notion", content=b"x" * (notion_webhook.MAX_BODY * 4))
-        assert response.status_code == 413
-
-    def test_the_mirror_reports_its_sources(self, client):
-        body = client.get("/api/mirror").json()
-        assert body["sources"] == [] and body["enabled"] is False and body["webhook"] == "off"
 
 
 # ── The gate ─────────────────────────────────────────────────────────────────
@@ -3816,10 +3790,6 @@ class TestWritesComeFromTheApp:
         for method, path in (("DELETE", "/api/city/event.ics"), ("POST", "/api/city/venues/locate"), ("POST", "/api/search")):
             response = client.request(method, path, headers=dict(self.NONE, **{"Sec-Fetch-Site": "same-origin"}))
             assert response.status_code == 403 and response.json()["rule"] == "csrf", path
-
-    def test_the_notion_webhook_is_not_asked_for_it(self, client):
-        # Exempt from the gate entirely; it proves itself with a signature.
-        assert client.post("/hooks/notion", headers=self.NONE, json={}).json().get("rule") != "csrf"
 
 
 class TestBellUndo:
