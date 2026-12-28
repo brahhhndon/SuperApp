@@ -1,6 +1,6 @@
 import { Suspense, lazy, useCallback, useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router';
-import { ApiError, fetchDay, fetchHome, fetchWeekStrip, review as reviewApi } from './api.js';
+import { ApiError, dayLeft, fetchDay, fetchHome, fetchWeekStrip, review as reviewApi, weekStripLeft } from './api.js';
 import Icon from './Icon.jsx';
 import { GoalsStrip } from './Goals.jsx';
 import { useSwipe } from './useSwipe.js';
@@ -205,6 +205,9 @@ export default function Today() {
   const now = useNow({ every: 15 * 1000 });
   const weekKey = weekStartIso(date);
   const prefetchedDays = useRef(new Map());
+  // Every day and week asked for since the last refresh, on screen or not (refresh).
+  const askedDays = useRef(new Set());
+  const askedWeeks = useRef(new Set());
 
   // Live hero + glance tiles from `/api/home` (for today's command center).
   const homeAsked = useRef(0);
@@ -228,6 +231,7 @@ export default function Today() {
   const weekAsked = useRef(0);
   const loadWeekStrip = useCallback(() => {
     const targetKey = weekKey;
+    askedWeeks.current.add(targetKey);
     const ask = ++weekAsked.current;
     return fetchWeekStrip(targetKey).then(
       (answer) => {
@@ -255,6 +259,7 @@ export default function Today() {
   const asked = useRef(0);
   const load = useCallback(async () => {
     const ask = ++asked.current;
+    askedDays.current.add(date);
     setError('');
     // The day before stays until its own answer is replaced, never under another day's heading.
     setDay((was) => (was?.date && was.date !== date ? null : was));
@@ -284,10 +289,14 @@ export default function Today() {
 
   const refresh = useCallback(() => {
     prefetchedDays.current.clear();
+    // A day stepped past is not read again, and is not on screen either: its saved copy, read
+    // while offline, must not keep saying that this one is old.
+    askedDays.current.forEach((d) => { if (d !== date) dayLeft(d); });
+    askedDays.current.clear();
+    askedWeeks.current.forEach((w) => { if (w !== weekKey) weekStripLeft(w); });
+    askedWeeks.current.clear();
     return Promise.all([load(), loadHome(), loadWeekStrip()]);
-  }, [load, loadHome, loadWeekStrip]);
-
-  useBackOnline(refresh);
+  }, [date, weekKey, load, loadHome, loadWeekStrip]);
   // Back on the app: everything on screen is asked for again. Only the hero was, so
   // the installed app, reopened at 6pm, kept the morning's brief under a fresh hero.
   useEffect(() => {
@@ -316,12 +325,13 @@ export default function Today() {
   // The goals and, on Sunday (and Monday if it was skipped), the review.
   // Its own read: a review that cannot be gathered must not hold Today up.
   const [review, setReview] = useState(null);
-  useEffect(() => {
-    if (isPartner()) return undefined;               // his goals and review: refused her (core/access.py)
-    let live = true;
-    reviewApi.get().then((answer) => { if (live) setReview(answer); }, () => {});
-    return () => { live = false; };
+  const loadReview = useCallback(() => {
+    if (isPartner()) return;                         // his goals and review: refused her (core/access.py)
+    reviewApi.get().then(setReview, () => {});
   }, []);
+  useEffect(() => { loadReview(); }, [loadReview]);
+
+  useBackOnline(() => { refresh(); loadReview(); });
 
   // The app's own vital: Today drawn with its data (docs/QUALITY.md, budget
   // "Today ready on launch"). After the commit that shows the data, so the
@@ -360,6 +370,7 @@ export default function Today() {
     });
     // Prevent unhandled rejection when prefetch fails while unawaited.
     promise.catch(() => {});
+    askedDays.current.add(d);
     prefetchedDays.current.set(d, { brief: needBrief, promise, at: performance.now() });
   }, [date, today]);
 

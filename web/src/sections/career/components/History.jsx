@@ -175,6 +175,7 @@ function Role({ role, targets, onChanged, archived }) {
   const title = role.presented_as || role.title;
   const [editing, setEditing] = useState(false);
   const [ordering, setOrdering] = useState(false);
+  const [error, setError] = useState('');
 
   /* What this order does and does not do, since the two are easy to conflate:
      it sets the order you read them in here and the order the tailor sees the
@@ -184,11 +185,14 @@ function Role({ role, targets, onChanged, archived }) {
      order too. */
   async function move(from, to) {
     setOrdering(true);
+    setError('');
     try {
       await career.put(`/roles/${role.id}/achievements/order`, {
         ids: moved(role.achievements, from, to).map((a) => a.id),
       });
       await onChanged();
+    } catch (err) {
+      setError(err.message || 'Could not save that order.');
     } finally {
       setOrdering(false);
     }
@@ -248,6 +252,7 @@ function Role({ role, targets, onChanged, archived }) {
       )}
 
       <AddAchievement roleId={role.id} onChanged={onChanged} />
+      {error && <p className="career-error" role="alert">{error}</p>}
 
       {role.achievements.length === 0 ? (
         <p className="career-note">No achievements recorded.</p>

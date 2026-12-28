@@ -59,6 +59,8 @@ def _writing():
         yield
     except repo.NotFound as exc:
         raise HTTPException(status_code=404, detail=str(exc))
+    except repo.MarkedSent as exc:
+        raise HTTPException(status_code=409, detail=str(exc))
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc))
     except sqlite3.IntegrityError as exc:
@@ -423,6 +425,7 @@ def put_document(document_id: int, payload: Dict[str, Any] = Body(default={})) -
 
 @api_router.delete("/documents/{document_id}")
 def delete_document(document_id: int) -> Dict[str, bool]:
+    """409 for one marked sent, whatever the screen asking still showed."""
     with _writing():
         repo.drop_document(document_id)
     return {"deleted": True}

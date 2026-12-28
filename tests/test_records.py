@@ -95,7 +95,11 @@ def test_the_checks_find_nothing_lost_when_the_mail_is_full_and_old_calls_run_ou
     drill = restore_drill.check_sqlite(str(copy), str(db / "mirror.db"))
     assert drill["problems"] == [] and drill["compared"]["mail_messages"] == [0, 51]
     began = "2026-10-01"
-    many = backup_loss.Facts("older", {"ai_log": 3000, "vitals": 400}, began)
-    assert backup_loss.compare(backup_loss.Facts("newest", {"ai_log": 900, "vitals": 30}, began), [many]) == []
-    assert backup_loss.compare(backup_loss.Facts("newest", {"ai_log": 0, "vitals": 0}, "2026-12-01"), [many]), \
+
+    def facts(name, rows, made):
+        return backup_loss.Facts(name, backup_loss.Counts(rows, rows), made, stamped=0)
+
+    many = facts("older", {"ai_log": 3000, "vitals": 400}, began)
+    assert backup_loss.compare(facts("newest", {"ai_log": 900, "vitals": 30}, began), [many]) == []
+    assert backup_loss.compare(facts("newest", {"ai_log": 0, "vitals": 0}, "2026-12-01"), [many]), \
         "a file made anew is still caught"

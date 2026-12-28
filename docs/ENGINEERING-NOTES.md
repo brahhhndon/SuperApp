@@ -911,7 +911,8 @@ the mail reader take a page's title, meta tags and JSON-LD from the same module
 Career, Date Night's news and link check, and NYC Today's posts (through
 `AsyncFetcher.get_capped`, which shares its checks and its capped decoder). Every
 hop is checked, the request goes to the address that was checked, the limit
-counts bytes as they are unpacked, and the whole read has a deadline. A new
+counts bytes as they are unpacked, and the whole read has a deadline. Each
+article request uses its own connection; other requests share the pool. A new
 feature that opens a link uses `page.read`, never `httpx` itself.
 
 **One event or two.** Listings at one street address and start time are one

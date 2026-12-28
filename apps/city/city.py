@@ -32,6 +32,7 @@ from core import llm as corellm
 
 import backups
 import sources_registry
+import httpx
 import html as ihtml
 import json
 import os
@@ -3211,6 +3212,7 @@ def _public_addresses(url: str) -> list:
 
 async def _fetch_on_site(url: str, site: str, *, headers: dict, timeout: float) -> str:
     """The text of `url`, refusing anything off `site` or inside the network."""
+    asked, cookies = "", httpx.Cookies()
     for _ in range(_PAGE_MAX_REDIRECTS + 1):
         parsed = urlparse(url)
         host = parsed.hostname or ""
@@ -3218,9 +3220,11 @@ async def _fetch_on_site(url: str, site: str, *, headers: dict, timeout: float) 
             raise UnsafeURL("not a web link: {}".format(url))
         if not _on_site(host, site):
             raise UnsafeURL("{} is not on {}".format(host, site))
+        if host != asked:                # a cookie stays with the host that set it
+            asked, cookies = host, httpx.Cookies()
         addresses = await asyncio.to_thread(_public_addresses, url)
-        resp = await _http.get_capped(url, max_bytes=_PAGE_MAX_BYTES, addresses=addresses, headers=headers,
-                                      timeout=timeout, follow_redirects=False)
+        resp = await _http.get_capped(url, max_bytes=_PAGE_MAX_BYTES, addresses=addresses, cookies=cookies,
+                                      headers=headers, timeout=timeout, follow_redirects=False)
         location = resp.headers.get("location") if resp.status_code in _REDIRECT_CODES else None
         if location:
             url = urljoin(url, location)
