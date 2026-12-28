@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useLocation } from 'react-router';
 import { capture as api } from './api.js';
+import { api as kitchen } from '../sections/kitchen/api.js';
 import { asJpeg } from './photo.js';
 
 /**
@@ -12,6 +13,8 @@ import { asJpeg } from './photo.js';
  * reads the link or asks Claude Haiku where it goes and comes back with a
  * card. Nothing is written until Save; Save can be undone for a few seconds.
  * The card is AI output: dimmer, labeled, and every field editable.
+ *
+ * "Add to shopping list" files nothing: the words go on the shared list as typed, with an Undo.
  *
  * Photo: a screenshot or a photo (a receipt, a poster) goes to the same filer,
  * Claude Haiku reading the image (never free Gemini: a screenshot is personal).
@@ -42,6 +45,7 @@ export const FIELDS = {
   unknown: [['text', 'Note', true]],
 };
 
+const LIST_LINE_MAX = 200;                          // the list's own limit; it would cut the rest
 const UNDO_MS = 8000;
 
 function blankFields(kind, from = {}) {
@@ -169,6 +173,37 @@ export default function Capture({ focusField = false, hideHeading = false, onNav
     }
   };
 
+  const toList = async () => {
+    // One thing a line, as the list keeps them.
+    const lines = text.split('\n').map((line) => line.trim()).filter(Boolean);
+    if (!lines.length || busy) return;
+    if (lines.some((line) => line.length > LIST_LINE_MAX)) {
+      setError(`Put one thing on each line, up to ${LIST_LINE_MAX} characters.`);
+      return;
+    }
+    setBusy('list');
+    setError('');
+    setDone(null);
+    clearTimeout(undoTimer.current);
+    const added = [];
+    try {
+      for (const line of lines) added.push(await kitchen.addShoppingItem(line));
+      setText('');
+      fieldRef.current?.focus();
+    } catch (err) {
+      setText(lines.slice(added.length).join('\n'));      // what is still to add
+      setError(err.message || 'That is not on the shopping list yet.');
+    } finally {
+      setBusy('');
+    }
+    if (!added.length) return;
+    // More of something already there has no line of its own to take back off.
+    const own = added.map(({ item, created }, n) => (created ? { id: item.id, typed: lines[n] } : null)).filter(Boolean);
+    setDone({ listItems: own, saved: { href: '/kitchen#list',
+      label: added.length === 1 ? `On the shopping list: ${added[0].item.text}` : `${added.length} things are on the shopping list` } });
+    undoTimer.current = setTimeout(() => setDone(null), UNDO_MS);
+  };
+
   const filePhoto = async (event) => {
     const picked = event.target.files?.[0];
     event.target.value = '';                       // the same photo can be chosen again
@@ -223,9 +258,15 @@ export default function Capture({ focusField = false, hideHeading = false, onNav
     setBusy('undo');
     clearTimeout(undoTimer.current);
     try {
-      const back = await api.post(`/${encodeURIComponent(done.id)}/undo`);
-      setDone(null);
-      open(back);
+      if (done.listItems) {
+        for (const { id } of done.listItems) await kitchen.removeShoppingItem(id);
+        setText((now) => [...done.listItems.map(({ typed }) => typed), now].filter(Boolean).join('\n'));
+        setDone(null);
+      } else {
+        const back = await api.post(`/${encodeURIComponent(done.id)}/undo`);
+        setDone(null);
+        open(back);
+      }
     } catch (err) {
       setError(err.message || 'That could not be undone.');
       setDone(null);
@@ -262,14 +303,21 @@ export default function Capture({ focusField = false, hideHeading = false, onNav
           {busy === 'file' ? 'Reading…' : 'File it'}
         </button>
       </form>
+      <div className="cap-direct">
+        <button type="button" className="shell-display-option" onClick={toList} disabled={!text.trim() || Boolean(busy)}>
+          {busy === 'list' ? 'Adding…' : 'Add to shopping list'}
+        </button>
+      </div>
       {error && !card && <p className="cap-error" role="alert">{error}</p>}
       {done && (
         <p className="cap-done" role="status">
           {done.saved?.label || 'Saved'}.{' '}
           {done.saved?.href && <Link to={done.saved.href} onClick={onNavigate}>Open</Link>}{' '}
-          <button type="button" className="cap-undo" onClick={undo} disabled={busy === 'undo'}>
-            {busy === 'undo' ? 'Undoing…' : 'Undo'}
-          </button>
+          {done.listItems?.length !== 0 && (
+            <button type="button" className="cap-undo" onClick={undo} disabled={busy === 'undo'}>
+              {busy === 'undo' ? 'Undoing…' : 'Undo'}
+            </button>
+          )}
         </p>
       )}
       {card && (
