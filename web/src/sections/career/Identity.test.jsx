@@ -67,6 +67,18 @@ describe('pausing a never-emit phrase', () => {
     expect(fetched.mock.calls[0][1].method).toBe('DELETE');
   });
 
+  it('removing one offers Undo, which puts the phrase and its reason back', async () => {
+    const fetched = mockFetch();
+    render(<Identity data={DATA} onChanged={async () => {}} />);
+    await userEvent.click(screen.getAllByRole('button', { name: 'Remove' })[0]);
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(fetched).toHaveBeenCalledTimes(2));
+    const [url, options] = fetched.mock.calls[1];
+    expect([options.method, url]).toEqual(['POST', '/api/career/exclusions']);
+    expect(JSON.parse(options.body)).toEqual({ phrase: 'Acme', reason: 'under NDA until 2027', active: 1 });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+  });
+
   it('treats a row with no active column as active', () => {
     /* Rows written before the column had a UI come back as 1, but a payload
        from an older client may omit it entirely — and defaulting to paused

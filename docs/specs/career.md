@@ -11,6 +11,7 @@ As built (2026-11-06): History (the record) · Tailor · Coach · Talks · More,
 - An outline: Role → Achievements. Each achievement: statement, metric, evidence link, verified date, tags.
 - Inline editing: Enter adds a sibling, Tab nests. Optimistic save to Notion with Undo.
 - An unverified achievement shows a hollow dot and can never be used in Tailor.
+- A save that fails says why, beside what was being saved. Removing a "Never emit" phrase offers Undo, with its reason.
 - Records are written only by the owner. Nothing from the model or the web is ever written to them.
 
 ## Tailor (three panes)
@@ -21,6 +22,12 @@ As built (2026-11-06): History (the record) · Tailor · Coach · Talks · More,
 - **Levels:** Select (choose and order achievements only) and Reword (rewrite from verified facts only). No full rewrite.
 - **Held back:** what the job asks for that no record supports, each with "Add a record?" handing off to Coach.
 - **Output:** a named copy; the base never changes. Any score is labeled "keyword coverage", not an ATS score.
+
+### Saved versions (as built)
+
+- A saved version is stored once: the button reads "Saved" and rests until the document, its company, role, layout or the posting changes.
+- Each one in the list opens, and has its PDF when the server can draw one. "Not sent" clears the date it went out, with Undo.
+- One that was never sent can be removed, after a question. One marked sent can't be: it is the record of what they have.
 
 ### What "verified" checks (as built)
 

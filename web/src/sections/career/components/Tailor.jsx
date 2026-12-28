@@ -64,18 +64,24 @@ export default function Tailor({ data }) {
     }
   }
 
+  // What Save stores. Once stored, the button rests until any of it changes: every save is a new
+  // copy on the server, so a second tap on "Saved" kept the same one twice.
+  const version = result && {
+    document: result.document,
+    company,
+    role_title: roleTitle,
+    job_text: jobText,
+    allow_internal: allowInternal,
+    template,
+  };
+  const stored = saved && version && saved.as === JSON.stringify(version) ? saved : null;
+
   async function save() {
     setBusy(true);
     setError('');
     try {
-      setSaved(await career.post('/documents', {
-        document: result.document,
-        company,
-        role_title: roleTitle,
-        job_text: jobText,
-        allow_internal: allowInternal,
-        template,
-      }));
+      const made = await career.post('/documents', version);
+      setSaved({ ...made, as: JSON.stringify(version) });
     } catch (err) {
       setError(err.message || 'Could not save it.');
     } finally {
@@ -203,14 +209,14 @@ export default function Tailor({ data }) {
             )}
 
             <div className="career-actions">
-              <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
-                {saved ? 'Saved' : 'Save this version'}
+              <button type="button" className="btn btn-primary" disabled={busy || Boolean(stored)} onClick={save}>
+                {stored ? 'Saved' : 'Save this version'}
               </button>
-              {saved && (
+              {stored && (
                 <>
                   <a
                     className="btn"
-                    href={`/api/career/documents/${saved.id}/html`}
+                    href={`/api/career/documents/${stored.id}/html`}
                     target="_blank"
                     rel="noreferrer"
                   >
@@ -219,14 +225,14 @@ export default function Tailor({ data }) {
                   {pdf && (
                     <a
                       className="btn"
-                      href={`/api/career/documents/${saved.id}/pdf`}
+                      href={`/api/career/documents/${stored.id}/pdf`}
                       target="_blank"
                       rel="noreferrer"
                     >
                       PDF
                     </a>
                   )}
-                  {!saved.verified && (
+                  {!stored.verified && (
                     <span className="career-error">saved, but it did not verify</span>
                   )}
                 </>
@@ -250,7 +256,9 @@ export default function Tailor({ data }) {
                 key={d.id}
                 document={d}
                 templates={templates}
+                pdf={pdf}
                 onChanged={loadDocuments}
+                onRemoved={() => { if (saved?.id === d.id) setSaved(null); }}
               />
             ))}
           </ul>
@@ -369,9 +377,12 @@ function Problems({ problems, byId }) {
  * the question that decides whether the correction is housekeeping or a
  * conversation you need to have.
  */
-function GeneratedRow({ document: doc, templates, onChanged }) {
+function GeneratedRow({ document: doc, templates, pdf, onChanged, onRemoved }) {
   const [marking, setMarking] = useState(false);
   const [when, setWhen] = useState(() => todayIso());
+  const [removing, setRemoving] = useState(false);
+  // The date "Not sent" just cleared, for its Undo.
+  const [cleared, setCleared] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -382,11 +393,26 @@ function GeneratedRow({ document: doc, templates, onChanged }) {
       await career.put(`/documents/${doc.id}`,
         layout === undefined ? { sent_at: value } : { sent_at: value, template: layout });
       setMarking(false);
+      if (layout === undefined) setCleared(value ? '' : doc.sent_at);
       await onChanged();
     } catch (err) {
       // The schema range-checks this column, so a typed 2026-13-01 comes back
       // as a 400 naming the constraint rather than sorting into next January.
       setError(err.message || 'Could not record that.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function remove() {
+    setBusy(true);
+    setError('');
+    try {
+      await career.del(`/documents/${doc.id}`);
+      onRemoved();
+      await onChanged();
+    } catch (err) {
+      setError(err.message || 'Could not remove it.');
     } finally {
       setBusy(false);
     }
@@ -440,27 +466,58 @@ function GeneratedRow({ document: doc, templates, onChanged }) {
             </button>
           </div>
         )}
-        {error && <p className="career-error">{error}</p>}
+        <div role="status">
+          {cleared && !doc.sent_at && (
+            <p className="career-row-meta">
+              No longer marked sent {dayDate(cleared)}.
+              <button type="button" className="btn btn-ghost" disabled={busy} onClick={() => save(cleared)}>Undo</button>
+            </p>
+          )}
+        </div>
+        {error && <p className="career-error" role="alert">{error}</p>}
       </div>
-      <div className="career-row-actions">
-        {doc.sent_at ? (
-          <button type="button" className="btn" disabled={busy} onClick={() => save('')}>
-            Not sent
-          </button>
-        ) : (
-          <button type="button" className="btn" onClick={() => setMarking(!marking)}>
-            Mark sent
-          </button>
-        )}
-        <a
-          className="btn"
-          href={`/api/career/documents/${doc.id}/html`}
-          target="_blank"
-          rel="noreferrer"
-        >
-          Open
-        </a>
-      </div>
+      {removing && !doc.sent_at ? (
+        <div className="career-row-actions">
+          <button type="button" className="btn btn-danger" disabled={busy} onClick={remove}>Delete this version</button>
+          <button type="button" className="btn" onClick={() => setRemoving(false)}>Keep it</button>
+        </div>
+      ) : (
+        <div className="career-row-actions">
+          {doc.sent_at ? (
+            <button type="button" className="btn" disabled={busy} onClick={() => save('')}>
+              Not sent
+            </button>
+          ) : (
+            <button type="button" className="btn" onClick={() => setMarking(!marking)}>
+              Mark sent
+            </button>
+          )}
+          <a
+            className="btn"
+            href={`/api/career/documents/${doc.id}/html`}
+            target="_blank"
+            rel="noreferrer"
+          >
+            Open
+          </a>
+          {pdf && (
+            <a
+              className="btn"
+              href={`/api/career/documents/${doc.id}/pdf`}
+              target="_blank"
+              rel="noreferrer"
+            >
+              PDF
+            </a>
+          )}
+          {/* Not for one that went out: that row is the record of what they have. */}
+          {!doc.sent_at && (
+            <button type="button" className="btn" disabled={busy} onClick={() => setRemoving(true)}>
+              Remove
+            </button>
+          )}
+        </div>
+      )}
     </li>
   );
 }

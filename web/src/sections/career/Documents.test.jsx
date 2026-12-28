@@ -78,6 +78,54 @@ describe('recording that a document went out', () => {
   });
 });
 
+describe('a stored version in the list', () => {
+  const list = { '/documents': { documents: DOCUMENTS } };
+  const row = async (name) => (await screen.findByText(name)).closest('li');
+
+  it('has its PDF there too, when the server can draw one', async () => {
+    stub({ ...list, '/pdf-available': { available: true } });
+    render(<Tailor data={TAILOR_DATA} onChanged={async () => {}} />);
+    const link = within(await row(/Globex/)).getByRole('link', { name: 'PDF' });
+    expect(link).toHaveAttribute('href', '/api/career/documents/8/pdf');
+  });
+
+  it('has no PDF button when the server cannot', async () => {
+    stub({ ...list, '/pdf-available': { available: false } });
+    render(<Tailor data={TAILOR_DATA} onChanged={async () => {}} />);
+    expect(within(await row(/Globex/)).queryByRole('link', { name: 'PDF' })).toBeNull();
+  });
+
+  it('gives the sent date back with Undo', async () => {
+    const calls = stub({ '/pdf-available': { available: true } });
+    const answer = global.fetch;
+    const documents = DOCUMENTS.map((d) => ({ ...d }));
+    global.fetch = vi.fn(async (url, options = {}) => {        // the server keeps what it is told
+      if (options.method === 'PUT') Object.assign(documents[1], JSON.parse(options.body));
+      const said = await answer(url, options);
+      return String(url).endsWith('/documents') ? { ...said, json: async () => ({ documents: documents.map((d) => ({ ...d })) }) } : said;
+    });
+    render(<Tailor data={TAILOR_DATA} onChanged={async () => {}} />);
+    await userEvent.click(within(await row(/Globex/)).getByRole('button', { name: 'Not sent' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(calls.filter(([, o]) => o.method === 'PUT')).toHaveLength(2));
+    const [url, options] = calls.filter(([, o]) => o.method === 'PUT')[1];
+    expect(url).toBe('/api/career/documents/8');
+    expect(JSON.parse(options.body)).toEqual({ sent_at: '2026-08-14' });
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+  });
+
+  it('removes a copy only after asking, and never offers it for one that was sent', async () => {
+    const calls = stub({ ...list, '/pdf-available': { available: true } });
+    render(<Tailor data={TAILOR_DATA} onChanged={async () => {}} />);
+    expect(within(await row(/Globex/)).queryByRole('button', { name: 'Remove' })).toBeNull();
+    const draft = await row(/Acme/);
+    await userEvent.click(within(draft).getByRole('button', { name: 'Remove' }));
+    expect(calls.some(([, o]) => o.method === 'DELETE')).toBe(false);
+    await userEvent.click(within(draft).getByRole('button', { name: 'Delete this version' }));
+    await waitFor(() => expect(calls.find(([, o]) => o.method === 'DELETE')?.[0]).toBe('/api/career/documents/7'));
+  });
+});
+
 const HISTORY_DATA = {
   targets: [{ key: 'field-cto', label: 'Field CTO' }],
   roles: [{
@@ -185,6 +233,36 @@ describe('choosing a layout', () => {
 });
 
 describe('generating and saving', () => {
+  it('stores one copy until something about it changes', async () => {
+    const calls = stub({
+      '/documents': { id: 9, verified: true, documents: [{ ...DOCUMENTS[0], id: 9 }] },
+      '/pdf-available': { available: false },
+      '/templates': { default: 'classic', templates: [] },
+      '/tailor': { document: { summary: '', bullets: [] }, problems: [], provider: 'claude', considered: 1, dropped: [] },
+    });
+    const posts = () => calls.filter(([u, o]) => u.endsWith('/documents') && o.method === 'POST');
+    render(<Tailor data={TAILOR_DATA} onChanged={async () => {}} />);
+    await userEvent.type(screen.getByPlaceholderText('Paste the job posting…'), 'We need someone to lead our alliances work.');
+    await userEvent.click(screen.getByRole('button', { name: 'Tailor' }));
+    await userEvent.click(await screen.findByRole('button', { name: 'Save this version' }));
+
+    const saved = await screen.findByRole('button', { name: 'Saved' });
+    await waitFor(() => expect(saved).toBeDisabled());
+    await userEvent.click(saved);
+    expect(posts()).toHaveLength(1);
+
+    await userEvent.type(screen.getByLabelText('Company'), 'Acme');
+    await userEvent.click(screen.getByRole('button', { name: 'Save this version' }));
+    await waitFor(() => expect(posts()).toHaveLength(2));
+    expect(JSON.parse(posts()[1][1].body).company).toBe('Acme');
+    await screen.findByRole('button', { name: 'Saved' });
+
+    // Removed from the list below, it is not stored any more.
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Delete this version' }));
+    expect(await screen.findByRole('button', { name: 'Save this version' })).toBeEnabled();
+  });
+
   it('keeps the layout you chose, and says when a posting was cut', async () => {
     const calls = stub({
       '/documents': { id: 9, verified: true, documents: [] },
