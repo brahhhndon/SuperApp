@@ -17,12 +17,14 @@ Four things, chosen because they are what happens on the move:
 Only columns the app already reads are written. A stop added here can be taken
 back out (to Notion's trash, which keeps it recoverable), but only one the app
 itself added: removing a stop you wrote in Notion is a decision for Notion.
+Undo brings it back out of the trash (`restore_added_stop`).
 """
 
 from __future__ import annotations
 
 import json
 import logging
+import uuid
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
@@ -193,34 +195,137 @@ def _follow(trip_id: Optional[str] = None) -> None:
 
 # ── The four edits ───────────────────────────────────────────────────────────
 
+BOOKED_UNDOS = 20                # how many Mark booked presses are remembered for their Undo, a trip
+
+
+def _booking_columns(page: Dict[str, Any]) -> Dict[str, str]:
+    """The three columns Mark booked writes, as a page holds them; an empty one is ""."""
+    props = flatten(page)["props"]
+    return {name: props.get(name) or "" for name in ("Booking", "Reservation status", "Confirmation")}
+
+
+def _booked_undos(conn, trip_id: str) -> List[Dict[str, Any]]:
+    row = conn.execute("SELECT value FROM settings WHERE key = ?",
+                       (scope.setting_key("booked_undo", trip_id),)).fetchone()
+    return json.loads(row["value"]) if row else []
+
+
+def _keep_booked_undos(conn, trip_id: str, records: List[Dict[str, Any]]) -> None:
+    conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
+                 "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                 (scope.setting_key("booked_undo", trip_id),
+                  json.dumps(records[-BOOKED_UNDOS:], ensure_ascii=False)))
+    conn.commit()
+
+
+PARTS_LIMIT = 100                # rich-text pieces per property, Notion's limit
+
+
+def _confirmation(page: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
+    """The Confirmation as Notion would take it back, its links, formatting and mentions kept; None when it holds
+    something that could not go back exactly as it was (a link preview, or more than Notion's limits)."""
+    parts = ((page.get("properties") or {}).get("Confirmation") or {}).get("rich_text") or []
+    out = []
+    for part in parts:
+        kind = part.get("type")
+        item = part.get(kind) or {}
+        if kind == "text" and len(item.get("content") or "") <= TEXT_LIMIT:
+            url = (item.get("link") or {}).get("url")
+            if url and url.startswith("/"):              # a link to a Notion page is answered without its host
+                url = "https://www.notion.so" + url
+            item = {"content": item.get("content") or "", "link": {"url": url} if url else None}
+        elif kind == "mention" and item.get("type") == "date" and item.get("date"):
+            item = {"type": "date", "date": item["date"]}
+        elif kind == "mention" and item.get("type") in ("user", "page", "database") \
+                and (item.get(item["type"]) or {}).get("id"):
+            item = {"type": item["type"], item["type"]: {"id": item[item["type"]]["id"]}}
+        else:
+            return None
+        out.append({"type": kind, kind: item, **({"annotations": part["annotations"]} if part.get("annotations") else {})})
+    return out if len(out) <= PARTS_LIMIT else None
+
+
 def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Optional[Client] = None, *,
                 opened: Optional[str] = None) -> Dict[str, Any]:
-    """Mark a stop booked. `opened` is the Confirmation the form was filled with, from a copy that can be some
-    minutes old: if Notion holds neither that nor the new one (a press whose answer was lost), someone wrote it
-    since. That is refused, and kept in the snapshot so the plan shows it."""
+    """Mark a stop booked. The answer's `undo` names this press for `undo_booked`; what the columns held is read
+    from Notion just before the write, since the snapshot can be some minutes behind.
+
+    `opened` is the Confirmation the form was filled with, from a copy that can be some minutes old: if Notion holds
+    neither that nor the new one (a press whose answer was lost), someone wrote it since. That is refused, and kept
+    in the snapshot so the plan shows it.
+
+    `undo` is None when the app cannot be sure of putting back what was there: a stop that is booked already (it
+    may be by an earlier press whose answer was lost), or a Confirmation that would not go back as it was."""
     conn = db.connect()
     try:
         if _row(conn, "itinerary", stop_id) is None:
             raise EditRefused("there is no such stop in the trip")
-        # Both columns: Reservation status decides the app's view where it is
-        # set, so changing only Booking left a "Requested" stop requested.
-        properties: Dict[str, Any] = {"Booking": {"select": {"name": "Booked"}},
-                                      "Reservation status": {"select": {"name": "Booked"}}}
-        if confirmation is not None:
-            properties["Confirmation"] = {"rich_text": text(confirmation.strip())}
         trip = _trip_of(conn, stop_id)
 
-        def book(c: Client) -> Dict[str, Any]:
-            if confirmation is not None and opened is not None:
-                before = c.page(stop_id)
-                now = flatten(before)["props"].get("Confirmation") or ""
-                if now not in (opened.strip(), confirmation.strip()):
-                    _store(conn, "itinerary", before, trip)
-                    raise ConfirmationChanged(now)
+        def book(c: Client) -> Any:
+            before = c.page(stop_id)
+            was, rich = _booking_columns(before), _confirmation(before)
+            now = was["Confirmation"]
+            if None not in (confirmation, opened) and now not in (opened.strip(), confirmation.strip()):
+                _store(conn, "itinerary", before, trip)
+                raise ConfirmationChanged(now)
+            # Both columns: Reservation status decides the app's view where it is
+            # set, so changing only Booking left a "Requested" stop requested.
+            properties: Dict[str, Any] = {"Booking": {"select": {"name": "Booked"}},
+                                          "Reservation status": {"select": {"name": "Booked"}}}
+            # A confirmation that says what the page says is not written: that would flatten its links.
+            if confirmation is not None and confirmation.strip() != now:
+                properties["Confirmation"] = {"rich_text": text(confirmation.strip())}
+            return was, rich, properties, c.update_page(stop_id, properties)
+
+        was, rich, sent, page = _send(client, book, trip)
+        flat = _store(conn, "itinerary", page, trip)
+        press = {"id": uuid.uuid4().hex, "stop": stop_id, "was": was, "wrote": _booking_columns(page),
+                 "was_rich": None, "wrote_rich": None}
+        sure = not was["Booking"] == was["Reservation status"] == "Booked"
+        if "Confirmation" in sent:
+            press.update(was_rich=rich, wrote_rich=_confirmation(page))
+            sure = sure and None not in (press["was_rich"], press["wrote_rich"])
+        # Only the latest press on a stop can be undone: an earlier one's Undo would take the later one away.
+        _keep_booked_undos(conn, trip, [r for r in _booked_undos(conn, trip) if r["stop"] != stop_id]
+                           + ([press] if sure else []))
+    finally:
+        conn.close()
+    _follow(trip)
+    return {**flat, "undo": press["id"] if sure else None}
+
+
+def undo_booked(stop_id: str, press_id: str, client: Optional[Client] = None) -> Dict[str, Any]:
+    """Undo of one `mark_booked`: Booking, Reservation status and Confirmation back together as they were, the
+    empty ones empty and the Confirmation with its links and formatting. The page is read first, and if any of the
+    three is not what that press left, someone has changed it since: nothing is written, and the refusal says so."""
+    conn = db.connect()
+    try:
+        if _row(conn, "itinerary", stop_id) is None:
+            raise EditRefused("there is no such stop in the trip")
+        trip = _trip_of(conn, stop_id)
+        press = next((r for r in _booked_undos(conn, trip) if r["id"] == press_id and r["stop"] == stop_id), None)
+        if press is None:
+            raise EditRefused("this can no longer be undone here; change the stop in Notion")
+        was, wrote = press["was"], press["wrote"]
+        properties: Dict[str, Any] = {
+            name: {"select": {"name": was[name]} if was[name] else None} for name in ("Booking", "Reservation status")}
+        if press["was_rich"] is not None:                # None: that press left the Confirmation alone
+            properties["Confirmation"] = {"rich_text": press["was_rich"]}
+
+        def back(c: Client) -> Dict[str, Any]:
+            page = c.page(stop_id)
+            if page.get("in_trash") or page.get("archived"):
+                raise EditRefused("this stop is in Notion's trash, so there is nothing to undo")
+            now = _booking_columns(page)
+            if now == was:                              # an Undo whose answer was lost: already done
+                return page
+            if now != wrote or ("Confirmation" in properties and _confirmation(page) != press["wrote_rich"]):
+                raise EditRefused("this stop was changed after it was marked booked, so nothing was undone")
             return c.update_page(stop_id, properties)
 
-        page = _send(client, book, trip)
-        flat = _store(conn, "itinerary", page, trip)
+        flat = _store(conn, "itinerary", _send(client, back, trip), trip)
+        _keep_booked_undos(conn, trip, [r for r in _booked_undos(conn, trip) if r["id"] != press_id])
     finally:
         conn.close()
     _follow(trip)
@@ -539,6 +644,35 @@ def remove_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Op
     finally:
         conn.close()
     _follow(trip)
+
+
+def restore_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> Dict[str, Any]:
+    """Undo of `remove_added_stop`: the page out of Notion's trash, and back in the snapshot as Notion has it.
+    No column is written. The page is read first: one already out of the trash (put back in Notion, or a second
+    press) is only read back in, so nothing changed there in between is touched."""
+    trip = scope.resolve(trip_id)
+    conn = db.connect()
+    try:
+        if stop_id not in _created(conn, trip):
+            raise EditRefused("only a stop added from the app can be put back from the app; "
+                              "restore the others from Notion's trash")
+
+        def back(c: Client) -> Dict[str, Any]:
+            try:
+                page = c.page(stop_id)
+            except NotionError as exc:
+                if exc.status == 404:
+                    raise EditRefused("this stop is no longer in Notion's trash, so it cannot be put back") from exc
+                raise
+            if page.get("in_trash") or page.get("archived"):
+                page = c.update_page(stop_id, in_trash=False)
+            return page
+
+        flat = _store(conn, "itinerary", _send(client, back, trip), trip)
+    finally:
+        conn.close()
+    _follow(trip)
+    return flat
 
 
 def remove_added_place(place_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> None:
