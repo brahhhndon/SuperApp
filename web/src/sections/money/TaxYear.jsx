@@ -1,6 +1,9 @@
 import { useEffect, useState } from 'react';
+import Sheet from '../../shared/Sheet.jsx';
+import Pending, { usePending } from '../../shared/Pending.jsx';
 import { money } from '../../shared/api.js';
 import Fold from '../../shared/Fold.jsx';
+import Icon from '../../shared/Icon.jsx';
 import { isPartner } from '../../shared/viewer.js';
 import { dateWithYear, moveWords, saveCsv, units, usd } from './lib.js';
 
@@ -13,11 +16,15 @@ import { dateWithYear, moveWords, saveCsv, units, usd } from './lib.js';
  * the brokerage's own, assumed first in, first out from the activity kept, or
  * a total cost only (Plaid often gives only that), and what is missing.
  *
- * `TaxYear`, in the Investments sheet: one year's sales by short and long
+ * `TaxYear`, folded in the Investments sheet, and `TaxSheet`, the same on its own: one year's sales by short and long
  * term, possible wash sales flagged (never adjusted), dividends, interest
  * (each bank's named, to match its 1099-INT) and Coinbase's rewards, and a Form 8949-style CSV. Every figure is an estimate
  * and the screen says to check the 1099-B. His only: the route isn't on the
  * partner's allow-list, so her screen doesn't ask.
+ *
+ * `TaxLink` opens that sheet from Overview (January to April 15) and from a year in Spending: the
+ * Investments sheet was its only way in, and couldn't be opened with five or fewer holdings
+ * (usability review, Dec 27 2026).
  *
  * Words carry every meaning (short or long term, up or down, a warning);
  * color only adds to them. No advice: what is, never what to do.
@@ -151,21 +158,36 @@ function SaleRow({ s }) {
   );
 }
 
-export default function TaxYear() {
+/** A tax year read, and what the screen does with it. `first`: the year to open at (the server's choice
+ *  without one: last year's until April 15). */
+function useTaxYear(first = null) {
   const [answer, setAnswer] = useState(null);
-  const [year, setYear] = useState(null);
-  const [saved, setSaved] = useState('');
-  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  // An object, so pressing a year whose read failed asks again.
+  const [asked, setAsked] = useState({ year: first });
   const partner = isPartner();
   useEffect(() => {
     if (partner) return undefined;
     let live = true;
+    const { year } = asked;
     money.get('/taxes', year ? { params: { year } } : undefined)
-      .then((d) => { if (live) setAnswer(d && Array.isArray(d.sales) ? d : null); })
-      .catch(() => { if (live) setAnswer(null); });
+      .then((d) => {
+        if (!live) return;
+        const good = d && Array.isArray(d.sales);
+        if (good) setAnswer(d);
+        setError(good ? '' : 'Could not read the tax year.');
+      })
+      // A year that couldn't be read keeps the one on screen, and its buttons to try again.
+      .catch((err) => { if (live) setError(err.message || 'Could not read the tax year.'); });
     return () => { live = false; };
-  }, [year, partner]);
-  if (partner || !answer) return null;
+  }, [asked, partner]);
+  const setYear = (year) => { setError(''); setAsked({ year }); };
+  return { answer, error, setYear, retry: () => setYear(asked.year), partner };
+}
+
+function TaxBody({ answer, error, setYear }) {
+  const [saved, setSaved] = useState('');
+  const [busy, setBusy] = useState(false);
 
   const download = async () => {
     setBusy(true);
@@ -188,15 +210,8 @@ export default function TaxYear() {
   const incomeRows = INCOME.filter(([k]) => inc[k]);
   const banks = inc.banks || [];
   const otherInterest = (inc.interest || 0) - banks.reduce((n, b) => n + b.interest, 0);
-  const all = answer.all;
-  const summary = [
-    all.count ? `${all.count} ${all.count === 1 ? 'sale' : 'sales'}` : 'No sales',
-    all.gain != null ? moveWords(all.gain, null) : '',
-    inc.total ? `${usd(inc.total, { whole: true })} income` : '',
-  ].filter(Boolean).join(' · ');
   return (
-    <Fold id="money:inv-tax-year" title={`Tax year ${answer.year}`} level={3} titleClassName="money-h3"
-      defaultOpen={false} summary={`${summary} · estimates`}>
+    <>
       {answer.years.length > 1 && (
         <div className="money-chips" role="group" aria-label="Tax year">
           {answer.years.map((y) => (
@@ -205,6 +220,7 @@ export default function TaxYear() {
           ))}
         </div>
       )}
+      {error && <p className="money-error" role="alert">{error}</p>}
       <p className="money-small money-warn-text" role="note">Estimates: check your 1099-B. {answer.note}</p>
       <dl className="money-sum">
         <Total label="Short-term" t={answer.short} />
@@ -258,6 +274,64 @@ export default function TaxYear() {
         Sales are matched first in, first out over the activity kept{answer.since ? ` (since ${dateWithYear(answer.since)})` : ''}; where units go back further, their average cost before the sale, with no term. Sales go by the trade date where the brokerage gives one, else the day they posted. Your own and joint accounts. Crypto isn’t checked for wash sales. Coinbase rewards are valued when each arrived. Bank interest is each deposit the bank labels interest, by the day it posted: check it against that bank’s 1099-INT.
         {inc.unpriced > 0 ? ` ${inc.unpriced} income ${inc.unpriced === 1 ? 'entry came' : 'entries came'} without a dollar value and ${inc.unpriced === 1 ? 'isn’t' : 'aren’t'} counted.` : ''}
       </p>
+    </>
+  );
+}
+
+export default function TaxYear() {
+  const { answer, error, setYear, partner } = useTaxYear();
+  if (partner || !answer) return null;
+  const { all, income } = answer;
+  const summary = [
+    all.count ? `${all.count} ${all.count === 1 ? 'sale' : 'sales'}` : 'No sales',
+    all.gain != null ? moveWords(all.gain, null) : '',
+    income?.total ? `${usd(income.total, { whole: true })} income` : '',
+  ].filter(Boolean).join(' · ');
+  return (
+    <Fold id="money:inv-tax-year" title={`Tax year ${answer.year}`} level={3} titleClassName="money-h3"
+      defaultOpen={false} summary={`${summary} · estimates`}>
+      <TaxBody answer={answer} error={error} setYear={setYear} />
     </Fold>
+  );
+}
+
+function TaxOpen({ first }) {
+  const { answer, error, setYear, retry } = useTaxYear(first);
+  const waiting = usePending(!answer && !error);
+  if (error && !answer) {
+    return (
+      <>
+        <p className="money-error" role="alert">{error}</p>
+        <button type="button" className="btn" onClick={retry}>Try again</button>
+      </>
+    );
+  }
+  if (!answer || waiting) return waiting ? <Pending label="Adding up the tax year" /> : null;
+  return (
+    <div className="money-stack-tight">
+      <h3 className="money-h3">Tax year {answer.year}</h3>
+      <TaxBody answer={answer} error={error} setYear={setYear} />
+    </div>
+  );
+}
+
+/** "Tax year 2026", a row that opens it. His only, as the route is. */
+export function TaxLink({ year }) {
+  const [open, setOpen] = useState(false);
+  if (isPartner()) return null;
+  return (
+    <>
+      <button type="button" className="money-row money-row-tight money-row-open" onClick={() => setOpen(true)}>
+        <span className="money-row-main">
+          <span className="money-row-name">Tax year {year}</span>
+          <span className="money-row-sub">Sales, dividends and bank interest, as estimates</span>
+        </span>
+        <Icon name="forward" />
+      </button>
+      <Sheet open={open} onClose={() => setOpen(false)} title="Taxes" titleId="money-tax-title" scope="section-money"
+        closeLabel="Close taxes">
+        {open && <TaxOpen first={year} />}
+      </Sheet>
+    </>
   );
 }

@@ -150,6 +150,14 @@ describe('Spending for a period', () => {
     await waitFor(() => expect(money.get).toHaveBeenCalledWith('/spending', { params: { month: '2026-07..2026-09' } }));
   });
 
+  it('links a year to its tax year, and a month or a quarter to none', async () => {
+    await show('?month=2025-01..2025-12');
+    expect(await screen.findByRole('button', { name: /Tax year 2025/ })).toBeTruthy();
+    fireEvent.change(screen.getByRole('combobox', { name: 'Period' }), { target: { value: '2026-07..2026-09' } });
+    await screen.findByRole('button', { name: /Groceries: \$900/ });
+    expect(screen.queryByRole('button', { name: /Tax year/ })).toBeNull();
+  });
+
   it('keeps the tiles that are one month’s out of a run and says why', async () => {
     await show('?month=2026-07..2026-09');
     await screen.findByRole('combobox', { name: 'Period' });
