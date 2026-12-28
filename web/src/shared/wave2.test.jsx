@@ -149,4 +149,16 @@ describe('GlanceGrid Money pacing and privacy', () => {
     expect(screen.queryByRole('progressbar')).toBeNull();
     expect(screen.getByText('Amounts hidden')).toBeInTheDocument();
   });
+
+  it('says when the figure starts from an old balance, and not while amounts are hidden', () => {
+    const at = new Date(new Date().getFullYear(), 0, 2, 12).toISOString();
+    const old = { ...TILES, money: { ...TILES.money, old_checking: [{ name: 'Everyday', since: at }] } };
+    const show = (tiles, moneyHidden) => <MemoryRouter><GlanceGrid tiles={tiles} moneyHidden={moneyHidden} /></MemoryRouter>;
+    const { rerender } = render(show(old, false));
+    expect(screen.getByText('Starts from an old balance: Everyday (Jan 2)')).toBeInTheDocument();
+    rerender(show(old, true));
+    expect(screen.queryByText(/old balance|Everyday/)).toBeNull();
+    rerender(show(TILES, false));
+    expect(screen.queryByText(/old balance/)).toBeNull();
+  });
 });
