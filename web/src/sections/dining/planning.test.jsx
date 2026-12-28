@@ -73,6 +73,7 @@ describe('planning a night', () => {
     await user.click(await screen.findByRole('button', { name: 'Replace with Rolo’s' }));
     await waitFor(() => expect(say).toHaveBeenCalledWith(
       'Rolo’s is planned for Sat Jan 2, in place of Don Angie.', false, expect.objectContaining({ label: 'Undo' })));
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());   // the question is closed by then
     await act(() => lastUndo().run());
     expect(api.updatePlan).toHaveBeenCalledExactlyOnceWith(5, {
       restaurant_id: 1, custom_name: null, status: 'confirmed', notes: 'By the window', reservation_time: '19:30',
@@ -163,6 +164,7 @@ describe('a table already booked', () => {
     await waitFor(() => expect(api.plan).toHaveBeenCalledExactlyOnceWith(
       { date: DATE, custom_name: 'Sal’s', reservation_time: '18:00', status: 'confirmed' }));
     await waitFor(() => expect(drafts.size).toBe(0));      // recorded: the form’s typing is done with
+    await waitFor(() => expect(onChanged).toHaveBeenCalled());   // the question is closed by then
   });
 });
 
