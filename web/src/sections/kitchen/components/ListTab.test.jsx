@@ -9,7 +9,7 @@ import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import ListTab, { POLL_MS, listAsText } from './ListTab.jsx';
-import { weekWindow } from '../week.js';
+import { addDays, iso, midday, weekWindow } from '../week.js';
 
 const AISLES = ['Produce', 'Meat & seafood', 'Dairy & eggs', 'Baking', 'Household', 'Other'];
 
@@ -42,8 +42,9 @@ function stub(items, extra = {}) {
     const ok = (payload, status = 200) => ({ ok: status < 300, status, json: async () => payload });
     if (u.endsWith('/api/kitchen/shopping') && method === 'GET') return ok(listing());
     if (u.endsWith('/shopping/build')) {
-      // As the server: another week than the list's only with `replace`.
-      if (server.window && server.window.start !== body.start && !body.replace) {
+      // As the server: days added to it carry it on; another week only with `replace`.
+      const w = server.window;
+      if (w && !(body.start <= w.end && w.end <= body.end) && !body.replace) {
         return ok({ error: 'another week', list: listing() }, 409);
       }
       server.window = { start: body.start, end: body.end };
@@ -122,7 +123,7 @@ describe('reading the list', () => {
     render(<ListTab toast={vi.fn()} weekOffset={1} />);
     expect(await screen.findByRole('checkbox', { name: /5 cloves garlic/ })).toHaveAttribute('aria-checked', 'true');
     expect(screen.getByRole('button', { name: 'This week', pressed: true })).toBeTruthy();
-    expect(screen.getByText(/replaces it on both phones/)).toBeTruthy();
+    expect(await screen.findByText(/replaces it on both phones/)).toBeTruthy();
     await act(async () => { await new Promise((r) => setTimeout(r, 30)); });
     expect(calls.some((c) => c.url.endsWith('/shopping/build'))).toBe(false);
 
@@ -143,6 +144,70 @@ describe('reading the list', () => {
     await user.click(screen.getByRole('button', { name: 'This week' }));          // the list's own week
     expect(screen.queryByText(/replaces it on both phones/)).toBeNull();
     expect(calls.some((c) => c.url.endsWith('/shopping/build'))).toBe(false);
+  });
+
+  // This week starts today, so the list made on Sunday stops short of it by Wednesday.
+  describe('a list made some days ago', () => {
+    const day = (n) => iso(addDays(midday(weekWindow(0).start), n));
+    const builds = () => calls.filter((c) => c.url.endsWith('/shopping/build')).map((c) => c.body);
+
+    it('gets the days it lacks when This week opens it, without replacing it', async () => {
+      stub(server.items, { window: { start: day(-3), end: day(3) } });
+      server.items[0].checked = true;
+      render(<ListTab toast={vi.fn()} weekOffset={0} />);
+      await waitFor(() => expect(builds()).toEqual([{ start: day(0), end: day(6) }]));
+      expect(await screen.findByRole('button', { name: 'This week', pressed: true })).toBeTruthy();
+      expect(screen.getByRole('checkbox', { name: /2 onions/ })).toHaveAttribute('aria-checked', 'true');
+      expect(screen.queryByText(/replaces it on both phones/)).toBeNull();
+    });
+
+    it('is left alone when only looked at, and gets them from the This week chip', async () => {
+      const user = userEvent.setup();
+      stub(server.items, { window: { start: day(-9), end: day(3) } });
+      render(<ListTab toast={vi.fn()} />);
+      await screen.findByRole('checkbox', { name: /2 onions/ });
+      expect(builds()).toEqual([]);
+      await user.click(screen.getByRole('button', { name: 'This week', pressed: true }));
+      await waitFor(() => expect(builds()).toEqual([{ start: day(0), end: day(6) }]));
+    });
+
+    it('gets the days it lacks of next week too, and of this week the day before it starts', async () => {
+      stub(server.items, { window: { start: day(5), end: day(11) } });
+      const { unmount } = render(<ListTab toast={vi.fn()} weekOffset={1} />);
+      await waitFor(() => expect(builds()).toEqual([{ start: day(5), end: day(13) }]));
+      expect(screen.queryByText(/replaces it on both phones/)).toBeNull();
+      unmount();
+      render(<ListTab toast={vi.fn()} weekOffset={0} />);
+      await waitFor(() => expect(builds().at(-1)).toEqual({ start: day(0), end: day(13) }));
+      expect(screen.queryByText(/replaces it on both phones/)).toBeNull();
+    });
+
+    it('left open past midnight, offers the day it lacks and not to replace it', async () => {
+      const user = userEvent.setup();
+      vi.setSystemTime(new Date('2031-09-17T22:00:00'));
+      try {
+        stub(server.items, { window: { start: '2031-09-16', end: '2031-09-22' } });    // as Tuesday's week, opened by a tap on the tab
+        calls.length = 0;
+        const { rerender } = render(<ListTab toast={vi.fn()} />);
+        await screen.findByRole('checkbox', { name: /2 onions/ });
+        rerender(<ListTab toast={vi.fn()} weekOffset={0} />);
+        expect(await screen.findByText(/This list stops at/)).toBeTruthy();
+        expect(screen.queryByText(/replaces it on both phones/)).toBeNull();
+        await user.click(screen.getByRole('button', { name: 'Add the missing days' }));
+        await waitFor(() => expect(builds()).toEqual([{ start: '2031-09-17', end: '2031-09-23' }]));
+        expect(screen.queryByText(/This list stops at/)).toBeNull();
+      } finally {
+        vi.useRealTimers();
+      }
+    });
+
+    it('is offered for replacing once all of its days are over', async () => {
+      stub(server.items, { window: { start: day(-7), end: day(-1) } });
+      render(<ListTab toast={vi.fn()} weekOffset={0} />);
+      expect(await screen.findByRole('button', { name: 'Replace the list' })).toBeTruthy();
+      expect(screen.queryByRole('button', { pressed: true })).toBeNull();
+      expect(builds()).toEqual([]);
+    });
   });
 
   it('offers to update when the week changed since the list was made', async () => {

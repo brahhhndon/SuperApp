@@ -245,6 +245,31 @@ def _muertos(cfg, start: Optional[str], end: Optional[str]) -> bool:
         return bool(cfg.is_default)
 
 
+def wants_booking(stop: Dict[str, Any], today: date) -> bool:
+    """Whether a stop belongs on the Book tab. One whose Booking is blank, at places that say
+    nothing about booking (a flight, a coffee), counted as something still to book."""
+    status = stop["booking"]["status"]
+    if status in ("booked", "none-needed", "cancelled"):
+        return False
+    if status != "unknown":
+        return True
+    if stop["date"] and stop["date"] < today.isoformat():
+        return False
+    return bool((stop["booking_state"] or "").strip() or stop["reservation"]["status"]
+                or any(p["reserve"] or p["how_to_book"].strip() for p in stop["places"]))
+
+
+def still_a_problem(stop: Dict[str, Any], place: Dict[str, Any], finding: Dict[str, Any]) -> str:
+    """What the hours found online mean for this stop on the day it has now, or "". The finding was
+    made for the days planned then: "closed that day" followed a stop moved to an open day."""
+    time_text = "{:02d}:{:02d}".format(stop["starts"] // 60, stop["starts"] % 60) if stop["exact"] else stop["time"]
+    status, why = research.compare(place.get("hours") or "", finding.get("found") or "", [
+        {"date": date.fromisoformat(stop["date"]), "time": time_text, "stop": stop["name"]}])
+    if status == "unreadable":
+        return finding["detail"].get("why") or "an online source disagrees"
+    return why if status == "problem" else ""
+
+
 def build(today: Optional[date] = None, conn=None, trip_id: Optional[str] = None) -> Dict[str, Any]:
     """The plan of one trip (Mexico City's when none is named)."""
     trip = scope.resolve(trip_id)
@@ -394,7 +419,7 @@ def build(today: Optional[date] = None, conn=None, trip_id: Optional[str] = None
                  for d in whole if d not in have]
         days.sort(key=lambda d: (d["date"] == "undated", d["date"]))
     to_book = sorted(
-        (s for s in stops if s["booking"]["status"] not in ("booked", "none-needed", "cancelled")),
+        (s for s in stops if wants_booking(s, today)),
         key=lambda s: (s["booking"]["rank"], s["date"] or "9999", s["booking"]["by"] or ""),
     )
     issues = []
@@ -407,8 +432,9 @@ def build(today: Optional[date] = None, conn=None, trip_id: Optional[str] = None
             if check["status"] in PROBLEMS:
                 issues.append({**base, **check})
             elif finding and finding["status"] == "problem" and s["date"] and s["date"] >= today.isoformat():
-                issues.append({**base, "place": check["place"], "status": "research",
-                               "detail": finding["detail"].get("why") or "an online source disagrees"})
+                why = still_a_problem(s, place, finding)
+                if why:
+                    issues.append({**base, "place": check["place"], "status": "research", "detail": why})
     issues.sort(key=lambda i: (PROBLEMS.index(i["status"]), i["date"] or ""))
     contradictions = plan_checks(stops)
 

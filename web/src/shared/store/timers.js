@@ -141,7 +141,7 @@ export function markDone(id) {
   change(id, (t) => {
     if (t.done) return t;
     fresh = true;
-    return { ...t, done: true, endsAt: null, left: 0 };
+    return { ...t, done: true, doneAt: t.endsAt ?? now(), endsAt: null, left: 0 };
   });
   return fresh;
 }

@@ -208,6 +208,15 @@ describe('Wave C WeekTab calendar awareness, shuffler, and tap plan', () => {
     expect(screen.getByText('2 NYC events')).toBeInTheDocument();
   });
 
+  it('the shelf does not default to an evening the calendar has taken', async () => {
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    stripDays[0] = { ...stripDays[0], has_block: true };
+    render(<WeekTab recipes={RECIPES} pantry={PANTRY} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
+    await screen.findByText('7:30pm · Don Angie');
+    await user.click(screen.getByRole('button', { name: 'Quick-plan shelf' }));
+    expect(screen.getByLabelText('Add to day for Braised Short Ribs').value).toBe(iso(DAYS[4]));
+  });
+
   it('hides Date Night wording on partner-locked surprise nights using partner-week-strip fixture', async () => {
     const locked = partnerWeekStrip.days.find((d) => d.dining_locked);
     expect(locked).toBeTruthy();

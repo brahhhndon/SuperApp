@@ -351,6 +351,10 @@ describe('Wave D1: inline triage', () => {
   });
 
   it('H1 + N10b: accept pushes named undo rather than replacing stack, export preserves Undo, and category options keep tabIndex=-1', async () => {
+    // The file itself is exportCsv.test.jsx's: here a made-up address, so the test
+    // needs nothing of how Vitest and jsdom read a Blob between them.
+    globalThis.URL.createObjectURL = vi.fn(() => 'blob:x');
+    globalThis.URL.revokeObjectURL = vi.fn();
     const tx1 = TX({ id: 't1', looked_at: null });
     const tx2 = TX({
       id: 't2',

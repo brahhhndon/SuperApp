@@ -1,21 +1,25 @@
 #!/usr/bin/env python3
-"""Point every route at hostile input and report only the 5xx.
+"""Point every route at hostile input and report every 500.
 
-    python3 scripts/fuzz-api.py                       # http://127.0.0.1:8080
-    python3 scripts/fuzz-api.py http://127.0.0.1:8127
+    .venv/bin/python scripts/fuzz-api.py                      # about a minute
+    .venv/bin/python scripts/fuzz-api.py --only /api/dining   # one section
 
-A 4xx is a route doing its job. A **5xx is always a bug**: it means a value
+A 4xx is a route doing its job. A **500 is always a bug**: it means a value
 reached code that could not cope with it, and the client is told "Internal Server
 Error" for what is usually a bad field. `server/tests/test_merged.py` has guards
 for this shape, and they run against the default configuration with the schemas
-the tests know about; this asks the running app's own OpenAPI document what it
-accepts, which is how it found one they did not.
+the tests know about; this asks the app itself what it accepts, which is how it
+found one they did not.
 
-It reads routes and body schemas from `/openapi.json`, so a new endpoint is
-covered the day it exists without anyone adding it here.
+It reads routes and body schemas from the app's own OpenAPI document, so a new
+endpoint is covered the day it exists without anyone adding it here. The app
+stopped serving that document on Nov 5 (it told anyone on the LAN every route),
+so this loads the app and asks it directly.
 
-**Run it against a throwaway instance.** It sends writes and deletes. Boot one
-with its own empty data directory; never point it at the deployment.
+**It starts its own copy and can reach no other.** It sends writes and deletes.
+The app runs inside this process, set up as scripts/demo-seed.py does: empty
+databases in a temporary directory, no `.env`, made-up records, and the network
+blocked. It used to take an address, which could have been the deployment's.
 
 Three passes:
 
@@ -31,16 +35,33 @@ exactly one bug — `PATCH /api/dining/restaurants/1`, a 500 from
 nulling each in turn found that five more fields on three endpoints had the same
 fault. The corpus was the limit, not the app.
 
-Routes that reach a model provider or a third-party site are skipped: they spend
-real budget and their result depends on the network rather than on the code.
+A 502, 503 or 504 is usually the app saying, on purpose, that something outside
+can't be reached or isn't set up, which is so for everything here. Those don't
+fail the run, but their routes are named: one that needs nothing outside has
+caught a fault of its own and called it that.
+
+Routes that reach a model provider or a third-party site are skipped: their result
+depends on the network rather than on the code.
 """
 
+import argparse
+import atexit
+import contextlib
+import importlib.util
+import io
 import json
+import logging
+import os
 import re
+import shutil
+import signal
 import sys
-import urllib.error
+import tempfile
 import urllib.parse
-import urllib.request
+from collections import Counter
+from datetime import date
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 
 PLACEHOLDERS = {
     "date": "2026-09-12", "filename": "nope.md", "event_key": "abc",
@@ -51,6 +72,11 @@ PLACEHOLDERS = {
 
 SKIP = ("generate", "audit", "improve", "validate", "research", "/run", "scan",
         "suggest", "ai/", "sync", "reconcile", "import")
+
+# Never finish by design: the change feed (server/sync_api.py).
+STREAMS = ("/api/events",)
+ANSWER_WITHIN = 60
+ON_PURPOSE = (502, 503, 504)
 
 NASTY_VALUES = ["", "0", "-1", "999999999999", "abc", "9e99", "null", "true",
                 "' OR 1=1--", "<script>", "../../etc/passwd", "%00", "a" * 3000,
@@ -63,17 +89,28 @@ NASTY_BODIES = [None, "", "{}", "[]", "null", "0", '{"x":1}', "not json at all",
                 '[{"nested":[{"deep":[1,2,3]}]}]']
 
 
-def request(base, method, path, body=None):
+def stop_when_stuck(scratch):
+    """End the run, naming the route, when one gives no answer in time."""
+    def stuck(*_):
+        print("%s had no answer after %d seconds. A route that never ends belongs in STREAMS; "
+              "any other is a bug." % (" ".join(asking), ANSWER_WITHIN), file=sys.__stdout__, flush=True)
+        shutil.rmtree(scratch, ignore_errors=True)
+        os._exit(1)                    # the request can't be called off, so nothing after it can run
+
+    signal.signal(signal.SIGALRM, stuck)
+
+
+asking = ["", ""]                      # the method and path asked last
+
+
+def request(client, method, path, body=None):
+    asking[:] = method, path
+    signal.alarm(ANSWER_WITHIN)
     data = None if body is None else body.encode("utf-8")
-    req = urllib.request.Request(base + path, data=data, method=method,
-                                 headers={"Content-Type": "application/json"})
-    try:
-        with urllib.request.urlopen(req, timeout=30) as resp:
-            return resp.status
-    except urllib.error.HTTPError as exc:
-        return exc.code
-    except Exception as exc:                      # a socket error is not a 5xx
-        return type(exc).__name__
+    code = client.request(method, path, content=data,
+                          headers={"Content-Type": "application/json"}).status_code
+    signal.alarm(0)
+    return code
 
 
 def fill(path):
@@ -83,32 +120,49 @@ def fill(path):
     return out
 
 
-def main(base):
-    base = base.rstrip("/")
-    spec = json.loads(request_body(base + "/openapi.json"))
+def own_copy():
+    """The app, loaded here over an empty temporary directory with made-up records."""
+    spec = importlib.util.spec_from_file_location("demo_seed", os.path.join(ROOT, "scripts", "demo-seed.py"))
+    assert spec and spec.loader
+    demo = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(demo)
+    tmp = tempfile.mkdtemp(prefix="superapp-fuzz-")
+    atexit.register(shutil.rmtree, tmp, ignore_errors=True)
+    demo.clean_environment(tmp)
+    # An empty build: what is asked here is the API.
+    os.environ["STATIC_DIR"] = tmp
+    demo.block_network()
+    sys.path.insert(0, os.path.join(ROOT, "server"))
+    sys.path.insert(0, ROOT)
+    import main as server
+
+    return demo, server.app, tmp
+
+
+def hammer(client, spec):
+    """Every pass over every route. Returns the counts and [(method, url, what was sent, code)]."""
     schemas = (spec.get("components") or {}).get("schemas") or {}
     paths = spec["paths"]
     failures = []
     counts = {"get": 0, "query": 0, "body": 0, "nulls": 0}
 
+    def ask(method, url, what, query="", body=None):
+        code = request(client, method, url + query, body)
+        if code >= 500:
+            failures.append((method, url, what, code))
+
     for path, ops in paths.items():
-        if "get" in ops:
+        if "get" in ops and path not in STREAMS:
             counts["get"] += 1
             url = fill(path)
-            code = request(base, "GET", url)
-            if isinstance(code, int) and code >= 500:
-                failures.append(("GET", url, "-", code))
-
+            ask("GET", url, "-")
             for parameter in ops["get"].get("parameters", []):
                 if parameter.get("in") != "query":
                     continue
                 for value in NASTY_VALUES:
                     counts["query"] += 1
-                    query = urllib.parse.urlencode({parameter["name"]: value})
-                    code = request(base, "GET", url + "?" + query)
-                    if isinstance(code, int) and code >= 500:
-                        failures.append(
-                            ("GET", url, "%s=%r" % (parameter["name"], value[:40]), code))
+                    ask("GET", url, "%s=%r" % (parameter["name"], value[:40]),
+                        query="?" + urllib.parse.urlencode({parameter["name"]: value}))
 
     for path, ops in paths.items():
         if any(token in path.lower() for token in SKIP):
@@ -119,38 +173,62 @@ def main(base):
                 continue
             for body in NASTY_BODIES:
                 counts["body"] += 1
-                code = request(base, method.upper(), url, body)
-                if isinstance(code, int) and code >= 500:
-                    failures.append((method.upper(), url, (body or "")[:40], code))
+                ask(method.upper(), url, (body or "")[:40], body=body)
 
             ref = (((op.get("requestBody") or {}).get("content") or {})
                    .get("application/json", {}).get("schema") or {}).get("$ref")
             if not ref:
                 continue
-            fields = list((schemas.get(ref.rsplit("/", 1)[-1]) or {})
-                          .get("properties") or {})
-            for field in fields:
+            for field in (schemas.get(ref.rsplit("/", 1)[-1]) or {}).get("properties") or {}:
                 counts["nulls"] += 1
-                code = request(base, method.upper(), url,
-                               json.dumps({field: None}))
-                if isinstance(code, int) and code >= 500:
-                    failures.append((method.upper(), url, "%s=null" % field, code))
+                ask(method.upper(), url, "%s=null" % field, body=json.dumps({field: None}))
+    return counts, failures
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Hostile input for every route of a private copy of the app.")
+    parser.add_argument("--only", default="/", metavar="PREFIX", help="routes that start with this")
+    only = parser.parse_args().only
+    # The app's log of thousands of refused requests; only what this prints matters.
+    logging.disable(logging.CRITICAL)
+    demo, app, scratch = own_copy()
+    stop_when_stuck(scratch)
+    from core.access import CSRF_HEADER, CSRF_VALUE
+    from fastapi.testclient import TestClient
+
+    # Without the header every write is refused before it reaches its route (core/access.py).
+    with TestClient(app, base_url="http://localhost", raise_server_exceptions=False,
+                    headers={CSRF_HEADER: CSRF_VALUE}) as client:
+        today = date.today()
+        demo.seed_dining(client, today)
+        demo.seed_kitchen(client, today)
+        demo.seed_career(client)
+        demo.seed_city(client, today)
+        demo.seed_trip(today)
+        demo.seed_money(today)
+        spec = app.openapi()
+        spec = dict(spec, paths={path: ops for path, ops in spec["paths"].items() if path.startswith(only)})
+        if not spec["paths"]:
+            raise SystemExit("no route starts with %s" % only)
+        with contextlib.redirect_stdout(io.StringIO()):      # NYC Today prints what each source said
+            counts, failures = hammer(client, spec)
 
     print("%d GET routes, %d query values, %d hostile bodies, %d explicit nulls"
           % (counts["get"], counts["query"], counts["body"], counts["nulls"]))
-    if not failures:
-        print("\nno 5xx.")
+    bugs = [f for f in failures if f[3] not in ON_PURPOSE]
+    outside = Counter((method, url, code) for method, url, _, code in failures if code in ON_PURPOSE)
+    if outside:
+        print("\nSaid something outside was missing. Is that so for each of these?")
+        for (method, url, code), times in sorted(outside.items()):
+            print("  %-6s %-48s %4d times -> %s" % (method, url, times, code))
+    if not bugs:
+        print("\nno 500.")
         return 0
-    print("\n%d 5xx responses:" % len(failures))
-    for method, url, what, code in failures:
+    print("\n%d answers of 500:" % len(bugs))
+    for method, url, what, code in bugs:
         print("  %-6s %-48s %-34s -> %s" % (method, url, what, code))
     return 1
 
 
-def request_body(url):
-    with urllib.request.urlopen(url, timeout=30) as resp:
-        return resp.read().decode("utf-8")
-
-
 if __name__ == "__main__":
-    sys.exit(main(sys.argv[1] if len(sys.argv) > 1 else "http://127.0.0.1:8080"))
+    sys.exit(main())

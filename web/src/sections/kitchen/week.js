@@ -1,6 +1,6 @@
 /**
  * Calendar dates for the week view and the List, shared so the two always
- * mean the same seven days.
+ * mean the same seven days: this week is today and the six days after it.
  */
 
 /** A local date as YYYY-MM-DD. */
@@ -10,7 +10,7 @@ export function iso(date) {
 }
 
 /**
- * Monday of the week containing `date`. A cooking week starts when the shop does.
+ * Monday of the week containing `date`: where "Earlier this week" begins.
  *
  * Anchored to midday, not midnight. Everything downstream steps day by day with
  * `setDate`, which is DST-aware, but midnight sits inside the window where a
@@ -32,8 +32,16 @@ export function addDays(date, n) {
   return d;
 }
 
-/** Monday to Sunday, `offset` weeks from this one, as { start, end } dates. */
+/** A YYYY-MM-DD date at midday, for the reason `weekStart` gives. */
+export const midday = (date) => new Date(`${date}T12:00:00`);
+
+/**
+ * Seven days as { start, end }, `offset` weeks from the seven that start today.
+ *
+ * They ran Monday to Sunday until Dec 28 2026, so on a Sunday, when the week
+ * is planned, six of the seven were over and none was a weeknight.
+ */
 export function weekWindow(offset = 0, now = new Date()) {
-  const first = addDays(weekStart(now), offset * 7);
+  const first = addDays(midday(iso(now)), offset * 7);
   return { start: iso(first), end: iso(addDays(first, 6)) };
 }
