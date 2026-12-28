@@ -276,7 +276,7 @@ export default function NightDetail({
       >
         {clashes.map((clash, index) => (
           <div className="dn-clash" key={index}>
-            <h5>Pick one</h5>
+            <h4 className="dn-clash-title">Pick one</h4>
             <p>{clash.note}</p>
           </div>
         ))}

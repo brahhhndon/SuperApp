@@ -83,7 +83,7 @@ describe('planning a meal', () => {
 
   it('starts the week on Monday, because the shop does', async () => {
     render(<WeekTab recipes={RECIPES} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
-    await waitFor(() => expect(document.querySelector('.weekday h4').textContent)
+    await waitFor(() => expect(document.querySelector('.weekday-name').textContent)
       .toMatch(/^Mon/));
   });
 });
@@ -225,7 +225,7 @@ describe('a week containing a clock change', () => {
    * over the range the server is actually asked for.
    */
   function daysShown() {
-    return [...document.querySelectorAll('.weekday h4')].map((h) => h.textContent);
+    return [...document.querySelectorAll('.weekday-name')].map((h) => h.textContent);
   }
 
   it('shows seven distinct days across the spring-forward', async () => {

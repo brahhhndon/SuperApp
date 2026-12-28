@@ -348,7 +348,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
       {proposal !== null && (
         <section className="week-suggest-bar" aria-label="Suggested weeknights">
           <div className="week-suggest-head">
-            <h3 className="week-suggest-title">Suggested weeknights</h3>
+            <h2 className="week-suggest-title">Suggested weeknights</h2>
             <div className="week-suggest-actions">
               {proposal.length > 0 && (
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={acceptProposal}>
@@ -398,10 +398,10 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
             const hasContext = Boolean(stripDay?.has_dining || stripDay?.has_trip || stripDay?.has_event);
             return (
               <DroppableDay key={date} date={date} className={`weekday${date === today ? ' today' : ''}`}>
-                <h4>
+                <h2 className="weekday-name">
                   {DAY_NAMES[(day.getDay() + 6) % 7]}
                   <span className="daynum">{day.getDate()}</span>
-                </h4>
+                </h2>
 
                 {hasContext && (
                   <div className="week-context">
@@ -458,7 +458,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
           {shelfOpen && (
             <section className="week-shelf" aria-label="Quick-plan shelf">
               <div className="week-shelf-head">
-                <h3 className="week-shelf-title">Quick-plan shelf</h3>
+                <h2 className="week-shelf-title">Quick-plan shelf</h2>
                 <span className="week-shelf-hint">Drag onto a day or pick a day to plan</span>
               </div>
               {shelfRecipes.length === 0 ? (
@@ -487,7 +487,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
         /* The list itself is the List tab now: checked off on both phones,
            amounts added up, by aisle. This says how much there is and goes
            there. */
-        <Fold id="kitchen:shopping-list" level={3} className="shoplist" title="Shopping list"
+        <Fold id="kitchen:shopping-list" className="shoplist" title="Shopping list"
           aside={<span className="shopaside"><span className="ct">{list.items.length}</span></span>}>
           {list.items.length === 0 ? (
             <p className="emptyhint">

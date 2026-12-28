@@ -421,7 +421,7 @@ function Reservation({ stop, full = true }) {
         {r.contact && <Fact label="Contact"><Linked text={r.contact} /></Fact>}
       </dl>
       {folded.length > 0 && (
-        <SharedFold id={`trip:terms:${stop.id}`} level={4} defaultOpen={false}
+        <SharedFold id={`trip:terms:${stop.id}`} level={3} defaultOpen={false}
           title={folded.map(([label], i) => (i ? label.toLowerCase() : label)).join(' and ')} className="trip-terms" titleClassName="trip-terms-title">
           <dl className="trip-kv">
             {folded.map(([label, text]) => <Fact key={label} label={label}><Linked text={text} /></Fact>)}
