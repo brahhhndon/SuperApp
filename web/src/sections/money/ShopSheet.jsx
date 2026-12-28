@@ -181,6 +181,8 @@ function OneShopSheet({ shop, month, onClose, startRenaming = false, onChanged, 
     if (unsavedRow) { setConfirm({ then }); return; }
     then();
   };
+  // The question stands only while it is true: saved while it was up, it goes.
+  if (confirm && !unsavedRow) setConfirm(null);
   const closeRow = () => { setOpened(null); setForm(null); setRulePicks(null); setFailed({ at: '', text: '' }); };
   const toggle = (row) => () => guard(() => {
     if (openRow === row) { closeRow(); return; }
@@ -464,7 +466,7 @@ function OneShopSheet({ shop, month, onClose, startRenaming = false, onChanged, 
             <div className="money-discard" role="alertdialog" aria-labelledby="money-shop-discard-h"
               aria-describedby="money-shop-discard-p">
               <p className="money-discard-h" id="money-shop-discard-h">Discard changes?</p>
-              <p className="money-why" id="money-shop-discard-p">{UNSAVED_WORDS[unsavedRow] || 'A change here isn’t saved.'}</p>
+              <p className="money-why" id="money-shop-discard-p">{UNSAVED_WORDS[unsavedRow]}</p>
               <div className="money-actions">
                 <button type="button" ref={keepRef} className="btn btn-primary" onClick={() => setConfirm(null)}>Keep editing</button>
                 <button type="button" className="btn btn-danger" onClick={discard}>Discard</button>

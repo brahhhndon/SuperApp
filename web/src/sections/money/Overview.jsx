@@ -18,7 +18,8 @@ import Goals from './Goals.jsx';
 import { filingYear } from './periods.js';
 import { TaxLink } from './TaxYear.jsx';
 import { PaceChart, Sparkline } from './Pace.jsx';
-import { asOfDay, asOfList, cardDue, dayHeading, daysBetween, inDays, isoDay, labelOf, monthShort, otherOwner, ownerLabel, parseDay, shortDate, share, usd, viewerOwner } from './lib.js';
+import { asOfDay, fromOldBalance } from '../../shared/asOf.js';
+import { cardDue, dayHeading, daysBetween, inDays, isoDay, labelOf, monthShort, otherOwner, ownerLabel, parseDay, shortDate, share, usd, viewerOwner } from './lib.js';
 import Pending, { usePending } from '../../shared/Pending.jsx';
 import { EMPTY, spendingLink, toSearch } from './activityFilters.js';
 import CardSheet from './CardSheet.jsx';
@@ -496,7 +497,7 @@ export default function Overview({ status, onReconnected }) {
 
   const { safe } = data;
   const days = Math.max(1, daysBetween(data.today, safe.payday.date));
-  const oldChecking = (safe.checking || []).filter((a) => a.as_of).map((a) => ({ name: a.name, since: a.as_of }));
+  const oldChecking = fromOldBalance((safe.checking || []).filter((a) => a.as_of).map((a) => ({ name: a.name, since: a.as_of })));
   const broken = (status.logins || []).filter((l) => l.status === 'reconnect' || l.status === 'error');
 
   const cards = {
@@ -513,11 +514,7 @@ export default function Overview({ status, onReconnected }) {
           <p className="money-dim">
             About {usd(safe.per_day, { whole: true })} a day for {days} {days === 1 ? 'day' : 'days'} · checking {usd(safe.checking_total, { whole: true })}
           </p>
-          {oldChecking.length > 0 && (
-            <p className="money-warn">
-              <Icon name="clock" /> Starts from an old balance: {asOfList(oldChecking)}
-            </p>
-          )}
+          {oldChecking && <p className="money-warn"><Icon name="clock" /> {oldChecking}</p>}
           {safe.short > 0 && (
             <p className="money-warn" role="status">
               <Icon name="clock" /> {usd(safe.short, { whole: true })} short on {shortDate(safe.low.date)}

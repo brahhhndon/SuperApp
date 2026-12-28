@@ -157,6 +157,33 @@ class TestF_MoneySettingsVisible:
         # The payday is a date and how it was found, never the paycheck's name or amount.
         assert set(hers["payday"]) <= {"date", "how"}
 
+    def test_todays_tile_dates_the_same_balances_as_her_own_money(self, partner, owner, seeded):
+        from datetime import datetime, timedelta, timezone
+        from apps.money.tests.conftest import add_account, add_login
+        conn = seeded["conn"]
+        read = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+        ids = []
+        try:
+            for bank, account, whose in (("Fabrikam", "Everyday", "me"), ("Contoso", "Bills", "partner")):
+                ids.append(add_login(conn, bank))
+                add_account(conn, ids[-1], "old-" + whose, "depository", "checking", name=account)
+                conn.execute("UPDATE logins SET owner = ?, status = 'reconnect' WHERE id = ?", (whose, ids[-1]))
+                conn.execute("UPDATE accounts SET owner = ?, balance_at = ? WHERE login_id = ?", (whose, read, ids[-1]))
+            conn.commit()
+            for viewer, name in ((owner, "Everyday"), (partner, "Bills")):
+                tile = viewer.get("/api/home").json()["tiles"]["money"]
+                assert tile["old_checking"] == [{"name": name, "since": read}]
+                assert [(a["name"], a["as_of"]) for a in viewer.get("/api/money/safe").json()["checking"]] == [(name, read)]
+            conn.execute("UPDATE logins SET status = 'ok'")
+            conn.execute("UPDATE accounts SET balance_at = ?", (datetime.now(timezone.utc).isoformat(),))
+            conn.commit()
+            assert "old_checking" not in partner.get("/api/home").json()["tiles"]["money"]
+        finally:
+            for i in ids:
+                conn.execute("DELETE FROM accounts WHERE login_id = ?", (i,))
+                conn.execute("DELETE FROM logins WHERE id = ?", (i,))
+            conn.commit()
+
     def test_status_lists_his_connections(self, partner, seeded):
         r = partner.get("/api/money/status")
         logins = r.json()["logins"]

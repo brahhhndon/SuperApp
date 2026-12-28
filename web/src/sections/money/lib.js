@@ -94,22 +94,6 @@ export function whenLocal(ts, now = new Date()) {
 }
 
 /**
- * "Dec 12": the local day an old balance was read (the server's `as_of`,
- * freshness.py), with its year once that is another one.
- */
-export function asOfDay(ts, now = new Date()) {
-  const d = new Date(ts);
-  if (!ts || Number.isNaN(d.getTime())) return '';
-  return `${MONTH[d.getMonth()]} ${d.getDate()}${d.getFullYear() === now.getFullYear() ? '' : `, ${d.getFullYear()}`}`;
-}
-
-/** The names of what is old, each with its day: "Fabrikam (Dec 12) and Contoso (Dec 14)". */
-export function asOfList(items) {
-  const said = items.map((x) => `${x.name} (${asOfDay(x.since)})`);
-  return said.length < 2 ? said.join('') : `${said.slice(0, -1).join(', ')} and ${said.at(-1)}`;
-}
-
-/**
  * Where a card's statement stands, as of `today`: what the Cards card says
  * first (2026-11-05: the old line was one long run of dim text).
  *
