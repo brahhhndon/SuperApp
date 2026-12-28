@@ -1428,10 +1428,15 @@ class TestSchedulesAreHisAlone:
             if re.search(r"sync|schedul|/jobs?(/|$)|cron|alarm|calendar|enable|interval", path):
                 assert "{} {}".format(method, path) in allowed_pulls, (method, path)
 
-    def test_what_she_saves_never_reaches_what_the_scheduler_reads(self, gate, tmp_path):
+    def test_what_she_saves_never_reaches_what_the_scheduler_reads(self, gate, monkeypatch):
         import sqlite3
 
         from core import schedules
+
+        # The app is running, and a job that comes due in here writes its own run down. Those are held
+        # back rather than left out of the comparison: the scheduler reads `job_runs` too, after a restart.
+        monkeypatch.setattr(schedules.RunHistory, "started", lambda *a, **k: None)
+        monkeypatch.setattr(schedules.RunHistory, "finished", lambda *a, **k: None)
 
         def snapshot():
             target = schedules.db_path()
