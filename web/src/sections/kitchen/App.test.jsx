@@ -18,7 +18,7 @@
 
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
+import { BrowserRouter, MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import KitchenApp from './App.jsx';
@@ -204,6 +204,22 @@ describe('arriving from a link', () => {
     expect(screen.getByRole('button', { name: /close recipe/i })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Cook' }));       // the one at the top
     expect(screen.getByText(/Step 1 of 2/)).toBeInTheDocument();
+  });
+
+  it('takes the link off the address once followed, so a reload after cooking does not cook again', async () => {
+    const user = userEvent.setup();
+    window.history.replaceState(null, '', '/kitchen?open=r1&cook=1');
+    const page = <BrowserRouter><KitchenApp /></BrowserRouter>;
+    const first = render(page);
+    await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
+    expect(window.location.search).toBe('');
+    expect(window.location.hash).toBe('#box');
+    expect(window.history.state.sheet).toBeTruthy();         // Back still has the sheet's own entry to close
+    first.unmount();
+    render(page);
+    await ready();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    window.history.replaceState(null, '', '/');
   });
 
   it('a recipe opened from This week closes back to This week', async () => {

@@ -1,6 +1,6 @@
 import { haptic } from '../../shared/haptic.js';
 import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { useLocation } from 'react-router';
+import { useLocation, useNavigate } from 'react-router';
 import SectionTabs, { useHashTab } from '../../shared/SectionTabs.jsx';
 import { tabsOf } from '../../shared/sections.js';
 import ArrangeButton from '../../shared/ArrangeButton.jsx';
@@ -115,8 +115,11 @@ export default function App() {
   // link from Needs-you lands: /kitchen#week, /kitchen?open=<id>, and with
   // &cook=1 (Today's Start cooking) straight in cook mode. Each link is
   // followed once — the key changes on every navigation — so closing the sheet
-  // does not reopen it when the list reloads.
+  // does not reopen it when the list reloads, and taken off the address, or a
+  // reload after cooking opened cook mode again (review, Dec 28 2026). Before
+  // the sheet opens, so its history entry is made over the clean address.
   const location = useLocation();
+  const navigate = useNavigate();
   const followed = useRef('');
   useEffect(() => {
     const asked = new URLSearchParams(location.search);
@@ -125,9 +128,13 @@ export default function App() {
     followed.current = location.key;
     if (recipes.some((r) => r.id === open)) {
       chooseTab('box');
-      setSheet({ kind: 'detail', id: open, cook: asked.get('cook') === '1' });
+      const cook = asked.get('cook') === '1';
+      asked.delete('open');
+      asked.delete('cook');
+      navigate({ pathname: location.pathname, search: asked.toString(), hash: '#box' }, { replace: true, state: location.state });
+      setSheet({ kind: 'detail', id: open, cook });
     }
-  }, [location.key, location.search, recipes, chooseTab]);
+  }, [location, navigate, recipes, chooseTab]);
   // The form keeps the recipe as it opened it (`base`): a save sends only what
   // changed from that, with those fields' values then as `was`.
   const openForm = (id) => setSheet({ kind: 'form', id: id || null, base: id ? recipes.find((x) => x.id === id) : null });

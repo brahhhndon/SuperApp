@@ -6,7 +6,7 @@ The benchmark is Crouton (Apple Design Award 2024, Interaction): each ingredient
 
 ## Cook mode, phone
 
-Opened by Cook at the top of a recipe, by the button beside its instructions, or by Today's Start cooking (`/kitchen?open=<id>&cook=1`).
+Opened by Cook at the top of a recipe, by the button beside its instructions, or by Today's Start cooking (`/kitchen?open=<id>&cook=1`, which the address then drops, so a reload does not cook again).
 
 1. **Gather** screen first: cookware and ingredients to check off.
 2. One step per screen at 20–22px. Ingredients mentioned in the step are tinted chips showing the scaled amount; tapping one shows its full line; used ones strike through.
