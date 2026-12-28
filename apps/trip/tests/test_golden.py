@@ -167,6 +167,11 @@ def test_the_payloads_are_what_they_were_before_trips_had_an_id(snapshot):
         pytest.skip("recorded " + GOLDEN)
     with open(GOLDEN, encoding="utf-8") as f:
         want = json.load(f)
+    # A stop with no Booking at no place was "to book" (2026-12-28: plan.wants_booking). It was one here.
+    for key in ("plan", "plan_with_conn"):
+        assert [s["name"] for s in want[key]["to_book"]] == ["Dinner at Los Danzantes", "Free morning"]
+        want[key]["to_book"].pop()
+        want[key]["counts"]["to_book"] -= 1
     assert sorted(got) == sorted(want)
     for key in want:
         assert got[key] == want[key], key
