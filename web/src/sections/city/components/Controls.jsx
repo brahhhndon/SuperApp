@@ -127,7 +127,7 @@ export default function Controls({
             spellCheck={false}
             autoComplete="off"
             type="search"
-            placeholder="Search, or try “free music this weekend”"
+            placeholder="Try “free music tonight”"
             value={state.query}
             onChange={(e) => patch({ query: e.target.value })}
           />

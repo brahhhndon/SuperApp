@@ -16,10 +16,10 @@
  * breaks this rather than passing against a fiction.
  */
 
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { MemoryRouter } from 'react-router';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { BrowserRouter, MemoryRouter } from 'react-router';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import KitchenApp from './App.jsx';
 // Named export, not a default — kitchen and dining spell this differently.
@@ -206,6 +206,67 @@ describe('arriving from a link', () => {
     expect(screen.getByText(/Step 1 of 2/)).toBeInTheDocument();
   });
 
+  /* The recipe stays in the address while it is open (CLAUDE.md rule 7); cook mode does not. */
+  describe('in the address', () => {
+    const page = <BrowserRouter><KitchenApp /></BrowserRouter>;
+    const closed = () => waitFor(() => expect(screen.queryByRole('button', { name: /close recipe/i })).toBeNull());
+    // An entry of its own under the link, so Back out of the recipe has somewhere to be seen to stop.
+    const arrive = (search) => {
+      window.history.replaceState(null, '', '/today');
+      window.history.pushState(null, '', `/kitchen${search}`);
+    };
+    afterEach(() => { cleanup(); window.history.replaceState(null, '', '/'); });
+
+    it('a reload after cooking opens the recipe again, not cook mode', async () => {
+      const user = userEvent.setup();
+      arrive('?open=r1&cook=1');
+      const first = render(page);
+      await user.click(await screen.findByRole('button', { name: 'Start cooking' }));
+      expect(window.location.search).toBe('?open=r1');
+      first.unmount();
+      render(page);
+      expect(await screen.findByRole('button', { name: /close recipe/i })).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Start cooking' })).toBeNull();
+    });
+
+    it('closed with its button or with Back, the recipe leaves the address, and the next Back leaves the page', async () => {
+      for (const close of [() => fireEvent.click(screen.getByRole('button', { name: /close recipe/i })), () => window.history.back()]) {
+        arrive('?open=r3');
+        const { unmount } = render(page);
+        await screen.findByRole('button', { name: /close recipe/i });
+        await waitFor(() => expect(window.history.state?.sheet).toBeTruthy());
+        expect(window.location.search).toBe('?open=r3');
+        close();
+        await closed();
+        await waitFor(() => expect(window.location.search).toBe(''));
+        expect(window.location.pathname).toBe('/kitchen');
+        expect(window.history.state?.sheet).toBeUndefined();
+        unmount();
+        window.history.back();
+        await waitFor(() => expect(window.location.pathname).toBe('/today'));
+      }
+    });
+
+    it('reloaded with it open, then closed, no copy of it is left for Back', async () => {
+      arrive('?open=r3');
+      const first = render(page);
+      await screen.findByRole('button', { name: /close recipe/i });
+      await waitFor(() => expect(window.history.state?.sheet).toBeTruthy());
+      const before = window.history.state.sheet;
+      first.unmount();
+      await new Promise((done) => { setTimeout(done, 50); });     // unmounting takes its entry out; a reload does not
+      window.history.pushState({ ...window.history.state, sheet: before }, '', '/kitchen?open=r3#box');
+      render(page);
+      fireEvent.click(await screen.findByRole('button', { name: /close recipe/i }));
+      await closed();
+      await waitFor(() => expect(window.location.search).toBe(''));
+      expect(window.history.state?.sheet).toBeUndefined();
+      window.history.back();
+      await waitFor(() => expect(window.location.pathname).toBe('/today'));
+      expect(screen.queryByRole('button', { name: /close recipe/i })).toBeNull();
+    });
+  });
+
   it('a recipe opened from This week closes back to This week', async () => {
     const user = userEvent.setup();
     api.listPlanned.mockResolvedValue([
@@ -217,6 +278,22 @@ describe('arriving from a link', () => {
     await user.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('button', { name: /close recipe/i })).toBeNull());
     expect(screen.getByRole('button', { name: 'This week' })).toHaveAttribute('aria-current', 'page');
+  });
+
+  it('a dinner planned from a recipe opened on This week is on the week behind it', async () => {
+    const user = userEvent.setup();
+    const today = new Date().toLocaleDateString('en-CA');
+    const week = [{ id: 'p1', date: today, recipeId: 'r3', title: 'Olive oil cake' }];
+    api.listPlanned.mockImplementation(async () => [...week]);
+    api.planMeal.mockImplementation(async (body) => { week.push({ id: 'p2', ...body }); return week.at(-1); });
+    render(<MemoryRouter initialEntries={['/kitchen#week']}><KitchenApp /></MemoryRouter>);
+    await user.click(await screen.findByRole('button', { name: 'Olive oil cake' }));
+    await user.click(await screen.findByRole('button', { name: 'Plan' }));
+    await screen.findByRole('button', { name: /^Today Olive oil cake/ });      // on today already, so tomorrow
+    await user.click(within(screen.getByRole('group', { name: /^Plan / })).getAllByRole('button')[1]);
+    await screen.findByText(/Planned for/);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.getAllByRole('button', { name: 'Olive oil cake' })).toHaveLength(2));
   });
 
   it('opens the tab named in the hash', async () => {
@@ -376,6 +453,22 @@ describe('leaving what is open over the Box', () => {
     await user.keyboard('{Escape}');
     expect(screen.queryByText(/Step 1 of 2/)).toBeNull();
     expect(screen.getByRole('button', { name: /^Cook this/ })).toBeInTheDocument();
+  });
+
+  it('stars given at Serve and left with Done cooking are said to be kept, and Cook brings them back', async () => {
+    const user = userEvent.setup();
+    render(<MemoryRouter initialEntries={['/kitchen?open=r1']}><KitchenApp /></MemoryRouter>);
+    const cooking = () => within(screen.getByRole('dialog', { name: /^Cooking/ }));
+    await user.click(await screen.findByRole('button', { name: /^Cook this/ }));
+    await user.click(cooking().getByRole('button', { name: 'Start cooking' }));
+    await user.click(cooking().getByRole('button', { name: /^Next/ }));
+    await user.click(cooking().getByRole('button', { name: 'Serve' }));
+    await user.click(cooking().getByRole('button', { name: '4 stars' }));
+    await user.click(cooking().getByRole('button', { name: 'Done cooking' }));
+    expect(await screen.findByText('Not logged yet. Tap Cook to finish.')).toBeInTheDocument();
+    expect(api.addCookLog).not.toHaveBeenCalled();
+    await user.click(screen.getByRole('button', { name: /^Cook this/ }));
+    expect(cooking().getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('asks before a form with something typed closes, and only then', async () => {

@@ -74,9 +74,11 @@ const NUM = '(?:\\d+-\\d+/\\d+|\\d+\\s+\\d+/\\d+|\\d+/\\d+|\\d+(?:\\.\\d+)?\\s*[
 const LEADING = new RegExp(`^(\\s*)(${NUM})(?:\\s*(?:-|–|—|to)\\s*(${NUM}))?`);
 
 const MEASURE = '(?:cups?|c|tablespoons?|tbsps?|tbs|teaspoons?|tsps?|pounds?|lbs?|ounces?|oz|fl oz|grams?|g|kilograms?|kg|milliliters?|ml|liters?|l|quarts?|qts?|pints?|pts?|gallons?|sticks?)';
+// "350 C", "175-180 C": a number too high for cups is heat, and heat does not scale.
+const NOT_HEAT = '(?!(?:\\d+\\s*(?:-|–|—|to)\\s*)?(?:\\d{3}|[2-9]\\d)\\s*c\\b)';
 // "(240 g)", "/ 240 ml", "plus 2 tablespoons": the same amount again, or more of it.
-const ALSO = new RegExp(`(\\(\\s*(?:about\\s+)?|/\\s*|\\+\\s*|\\bplus\\s+)(${NUM})(?:\\s*(?:-|–|—|to)\\s*(${NUM}))?(?=\\s*-?${MEASURE}\\b(?!\\.?\\s*each))`, 'gi');
-const AMOUNT_IN_STEP = new RegExp(`${NUM}\\s*-?${MEASURE}\\b`, 'i');
+const ALSO = new RegExp(`(\\(\\s*(?:about\\s+)?|/\\s*|\\+\\s*|\\bplus\\s+)${NOT_HEAT}(${NUM})(?:\\s*(?:-|–|—|to)\\s*(${NUM}))?(?=\\s*-?${MEASURE}\\b(?!\\.?\\s*each))`, 'gi');
+const AMOUNT_IN_STEP = new RegExp(`(?<![\\d.])${NOT_HEAT}${NUM}\\s*-?${MEASURE}\\b`, 'i');
 
 /** Whether a step's own words name a measured amount ("add 2 cups stock"), which scaling does not change. */
 export const namesAnAmount = (step) => AMOUNT_IN_STEP.test(String(step || ''));

@@ -261,6 +261,19 @@ class TestChangingATrip:
         assert out["changed"] == ["name"] and row(trip)["name"] == "Paris and Rome"
         assert fake.pages[trip]["properties"]["Name"]["title"][0]["plain_text"] == "Paris and Rome"
 
+    def test_language_and_temperatures_go_back_to_what_the_country_says(self, trip, fake):
+        creation.update(fake, trip, {"country": "FR"})
+        before = plan.build(TODAY, trip_id=trip)["config"]
+        assert (before["language"], before["units"]) == ("French", "metric")
+        creation.update(fake, trip, {"language": "Italian", "units": "imperial"})
+        now = plan.build(TODAY, trip_id=trip)["config"]
+        assert (now["language"], now["units"]) == ("Italian", "imperial")
+        creation.update(fake, trip, {"language": "", "units": ""})
+        props = fake.pages[trip]["properties"]
+        assert props["Units"]["select"] is None and props["Language"]["rich_text"] == []
+        now = plan.build(TODAY, trip_id=trip)["config"]
+        assert (now["language"], now["units"]) == (before["language"], before["units"])
+
     def test_a_new_zone_currency_and_pin_are_written_and_the_plan_reads_them_at_once(self, trip, fake):
         creation.update(fake, trip, {"timezone": "Europe/Rome", "currency": "eur",
                                      "home": {"lat": 41.9, "lon": 12.5, "label": "Trastevere"}})

@@ -1,6 +1,8 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import api from "../api.js";
 import { shortMoment, twelveHour } from "../../../shared/time.js";
+import { dining } from "../../../shared/api.js";
+import { useBackOnline } from "../../../shared/store/status.js";
 import { isPartner } from "../../../shared/viewer.js";
 
 /**
@@ -378,6 +380,7 @@ export default function DiscoveriesScreen({ onClose, say }) {
   useEffect(() => {
     load();
   }, [load]);
+  useBackOnline(load, [dining.url("/discoveries"), dining.url("/discoveries/status")]);
 
   // How long to keep asking. The pipeline is several tiers of web search and
   // model extraction, so minutes is normal — but a poll that never gives up

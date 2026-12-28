@@ -28,6 +28,7 @@ import threading
 from datetime import datetime, timedelta, timezone
 from typing import Any, Dict, List
 
+from core import backup_loss
 from core import schedules as coreschedules
 
 LEVELS = ("today", "fyi")
@@ -44,6 +45,7 @@ def _connect() -> sqlite3.Connection:
     os.makedirs(os.path.dirname(os.path.abspath(path())), exist_ok=True)
     conn = sqlite3.connect(path())
     conn.row_factory = sqlite3.Row
+    backup_loss.stamp(conn)
     conn.execute("CREATE TABLE IF NOT EXISTS notes (key TEXT PRIMARY KEY, section TEXT NOT NULL, "
                  "level TEXT NOT NULL, title TEXT NOT NULL, detail TEXT NOT NULL DEFAULT '', "
                  "href TEXT NOT NULL DEFAULT '', at TEXT NOT NULL)")

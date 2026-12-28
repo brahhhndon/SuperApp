@@ -147,6 +147,8 @@
 .sheet-viewport.is-side .sheet {
   max-width: 28rem;
   height: auto;
+  /* The phone's gap at the top is not here: it left the panel short of the foot of the window. */
+  max-height: none;
   border-bottom: 1px solid var(--rule);
   border-radius: 0;
   transform: translateX(var(--drawer-swipe-movement-x, 0px));

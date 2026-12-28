@@ -2,7 +2,7 @@
  * Gmail in the Display menu (core/mail.py): the status said plainly, Connect
  * as a page load, the drafts the model read, and nothing for the partner.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -121,5 +121,31 @@ describe('from Needs you', () => {
     expect(await screen.findByRole('button', { name: 'Apply' })).toBeInTheDocument();
     expect(screen.getByTestId('where')).toHaveTextContent('');
     await waitFor(() => expect(scrolled).toHaveBeenCalled());
+  });
+
+  // Dec 28 2026: with the sheet's code already loaded, the address was cleaned on the sheet's own
+  // history entry, and Back after closing it with its button opened it again.
+  it('opened again on a phone and closed, Back does not reopen it', async () => {
+    const { BrowserRouter, Link } = await import('react-router');
+    const { default: DisplayMenu } = await import('./DisplayMenu.jsx');
+    await import('./Sheet.jsx');
+    window.history.replaceState(null, '', '/kitchen');
+    render(<BrowserRouter><DisplayMenu /><Link to="/today?display=mail">Check them</Link></BrowserRouter>);
+    const menu = () => screen.queryByRole('dialog', { name: 'Display' });
+    const closed = () => waitFor(() => expect(menu()).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Display' }));
+    fireEvent.click(await screen.findByRole('button', { name: /^close/i }));
+    await closed();
+    fireEvent.click(screen.getByText('Check them'));
+    await waitFor(() => expect(menu()).toBeTruthy());
+    expect(window.location.search).toBe('');
+    await waitFor(() => expect(window.history.state.sheet).toBeTruthy());
+    fireEvent.click(screen.getByRole('button', { name: /^close/i }));
+    await closed();
+    await waitFor(() => expect(window.history.state.sheet).toBeUndefined());
+    window.history.back();
+    await waitFor(() => expect(window.location.pathname).toBe('/kitchen'));
+    expect(menu()).toBeNull();
+    window.history.replaceState(null, '', '/');
   });
 });

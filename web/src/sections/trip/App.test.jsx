@@ -14,6 +14,8 @@ import TripApp from './App.jsx';
 import { recallPlaces, recallPlan, rememberPlaces, rememberPlan } from './lib.js';
 import { setActiveTrip } from '../../shared/api.js';
 import { connection } from '../../shared/store/status.js';
+import { setViewer } from '../../shared/viewer.js';
+import { drafts } from './drafts.js';
 
 const minutesAgo = (n) => new Date(Date.now() - n * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -841,7 +843,7 @@ describe('editing from the app', () => {
       }
       if (method !== 'GET') {
         calls.push([method, path, options.body ? JSON.parse(options.body) : null]);
-        const body = path.endsWith('/api/trip/stops') ? { id: 'new-stop' } : {};
+        const body = path.endsWith('/api/trip/stops') ? { id: 'new-stop' } : path.endsWith('/booked') ? { undo: 'press-1' } : {};
         return { ok: true, status: 200, json: async () => body };
       }
       return { ok: true, status: 200, json: async () => editPlan() };
@@ -849,7 +851,7 @@ describe('editing from the app', () => {
     return calls;
   }
 
-  it('marks a stop booked, with its confirmation', async () => {
+  it('marks a stop booked, with its confirmation, and Undo takes that back', async () => {
     const calls = routes();
     render(<MemoryRouter><TripApp /></MemoryRouter>);
     await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
@@ -858,6 +860,9 @@ describe('editing from the app', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
     expect(calls).toEqual([['POST', '/api/trip/stops/m/booked', { confirmation: 'WhatsApp OK for 2', opened: '' }]]);
     expect(await screen.findByText('Aperitivo at Bar Mauro: booked')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.queryByText('Aperitivo at Bar Mauro: booked')).not.toBeInTheDocument());
+    expect(calls[1]).toEqual(['POST', '/api/trip/stops/m/booked/undo', { undo: 'press-1' }]);
   });
 
   it('marks a stop booked with the confirmation untouched, and leaves it out', async () => {
@@ -946,6 +951,109 @@ describe('editing from the app', () => {
     expect(calls).toEqual([['PATCH', '/api/trip/stops/m', { notes: 'Tiny seated bar. Cash only.' }]]);
   });
 
+  it('offers Undo after an edit, which writes back only what was changed', async () => {
+    const calls = routes();
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit time & notes' }));
+    const clock = screen.getByLabelText('Time');
+    await userEvent.clear(clock);
+    await userEvent.type(clock, '19:00');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Notes' }), ' Cash only.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: saved')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.queryByText('Aperitivo at Bar Mauro: saved')).not.toBeInTheDocument());
+    expect(calls).toEqual([
+      ['PATCH', '/api/trip/stops/m', { clock: '19:00', notes: 'Tiny seated bar. Cash only.' }],
+      ['PATCH', '/api/trip/stops/m', { clock: '18:30', notes: 'Tiny seated bar.' }],
+    ]);
+  });
+
+  // Taking the time out drops the end with it, and the server's edit has no way to write an end: an Undo would
+  // bring the stop back an hour long.
+  it.each([[60, true], [90, false]])('taking the time out of a stop %i minutes long: Undo offered is %s', async (length, offered) => {
+    routes();
+    const plain = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options = {}) => {
+      const answer = await plain(url, options);
+      if ((options.method || 'GET') !== 'GET' || String(url).includes('/nearby')) return answer;
+      const plan = await answer.json();
+      plan.days[0].stops[0].ends = plan.days[0].stops[0].starts + length;
+      return { ok: true, status: 200, json: async () => plan };
+    });
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit time & notes' }));
+    await userEvent.clear(screen.getByLabelText('Time'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: saved')).toBeInTheDocument();
+    expect(Boolean(screen.queryByRole('button', { name: 'Undo' }))).toBe(offered);
+  });
+
+  async function removeAnAddedStop() {
+    const calls = routes();
+    const plain = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options = {}) => {
+      const answer = await plain(url, options);
+      if ((options.method || 'GET') !== 'GET' || String(url).includes('/nearby')) return answer;
+      const plan = await answer.json();
+      plan.days[0].stops[0].added_here = true;
+      return { ok: true, status: 200, json: async () => plan };
+    });
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Remove' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: removed')).toBeInTheDocument();
+    return calls;
+  }
+
+  it('offers Undo after a stop is removed, which puts it back', async () => {
+    const calls = await removeAnAddedStop();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.queryByText('Aperitivo at Bar Mauro: removed')).not.toBeInTheDocument());
+    expect(calls.map(([method, path]) => [method, path])).toEqual([
+      ['DELETE', '/api/trip/stops/m'], ['POST', '/api/trip/stops/m/restore']]);
+  });
+
+  it('offers the partner no Undo that the server would refuse', async () => {
+    setViewer({ person: 'partner' });
+    try {
+      await removeAnAddedStop();
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    } finally {
+      setViewer({ person: 'owner' });
+    }
+  });
+
+  it('says so when the server cannot undo a booking, and offers no Undo', async () => {
+    routes();
+    const plain = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options = {}) => (String(url).endsWith('/booked')
+      ? { ok: true, status: 200, json: async () => ({ undo: null }) } : plain(url, options)));
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Mark booked' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: booked. This one can only be undone in Notion.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+  });
+
+  it('offers the partner no Undo for a booking either', async () => {
+    setViewer({ person: 'partner' });
+    try {
+      routes();
+      render(<MemoryRouter><TripApp /></MemoryRouter>);
+      await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+      await userEvent.click(screen.getByRole('button', { name: 'Mark booked' }));
+      await userEvent.click(screen.getByRole('button', { name: 'Save as booked' }));
+      expect(await screen.findByText('Aperitivo at Bar Mauro: booked')).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Undo' })).not.toBeInTheDocument();
+    } finally {
+      setViewer({ person: 'owner' });
+    }
+  });
+
   it('saves nothing when nothing was changed', async () => {
     const calls = routes();
     render(<MemoryRouter><TripApp /></MemoryRouter>);
@@ -954,6 +1062,200 @@ describe('editing from the app', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(calls).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
+  describe('what was typed and not saved (2026-12-28)', () => {
+    beforeEach(() => { drafts.clear(); });
+
+    /** The screen over a stop whose fields a test may change, as Notion or the other phone would. */
+    function screenOf(first = {}) {
+      const calls = routes();
+      const plain = globalThis.fetch;
+      const now = { fields: first, answer: null };
+      globalThis.fetch = vi.fn(async (url, options = {}) => {
+        const answer = await plain(url, options);
+        if ((options.method || 'GET') !== 'GET') return now.answer ? now.answer(answer) : answer;
+        if (String(url).includes('/nearby')) return answer;
+        const plan = await answer.json();
+        Object.assign(plan.days[0].stops[0], now.fields);
+        return { ok: true, status: 200, json: async () => plan };
+      });
+      render(<MemoryRouter><TripApp /></MemoryRouter>);
+      return { calls, now };
+    }
+    const toggle = async () => userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    const press = async (name) => userEvent.click(await screen.findByRole('button', { name }));
+    const EDIT = 'Edit time & notes';
+    const notes = () => screen.getByRole('textbox', { name: 'Notes' });
+    const field = () => screen.getByRole('textbox', { name: 'Confirmation' });
+    const change = async (now, fields) => {
+      now.fields = { ...now.fields, ...fields };
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    };
+    const slow = (now) => {
+      let finish;
+      now.answer = (answer) => new Promise((resolve) => { finish = () => resolve(answer); });
+      return () => act(async () => { now.answer = null; finish(); });
+    };
+    const closed = (name) => waitFor(() => expect(screen.queryByRole('group', { name })).not.toBeInTheDocument());
+
+    it('is filled in when Edit is opened again after the stop was closed, says so, and saves only that', async () => {
+      const { calls } = screenOf();
+      await toggle();
+      await press(EDIT);
+      await userEvent.type(notes(), ' Cash only.');
+      await toggle();
+      await closed('Edit time and notes');
+      await toggle();
+      await press(EDIT);
+      expect(notes()).toHaveValue('Tiny seated bar. Cash only.');
+      expect(screen.getByText(/What you typed before/)).toHaveTextContent(/^What you typed before and didn’t save is filled in\.$/);
+      await press('Save');
+      await closed('Edit time and notes');
+      expect(calls).toEqual([['PATCH', '/api/trip/stops/m', { notes: 'Tiny seated bar. Cash only.' }]]);
+      expect(drafts.size).toBe(0);
+    });
+
+    it('is forgotten on Discard it, which shows the stop as it is, and on Cancel', async () => {
+      screenOf();
+      await toggle();
+      for (const forget of ['Discard it', 'Cancel']) {
+        await press(EDIT);
+        await userEvent.type(notes(), ' Cash only.');
+        await toggle();
+        await toggle();
+        await press(EDIT);
+        await press(forget);
+        if (forget === 'Discard it') {
+          expect(notes()).toHaveValue('Tiny seated bar.');
+          expect(screen.queryByText(/What you typed before/)).not.toBeInTheDocument();
+          await press('Cancel');
+        }
+        expect(drafts.size).toBe(0);
+      }
+      await press(EDIT);
+      expect(notes()).toHaveValue('Tiny seated bar.');
+    });
+
+    it('says what changed since, goes on saying it, and leaves the newer values elsewhere alone', async () => {
+      const { calls, now } = screenOf();
+      await toggle();
+      await press(EDIT);
+      await userEvent.type(notes(), ' Cash only.');
+      await toggle();
+      await change(now, { time: 'after dark' });
+      await toggle();
+      await press(EDIT);
+      expect(screen.getByText(/didn’t save is filled in\. The stop has changed since\./)).toBeInTheDocument();
+      expect(screen.getByLabelText('Time, in words')).toHaveValue('after dark');
+      await toggle();
+      await change(now, { notes: 'Now a bigger bar.' });
+      for (const more of [' Really.', ' Yes.']) {
+        await toggle();
+        await press(EDIT);
+        expect(screen.getByText(/Some of what you typed was changed since, so check before you save\./)).toBeInTheDocument();
+        await userEvent.type(notes(), more);
+        await toggle();
+      }
+      await toggle();
+      await press(EDIT);
+      await press('Save');
+      expect(calls[0][2]).toEqual({ notes: 'Tiny seated bar. Cash only. Really. Yes.' });
+    });
+
+    it('Mark booked: the typing comes back over the value it began from, so a newer one is still refused', async () => {
+      const { calls, now } = screenOf({ confirmation: 'OLD-1' });
+      await toggle();
+      await press('Mark booked');
+      await userEvent.clear(field());
+      await userEvent.type(field(), 'ABC-1');
+      await toggle();
+      await change(now, { confirmation: 'XYZ-9' });
+      await toggle();
+      await press('Mark booked');
+      expect(field()).toHaveValue('ABC-1');
+      expect(screen.getByText(/Some of what you typed was changed since/)).toBeInTheDocument();
+      now.answer = () => ({ ok: false, status: 409, statusText: 'Conflict',
+        json: async () => ({ detail: { error: 'Notion now says “XYZ-9”.', confirmation: 'XYZ-9' } }) });
+      await press('Save as booked');
+      expect(await screen.findByText('Notion now says “XYZ-9”.')).toBeInTheDocument();
+      now.answer = null;
+      // Shown, it is what the typing is over now: after another visit too.
+      await toggle();
+      await toggle();
+      await press('Mark booked');
+      await press('Save as booked');
+      await closed('Mark booked');
+      expect(calls.map((c) => c[2])).toEqual([{ confirmation: 'ABC-1', opened: 'OLD-1' }, { confirmation: 'ABC-1', opened: 'XYZ-9' }]);
+      expect(drafts.size).toBe(0);
+    });
+
+    it('a refusal that comes after the stop was closed was not seen, and does not count as seen', async () => {
+      const { calls, now } = screenOf();
+      await toggle();
+      await press('Mark booked');
+      await userEvent.type(field(), 'ABC-1');
+      const finish = slow(now);
+      const late = now.answer;
+      now.answer = () => late({ ok: false, status: 409, statusText: 'Conflict',
+        json: async () => ({ detail: { error: 'Notion now says “XYZ-9”.', confirmation: 'XYZ-9' } }) });
+      await press('Save as booked');
+      await toggle();
+      await finish();
+      await toggle();
+      await press('Mark booked');
+      await press('Save as booked');
+      expect(calls.at(-1)[2]).toEqual({ confirmation: 'ABC-1', opened: '' });
+    });
+
+    it('typed while a save was going, it outlives that save, whose own values are not news', async () => {
+      const { calls, now } = screenOf();
+      await toggle();
+      await press(EDIT);
+      await userEvent.type(notes(), ' One. ');               // Notion answers without the last space
+      const finish = slow(now);
+      await press('Save');
+      await userEvent.type(notes(), 'Two.');
+      now.fields = { notes: 'Tiny seated bar. One.' };
+      await finish();
+      expect(await screen.findByText('Aperitivo at Bar Mauro: saved')).toBeInTheDocument();
+      expect(notes()).toHaveValue('Tiny seated bar. One. Two.');
+      await toggle();
+      await toggle();
+      await press(EDIT);
+      expect(notes()).toHaveValue('Tiny seated bar. One. Two.');
+      expect(screen.queryByText(/changed since/)).not.toBeInTheDocument();
+      await press('Save');
+      expect(calls.at(-1)[2]).toEqual({ notes: 'Tiny seated bar. One. Two.' });
+    });
+
+    it('opened again and left alone while a save was going, the save closes it', async () => {
+      const { now } = screenOf();
+      await toggle();
+      await press(EDIT);
+      await userEvent.type(notes(), ' One.');
+      const finish = slow(now);
+      await press('Save');
+      await toggle();
+      await toggle();
+      await press(EDIT);
+      await finish();
+      await closed('Edit time and notes');
+      expect(drafts.size).toBe(0);
+    });
+
+    it('a confirmation typed before the stop was booked elsewhere can still be reached', async () => {
+      const { now } = screenOf();
+      await toggle();
+      await press('Mark booked');
+      await userEvent.type(field(), 'ABC-1');
+      await toggle();
+      await change(now, { booking_state: 'Booked', confirmation: 'XYZ-9', booking: { status: 'booked', detail: '', by: null, phrase: '', rank: 9, place: null } });
+      await toggle();
+      await press('Mark booked');
+      expect(field()).toHaveValue('ABC-1');
+      expect(screen.getByText(/Some of what you typed was changed since/)).toBeInTheDocument();
+    });
   });
 
   const BIJOU = { id: 'place-bijou', name: 'Bijou Drinkery Room', status: 'Want to go', type: 'Bars & cantinas',

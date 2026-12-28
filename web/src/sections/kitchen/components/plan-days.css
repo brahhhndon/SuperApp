@@ -1,0 +1,55 @@
+/* A recipe's Plan: the next seven days, one tap each (PlanDays.jsx). */
+
+.section-kitchen .cook-row {
+  display: flex;
+  gap: var(--space-2);
+  margin: 0 0 var(--space-3);
+}
+
+.section-kitchen .cook-row .btn {
+  flex: 1 1 0;
+  min-height: 44px;
+  margin: 0;
+}
+
+.section-kitchen .plan-days { margin: 0 0 var(--space-3); }
+
+.section-kitchen .plan-days ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(6rem, 1fr));
+  gap: var(--space-2);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.section-kitchen .plan-day {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0;
+  width: 100%;
+  min-width: 0;
+  height: 100%;
+  min-height: 44px;
+  font-variant-numeric: tabular-nums;
+}
+
+.section-kitchen .plan-day-on {
+  max-width: 100%;
+  overflow: hidden;
+  color: var(--k-muted);
+  font-size: var(--text-xs);
+  font-weight: var(--weight-body);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* What a tap did, scrolled to: clear of the phone's home bar, and of the part of a
+   half-open sheet that is slid off the screen (sheet.css), which the browser counts as seen. */
+.section-kitchen .plan-days-said {
+  scroll-margin-bottom: calc(var(--sheet-slid, 0px) + var(--space-4) + env(safe-area-inset-bottom));
+}
+.section-kitchen .plan-days-done { margin: var(--space-2) 0 0; }
+.section-kitchen .plan-days-done:empty { display: none; }

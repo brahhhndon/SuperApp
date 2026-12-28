@@ -188,10 +188,50 @@ describe('cooking', () => {
       fireEvent.click(screen.getByRole('button', { name: 'Start cooking' }));
       fireEvent.click(screen.getByRole('button', { name: 'Start timer · 3 sec' }));
       act(() => { vi.advanceTimersByTime(3100); });
-      expect(screen.getByRole('timer')).toHaveTextContent('Time');
+      expect(screen.getByRole('alert')).toHaveTextContent('Time’s up');
     } finally {
       vi.useRealTimers();
     }
+  });
+
+  it('a finished timer fills the top on any step until it is answered', () => {
+    vi.useFakeTimers();
+    try {
+      render(<CookMode recipe={{ ...RECIPE, id: 'r3', instructions: 'Rest 3 seconds\nBake 20 minutes' }} onClose={() => {}} />);
+      fireEvent.click(screen.getByRole('button', { name: 'Start cooking' }));
+      fireEvent.click(screen.getByRole('button', { name: 'Start timer · 3 sec' }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      fireEvent.keyDown(document, { key: 'ArrowRight' });
+      fireEvent.click(screen.getByRole('button', { name: 'Start timer · 20 min' }));
+      act(() => { vi.advanceTimersByTime(3100); });
+      const banner = screen.getByRole('alert');
+      expect(banner).toHaveTextContent(/Rest.*Time’s up/);
+      expect(within(screen.getByRole('list', { name: 'Timers' })).getAllByRole('listitem')).toHaveLength(1);
+
+      const more = within(banner).getByRole('button', { name: /^\+1 min/ });
+      more.focus();
+      fireEvent.click(more);
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(screen.getByRole('dialog')).toHaveFocus();
+      expect(screen.getAllByRole('timer')).toHaveLength(2);
+
+      act(() => { vi.advanceTimersByTime(61500); });
+      fireEvent.click(screen.getByRole('button', { name: /^OK, Rest/ }));
+      expect(screen.queryByRole('alert')).toBeNull();
+      expect(allTimers().map((t) => t.base)).toEqual(['Bake']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('a timer left over from yesterday stays a chip, one that just ended does not', () => {
+    const kept = (id, ago) => ({ id, name: id, base: id, url: '/kitchen', total: 60, left: 0, done: true, endsAt: null, doneAt: Date.now() - ago });
+    globalThis.localStorage.setItem(timerStore.KEY, JSON.stringify([kept('Old', 20 * 3600e3), kept('Fresh', 60e3)]));
+    timerStore.reload();
+    render(<CookMode recipe={{ ...RECIPE, id: 'r4' }} onClose={() => {}} />);
+    fireEvent.click(screen.getByRole('button', { name: 'Start cooking' }));
+    expect(screen.getAllByRole('alert').map((a) => a.textContent)).toEqual([expect.stringMatching(/^Fresh/)]);
+    expect(screen.getByRole('list', { name: 'Timers' })).toHaveTextContent('Old');
   });
 
   it('arrow keys move and Escape leaves', async () => {
@@ -262,6 +302,91 @@ describe('cooking', () => {
     expect(screen.getByText('Step 1 of 3')).toBeInTheDocument();
     fireEvent.keyDown(document, { key: 'Escape' });
     expect(onClose).toHaveBeenCalled();
+  });
+});
+
+describe('Serve asks how it was', () => {
+  const toServe = async (onServed, onClose = vi.fn()) => {
+    render(<CookMode recipe={{ ...RECIPE, instructions: 'Shred and serve.' }} onClose={onClose} onServed={onServed} />);
+    await start();
+    await userEvent.click(screen.getByRole('button', { name: 'Serve' }));
+    return onClose;
+  };
+
+  it('saves the stars and the note, then closes', async () => {
+    const onServed = vi.fn(async () => {});
+    const onClose = await toServe(onServed);
+    expect(screen.getByRole('heading', { name: 'How was it?' })).toHaveFocus();
+    expect(onClose).not.toHaveBeenCalled();
+    await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note for next time' }), 'Less salt ');
+    await userEvent.click(screen.getByRole('button', { name: 'Save to the cook log' }));
+    expect(onServed).toHaveBeenCalledWith({ rating: 4, notes: 'Less salt' });
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(readPlace(RECIPE)).toBeNull();
+  });
+
+  it('writes nothing for "Don’t log it" or Escape', async () => {
+    const onServed = vi.fn();
+    const onClose = await toServe(onServed);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    await userEvent.click(screen.getByRole('button', { name: 'Don’t log it' }));
+    expect(onClose).toHaveBeenCalledTimes(2);
+    expect(onServed).not.toHaveBeenCalled();
+  });
+
+  it.each(['Escape', 'Done cooking'])('left with %s, the stars and the note come back with Cook', async (way) => {
+    const onServed = vi.fn(async () => {});
+    const recipe = { ...RECIPE, instructions: 'Shred and serve.' };
+    const props = { recipe, onClose: vi.fn(), onServed };
+    const { unmount } = render(<CookMode {...props} />);
+    await start();
+    await userEvent.click(screen.getByRole('button', { name: 'Serve' }));
+    await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note for next time' }), 'Less salt');
+    if (way === 'Escape') fireEvent.keyDown(document, { key: 'Escape' });
+    else await userEvent.click(screen.getByRole('button', { name: way }));
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+    expect(onServed).not.toHaveBeenCalled();
+    unmount();
+    render(<CookMode {...props} />);
+    expect(screen.getByRole('button', { name: '4 stars' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('textbox', { name: 'Note for next time' })).toHaveValue('Less salt');
+    await userEvent.click(screen.getByRole('button', { name: 'Save to the cook log' }));
+    expect(onServed).toHaveBeenCalledWith({ rating: 4, notes: 'Less salt' });
+    expect(readPlace(recipe)).toBeNull();
+  });
+
+  it('keeps stars not logged yet when Today’s Cook mode, which does not ask, is served', async () => {
+    const recipe = { ...RECIPE, instructions: 'Shred and serve.' };
+    const { unmount } = render(<CookMode recipe={recipe} onClose={vi.fn()} onServed={vi.fn()} />);
+    await start();
+    await userEvent.click(screen.getByRole('button', { name: 'Serve' }));
+    await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Done cooking' }));
+    unmount();
+    const onClose = vi.fn();
+    render(<CookMode recipe={recipe} onClose={onClose} />);
+    await userEvent.click(screen.getByRole('button', { name: 'Serve' }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(readPlace(recipe).draft).toEqual({ rating: 4, notes: '' });
+  });
+
+  it('forgets the stars and the note for "Don’t log it"', async () => {
+    await toServe(vi.fn());
+    await userEvent.click(screen.getByRole('button', { name: '4 stars' }));
+    expect(readPlace(RECIPE).draft).toEqual({ rating: 4, notes: '' });
+    await userEvent.click(screen.getByRole('button', { name: 'Don’t log it' }));
+    expect(readPlace(RECIPE)).toBeNull();
+  });
+
+  it('keeps what was typed when it does not save', async () => {
+    const onClose = await toServe(vi.fn(async () => { throw new Error('offline'); }));
+    await userEvent.type(screen.getByRole('textbox', { name: 'Note for next time' }), 'Less salt');
+    await userEvent.click(screen.getByRole('button', { name: 'Save to the cook log' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Not logged: offline');
+    expect(screen.getByRole('textbox', { name: 'Note for next time' })).toHaveValue('Less salt');
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 

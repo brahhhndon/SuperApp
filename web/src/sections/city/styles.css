@@ -616,6 +616,7 @@
       color: var(--critical);
       margin-bottom: var(--space-4);
     }
+    .section-city .error-box .btn { margin-top: var(--space-3); }
 
     /* NO EVENTS */
     .section-city .no-events {
@@ -1689,6 +1690,8 @@
 /* Past events stay visible — a night you went to still answers "what was that
    place called" — but they should not read as things still to come. */
 .section-city .saved-list li.past { opacity: 0.55; }
+
+.section-city .saved-list a { color: var(--accent); }
 
 .section-city .saved-when {
   font-family: var(--font-body);

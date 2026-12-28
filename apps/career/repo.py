@@ -41,6 +41,10 @@ class NotFound(LookupError):
     """No row with that id. A 404, not a 500."""
 
 
+class MarkedSent(Exception):
+    """A document that went out is the record of what was said: a 409, never deleted."""
+
+
 def after_write(table: str, row_id: int, deleted: bool = False) -> None:
     """Called after every insert, update and delete below, with the table and
     the row. A no-op until `apps.career.notion_sync.install()` replaces it at
@@ -234,11 +238,13 @@ def _update(table: str, fields, row_id: int, payload: Dict[str, Any]) -> Dict[st
             raise NotFound("{} {} does not exist".format(table, row_id))
         if values:
             assignments = ", ".join("{} = ?".format(name) for name in values)
-            conn.execute(
+            cursor = conn.execute(
                 "UPDATE {} SET {} WHERE id = ?".format(table, assignments),
                 tuple(values.values()) + (row_id,),
             )
             conn.commit()
+            if cursor.rowcount == 0:      # removed since the look above, on another device
+                raise NotFound("{} {} does not exist".format(table, row_id))
         row = dict(conn.execute("SELECT * FROM {} WHERE id = ?".format(table), (row_id,)).fetchone())
     finally:
         conn.close()
@@ -472,7 +478,23 @@ def documents_citing(achievement_id: int) -> List[Dict[str, Any]]:
 
 
 def edit_document(i, p):  return _update("documents", DOCUMENT_FIELDS, i, p)
-def drop_document(i):     return _delete("documents", i)
+
+
+def drop_document(document_id: int) -> None:
+    """Delete one that never went out. The date is part of the delete itself, not a look
+    before it: the screen asking may hold a list from before another device marked it sent."""
+    conn = db.connect()
+    try:
+        cursor = conn.execute(
+            "DELETE FROM documents WHERE id = ? AND COALESCE(sent_at, '') = ''", (document_id,))
+        conn.commit()
+        if cursor.rowcount == 0:
+            if conn.execute("SELECT 1 FROM documents WHERE id = ?", (document_id,)).fetchone():
+                raise MarkedSent("This résumé is marked sent, so it can’t be removed: it is the record of what went out.")
+            raise NotFound("documents {} does not exist".format(document_id))
+    finally:
+        conn.close()
+    after_write("documents", document_id, deleted=True)
 
 
 # ── notes and questions ──────────────────────────────────────────────────────
