@@ -22,6 +22,8 @@ Filter rail on the left (updates live), list in the middle, detail on the right;
 - **Saved events** become Plans (if dated) and appear in Today and on the one-way SuperApp Google Calendar, plus an "Add to Google" link per event.
 - **Follows:** following a venue or artist puts their new announcements in the morning brief.
 - **Presets:** saved filter sets ("Tonight near home", "Free this weekend"). Filter state lives in the URL. Past events disappear on their own.
+- **Saved events:** removing one says so with Undo, which keeps it again with the words and status it had.
+- **Left open past midnight:** on coming back, a day that has passed moves on to today and looks only for a saved answer; it never searches by itself. A weekend, or an earlier day you chose, stays.
 
 ## Out of scope
 

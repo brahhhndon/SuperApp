@@ -10,7 +10,7 @@
 
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
-import { beforeEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import CityApp from './App.jsx';
 
 // The map wrapper is the one file that touches MapLibre (WebGL, which jsdom
@@ -369,6 +369,51 @@ describe('opening the tab asks no source (2026-11-06)', () => {
     expect(screen.queryByText(/refreshing/)).toBeNull();
     fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
     await waitFor(() => expect(searchBodies.at(-1).refresh).toBe(true));
+  });
+});
+
+describe('coming back to a tab left open (2026-12-28)', () => {
+  const back = () => act(() => { document.dispatchEvent(new Event('visibilitychange')); });
+  const asked = () => searchBodies.map((b) => [b.date, Boolean(b.cached_only)]);
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date(2026, 8, 12, 21, 0));
+  });
+  afterEach(() => { vi.useRealTimers(); });
+
+  it('moves from yesterday to today, asking only for a saved answer', async () => {
+    render(<CityApp />);
+    await search();
+    vi.setSystemTime(new Date(2026, 8, 13, 8, 0));
+    back();
+    await waitFor(() => expect(asked()).toEqual([['2026-09-12', true], ['2026-09-13', true]]));
+    expect(screen.getByRole('button', { name: 'Today' })).toHaveClass('on');
+  });
+
+  it('stays put the same evening, and on a day chosen that is still ahead', async () => {
+    const user = userEvent.setup();
+    render(<CityApp />);
+    await search();
+    back();
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await user.click(screen.getByRole('button', { name: 'Next day' }));
+    await waitFor(() => expect(asked()).toEqual([['2026-09-12', true], ['2026-09-14', true]]));
+    vi.setSystemTime(new Date(2026, 8, 13, 8, 0));
+    back();
+    await new Promise((done) => { setTimeout(done, 400); });      // past the settle delay
+    expect(asked()).toHaveLength(2);
+  });
+
+  it('leaves a past day alone when it was already past when chosen', async () => {
+    const user = userEvent.setup();
+    render(<CityApp />);
+    await search();
+    await user.click(screen.getByRole('button', { name: 'Previous day' }));
+    await waitFor(() => expect(asked()).toHaveLength(2));
+    vi.setSystemTime(new Date(2026, 8, 13, 8, 0));
+    back();
+    await new Promise((done) => { setTimeout(done, 400); });
+    expect(asked().map(([d]) => d)).toEqual(['2026-09-12', '2026-09-11']);
   });
 });
 
@@ -1079,6 +1124,33 @@ describe('keeping one event', () => {
     await user.click(within(list).getByRole('button', { name: /remove/i }));
     await waitFor(() =>
       expect(screen.queryByRole('button', { name: /saved/i })).toBeNull());
+  });
+
+  it('removing one says so with Undo, which keeps it again as it was, results or not', async () => {
+    const user = userEvent.setup();
+    stubApi([]);                                       // not among the results: no star to tap again
+    savedRows = [event('Called Off', { event_status: 'cancelled', saved_id: 4 })];
+    render(<CityApp />);
+    await user.click(await screen.findByRole('button', { name: /1 saved/i }));
+    await user.click(screen.getByRole('button', { name: 'Remove Called Off from saved' }));
+    await waitFor(() => expect(savedRows).toHaveLength(0));
+
+    await user.click(await screen.findByRole('button', { name: 'Undo' }));
+    await screen.findByRole('button', { name: /1 saved/i });
+    expect(savedRows[0]).toMatchObject({ title: 'Called Off', event_status: 'cancelled', _event_date: '2026-09-12' });
+  });
+
+  it('a later message does not carry the Undo of an earlier one', async () => {
+    const user = userEvent.setup();
+    render(<CityApp />);
+    await search();
+    await user.click(starFor('Fake Fruit'));
+    await screen.findByRole('button', { name: /1 saved/i });
+    await user.click(starFor('Fake Fruit'));
+    await screen.findByRole('button', { name: 'Undo' });
+    await user.click(screen.getByRole('button', { name: /save digest/i }));
+    await screen.findByText('Digest saved');
+    expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull();
   });
 
   it('offers no star on an event with no date', async () => {
