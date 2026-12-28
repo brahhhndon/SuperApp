@@ -15,6 +15,7 @@ import { recallPlaces, recallPlan, rememberPlaces, rememberPlan } from './lib.js
 import { setActiveTrip } from '../../shared/api.js';
 import { connection } from '../../shared/store/status.js';
 import { setViewer } from '../../shared/viewer.js';
+import { drafts } from './drafts.js';
 
 const minutesAgo = (n) => new Date(Date.now() - n * 60000).toISOString().replace(/\.\d+Z$/, 'Z');
 
@@ -1061,6 +1062,200 @@ describe('editing from the app', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Save' }));
     expect(calls).toEqual([]);
     expect(screen.queryByRole('button', { name: 'Save' })).not.toBeInTheDocument();
+  });
+
+  describe('what was typed and not saved (2026-12-28)', () => {
+    beforeEach(() => { drafts.clear(); });
+
+    /** The screen over a stop whose fields a test may change, as Notion or the other phone would. */
+    function screenOf(first = {}) {
+      const calls = routes();
+      const plain = globalThis.fetch;
+      const now = { fields: first, answer: null };
+      globalThis.fetch = vi.fn(async (url, options = {}) => {
+        const answer = await plain(url, options);
+        if ((options.method || 'GET') !== 'GET') return now.answer ? now.answer(answer) : answer;
+        if (String(url).includes('/nearby')) return answer;
+        const plan = await answer.json();
+        Object.assign(plan.days[0].stops[0], now.fields);
+        return { ok: true, status: 200, json: async () => plan };
+      });
+      render(<MemoryRouter><TripApp /></MemoryRouter>);
+      return { calls, now };
+    }
+    const toggle = async () => userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    const press = async (name) => userEvent.click(await screen.findByRole('button', { name }));
+    const EDIT = 'Edit time & notes';
+    const notes = () => screen.getByRole('textbox', { name: 'Notes' });
+    const field = () => screen.getByRole('textbox', { name: 'Confirmation' });
+    const change = async (now, fields) => {
+      now.fields = { ...now.fields, ...fields };
+      await act(async () => { document.dispatchEvent(new Event('visibilitychange')); });
+    };
+    const slow = (now) => {
+      let finish;
+      now.answer = (answer) => new Promise((resolve) => { finish = () => resolve(answer); });
+      return () => act(async () => { now.answer = null; finish(); });
+    };
+    const closed = (name) => waitFor(() => expect(screen.queryByRole('group', { name })).not.toBeInTheDocument());
+
+    it('is filled in when Edit is opened again after the stop was closed, says so, and saves only that', async () => {
+      const { calls } = screenOf();
+      await toggle();
+      await press(EDIT);
+      await userEvent.type(notes(), ' Cash only.');
+      await toggle();
+      await closed('Edit time and notes');
+      await toggle();
+      await press(EDIT);
+      expect(notes()).toHaveValue('Tiny seated bar. Cash only.');
+      expect(screen.getByText(/What you typed before/)).toHaveTextContent(/^What you typed before and didn’t save is filled in\.$/);
+      await press('Save');
+      await closed('Edit time and notes');
+      expect(calls).toEqual([['PATCH', '/api/trip/stops/m', { notes: 'Tiny seated bar. Cash only.' }]]);
+      expect(drafts.size).toBe(0);
+    });
+
+    it('is forgotten on Discard it, which shows the stop as it is, and on Cancel', async () => {
+      screenOf();
+      await toggle();
+      for (const forget of ['Discard it', 'Cancel']) {
+        await press(EDIT);
+        await userEvent.type(notes(), ' Cash only.');
+        await toggle();
+        await toggle();
+        await press(EDIT);
+        await press(forget);
+        if (forget === 'Discard it') {
+          expect(notes()).toHaveValue('Tiny seated bar.');
+          expect(screen.queryByText(/What you typed before/)).not.toBeInTheDocument();
+          await press('Cancel');
+        }
+        expect(drafts.size).toBe(0);
+      }
+      await press(EDIT);
+      expect(notes()).toHaveValue('Tiny seated bar.');
+    });
+
+    it('says what changed since, goes on saying it, and leaves the newer values elsewhere alone', async () => {
+      const { calls, now } = screenOf();
+      await toggle();
+      await press(EDIT);
+      await userEvent.type(notes(), ' Cash only.');
+      await toggle();
+      await change(now, { time: 'after dark' });
+      await toggle();
+      await press(EDIT);
+      expect(screen.getByText(/didn’t save is filled in\. The stop has changed since\./)).toBeInTheDocument();
+      expect(screen.getByLabelText('Time, in words')).toHaveValue('after dark');
+      await toggle();
+      await change(now, { notes: 'Now a bigger bar.' });
+      for (const more of [' Really.', ' Yes.']) {
+        await toggle();
+        await press(EDIT);
+        expect(screen.getByText(/Some of what you typed was changed since, so check before you save\./)).toBeInTheDocument();
+        await userEvent.type(notes(), more);
+        await toggle();
+      }
+      await toggle();
+      await press(EDIT);
+      await press('Save');
+      expect(calls[0][2]).toEqual({ notes: 'Tiny seated bar. Cash only. Really. Yes.' });
+    });
+
+    it('Mark booked: the typing comes back over the value it began from, so a newer one is still refused', async () => {
+      const { calls, now } = screenOf({ confirmation: 'OLD-1' });
+      await toggle();
+      await press('Mark booked');
+      await userEvent.clear(field());
+      await userEvent.type(field(), 'ABC-1');
+      await toggle();
+      await change(now, { confirmation: 'XYZ-9' });
+      await toggle();
+      await press('Mark booked');
+      expect(field()).toHaveValue('ABC-1');
+      expect(screen.getByText(/Some of what you typed was changed since/)).toBeInTheDocument();
+      now.answer = () => ({ ok: false, status: 409, statusText: 'Conflict',
+        json: async () => ({ detail: { error: 'Notion now says “XYZ-9”.', confirmation: 'XYZ-9' } }) });
+      await press('Save as booked');
+      expect(await screen.findByText('Notion now says “XYZ-9”.')).toBeInTheDocument();
+      now.answer = null;
+      // Shown, it is what the typing is over now: after another visit too.
+      await toggle();
+      await toggle();
+      await press('Mark booked');
+      await press('Save as booked');
+      await closed('Mark booked');
+      expect(calls.map((c) => c[2])).toEqual([{ confirmation: 'ABC-1', opened: 'OLD-1' }, { confirmation: 'ABC-1', opened: 'XYZ-9' }]);
+      expect(drafts.size).toBe(0);
+    });
+
+    it('a refusal that comes after the stop was closed was not seen, and does not count as seen', async () => {
+      const { calls, now } = screenOf();
+      await toggle();
+      await press('Mark booked');
+      await userEvent.type(field(), 'ABC-1');
+      const finish = slow(now);
+      const late = now.answer;
+      now.answer = () => late({ ok: false, status: 409, statusText: 'Conflict',
+        json: async () => ({ detail: { error: 'Notion now says “XYZ-9”.', confirmation: 'XYZ-9' } }) });
+      await press('Save as booked');
+      await toggle();
+      await finish();
+      await toggle();
+      await press('Mark booked');
+      await press('Save as booked');
+      expect(calls.at(-1)[2]).toEqual({ confirmation: 'ABC-1', opened: '' });
+    });
+
+    it('typed while a save was going, it outlives that save, whose own values are not news', async () => {
+      const { calls, now } = screenOf();
+      await toggle();
+      await press(EDIT);
+      await userEvent.type(notes(), ' One. ');               // Notion answers without the last space
+      const finish = slow(now);
+      await press('Save');
+      await userEvent.type(notes(), 'Two.');
+      now.fields = { notes: 'Tiny seated bar. One.' };
+      await finish();
+      expect(await screen.findByText('Aperitivo at Bar Mauro: saved')).toBeInTheDocument();
+      expect(notes()).toHaveValue('Tiny seated bar. One. Two.');
+      await toggle();
+      await toggle();
+      await press(EDIT);
+      expect(notes()).toHaveValue('Tiny seated bar. One. Two.');
+      expect(screen.queryByText(/changed since/)).not.toBeInTheDocument();
+      await press('Save');
+      expect(calls.at(-1)[2]).toEqual({ notes: 'Tiny seated bar. One. Two.' });
+    });
+
+    it('opened again and left alone while a save was going, the save closes it', async () => {
+      const { now } = screenOf();
+      await toggle();
+      await press(EDIT);
+      await userEvent.type(notes(), ' One.');
+      const finish = slow(now);
+      await press('Save');
+      await toggle();
+      await toggle();
+      await press(EDIT);
+      await finish();
+      await closed('Edit time and notes');
+      expect(drafts.size).toBe(0);
+    });
+
+    it('a confirmation typed before the stop was booked elsewhere can still be reached', async () => {
+      const { now } = screenOf();
+      await toggle();
+      await press('Mark booked');
+      await userEvent.type(field(), 'ABC-1');
+      await toggle();
+      await change(now, { booking_state: 'Booked', confirmation: 'XYZ-9', booking: { status: 'booked', detail: '', by: null, phrase: '', rank: 9, place: null } });
+      await toggle();
+      await press('Mark booked');
+      expect(field()).toHaveValue('ABC-1');
+      expect(screen.getByText(/Some of what you typed was changed since/)).toBeInTheDocument();
+    });
   });
 
   const BIJOU = { id: 'place-bijou', name: 'Bijou Drinkery Room', status: 'Want to go', type: 'Bars & cantinas',
