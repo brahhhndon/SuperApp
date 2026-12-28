@@ -46,5 +46,10 @@
   white-space: nowrap;
 }
 
+/* What a tap did, scrolled to: clear of the phone's home bar, and of the part of a
+   half-open sheet that is slid off the screen (sheet.css), which the browser counts as seen. */
+.section-kitchen .plan-days-said {
+  scroll-margin-bottom: calc(var(--sheet-slid, 0px) + var(--space-4) + env(safe-area-inset-bottom));
+}
 .section-kitchen .plan-days-done { margin: var(--space-2) 0 0; }
 .section-kitchen .plan-days-done:empty { display: none; }

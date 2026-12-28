@@ -33,7 +33,8 @@ import './cook-workbench.css';
  *             while this is open, or just before, fills the top of it until it
  *             is answered.
  *   Served    Serve asks how it was: stars and a note for the cook log. "Don't
- *             log it", Back and Escape leave without writing anything.
+ *             log it", Back and Escape leave without writing anything; after
+ *             the last two (or Done cooking) Cook brings the stars and note back.
  *
  * The screen stays awake while this is open (Screen Wake Lock), and where you
  * were is kept on this phone for six hours, so a reload or a call picks up at
@@ -193,14 +194,18 @@ function TimerList({ timers, emptyHint, openedAt }) {
 }
 
 /** How it was. `onSave({ rating, notes })` is the cook log's; a failure is said here and the words stay. */
-function Served({ onSave, onSkip }) {
-  const [rating, setRating] = useState(0);
-  const [notes, setNotes] = useState('');
+function Served({ draft, onDraft, onSave, onSkip }) {
+  const [{ rating, notes }, setCook] = useState({ rating: 0, notes: '', ...draft });
   const [failed, setFailed] = useState('');
   const { run, props, busy } = useBusy();
   const title = useRef(null);
   // The Serve button went with the step, so focus comes here rather than to the page.
   useEffect(() => { title.current?.focus({ preventScroll: true }); }, []);
+  const change = (part) => {
+    const cook = { rating, notes, ...part };
+    setCook(cook);
+    onDraft(cook.rating || cook.notes.trim() ? cook : null);
+  };
   const save = () => run('save', async () => {
     setFailed('');
     try {
@@ -212,10 +217,10 @@ function Served({ onSave, onSkip }) {
   return (
     <section className="cook-served" aria-labelledby="cook-served-title">
       <h2 id="cook-served-title" className="cook-gather-title" ref={title} tabIndex={-1}>How was it?</h2>
-      <StarPicker label="Rate this cook" value={rating} onChange={setRating} />
+      <StarPicker label="Rate this cook" value={rating} onChange={(n) => change({ rating: n })} />
       <label className="field">
         <span className="field-label">Note for next time</span>
-        <textarea rows={3} value={notes} placeholder="Less salt, ten minutes more" onChange={(e) => setNotes(e.target.value)} />
+        <textarea rows={3} value={notes} placeholder="Less salt, ten minutes more" onChange={(e) => change({ notes: e.target.value })} />
       </label>
       {failed && <p className="cooklog-error" role="alert">{failed}</p>}
       <div className="cook-served-actions">
@@ -233,7 +238,8 @@ export default function CookMode({ recipe, onClose, onServed }) {
   const kit = [...(recipe?.equipment || []), ...(recipe?.tools || [])].filter(Boolean);
   const [openedAt] = useState(() => clockNow());
   const [kept] = useState(() => readPlace(recipe));
-  const [stage, setStage] = useState(kept ? 'cook' : 'gather');
+  const draft = onServed && kept?.draft;              // stars or a note typed and not saved
+  const [stage, setStage] = useState(draft ? 'served' : kept ? 'cook' : 'gather');
   const [i, setI] = useState(() => Math.min(kept?.step ?? 0, Math.max(steps.length - 1, 0)));
   const [factor, setFactor] = useState(kept?.factor ?? 1);
   const [got, setGot] = useState(() => new Set());
@@ -263,11 +269,12 @@ export default function CookMode({ recipe, onClose, onServed }) {
   }, [count]);
 
   useEffect(() => {
-    if (stage === 'cook') keepPlace(recipe, { step: i, factor });
-  }, [recipe, stage, i, factor]);
+    if (stage === 'cook') keepPlace(recipe, { step: i, factor, draft: kept?.draft });   // Today's has no Served to show it
+  }, [recipe, stage, i, factor, kept]);
 
   const serve = () => {
-    keepPlace(recipe, null);
+    // Today's does not ask how it was: stars waiting to be logged stay for the recipe's own.
+    keepPlace(recipe, !onServed && kept?.draft ? { step: i, factor, draft: kept.draft } : null);
     if (onServed) setStage('served'); else onClose();
   };
 
@@ -352,7 +359,9 @@ export default function CookMode({ recipe, onClose, onServed }) {
         </div>
 
         {stage === 'served' ? (
-          <Served onSave={async (cook) => { await onServed(cook); onClose(); }} onSkip={onClose} />
+          <Served draft={draft} onDraft={(cook) => keepPlace(recipe, cook && { step: i, factor, draft: cook })}
+            onSave={async (cook) => { await onServed(cook); keepPlace(recipe, null); onClose(); }}
+            onSkip={() => { keepPlace(recipe, null); onClose(); }} />
         ) : stage === 'gather' ? (
           <section className="cook-gather" aria-labelledby="cook-gather-title">
             <h2 id="cook-gather-title" className="cook-gather-title">Gather</h2>

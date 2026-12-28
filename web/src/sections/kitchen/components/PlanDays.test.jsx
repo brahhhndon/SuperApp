@@ -74,6 +74,48 @@ describe('planning from the recipe', () => {
     expect(buttons()[0]).toBe('Today Example dal');
   });
 
+  it('does not plan the recipe twice on one day', async () => {
+    const user = userEvent.setup();
+    render(<PlanDays recipe={RECIPE} />);
+    await screen.findByText('Example soup');
+    await user.click(screen.getByRole('button', { name: 'Today' }));
+    await screen.findByText(/Planned for today/);
+    const again = screen.getByRole('button', { name: /^Today Example dal/ });
+    expect(again).toHaveAttribute('aria-disabled', 'true');
+    await user.click(again);
+    expect(planned.filter((m) => m.recipeId === 'r1')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Today' })).not.toHaveAttribute('aria-disabled'));
+  });
+
+  it('names everything on a day, and a second meal beside this recipe', async () => {
+    planned.push({ id: 'p2', date: day(1), recipeId: 'r1', title: 'Example dal' });
+    strip.days = [{ date: day(4), has_trip: true, has_dining: true, dining_label: 'Example trattoria', dining_time: '19:30', has_block: true },
+      { date: day(5), has_dining: true, dining_locked: true, dining_label: 'Busy', has_trip: true }];
+    render(<PlanDays recipe={RECIPE} />);
+    await screen.findByText('Example soup');
+    const on = (n) => [...screen.getAllByRole('listitem')[n].querySelectorAll('.plan-day-on')].map((s) => s.textContent);
+    expect(on(1)).toEqual(['Example soup', 'Example dal']);
+    expect(on(4)).toEqual(['Date Night', 'Trip']);
+    expect(on(5)).toEqual(['Busy', 'Trip']);
+    expect(screen.getAllByRole('button')[1]).toHaveAttribute('aria-disabled', 'true');
+  });
+
+  it('brings what it says into view', async () => {
+    const shown = [];
+    Element.prototype.scrollIntoView = function into(how) { shown.push([this.textContent, how]); };
+    try {
+      const user = userEvent.setup();
+      render(<PlanDays recipe={RECIPE} />);
+      expect(shown).toEqual([]);
+      await user.click(screen.getByRole('button', { name: 'Today' }));
+      await screen.findByText(/Planned for today/);
+      await waitFor(() => expect(shown.at(-1)).toEqual([expect.stringMatching(/^Planned for today/), { block: 'nearest' }]));
+    } finally {
+      delete Element.prototype.scrollIntoView;
+    }
+  });
+
   it('says when it did not plan', async () => {
     refuse = 'POST';
     const user = userEvent.setup();

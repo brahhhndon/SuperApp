@@ -3,6 +3,7 @@
 // '/api/kitchen/recipes' so three backends can share one origin. In dev the
 // Vite proxy strips it again; after Phase 4 one FastAPI process mounts it.
 import { apiFetch, failureMessage } from '../../shared/api.js';
+import { rememberCopy } from '../../shared/store/copies.js';
 
 const BASE = '/api/kitchen';
 
@@ -23,6 +24,26 @@ async function req(url, opts, copy) {
 
 const JSON_HEADERS = { 'Content-Type': 'application/json' };
 
+// The List as a write last answered it, kept as this device's copy too: with only reads kept,
+// a tick came undone, or a list just built emptied, when the signal went right after it
+// (Dec 28 2026). A read that left before the write must not put the older one back.
+const LIST = `${BASE}/shopping`;
+let written = null;
+const keepList = (body) => {
+  const list = body?.list || body;
+  if (list?.items) { written = list; rememberCopy(LIST, list); }
+};
+async function writeList(path, opts) {
+  try {
+    const body = await req(`/api/shopping${path}`, opts);
+    keepList(body);
+    return body;
+  } catch (err) {
+    keepList(err.body);                    // a 404 or 409 carries the list as it is
+    throw err;
+  }
+}
+
 export const api = {
   // ── The week ───────────────────────────────────────────────────────────────
   listPlanned: (start, end) =>
@@ -40,24 +61,29 @@ export const api = {
 
   // ── The List: one shopping list, shared by both phones ───────────────────
   // Every answer is the whole list, so a phone that writes also catches up.
-  getShopping: () => req('/api/shopping'),
+  getShopping: async () => {
+    const before = written;
+    const list = await req('/api/shopping');
+    if (written !== before) rememberCopy(LIST, written);
+    return list;
+  },
   // Another week than the list's is a 409 unless `replace` (the person said so).
-  buildShopping: (start, end, { replace = false } = {}) => req('/api/shopping/build', {
+  buildShopping: (start, end, { replace = false } = {}) => writeList('/build', {
     method: 'POST', headers: JSON_HEADERS, body: JSON.stringify(replace ? { start, end, replace } : { start, end }),
   }),
-  addShoppingItem: (text) => req('/api/shopping/items', {
+  addShoppingItem: (text) => writeList('/items', {
     method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ text }),
   }),
   // `{ checked }`, `{ aisle }` or `{ text }`, with `was` for what the screen saw:
   // a 409 carries the item and the list as they are; a 404 the list.
-  patchShoppingItem: (id, changes) => req(`/api/shopping/items/${encodeURIComponent(id)}`, {
+  patchShoppingItem: (id, changes) => writeList(`/items/${encodeURIComponent(id)}`, {
     method: 'PATCH', headers: JSON_HEADERS, body: JSON.stringify(changes),
   }),
-  removeShoppingItem: (id) => req(`/api/shopping/items/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  clearCheckedShopping: (ids) => req('/api/shopping/clear-checked', {
+  removeShoppingItem: (id) => writeList(`/items/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  clearCheckedShopping: (ids) => writeList('/clear-checked', {
     method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ ids }),
   }),
-  restoreShopping: (ids) => req('/api/shopping/restore', {
+  restoreShopping: (ids) => writeList('/restore', {
     method: 'POST', headers: JSON_HEADERS, body: JSON.stringify({ ids }),
   }),
 

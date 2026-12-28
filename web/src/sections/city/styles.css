@@ -1691,6 +1691,8 @@
    place called" — but they should not read as things still to come. */
 .section-city .saved-list li.past { opacity: 0.55; }
 
+.section-city .saved-list a { color: var(--accent); }
+
 .section-city .saved-when {
   font-family: var(--font-body);
   font-variant-numeric: tabular-nums;
