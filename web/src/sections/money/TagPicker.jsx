@@ -76,17 +76,19 @@ export default function TagPicker({ tx, onSaid, open = false, onToggle, onDirty 
     try {
       await send(next);
       onSaid({ text, undo: () => send(before) });
+      return true;
     } catch (err) {
       setError(err.message || 'Could not save the tags.');
+      return false;
     } finally {
       setBusy(false);
     }
   };
-  const add = (name) => {
+  // What was typed goes once it is saved: a failed save keeps it, to try again.
+  const add = async (name) => {
     const word = name.trim().replace(/\s+/g, ' ');
     if (!word || has(word)) { setWords(''); return; }
-    setWords('');
-    save([...names(), word], `Tagged ${word}`);
+    if (await save([...names(), word], `Tagged ${word}`)) setWords((now) => (now === words ? '' : now));
   };
   const remove = (tag) => save(names().filter((n) => n.toLowerCase() !== tag.name.toLowerCase()), `Took off ${tag.name}`);
 
