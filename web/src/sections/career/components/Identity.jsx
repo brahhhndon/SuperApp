@@ -118,13 +118,17 @@ function Summaries({ summaries, targets, onChanged }) {
 function SummarySlot({ slot, body, onChanged }) {
   const [draft, setDraft] = useState(body);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
   const dirty = draft !== body;
 
   async function save() {
     setBusy(true);
+    setError('');
     try {
       await career.put('/summaries', { target_key: slot.key, body: draft });
       await onChanged();
+    } catch (err) {
+      setError(err.message || 'Could not save that.');
     } finally {
       setBusy(false);
     }
@@ -148,9 +152,10 @@ function SummarySlot({ slot, body, onChanged }) {
           <button type="button" className="btn btn-primary" disabled={busy} onClick={save}>
             {busy ? 'Saving…' : 'Save'}
           </button>
-          <button type="button" className="btn" disabled={busy} onClick={() => setDraft(body)}>
+          <button type="button" className="btn" disabled={busy} onClick={() => { setDraft(body); setError(''); }}>
             Discard
           </button>
+          {error && <span className="career-error" role="alert">{error}</span>}
         </div>
       )}
     </div>
@@ -161,6 +166,7 @@ function SummarySlot({ slot, body, onChanged }) {
 /** Education. One or two rows, edited in place, and rarely touched. */
 function Education({ education, onChanged }) {
   const [adding, setAdding] = useState(false);
+  const [error, setError] = useState('');
 
   return (
     <Fold id="career:education" title="Education" className="career-card">
@@ -174,12 +180,17 @@ function Education({ education, onChanged }) {
           row={{ institution: '', credential: '', location: '',
                  started_on: '', ended_on: '', notes: '' }}
           onSave={async (draft) => {
-            await career.post('/education', draft);
-            setAdding(false);
-            await onChanged();
+            setError('');
+            try {
+              await career.post('/education', draft);
+              setAdding(false);
+              await onChanged();
+            } catch (err) {
+              setError(err.message || 'Could not add it.');
+            }
           }}
           saveLabel="Add it"
-          onCancel={() => setAdding(false)}
+          onCancel={() => { setAdding(false); setError(''); }}
         />
       ) : (
         <div className="career-actions">
@@ -188,6 +199,7 @@ function Education({ education, onChanged }) {
           </button>
         </div>
       )}
+      {error && <p className="career-error" role="alert">{error}</p>}
     </Fold>
   );
 }
@@ -311,6 +323,8 @@ function Exclusions({ exclusions, onChanged }) {
   const [reason, setReason] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+  // The phrase just removed, for its Undo: the reason is the half that can't be worked out again.
+  const [removed, setRemoved] = useState(null);
 
   async function add() {
     if (!phrase.trim()) return;
@@ -326,14 +340,30 @@ function Exclusions({ exclusions, onChanged }) {
     }
   }
 
-  async function remove(id) {
+  async function remove(row) {
     setBusy(true);
     setError('');
     try {
-      await career.del(`/exclusions/${id}`);
+      await career.del(`/exclusions/${row.id}`);
+      setRemoved(row);
       await onChanged();
     } catch (err) {
       setError(err.message || 'Could not remove it.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function putBack() {
+    setBusy(true);
+    setError('');
+    try {
+      const { phrase: words, reason: why = '', active = 1 } = removed;
+      await career.post('/exclusions', { phrase: words, reason: why, active });
+      setRemoved(null);
+      await onChanged();
+    } catch (err) {
+      setError(err.message || 'Could not put it back.');
     } finally {
       setBusy(false);
     }
@@ -395,7 +425,7 @@ function Exclusions({ exclusions, onChanged }) {
                   type="button"
                   className="btn"
                   disabled={busy}
-                  onClick={() => remove(row.id)}
+                  onClick={() => remove(row)}
                 >
                   Remove
                 </button>
@@ -404,6 +434,14 @@ function Exclusions({ exclusions, onChanged }) {
           );
         })}
       </ul>
+      <div role="status">
+        {removed && (
+          <p className="career-row-meta">
+            Removed “{removed.phrase}”.
+            <button type="button" className="btn btn-ghost" disabled={busy} onClick={putBack}>Undo</button>
+          </p>
+        )}
+      </div>
 
       <div className="career-fields">
         <label className="career-field">

@@ -1,6 +1,7 @@
 import { Suspense, lazy, useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { setActiveTrip, trip as api } from '../../shared/api.js';
+import { useBackOnline } from '../../shared/store/status.js';
 import { isPartner } from '../../shared/viewer.js';
 import { dayDate } from '../../shared/time.js';
 import TripApp, { Notice } from './App.jsx';
@@ -244,11 +245,15 @@ export default function TripShell() {
   const [newEver, setNewEver] = useState(false);                // a sheet stays drawn once opened, so it closes (and hands focus back) rather than vanishing
   const [editOpen, setEditOpen] = useState(false);
   const [editEver, setEditEver] = useState(false);
+  const [editKey, setEditKey] = useState(0);                    // as New trip's: a save's "Saving…" and its values are not carried into the next
   const [rev, setRev] = useState(0);                            // the trip on screen is drawn again after a change to it
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState('');
+  // Not under an open Edit trip: it sends what differs from the trip as listed, so a newer list would have it put back
+  // what someone else changed meanwhile.
+  useBackOnline(() => { if (!editOpen) load(); });
   const openNew = () => { setNewKey((k) => k + 1); setNewOpen(true); setNewEver(true); };
-  const openEdit = () => { setEditOpen(true); setEditEver(true); };
+  const openEdit = () => { setEditKey((k) => k + 1); setEditOpen(true); setEditEver(true); };
   // A sheet's trigger can be gone when it closes (the trip it changed is gone, or new): focus goes to the page's heading,
   // in the commit that draws the answer to the look the change made (below). A setTimeout(0) guessed at when that
   // would be and came first, before load() had answered: focus went to the outgoing screen or to the page, every time
@@ -435,7 +440,7 @@ export default function TripShell() {
             onDone={created} onTrashed={trashed} />
         )}
         {mayChange && editEver && shown && !shown.default && (
-          <EditTrip key={shown.id} open={editOpen} trip={shown} onClose={() => setEditOpen(false)} onSaved={afterEdit} onTrashed={trashed} />
+          <EditTrip key={`${shown.id}:${editKey}`} open={editOpen} trip={shown} onClose={() => setEditOpen(false)} onSaved={afterEdit} onTrashed={trashed} />
         )}
       </Suspense>
       <Notice notice={notice} onDone={clearNotice} />

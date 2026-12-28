@@ -108,10 +108,11 @@ export function VitalsView({ data, error = '', days = 7, onDays = () => {} }) {
                       <span className="vitals-name">{ABOUT[name][0]}</span>
                       <span className="vitals-about">{ABOUT[name][1]}</span>
                     </th>
-                    {DEVICES.map(([id]) => {
+                    {DEVICES.map(([id, label]) => {
                       const m = find(name, id);
                       return (
                         <td key={id}>
+                          <span className="vitals-device" aria-hidden="true">{label}</span>
                           <span className="vitals-value">{m ? format(name, m.p75, budget.unit) : '—'}</span>
                           {m && <span className="vitals-count">{m.count} {m.count === 1 ? 'visit' : 'visits'}</span>}
                           <Verdict metric={m} />

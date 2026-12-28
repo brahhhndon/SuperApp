@@ -4,6 +4,7 @@ import EventCard from './EventCard.jsx';
 import { SORTS } from '../constants.js';
 import { sourceRows, activeFilterSummary, groupByTime } from '../lib.js';
 import { placeIdOf } from '../mapData.js';
+import { localDay, useNow } from '../../../shared/store/clock.js';
 
 /**
  * The result set: sort, source chips, cards grouped by time, and the empty state.
@@ -36,6 +37,8 @@ export default function Results({
   const silent = sources.filter((s) => s.state === 'silent');
   const answered = sources.filter((s) => s.state === 'ok');
   const active = activeFilterSummary({ ...filters, disabledSources }, neighborhoodLabels);
+  const now = useNow({ every: 60000 });
+  const clock = new Date(now);
   const distinctDays = new Set(visible.map((e) => e._event_date).filter(Boolean));
 
   /**
@@ -240,7 +243,7 @@ export default function Results({
            is the question being asked of a hundred cards, and no sort order
            answers it — whatever leads, the evening still has to be found by
            scanning. The sort still orders events within each band. */
-        groupByTime(visible).map((group) => (
+        groupByTime(visible, { today: localDay(now), minute: clock.getHours() * 60 + clock.getMinutes() }).map((group) => (
           <div className="time-group" key={group.key}>
             <h3 className="time-group-head">
               {group.label}

@@ -171,12 +171,18 @@ function StartOne({ onStarted, onError }) {
 
 function RunRow({ run, open, onToggle, onChanged }) {
   const [confirming, setConfirming] = useState(false);
+  const [error, setError] = useState('');
   const left = Number(run.pending || 0);
   const conflicts = Number(run.conflicts || 0);
 
   async function remove() {
-    await career.del(`/compare/${run.id}`);
-    await onChanged();
+    setError('');
+    try {
+      await career.del(`/compare/${run.id}`);
+      await onChanged();
+    } catch (err) {
+      setError(err.message || 'Could not delete it.');
+    }
   }
 
   return (
@@ -191,6 +197,7 @@ function RunRow({ run, open, onToggle, onChanged }) {
             <span className="career-badge conflict">{conflicts} disagree</span>
           )}
         </p>
+        {error && <p className="career-error" role="alert">{error}</p>}
       </div>
       <div className="career-row-actions">
         {confirming ? (

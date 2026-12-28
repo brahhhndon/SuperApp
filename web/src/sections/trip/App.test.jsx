@@ -946,6 +946,46 @@ describe('editing from the app', () => {
     expect(calls).toEqual([['PATCH', '/api/trip/stops/m', { notes: 'Tiny seated bar. Cash only.' }]]);
   });
 
+  it('offers Undo after an edit, which writes back only what was changed', async () => {
+    const calls = routes();
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit time & notes' }));
+    const clock = screen.getByLabelText('Time');
+    await userEvent.clear(clock);
+    await userEvent.type(clock, '19:00');
+    await userEvent.type(screen.getByRole('textbox', { name: 'Notes' }), ' Cash only.');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: saved')).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.queryByText('Aperitivo at Bar Mauro: saved')).not.toBeInTheDocument());
+    expect(calls).toEqual([
+      ['PATCH', '/api/trip/stops/m', { clock: '19:00', notes: 'Tiny seated bar. Cash only.' }],
+      ['PATCH', '/api/trip/stops/m', { clock: '18:30', notes: 'Tiny seated bar.' }],
+    ]);
+  });
+
+  // Taking the time out drops the end with it, and the server's edit has no way to write an end: an Undo would
+  // bring the stop back an hour long.
+  it.each([[60, true], [90, false]])('taking the time out of a stop %i minutes long: Undo offered is %s', async (length, offered) => {
+    routes();
+    const plain = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options = {}) => {
+      const answer = await plain(url, options);
+      if ((options.method || 'GET') !== 'GET' || String(url).includes('/nearby')) return answer;
+      const plan = await answer.json();
+      plan.days[0].stops[0].ends = plan.days[0].stops[0].starts + length;
+      return { ok: true, status: 200, json: async () => plan };
+    });
+    render(<MemoryRouter><TripApp /></MemoryRouter>);
+    await userEvent.click(await screen.findByRole('button', { name: /Aperitivo at Bar Mauro/ }));
+    await userEvent.click(screen.getByRole('button', { name: 'Edit time & notes' }));
+    await userEvent.clear(screen.getByLabelText('Time'));
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    expect(await screen.findByText('Aperitivo at Bar Mauro: saved')).toBeInTheDocument();
+    expect(Boolean(screen.queryByRole('button', { name: 'Undo' }))).toBe(offered);
+  });
+
   it('saves nothing when nothing was changed', async () => {
     const calls = routes();
     render(<MemoryRouter><TripApp /></MemoryRouter>);

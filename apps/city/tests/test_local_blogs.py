@@ -15,6 +15,7 @@ import asyncio
 import time
 from datetime import datetime, timedelta, timezone
 
+import httpx
 import pytest
 
 import city as app
@@ -335,6 +336,42 @@ class TestTheFeedDoesNotChooseWhatTheServerReads:
         monkeypatch.setattr(app, "_http", Huge())
         got = asyncio.run(app._blog_post_text(self._post("https://greenpointers.com/big"), source))
         assert got == "teaser only"
+
+    def _through_the_fetcher(self, monkeypatch, answers):
+        """The real fetcher over a stand-in network: [(address, host, cookie)] asked."""
+        asked = []
+
+        def handler(request):
+            asked.append((request.url.host, request.headers["host"], request.headers.get("cookie")))
+            return answers[len(asked) - 1]
+
+        monkeypatch.setattr(app, "_http", app._CityFetcher(transport=httpx.MockTransport(handler)))
+        return asked
+
+    def test_a_cookie_goes_back_to_the_host_that_set_it_and_no_other(self, monkeypatch):
+        source = reg.by_key("greenpointers")
+        asked = self._through_the_fetcher(monkeypatch, [
+            httpx.Response(302, headers={"location": "/1/", "set-cookie": "seen=1; Path=/"}),
+            httpx.Response(302, headers={"location": "https://news.greenpointers.com/1"}),
+            httpx.Response(200, text="<article><p>Real prose.</p></article>"),
+        ])
+        got = asyncio.run(app._blog_post_text(self._post("https://greenpointers.com/1"), source))
+        assert "Real prose" in got
+        assert asked == [("93.184.216.34", "greenpointers.com", None),
+                         ("93.184.216.34", "greenpointers.com", "seen=1"),
+                         ("93.184.216.34", "news.greenpointers.com", None)]
+
+    def test_every_redirect_is_checked_before_it_is_asked(self, monkeypatch):
+        source = reg.by_key("greenpointers")
+        monkeypatch.setattr(image_url, "addresses",
+                            lambda host: ["192.168.1.20" if host == "lan.greenpointers.com" else "93.184.216.34"])
+        asked = self._through_the_fetcher(monkeypatch, [
+            httpx.Response(302, headers={"location": "/1/"}),
+            httpx.Response(302, headers={"location": "https://lan.greenpointers.com/1"}),
+        ])
+        got = asyncio.run(app._blog_post_text(self._post("https://greenpointers.com/1"), source))
+        assert got == "teaser only"
+        assert [address for address, _, _ in asked] == ["93.184.216.34"] * 2
 
     @pytest.mark.parametrize("addr, ok", [
         ("192.168.1.20", False), ("10.1.2.3", False), ("127.0.0.1", False),

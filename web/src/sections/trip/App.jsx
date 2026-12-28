@@ -1071,6 +1071,10 @@ function StopEdits({ stop }) {
     setMode('edit');
   };
   const changed = Object.fromEntries(Object.entries({ clock, time, notes }).filter(([k, v]) => v !== base[k]));
+  const back = Object.fromEntries(Object.keys(changed).map((k) => [k, base[k]]));
+  // Taking the time out drops the stop's end too, and an edit cannot write an end back. A stop with no end counts as
+  // an hour, so only one of another length would come back changed: that one gets no Undo.
+  const lostEnd = changed.clock === '' && stop.ends - stop.starts !== 60;
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
@@ -1132,7 +1136,8 @@ function StopEdits({ stop }) {
           <div className="trip-actions">
             <button type="button" className="btn btn-primary" disabled={busy}
               onClick={() => (Object.keys(changed).length
-                ? run(() => act(() => api.patch(`/stops/${stop.id}`, changed), `${stop.name}: saved`))
+                ? run(() => act(() => api.patch(`/stops/${stop.id}`, changed), `${stop.name}: saved`,
+                  lostEnd ? undefined : () => api.patch(`/stops/${stop.id}`, back)))
                 : setMode(null))}>
               {busy ? 'Saving…' : 'Save'}
             </button>
@@ -1586,7 +1591,8 @@ export default function TripApp() {
   }, [load]);
 
   useEffect(() => { load(); }, [load]);
-  useBackOnline(load);
+  const [backs, setBacks] = useState(0);                        // times the network came back: the forecast and the rate are read again
+  useBackOnline(() => { load(); setBacks((n) => n + 1); });
   // Back on the app: the plan is read again, as Today is. An edit on the other phone, or the
   // morning's sync, was not seen until the app was closed and opened (review, Dec 24 2026).
   useEffect(() => {
@@ -1683,7 +1689,7 @@ export default function TripApp() {
     api.get('/weather').then((w) => { if (live && w?.days) setWeather(w); }).catch(() => {});
     api.get('/fx').then((f) => { if (live && f?.rate) setFx(f); }).catch(() => {});
     return () => { live = false; };
-  }, [data?.synced]);
+  }, [data?.synced, backs]);
 
   const chooseTab = useCallback((id) => {
     setTab(id);

@@ -167,7 +167,9 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None,
 
     def run(client, source):
         base = two_way.Base(SECTION, "nights")
-        base.agreed_with(source)
+        rebuilt = base.agreed_with(source)
+        # Nights kept from a new page that has not been given their id yet, by id: the page, and what it said.
+        waiting = two_way.Base(SECTION, "nights@pages")
         gone = {int(k) for k in two_way.deletions(SECTION, "nights")}
         nights = {n.id: n for n in db.scalars(select(PlannedNight).where(PlannedNight.date >= today - timedelta(
             days=BACK_DAYS)))}
@@ -190,6 +192,8 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None,
             else:
                 base.set(str(nid), fields)
             base.save()
+            waiting.drop(str(nid))
+            waiting.save()
 
         def gone_from_notion(n: PlannedNight) -> None:
             if n.calendar_event_id:
@@ -223,6 +227,21 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None,
         found = list(client.query(source, archived=True))
         flats = [flatten(page) for page in found]
         notion_hub.require_key(flats, TITLE)
+        page_of_night, listed = {}, {f["id"] for f in flats}
+        for k in waiting.keys():
+            row = dict(waiting.get(k) or {})
+            page = row.pop("page", None)
+            if rebuilt or (int(k) not in nights and (page not in listed or (row.get("date") or "") < cutoff)):
+                waiting.drop(k)
+                continue
+            page_of_night[page] = int(k)
+            if base.get(k) is None:
+                base.set(k, row)
+        waiting.save()          # before `base` remembers a new database: a dropped row left on file would come back
+        unnamed = {f["id"] for f in flats if f["id"] in page_of_night and _int(f["props"].get(KEY)) is None}
+        for f in flats:
+            if f["id"] in unnamed:
+                f["props"][KEY] = page_of_night[f["id"]]
         original = two_way.originals((_int(f["props"].get(KEY)), f["id"]) for f in flats)
         there = set(original)
         two_way.top_id(SECTION, "nights", *nights, *base.keys(), *there)
@@ -307,6 +326,9 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None,
                     drop_alarms.unskip(db, n)
                 db.commit()                     # before Notion's answer is waited for
                 agreed_now = ours(n, names)
+                if was_surprise:                # kept if the write below fails, so the next pass must know its page
+                    waiting.set(str(n.id), {**agreed_now, "page": flat["id"]})
+                    waiting.save()
                 try:
                     client.update_page(flat["id"], {KEY: p_number(n.id),
                                                     "Calendar hold": p_checkbox(False)})
@@ -376,8 +398,8 @@ def sync(db: Session, hub: notion_hub.Hub, today: Optional[date_type] = None,
             agreed_now = ours(n, names)
             want = props_of(n, names, pages)
             hold = bool(n.calendar_event_id)
-            if push or bool(props.get("Calendar hold")) != hold:
-                client.update_page(flat["id"], want if push else {"Calendar hold": want["Calendar hold"]})
+            if push or bool(props.get("Calendar hold")) != hold or flat["id"] in unnamed:
+                client.update_page(flat["id"], want if push else {f: want[f] for f in ("Calendar hold", KEY)})
                 counts["pushed"] += 1 if push else 0
             if not (pull or push):
                 counts["unchanged"] += 1
