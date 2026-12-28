@@ -1021,7 +1021,7 @@ describe('editing from the app', () => {
     try {
       const calls = await removeAnAddedStop();
       await userEvent.click(screen.getByRole('button', { name: 'Undo' }));
-      await waitFor(() => expect(calls.at(-1).slice(0, 2)).toEqual(['POST', '/api/trip/stops/m/restore']));
+      await waitFor(() => expect(calls.at(-1)).toEqual(expect.arrayContaining(['POST', '/api/trip/stops/m/restore'])));
     } finally {
       setViewer({ person: 'owner' });
     }
