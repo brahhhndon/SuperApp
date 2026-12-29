@@ -124,6 +124,13 @@ describe('today with nothing planned (Dec 29)', () => {
     expect(document.querySelectorAll('.today-rail .glance-card')).toHaveLength(6);
   });
 
+  it('keeps its column with no other section in the news', async () => {
+    answer({ home: { tiles: { ...TILES, dining: tile('No nights planned', true), city: tile('Nothing saved', true) } } });
+    show();
+    expect((await screen.findByText('$100 safe to spend')).closest('.today-grid')).not.toBeNull();
+    expect(document.querySelector('.today-rail')).toBeNull();
+  });
+
   it('a wrap-up already finished can still be undone', async () => {
     answer({ shutdown: { ...SHUTDOWN, done: true } });
     show();

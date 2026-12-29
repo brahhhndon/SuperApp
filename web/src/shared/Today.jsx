@@ -480,7 +480,8 @@ export default function Today() {
         onPrefetchDate={prefetchDate}
       />
 
-      <div className={hasRail ? 'today-grid' : 'today-primary'}>
+      {/* Quiet, the column keeps its width with nothing beside it: Money ran the whole of a wide window. */}
+      <div className={hasRail || quiet ? 'today-grid' : 'today-primary'}>
         <div className="today-primary">
           {offset === 0 && day && <Suspense fallback={null}><AlertsOff /></Suspense>}
           {hero && <HeroCard hero={hero} now={now} onTap={tap} onPeek={openHeroPeek} />}
