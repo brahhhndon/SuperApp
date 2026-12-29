@@ -54,11 +54,11 @@ function debtLine(d) {
   ].filter(Boolean).join(' · ');
 }
 
+// Named by its own words plus what it opens, as Overview's rows are (WCAG 2.5.3).
 function DebtRow({ d, onOpen }) {
   return (
     <li>
-      <button type="button" className="money-row money-row-tight money-row-open" onClick={onOpen}
-        aria-label={`${d.name}${d.mask ? ` ending ${d.mask}` : ''}: ${usd(d.balance, { whole: true })} owed${d.overdue ? ', past due' : ''}, open Debts`}>
+      <button type="button" className="money-row money-row-tight money-row-open" onClick={onOpen}>
         <span className="money-row-main">
           <span className="money-row-name">{d.name}{d.mask ? ` ••${d.mask}` : ''}</span>
           <span className="money-row-sub">
@@ -67,6 +67,7 @@ function DebtRow({ d, onOpen }) {
           </span>
         </span>
         <span className="money-row-amount">{usd(d.balance, { whole: true })}</span>
+        <span className="visually-hidden">, open Debts</span>
       </button>
     </li>
   );
