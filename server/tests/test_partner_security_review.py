@@ -157,6 +157,69 @@ class TestF_MoneySettingsVisible:
         # The payday is a date and how it was found, never the paycheck's name or amount.
         assert set(hers["payday"]) <= {"date", "how"}
 
+    def test_todays_tile_dates_the_same_balances_as_her_own_money(self, partner, owner, seeded):
+        from datetime import datetime, timedelta, timezone
+        from apps.money.tests.conftest import add_account, add_login
+        conn = seeded["conn"]
+        read = (datetime.now(timezone.utc) - timedelta(days=5)).isoformat()
+        ids = []
+        try:
+            for bank, account, whose in (("Fabrikam", "Everyday", "me"), ("Contoso", "Bills", "partner")):
+                ids.append(add_login(conn, bank))
+                add_account(conn, ids[-1], "old-" + whose, "depository", "checking", name=account)
+                conn.execute("UPDATE logins SET owner = ?, status = 'reconnect' WHERE id = ?", (whose, ids[-1]))
+                conn.execute("UPDATE accounts SET owner = ?, balance_at = ? WHERE login_id = ?", (whose, read, ids[-1]))
+            conn.commit()
+            for viewer, name in ((owner, "Everyday"), (partner, "Bills")):
+                tile = viewer.get("/api/home").json()["tiles"]["money"]
+                assert tile["old_checking"] == [{"name": name, "since": read}]
+                assert [(a["name"], a["as_of"]) for a in viewer.get("/api/money/safe").json()["checking"]] == [(name, read)]
+            conn.execute("UPDATE logins SET status = 'ok'")
+            conn.execute("UPDATE accounts SET balance_at = ?", (datetime.now(timezone.utc).isoformat(),))
+            conn.commit()
+            assert "old_checking" not in partner.get("/api/home").json()["tiles"]["money"]
+        finally:
+            for i in ids:
+                conn.execute("DELETE FROM accounts WHERE login_id = ?", (i,))
+                conn.execute("DELETE FROM logins WHERE id = ?", (i,))
+            conn.commit()
+
+    def test_no_answer_of_hers_dates_an_account_read_through_his_sign_in(self, partner, owner, seeded):
+        """Every Money read open to her, and Today's: the balance is there, when it was read is not."""
+        from apps.money.tests.conftest import add_account, add_login
+        from server.tests.test_partner_access import PARTNER_OPEN
+        conn = seeded["conn"]
+        read, synced = "2019-03-04T05:06:07Z", "2019-04-05T06:07:08Z"
+        login = add_login(conn, "Fabrikam")
+        try:
+            for id_, kind, whose in (("dt-chk", ("depository", "checking"), "me"), ("dt-sav", ("depository", "savings"), "both"),
+                                     ("dt-card", ("credit", "credit card"), "both"), ("dt-hers", ("depository", "savings"), "partner")):
+                add_account(conn, login, id_, *kind, current=4321.0, name=id_, owner=whose)
+            conn.execute("UPDATE accounts SET balance_at = ? WHERE login_id = ?", (read, login))
+            conn.execute("UPDATE logins SET synced_at = ?, status = 'reconnect' WHERE id = ?", (synced, login))
+            conn.commit()
+            answers = {}
+            for route in PARTNER_OPEN:
+                method, path = route.split(" ", 1)
+                if method == "GET" and (path.startswith("/api/money/") or path in ("/api/home", "/api/today")):
+                    path = re.sub(r"\{[^}]+\}", "dt-chk", path)
+                    answers[path] = partner.get(path)
+            answers["patch"] = partner.patch("/api/money/accounts/dt-card", json={"paid_from_name": "Contoso"})
+            answers["search"] = partner.post("/api/money/search", json={"q": "dt-chk"})
+            assert answers["/api/money/overview"].status_code == answers["patch"].status_code == 200
+            assert len([a for a in answers.values() if a.status_code == 200]) > 30
+            told = {path for path, a in answers.items() if read[:10] in a.text or synced[:10] in a.text}
+            # The header's "Updated" is when Money last heard from any bank, and names none.
+            assert told <= {"/api/money/status"}
+            assert read[:10] not in answers["/api/money/status"].text
+            assert "4321" in answers["/api/money/overview"].text
+            his = owner.get("/api/money/overview").text
+            assert read in his and synced in his
+        finally:
+            conn.execute("DELETE FROM accounts WHERE login_id = ?", (login,))
+            conn.execute("DELETE FROM logins WHERE id = ?", (login,))
+            conn.commit()
+
     def test_status_lists_his_connections(self, partner, seeded):
         r = partner.get("/api/money/status")
         logins = r.json()["logins"]

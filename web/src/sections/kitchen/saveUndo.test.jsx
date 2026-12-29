@@ -91,6 +91,17 @@ describe('amounts', () => {
     expect(scaleLine('1 1⁄2 cups flour', 1)).toBe('1 1⁄2 cups flour');
   });
 
+  it('reads "350 C" as heat, not cups: neither an amount in a step nor scaled with a line', () => {
+    for (const step of ['Bake at 350 C until golden', 'Heat to 180C', 'Bake at 175-180 C', 'Bake at 425°F (220 C)']) {
+      expect(namesAnAmount(step), step).toBe(false);
+    }
+    expect(namesAnAmount('Stir in 2 c stock at 80 C')).toBe(true);
+    expect(namesAnAmount('Add 1 1/2 C flour')).toBe(true);
+    expect(scaleLine('1 cup warm water (43 C)', 2)).toBe('2 cup warm water (43 C)');
+    expect(scaleLine('1 cup warm water (40-43 C)', 2)).toBe('2 cup warm water (40-43 C)');
+    expect(scaleLine('8 oz stock (1 c)', 2)).toBe('16 oz stock (2 c)');
+  });
+
   it('cook mode says a step’s own amounts are the original’s, only when scaled', async () => {
     expect(namesAnAmount('Add 2 cups stock')).toBe(true);
     expect(namesAnAmount('Bake at 425°F for 12 minutes')).toBe(false);

@@ -81,6 +81,8 @@ export default function ShopSheet(props) {
   // What a merge said, and its Undo, for the sheet of the shop it became: said on the old
   // shop's sheet, they went with it (review, Dec 24 2026).
   const [carried, setCarried] = useState(null);     // { key, text, undo }
+  // Closed, it has been read: opened again later, neither the words nor the Undo come back.
+  if (!id && carried) setCarried(null);
   return <OneShopSheet key={id || last} {...props} carry={setCarried} carried={carried?.key === id ? carried : null} />;
 }
 
@@ -179,6 +181,8 @@ function OneShopSheet({ shop, month, onClose, startRenaming = false, onChanged, 
     if (unsavedRow) { setConfirm({ then }); return; }
     then();
   };
+  // The question stands only while it is true: saved while it was up, it goes.
+  if (confirm && !unsavedRow) setConfirm(null);
   const closeRow = () => { setOpened(null); setForm(null); setRulePicks(null); setFailed({ at: '', text: '' }); };
   const toggle = (row) => () => guard(() => {
     if (openRow === row) { closeRow(); return; }
@@ -462,7 +466,7 @@ function OneShopSheet({ shop, month, onClose, startRenaming = false, onChanged, 
             <div className="money-discard" role="alertdialog" aria-labelledby="money-shop-discard-h"
               aria-describedby="money-shop-discard-p">
               <p className="money-discard-h" id="money-shop-discard-h">Discard changes?</p>
-              <p className="money-why" id="money-shop-discard-p">{UNSAVED_WORDS[unsavedRow] || 'A change here isn’t saved.'}</p>
+              <p className="money-why" id="money-shop-discard-p">{UNSAVED_WORDS[unsavedRow]}</p>
               <div className="money-actions">
                 <button type="button" ref={keepRef} className="btn btn-primary" onClick={() => setConfirm(null)}>Keep editing</button>
                 <button type="button" className="btn btn-danger" onClick={discard}>Discard</button>

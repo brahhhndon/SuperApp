@@ -6,6 +6,7 @@ import { tabsOf } from '../../shared/sections.js';
 import ArrangeButton from '../../shared/ArrangeButton.jsx';
 import MenuActions from '../../shared/MenuActions.jsx';
 import { useArrangement } from '../../shared/arrange.js';
+import { sheetIsOpen } from '../../shared/useBackCloses.js';
 import PullToRefresh from '../../shared/PullToRefresh.jsx';
 import { useBackOnline } from '../../shared/store/status.js';
 import CardGrid from './components/CardGrid.jsx';
@@ -32,6 +33,15 @@ const KITCHEN_TABS = tabsOf('kitchen').map((t) => t.id);
 const TAB_ITEMS = tabsOf('kitchen').map((t) => ({ id: t.id, name: t.label }));
 const initialFilters = EMPTY_FILTERS;
 
+function dropFromAddress(name) {
+  const { pathname, search, hash } = globalThis.location;
+  const asked = new URLSearchParams(search);
+  if (!asked.has(name)) return;
+  asked.delete(name);
+  const rest = asked.toString();
+  globalThis.history.replaceState(globalThis.history.state, '', `${pathname}${rest ? `?${rest}` : ''}${hash}`);
+}
+
 export default function App() {
   const [recipes, setRecipes] = useState(null);
 
@@ -47,7 +57,8 @@ export default function App() {
   const tabs = useArrangement('kitchen:tabs', TAB_ITEMS);
   const [tab, chooseTab] = useHashTab(KITCHEN_TABS, { storageKey: 'kitchen.tab', fallback: tabs.shown[0].id });
   const [filters, setFilters] = useState(initialFilters);
-  // The week "Open the list" came from, for the List to be built for.
+  // The week "Open the list" came from, for the List to be built for. A tab tapped forgets
+  // it: the List only looked at builds nothing.
   const [listWeek, setListWeek] = useState(null);
   const [sheet, setSheet] = useState(null); // {kind:'detail'|'form'|'audit', id?, cook?}
   // Mounted from the first opening on, so that closing still animates.
@@ -58,12 +69,13 @@ export default function App() {
   const [cooking, setCooking] = useState(false);   // Cook mode is open over the recipe
   const [formUnsaved, setFormUnsaved] = useState(false);
   const toastTimer = useRef(null);
+  const [plannedHere, setPlannedHere] = useState(0);     // meals planned from a recipe, so This week reads again
 
   const load = () => Promise.all([api.listRecipes(), api.getPantry()])
     .then(([r, p]) => { setRecipes(r); setPantry(p); setLoadError(null); })
     .catch((err) => setLoadError(err?.message || String(err)));
   useEffect(() => { load(); loadFamilies(); }, []);
-  useBackOnline(load);
+  useBackOnline(() => { load(); loadFamilies(); });
 
   // Stable, because the week reads again whenever it changes: a new toast
   // each render meant one failed read showed a toast, the toast re-rendered,
@@ -115,9 +127,29 @@ export default function App() {
   // link from Needs-you lands: /kitchen#week, /kitchen?open=<id>, and with
   // &cook=1 (Today's Start cooking) straight in cook mode. Each link is
   // followed once — the key changes on every navigation — so closing the sheet
-  // does not reopen it when the list reloads.
+  // does not reopen it when the list reloads. `cook` leaves the address as the
+  // link is followed, or a reload after cooking opened cook mode again (review,
+  // Dec 28 2026); `open` stays for a reload and leaves when the sheet closes.
+  // Both on the page's own entry, not through the router: the key stays.
   const location = useLocation();
   const followed = useRef('');
+  const shown = useRef('');       // the link whose sheet has been open
+  useEffect(() => {
+    if (sheet) { shown.current = followed.current; return undefined; }
+    if (shown.current !== location.key) return undefined;
+    // Still on the sheet's entry, it is about to be taken out: wait for that.
+    // One left by a reload has nobody to take it out. The router says nothing
+    // of either, the address being the same, so popstate does.
+    const settle = () => {
+      const { history, location: { search } } = globalThis;
+      if ((history.state?.key ?? 'default') !== location.key || !new URLSearchParams(search).has('open')) return;
+      if (!history.state?.sheet) dropFromAddress('open');
+      else if (!sheetIsOpen(history.state)) history.back();
+    };
+    settle();
+    globalThis.addEventListener('popstate', settle);
+    return () => globalThis.removeEventListener('popstate', settle);
+  }, [location, sheet]);
   useEffect(() => {
     const asked = new URLSearchParams(location.search);
     const open = asked.get('open');
@@ -125,9 +157,11 @@ export default function App() {
     followed.current = location.key;
     if (recipes.some((r) => r.id === open)) {
       chooseTab('box');
+      // Before the sheet opens: its own entry copies the address.
+      dropFromAddress('cook');
       setSheet({ kind: 'detail', id: open, cook: asked.get('cook') === '1' });
     }
-  }, [location.key, location.search, recipes, chooseTab]);
+  }, [location, recipes, chooseTab]);
   // The form keeps the recipe as it opened it (`base`): a save sends only what
   // changed from that, with those fields' values then as `was`.
   const openForm = (id) => setSheet({ kind: 'form', id: id || null, base: id ? recipes.find((x) => x.id === id) : null });
@@ -407,7 +441,7 @@ export default function App() {
       <header className="masthead">
         <h1>Recipe Box</h1>
         <div className="tabrow">
-          <SectionTabs label="Recipe Box" current={tab} onChoose={chooseTab}
+          <SectionTabs label="Recipe Box" current={tab} onChoose={(id) => { setListWeek(null); chooseTab(id); }}
             tabs={tabs.all.filter((t) => !t.hidden || t.id === tab).map((t) => ({ id: t.id, label: t.name }))} />
           {/* Four numbers that had a row of their own under the masthead, for
               four short facts, on a screen you open to scan a grid. The tab row
@@ -429,7 +463,7 @@ export default function App() {
       )}
 
       {tab === 'week' ? (
-        <WeekTab recipes={recipes} pantry={pantry} onOpenRecipe={openDetail} toast={toast}
+        <WeekTab changes={plannedHere} recipes={recipes} pantry={pantry} onOpenRecipe={openDetail} toast={toast}
           onOpenList={(offset) => { setListWeek(offset); chooseTab('list'); }} />
       ) : tab === 'list' ? (
         <ListTab toast={toast} weekOffset={listWeek} />
@@ -461,7 +495,7 @@ export default function App() {
             {sheet?.kind === 'detail' && (() => {
               const r = recipes.find((x) => x.id === sheet.id);
               return r ? (
-                <DetailSheet key={`${r.id}:${sheet.cook ? 'cook' : ''}`} recipe={r} startCooking={sheet.cook} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} />
+                <DetailSheet key={`${r.id}:${sheet.cook ? 'cook' : ''}`} recipe={r} startCooking={sheet.cook} onClose={closeSheet} onEdit={openForm} onDelete={deleteRecipe} onToggleFav={toggleFav} onSetRating={setRating} onSetStatus={setStatus} onAuditRecipe={auditRecipe} onApplyFix={applyRecipeFix} onSuggestImprovement={suggestImprovement} onFetchPhoto={fetchPhoto} onRemovePhoto={removePhoto} onCooking={setCooking} pantry={pantry} onPlanned={() => setPlannedHere((n) => n + 1)} toast={toast} />
               ) : null;
             })()}
             {sheet?.kind === 'form' && (

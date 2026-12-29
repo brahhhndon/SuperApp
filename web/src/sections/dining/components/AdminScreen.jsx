@@ -1,7 +1,8 @@
-import React, { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import React, { lazy, Suspense, useCallback, useEffect, useEffectEvent, useLayoutEffect, useMemo, useRef, useState } from "react";
 import api from "../api.js";
 import CalendarSettings from "./CalendarSettings.jsx";
 import MeasureAll from "./MeasureAll.jsx";
+import PlaceCard from "./PlaceCard.jsx";
 import Votes, { voteKey } from "./Votes.jsx";
 import FilterChips from "../../../shared/FilterChips.jsx";
 import SavedSearches from "../../../shared/SavedSearches.jsx";
@@ -11,11 +12,15 @@ import { twelve } from "../../../shared/time.js";
 import {
   DAYS, EMPTY, MEALS, OCCASIONS, OCCASION_LABEL, PRICES, SORTS,
   bookingOptions, cuisineOptions, describe, isFiltered, matches, mealOptions, michelinOptions, moreSummary, nameFor,
-  neighborhoodOptions, readFilters, savable, sortRows, understand, writeFilters,
+  neighborhoodOptions, readFilters, readOpen, savable, sortRows, understand, writeFilters,
 } from "../find.js";
+import { dining } from "../../../shared/api.js";
+import { useBackOnline } from "../../../shared/store/status.js";
 import { isPartner } from "../../../shared/viewer.js";
 import { useBusy } from "../../../shared/useBusy.js";
 import { hasReleaseRule } from "../board.js";
+import { addedDraft, adding, changedFields, drafts, keepDraft, recallDraft, savedDraft } from "../drafts.js";
+import { rowId, useOpenPlace } from "../useOpenPlace.js";
 
 const Sheet = lazy(() => import("../../../shared/Sheet.jsx"));
 
@@ -203,15 +208,6 @@ export function MeasureWindow({ draft, onUse }) {
   );
 }
 
-/** What the form changed. An empty box and no value are one, and so are 30 and "30". */
-export function changedFields(initial, draft, sent) {
-  const plain = (v) => (v === "" || v === undefined || v === null ? null
-    : typeof v === "number" ? String(v) : JSON.stringify(v).replace(/^"(.*)"$/s, "$1"));
-  return Object.fromEntries(
-    Object.entries(sent).filter(([field]) => plain(initial[field]) !== plain(draft[field])),
-  );
-}
-
 /** When a place releases its tables, for its line in the list; never an hour nobody gave. */
 export function releaseWords(row) {
   if (row.drop_type === "none") return "guest list";
@@ -254,10 +250,21 @@ function DeleteSheet({ row, onClose, onDelete }) {
   );
 }
 
-function EditForm({ initial, onSave, onCancel, onDelete, saving }) {
-  const [draft, setDraft] = useState(initial);
+/** `keep`: what its unsaved typing is kept under (drafts.js), until Save, Cancel or Discard. */
+function EditForm({ keep, initial, onSave, onCancel, onDelete, saving }) {
+  const [recalled, setRecalled] = useState(() => recallDraft(keep, initial, Object.keys(BLANK)));
+  const [opened] = useState(recalled?.draft || initial);
+  const [draft, setDraft] = useState(opened);
+  const name = useRef(null);
+  // As it is typed, not as the form goes. Only opening it again changes nothing.
+  useEffect(() => { if (draft !== opened) keepDraft(keep, initial, draft); }, [draft, opened, keep, initial]);
 
-  useEffect(() => setDraft(initial), [initial]);
+  const discard = () => {
+    drafts.delete(keep);
+    setRecalled(null);
+    setDraft(initial);
+    name.current?.focus();
+  };
 
   const set = (field) => (event) => {
     const target = event.target;
@@ -317,9 +324,15 @@ function EditForm({ initial, onSave, onCancel, onDelete, saving }) {
 
   return (
     <form className="dn-adminform" onSubmit={submit}>
+      {recalled && (
+        <div className="dn-recalled">
+          <p className="dn-tip" role="status">{recalled.words}</p>
+          <button type="button" className="btn" onClick={discard} disabled={saving}>Discard it</button>
+        </div>
+      )}
       <div className="dn-form">
         <Field label="Name">
-          <input autoComplete="off" className="dn-input" value={draft.name} onChange={set("name")} required />
+          <input ref={name} autoComplete="off" className="dn-input" value={draft.name} onChange={set("name")} required />
         </Field>
         <Field label="Neighborhood">
           <input autoComplete="off" className="dn-input" value={draft.neighborhood || ""} onChange={set("neighborhood")} />
@@ -485,7 +498,7 @@ function EditForm({ initial, onSave, onCancel, onDelete, saving }) {
         <button type="submit" className="btn" disabled={saving}>
           {saving ? "Saving…" : "Save"}
         </button>
-        <button type="button" className="btn" onClick={onCancel}>Cancel</button>
+        <button type="button" className="btn" onClick={() => { drafts.delete(keep); onCancel(); }}>Cancel</button>
         {onDelete && (
           <button type="button" className="btn btn-danger" onClick={onDelete}>Delete</button>
         )}
@@ -564,9 +577,8 @@ function ImportPanel({ onDone, say }) {
   );
 }
 
-export default function AdminScreen({ onClose, say }) {
+export default function AdminScreen({ onClose, say, planning, planned, went = 0 }) {
   const [rows, setRows] = useState([]);
-  const [editing, setEditing] = useState(null);
   // false, or a draft object to prefill EditForm with — either {...BLANK} from
   // "+ New restaurant", or a discovery's fields from the handoff below.
   const [creating, setCreating] = useState(false);
@@ -588,21 +600,36 @@ export default function AdminScreen({ onClose, say }) {
   const setFilters = useCallback((change) => {
     const next = { ...latest.current, ...change };
     latest.current = next;
-    window.history.replaceState(window.history.state, "", writeFilters(next));
+    window.history.replaceState(window.history.state, "", writeFilters(next, readOpen(window.location.hash)));
     setFiltersState(next);
   }, []);
+  // The place open on the list: its card, or its form in the card's place (useOpenPlace.js).
+  const place = useOpenPlace(latest, (next) => {
+    // The ref follows too, or the next chip merged onto the filters from before the
+    // link and put them back (review, 2026-11-20).
+    latest.current = next;
+    setFiltersState(next);
+  });
+  const { editing } = place;
+  // The Restaurants tab, tapped here: the whole list, as its address says.
+  const follow = useEffectEvent(() => place.look());
+  useEffect(() => { if (went) follow(); }, [went]);
 
   const load = useCallback(async () => {
     try {
-      setRows(await api.restaurants());
+      const fresh = await api.restaurants();
+      setRows(fresh);
+      return fresh;
     } catch (error) {
       say(error.message || String(error), true);
+      return null;
     }
   }, [say]);
 
   useEffect(() => {
     load();
   }, [load]);
+  useBackOnline(load, [dining.url("/restaurants")]);
 
   // A discovery's "Approve" button arrives here as "#admin?discovery=42"
   // rather than calling an API directly — the discovery isn't marked approved
@@ -630,7 +657,6 @@ export default function AdminScreen({ onClose, say }) {
           tip: discovery.summary || "",
         });
         setPrefillDiscoveryId(discoveryId);
-        setEditing(null);
       } catch (error) {
         say(error.message || String(error), true);
       }
@@ -640,24 +666,22 @@ export default function AdminScreen({ onClose, say }) {
     // shouldn't re-fire it.
   }, []);
 
+  const newKey = prefillDiscoveryId ? `discovery-${prefillDiscoveryId}` : "new";
   const cancelCreating = () => {
     setCreating(false);
     setPrefillDiscoveryId(null);
   };
 
-  // A link to another search ("#admin?cuisine=Thai") while this screen is
-  // open changes the address without remounting it: follow it.
-  useEffect(() => {
-    // The ref follows too, or the next chip merged onto the filters from before the
-    // link and put them back (review, 2026-11-20).
-    const follow = () => {
-      const next = readFilters(window.location.hash);
-      latest.current = next;
-      setFiltersState(next);
-    };
-    window.addEventListener("hashchange", follow);
-    return () => window.removeEventListener("hashchange", follow);
-  }, []);
+  // Opened by its address (a reload, a link): bring its row into view, once. One that is gone closes.
+  const arrived = useRef(false);
+  const arrive = useEffectEvent(() => {
+    if (arrived.current || !rows.length) return;
+    arrived.current = true;
+    if (place.id == null) return;
+    if (rows.some((row) => row.id === place.id)) document.getElementById(rowId(place.id))?.scrollIntoView?.({ block: "center" });
+    else place.close();
+  });
+  useEffect(() => { arrive(); }, [rows]);
 
   const visible = useMemo(
     () => sortRows(rows.filter((row) => matches(row, filters)), filters.sort),
@@ -687,20 +711,58 @@ export default function AdminScreen({ onClose, say }) {
   const closedCount = rows.filter((row) => row.closed).length;
   const bothCount = rows.filter((row) => row.both_want && !row.closed).length;
 
+  // What is open now, for a save that finishes after another form was opened, or the screen was left.
+  const now = useRef(null);
+  useLayoutEffect(() => {
+    now.current = { place, creating: creating && newKey };
+    return () => { now.current = null; };
+  });
+
+  // Its form, opened for the person: brought into view, with the keyboard on its row.
+  const [brought, setBrought] = useState(null);
+  useEffect(() => {
+    if (brought == null) return;
+    const row = document.getElementById(rowId(brought));
+    row?.scrollIntoView?.({ block: "start" });
+    row?.focus({ preventScroll: true });
+  }, [brought]);
+
+  /** The form of a restaurant just added, with what was typed since; not over anything opened meanwhile. */
+  const openAdded = (row) => {
+    if (!row || !now.current || now.current.creating || now.current.place.id != null) return;
+    if (!matches(row, latest.current)) setFilters({ ...EMPTY, sort: latest.current.sort, closed: Boolean(row.closed) });
+    now.current.place.edit(row);
+    setBrought(row.id);
+  };
+
   const save = async (draft) => {
+    // More may be typed before the save is done: then that stays, and so does its form.
+    const key = draft.id || newKey;
+    const entry = drafts.get(key);
     setSaving(true);
     try {
+      let more = null;
       if (draft.id) {
         if (Object.keys(draft.changes).length === 0) {
           say("Nothing was changed.");
-          setEditing(null);
+          place.doneEditing();
           return;
         }
         await api.updateRestaurant(draft.id, draft.changes);
+        const done = savedDraft(key, entry, draft.changes);
+        if (done && now.current?.place.editing?.id === draft.id) now.current.place.doneEditing();
         say(`Saved ${draft.name}.`);
       } else {
-        const created = await api.createRestaurant(draft);
-        say(`Added ${draft.name}.`);
+        let created;
+        adding.add(key);
+        try {
+          created = await api.createRestaurant(draft);
+        } finally {
+          adding.delete(key);
+        }
+        if (addedDraft(key, entry, draft, created)) more = created.id;
+        if (now.current?.creating === key) cancelCreating();
+        say(`Added ${draft.name}.${more ? " What you typed since is in its form, not saved yet." : ""}`);
         // The restaurant now genuinely exists — that success must stand even
         // if the follow-up call below fails, so it gets its own try/catch
         // rather than sharing this one. Worst case on failure: the discovery
@@ -717,12 +779,10 @@ export default function AdminScreen({ onClose, say }) {
               true
             );
           }
-          setPrefillDiscoveryId(null);
         }
       }
-      setEditing(null);
-      setCreating(false);
-      await load();
+      const fresh = await load();
+      if (more) openAdded(fresh?.find((row) => row.id === more));
     } catch (error) {
       say(error.message || String(error), true);
     } finally {
@@ -730,12 +790,41 @@ export default function AdminScreen({ onClose, say }) {
     }
   };
 
+  const startNew = () => {
+    // Left and come back while one is being added: its form is still kept, and would add it again.
+    if (adding.has("new")) {
+      say("The last one is still being added. Try again in a moment.", true);
+      return;
+    }
+    setPrefillDiscoveryId(null);
+    setCreating({ ...BLANK });
+    place.close();
+  };
+
+  const star = async (row) => {
+    try {
+      const saved = await api.updateRestaurant(row.id, { starred: !row.starred });
+      setRows((prev) => prev.map((x) => (x.id === saved.id ? saved : x)));
+    } catch (error) {
+      say(error.message || String(error), true);
+    }
+  };
+
+  // Measuring is work on the record, so there a tap still opens the form.
+  const tap = (row) => {
+    if (filters.measure && !isPartner() && place.id !== row.id) place.edit(row);
+    else if (editing?.id === row.id) place.doneEditing();
+    else place.toggle(row.id);
+  };
+  const isOpen = (row) => place.id === row.id;
+
   const remove = async (row) => {
     try {
       await api.deleteRestaurant(row.id);
+      drafts.delete(row.id);
       say(`Deleted ${row.name}.`);
       setDeleting(null);
-      setEditing(null);
+      place.close();
       await load();
     } catch (error) {
       say(error.message || String(error), true);
@@ -764,7 +853,7 @@ export default function AdminScreen({ onClose, say }) {
       <p className="dn-eyebrow">Date Night</p>
       <h1 className="dn-title">Restaurants</h1>
       <p className="dn-sub">
-        {rows.length} tracked. Editing the drop fields shows what they mean before you save.
+        {rows.length} tracked. Tap one to see it and plan a night there.
       </p>
 
       <div className="dn-actions" style={{ marginBottom: 18 }}>
@@ -772,7 +861,7 @@ export default function AdminScreen({ onClose, say }) {
         {/* His partner may star a restaurant and nothing else of it: no new one, no edit, no import
             (the server refuses them too). */}
         {!isPartner() && (
-          <button type="button" className="btn" onClick={() => { setCreating({ ...BLANK }); setEditing(null); }}>
+          <button type="button" className="btn" onClick={startNew}>
             + New restaurant
           </button>
         )}
@@ -780,6 +869,8 @@ export default function AdminScreen({ onClose, say }) {
 
       {creating && (
         <EditForm
+          key={newKey}
+          keep={newKey}
           initial={creating}
           onSave={save}
           onCancel={cancelCreating}
@@ -792,7 +883,7 @@ export default function AdminScreen({ onClose, say }) {
           empty filter row can't read as a broken search (2026-11-06). */}
       {filters.measure && (
         <section className="dn-measure-head" aria-labelledby="dn-measure-title">
-          <h3 id="dn-measure-title">Measure on Resy</h3>
+          <h2 id="dn-measure-title" className="dn-measure-title">Measure on Resy</h2>
           <p className="dn-sub">
             {toMeasure > 0
               ? `${toMeasure} rolling Resy ${toMeasure === 1 ? "place is" : "places are"} still to measure. `
@@ -895,45 +986,51 @@ export default function AdminScreen({ onClose, say }) {
 
       {visible.map((row) => (
         <div className="dn-card" key={row.id}>
-          <button
-            type="button"
-            className="dn-chead"
-            onClick={() => setEditing(editing && editing.id === row.id ? null : row)}
-            aria-expanded={!!editing && editing.id === row.id}
-          >
-            <div className="dn-crow">
-              <h4 className="dn-cname">
-                {row.starred && <span className="dn-starred">★ </span>}
-                {row.name}
-                {row.closed && " · closed"}
-                {row.needs_measure && <>{" "}<span className="dn-todo-tag">Measure</span></>}
-              </h4>
-              <span className="dn-cmeta">
-                {row.platform_name} ·{" "}
-                {releaseWords(row)}
+          {/* The heading holds the button: one inside a button is not listed as a heading. */}
+          <h2 className="dn-cheading">
+            <button
+              type="button"
+              className="dn-chead"
+              id={rowId(row.id)}
+              onClick={() => tap(row)}
+              aria-expanded={isOpen(row)}
+            >
+              <span className="dn-crow">
+                <span className="dn-cname">
+                  {row.starred && <span className="dn-starred">★ </span>}
+                  {row.name}
+                  {row.closed && " · closed"}
+                  {row.needs_measure && <>{" "}<span className="dn-todo-tag">Measure</span></>}
+                </span>{" "}
+                <span className="dn-cmeta">
+                  {row.platform_name} ·{" "}
+                  {releaseWords(row)}
+                </span>
+              </span>{" "}
+              <span className="dn-cwhere">
+                {[row.cuisine, row.price_tier, OCCASION_LABEL[row.occasion]].filter(Boolean).join(" · ")}
+              </span>{" "}
+              <span className="dn-cwhere">
+                {row.neighborhood}
+                {row.borough ? `, ${row.borough}` : ""}
+                {row.daytime_only ? " · daytime only" : ""}
+                {row.flag_note ? " · ⚠" : ""}
               </span>
-            </div>
-            <p className="dn-cwhere">
-              {[row.cuisine, row.price_tier, OCCASION_LABEL[row.occasion]].filter(Boolean).join(" · ")}
-            </p>
-            <p className="dn-cwhere">
-              {row.neighborhood}
-              {row.borough ? `, ${row.borough}` : ""} · speed {row.speed_tier ?? "—"}
-              {row.prime_speed_tier !== null && row.prime_speed_tier !== undefined
-                ? ` · 6:00–8:00pm ${row.prime_speed_tier}`
-                : ""}
-              {row.daytime_only ? " · daytime only" : ""}
-              {row.flag_note ? " · ⚠" : ""}
-            </p>
-          </button>
+            </button>
+          </h2>
           <Votes key={voteKey(row)} restaurant={row} say={say}
             onChange={(saved) => setRows((prev) => prev.map((x) => (x.id === saved.id ? saved : x)))} />
+          {isOpen(row) && editing?.id !== row.id && (
+            <PlaceCard restaurant={row} planning={planning} planned={planned} onStar={star} onEdit={() => place.edit(row)} />
+          )}
           {editing && editing.id === row.id && !isPartner() && (
             <div className="dn-cbody">
               <EditForm
+                key={editing.id}
+                keep={editing.id}
                 initial={editing}
                 onSave={save}
-                onCancel={() => setEditing(null)}
+                onCancel={place.doneEditing}
                 onDelete={() => { setDeleteUsed(true); setDeleting(row); }}
                 saving={saving}
               />

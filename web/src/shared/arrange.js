@@ -207,7 +207,8 @@ export function useSentLayout(arrangement) {
   useEffect(() => {
     if (sentAsked) return;
     sentAsked = true;
-    prefs.get('/layouts')
+    // No saved copy: an offer from another device is not worth calling the screen an old one (status.js).
+    prefs.get('/layouts', { keep: false })
       .then(({ layouts }) => keepSent(layouts && typeof layouts === 'object' ? layouts : {}))
       .catch(() => { sentAsked = false; });
   }, []);

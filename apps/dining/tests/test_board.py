@@ -648,6 +648,38 @@ class TestReviewNov15:
         assert (gone.status, gone.surprise, gone.custom_name, gone.notes) == (
             "cancelled", True, "Le Bernardin", "the ring")
 
+    def _over_one_with_an_event(self, db, at):
+        """Her Booked on a called-off surprise's evening, whose event is on his calendar."""
+        t, night = self._hers(db, at)
+        made = datetime(2026, 8, 1, 9, 30, 15, 250)
+        row = PlannedNight(date=night, custom_name="Le Bernardin", surprise=True, status="cancelled",
+                           calendar_event_id="evt-old", calendar_id="cal-old", created_at=made)
+        db.add(row)
+        db.commit()
+        with her():
+            board_router.record_outcome(board_router.Outcome(**ref(t, outcome="booked", night=night,
+                                                                    booked_time="19:30")), db)
+        db.expire_all()
+        return t, row, made
+
+    def test_her_booked_there_is_a_night_of_its_own_and_undo_puts_the_event_back(self, db, clean, at):
+        t, row, made = self._over_one_with_an_event(db, at)
+        assert (row.calendar_event_id, row.calendar_id) == (None, None) and row.created_at > made
+        with her():
+            board_router.record_outcome(board_router.Outcome(**ref(t, outcome=None)), db)
+        db.expire_all()
+        assert (row.calendar_event_id, row.calendar_id, row.created_at) == ("evt-old", "cal-old", made)
+        assert (row.status, row.surprise, row.custom_name) == ("cancelled", True, "Le Bernardin")
+
+    def test_undo_leaves_that_night_when_it_has_a_hold_of_its_own_since(self, db, clean, at):
+        t, row, _ = self._over_one_with_an_event(db, at)
+        row.calendar_event_id = "evt-new"
+        db.commit()
+        with her():
+            board_router.record_outcome(board_router.Outcome(**ref(t, outcome=None)), db)
+        db.expire_all()
+        assert (row.calendar_event_id, row.status, row.surprise) == ("evt-new", "confirmed", False)
+
     def test_a_refused_booked_is_not_saved(self, db, clean, at):
         """The 409 came after the outcome was committed: her board and the
         season's count showed a booking that was refused."""

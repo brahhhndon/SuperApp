@@ -53,7 +53,7 @@ export function FollowingStrip({ data, open, onToggle, onUnfollow, onImport, imp
           )}
           {[['Artists', artists], ['Venues', venues]].map(([label, rows]) => rows.length > 0 && (
             <div key={label}>
-              <h3 className="follow-head">{label}</h3>
+              <h2 className="follow-head">{label}</h2>
               <ul className="following-list">
                 {rows.map((f) => (
                   <li key={f.id}>

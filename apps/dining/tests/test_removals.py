@@ -160,6 +160,25 @@ class TestAHoldLeftAfterAnOutage:
         google_calendar.sync_calendar(db)
         assert "hold-1" not in google.his and removals.pending(db, removals.OWNER) == []
 
+    @pytest.mark.parametrize("title", ["Date night — Dinner out", "Dinner — Dinner out"])
+    def test_the_evening_is_free_whichever_title_the_event_has(self, client, db, google, title):
+        db.add(PlannedNight(date=DAY, custom_name="Dinner out", calendar_event_id="hold-1", status="confirmed",
+                            reservation_time="20:15"))
+        db.add(CalendarBlock(date=DAY, block_type="booked", label=title, source="google_sync"))
+        db.commit()
+        assert client.delete("/api/planned-nights/by-date/{}".format(DAY)).status_code == 204
+        db.expire_all()
+        assert db.scalar(select(CalendarBlock).where(CalendarBlock.date == DAY)) is None
+        assert removals.pending(db, removals.OWNER) == [] and "hold-1" not in google.his
+
+    def test_another_events_evening_is_left(self, client, db, google):
+        db.add(PlannedNight(date=DAY, custom_name="Dinner out", calendar_event_id="hold-1"))
+        db.add(CalendarBlock(date=DAY, block_type="booked", label="Theater", source="google_sync"))
+        db.commit()
+        client.delete("/api/planned-nights/by-date/{}".format(DAY))
+        db.expire_all()
+        assert db.scalar(select(CalendarBlock).where(CalendarBlock.date == DAY)).label == "Theater"
+
 
 class TestTheNotionPage:
     @pytest.fixture(autouse=True)

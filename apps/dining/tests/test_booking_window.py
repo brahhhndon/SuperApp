@@ -11,6 +11,7 @@ from datetime import date, datetime, timedelta
 import pytest
 
 from app.services.booking_window import (
+    by_odds,
     build_night,
     fmt_short,
     js_weekday,
@@ -269,6 +270,30 @@ def test_build_night_groups_and_finds_clashes():
     assert sorted(row.restaurant.name for row in night.out) == ["D", "E"]
     assert len(night.clashes) == 1
     assert sorted(row.restaurant.name for row in night.clashes[0]) == ["A", "B"]
+
+
+def test_open_places_come_best_chance_first():
+    """Fastest-selling first opened every night on the places that were gone (2026-12-28)."""
+    target = date(2026, 9, 10)
+    places = [
+        FakeRestaurant(name="Gone", speed_tier=0, days_out=60),
+        FakeRestaurant(name="Long gone", speed_tier=1, days_out=60),
+        FakeRestaurant(name="Tight", speed_tier=2, days_out=60),
+        FakeRestaurant(name="Always there", speed_tier=3, days_out=60),
+    ]
+    since = window_for(places[0], target, NOW).since_days
+    places.append(FakeRestaurant(name="Good odds", speed_tier=2, days_out=60 - since + 3))
+    places.append(FakeRestaurant(name="Thinning", speed_tier=2, days_out=60 - since + 12))
+    assert [row.restaurant.name for row in build_night(places, target, NOW).open_now] == [
+        "Always there", "Good odds", "Thinning", "Tight", "Long gone", "Gone"]
+
+
+def test_a_live_check_moves_a_place_up_or_down():
+    window = {"since_days": 3}
+    usual = {"cls": "ok", "speed_used": 3}
+    found = {"cls": "ok", "speed_used": 0, "live": True}
+    gone = {"cls": "cold", "speed_used": 3, "live": True}
+    assert sorted([gone, usual, found], key=lambda v: by_odds(v, window)) == [found, usual, gone]
 
 
 def test_winnable_counts_only_fast_and_not_yet_dropped():

@@ -360,4 +360,38 @@ describe('a swipe from the left edge, in the installed app', () => {
     history.replaceState(before, '');
     vi.unstubAllGlobals();
   });
+
+  it('closes a night or a restaurant, which has its own entry too', async () => {
+    vi.stubGlobal('matchMedia', (q) => ({ matches: /standalone|coarse/.test(q), addEventListener() {}, removeEventListener() {} }));
+    const before = history.state;
+    history.replaceState({ idx: 0, detail: true }, '');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    renderAt('/schedules');
+    for (const [type, x] of [['touchstart', 4], ['touchmove', 40], ['touchmove', 120], ['touchend', 120]]) {
+      const point = { clientX: x, clientY: 300 };
+      fireEvent(document.body, Object.assign(new Event(type, { bubbles: true }),
+        { touches: type === 'touchend' ? [] : [point], changedTouches: [point] }));
+    }
+    expect(back).toHaveBeenCalledTimes(1);
+    expect(document.title).toBe('Schedules · Super App');
+    back.mockRestore();
+    history.replaceState(before, '');
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('a page reloaded with a sheet open', () => {
+  it.each([
+    [{ idx: 0, detail: true, sheet: 'sheet-before' }, 1],      // over a night: back onto it
+    [{ idx: 0, sheet: 'sheet-before' }, 0],                    // anywhere else, as it was
+    [{ idx: 0, detail: true }, 0],
+  ])('%o steps back %i', (state, times) => {
+    const before = history.state;
+    history.replaceState(state, '');
+    const back = vi.spyOn(history, 'back').mockImplementation(() => {});
+    renderAt('/schedules');
+    expect(back).toHaveBeenCalledTimes(times);
+    back.mockRestore();
+    history.replaceState(before, '');
+  });
 });

@@ -378,11 +378,20 @@ class PlannedNightCreate(BaseModel):
     status: str = "planned"
     notes: Optional[str] = None
     surprise: bool = False
+    # A night already booked when it is put in: Undo of a removed one.
+    reservation_time: Optional[str] = None
 
     @field_validator("status")
     @classmethod
     def _status(cls, v):
         return _check(v, PLAN_STATUSES, "status")
+
+    @field_validator("reservation_time")
+    @classmethod
+    def _time(cls, value):
+        if value is None or value == "":
+            return None
+        return _time_of_day(value)
 
     @model_validator(mode="after")
     def _needs_a_subject(self):
@@ -404,6 +413,18 @@ def _time_of_day(value: str) -> str:
     return "{:02d}:{:02d}".format(hour, minute)
 
 
+class PlannedNightLeft(BaseModel):
+    """A night as an action left it, sent with that action's Undo."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    restaurant_id: Optional[int] = None
+    custom_name: Optional[str] = None
+    status: str
+    notes: Optional[str] = None
+    reservation_time: Optional[str] = None
+
+
 class PlannedNightUpdate(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -413,6 +434,8 @@ class PlannedNightUpdate(BaseModel):
     notes: Optional[str] = None
     reservation_time: Optional[str] = None
     surprise: Optional[bool] = None
+    # With an Undo: refused (409) when the night is no longer what it undoes.
+    left_as: Optional[PlannedNightLeft] = None
 
     @field_validator("status")
     @classmethod

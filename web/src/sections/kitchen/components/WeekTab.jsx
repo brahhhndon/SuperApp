@@ -4,17 +4,21 @@ import {
 } from '@dnd-kit/core';
 import { CSS } from '@dnd-kit/utilities';
 import { api } from '../api.js';
-import { fetchWeekStrip } from '../../../shared/api.js';
 import Fold from '../../../shared/Fold.jsx';
+import { useLocalDay } from '../../../shared/store/clock.js';
 import { useBackOnline } from '../../../shared/store/status.js';
 import { twelveHour } from '../../../shared/time.js';
 import { DAY_NAMES, LATELY_DAYS, dinnerCandidates, isQuick, suggestWeeknights, weekSeed } from '../suggest.js';
+import { readStrips } from '../strips.js';
 import { computeCoverage } from '../utils.js';
-import { addDays, iso, weekStart } from '../week.js';
+import { addDays, iso, midday, weekStart, weekWindow } from '../week.js';
 import './week-tab-next.css';
 
 /**
  * What is being cooked this week, and what has to be bought for it.
+ *
+ * This week is today and the six days after it, so a Sunday plans the week
+ * ahead. The days since Monday are folded away above it.
  *
  * The cook log was always retrospective — it records a meal after it happened —
  * so dining could plan a night out and kitchen could only remember a night in.
@@ -43,27 +47,30 @@ function formatEventLabel(stripDay) {
   return `${count} NYC event${count === 1 ? '' : 's'}`;
 }
 
-export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList, toast }) {
+/** `changes` goes up when a meal was planned elsewhere (a recipe's Plan): read the week again. */
+export default function WeekTab({ changes = 0, recipes, pantry = {}, onOpenRecipe, onOpenList, toast }) {
   const [offset, setOffset] = useState(0);
   const [planned, setPlanned] = useState([]);
   const [list, setList] = useState(null);
+  const [listError, setListError] = useState('');
   const [stripDays, setStripDays] = useState([]);
   const [stripError, setStripError] = useState('');
-  const [readFor, setReadFor] = useState('');      // the week (its Monday) on screen is the answer for
+  const [readFor, setReadFor] = useState('');      // the week (its first day) on screen is the answer for
   const [busy, setBusy] = useState(false);
-  const [adding, setAdding] = useState(null);      // the date being added to
+  const [adding, setAdding] = useState(null);      // the date being added to, and the day it was begun
   const [shelfOpen, setShelfOpen] = useState(false);
-  const [proposal, setProposal] = useState(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
   );
 
-  const start = useMemo(() => {
-    const d = weekStart(new Date());
-    d.setDate(d.getDate() + offset * 7);
-    return d;
-  }, [offset]);
+  // Moves on at midnight while the screen stays open.
+  const today = useLocalDay();
+  // Suggestions are for the day they were made: after midnight one would be for a day that is over.
+  const [suggested, setSuggested] = useState({ on: '', items: null });
+  const proposal = suggested.on === today ? suggested.items : null;
+  const setProposal = (next) => setSuggested((prev) => ({ on: today, items: typeof next === 'function' ? next(prev.items) : next }));
+  const start = useMemo(() => midday(weekWindow(offset, midday(today)).start), [offset, today]);
 
   // `addDays`, not `start + i * 86400000`. A week containing a DST transition
   // has a 23- or 25-hour day in it, and stepping by elapsed milliseconds either
@@ -72,6 +79,12 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
     () => Array.from({ length: 7 }, (_, i) => addDays(start, i)),
     [start],
   );
+  // The days of this calendar week that are over; none on a Monday.
+  const earlier = useMemo(() => {
+    if (offset !== 0) return [];
+    const monday = weekStart(start);
+    return Array.from({ length: (start.getDay() + 6) % 7 }, (_, i) => addDays(monday, i));
+  }, [offset, start]);
 
   // Only the newest read is drawn: an Undo pressed while the week was still being
   // read again would otherwise be painted over by the older answer.
@@ -81,11 +94,18 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
     const from = iso(days[0]);
     const to = iso(days[6]);
     let stripFailed = false;
+    let listFailed = '';
+    // Whole calendar weeks, though only some days show: this device keeps each answer by
+    // its address, and one that moved on every day left the week empty offline each morning.
+    const monday = weekStart(days[0]);
     try {
       const [meals, shopping, strip] = await Promise.all([
-        api.listPlanned(from, to),
-        api.shoppingList(from, to),
-        fetchWeekStrip(from).catch(() => {
+        api.listPlanned(iso(monday), iso(addDays(monday, 13))),
+        api.shoppingList(from, to).catch((err) => {
+          listFailed = err.message || 'try again';
+          return null;
+        }),
+        readStrips(iso(monday), iso(addDays(monday, 13))).catch(() => {
           stripFailed = true;
           return null;
         }),
@@ -93,6 +113,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
       if (mine !== reading.current) return;
       setPlanned(meals || []);
       setList(shopping);
+      setListError(listFailed);
       setReadFor(from);
       setStripDays(Array.isArray(strip?.days) ? strip.days : []);
       if (stripFailed || !strip) {
@@ -110,7 +131,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
     }
   }, [days, toast]);
 
-  useEffect(() => { load(); }, [load]);
+  useEffect(() => { load(); }, [load, changes]);
   useBackOnline(load);
   // The week on screen now, for what reads it after a change. An Undo tapped after moving to
   // another week read the week it was made in and drew that one (review, Dec 24 2026).
@@ -196,7 +217,6 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
   const dinners = useMemo(() => dinnerCandidates(recipes, pantry), [recipes, pantry]);
   const shelfRecipes = useMemo(() => dinners.slice(0, 8), [dinners]);
 
-  const today = iso(new Date());
   const weekOver = iso(days[6]) < today;
 
   // None left is null, not Monday: "Plan" put the dinner on a day already gone, or on
@@ -206,7 +226,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
       const date = iso(day);
       if (date < today) return false;
       const strip = stripByDate[date];
-      return !(byDate[date]?.length) && !strip?.has_dining && !strip?.has_trip;
+      return !(byDate[date]?.length) && !strip?.has_dining && !strip?.has_trip && !strip?.has_block;
     });
     return open ? iso(open) : null;
   }, [days, byDate, stripByDate, today]);
@@ -299,14 +319,83 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
 
   const shiftWeek = (delta) => {
     setProposal(null);
+    setAdding(null);
     // Another week's meals, list and busy nights are not this one's while it is read,
     // or after its read fails.
     setPlanned([]);
     setList(null);
+    setListError('');
     setStripDays([]);
     setStripError('');
     setOffset((o) => o + delta);
   };
+
+  const dayCell = (day) => {
+    const date = iso(day);
+    const meals = byDate[date] || [];
+    const stripDay = stripByDate[date];
+    const hasContext = Boolean(stripDay?.has_dining || stripDay?.has_trip || stripDay?.has_event);
+    return (
+      <DroppableDay key={date} date={date} className={`weekday${date === today ? ' today' : ''}`}>
+        <h2 className="weekday-name">
+          {DAY_NAMES[(day.getDay() + 6) % 7]}
+          <span className="daynum">{day.getDate()}</span>
+        </h2>
+
+        {hasContext && (
+          <div className="week-context">
+            {stripDay.has_dining && (
+              <span className={`week-ctx-chip ${stripDay.dining_locked ? 'is-busy' : 'is-dining'}`}>
+                {formatDiningLabel(stripDay)}
+              </span>
+            )}
+            {stripDay.has_trip && (
+              <span className="week-ctx-chip is-trip">{formatTripLabel(stripDay)}</span>
+            )}
+            {stripDay.has_event && (
+              <span className="week-ctx-chip is-event">{formatEventLabel(stripDay)}</span>
+            )}
+          </div>
+        )}
+
+        {meals.map((meal) => (
+          <div className="weekmeal" key={meal.id}>
+            {meal.recipeId ? (
+              <button type="button" className="linkish"
+                      onClick={() => onOpenRecipe(meal.recipeId)}>
+                {meal.title}
+              </button>
+            ) : (
+              <span>{meal.title}</span>
+            )}
+            {meal.recipeId && (
+              <Servings meal={meal} makes={makes[meal.recipeId]} busy={busy}
+                onChange={(value) => setServings(meal, value)} />
+            )}
+            <button type="button" className="weekx" aria-label={`Remove ${meal.title}`}
+                    disabled={busy} onClick={() => unplan(meal)}>×</button>
+          </div>
+        ))}
+
+        {adding?.date === date ? (
+          <AddMeal
+            recipes={recipes}
+            busy={busy}
+            onCancel={() => setAdding(null)}
+            onAdd={(body) => plan(date, body)}
+          />
+        ) : (
+          <button type="button" className="weekadd" onClick={() => setAdding({ date, on: today })}>
+            + add
+          </button>
+        )}
+      </DroppableDay>
+    );
+  };
+
+  // A meal being typed at midnight keeps its day where it was, not in the fold with the days that are over.
+  const held = adding && adding.date >= adding.on && !days.some((d) => iso(d) === adding.date) ? adding.date : null;
+  const folded = earlier.filter((d) => iso(d) !== held);
 
   return (
     <div className="weektab">
@@ -348,7 +437,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
       {proposal !== null && (
         <section className="week-suggest-bar" aria-label="Suggested weeknights">
           <div className="week-suggest-head">
-            <h3 className="week-suggest-title">Suggested weeknights</h3>
+            <h2 className="week-suggest-title">Suggested weeknights</h2>
             <div className="week-suggest-actions">
               {proposal.length > 0 && (
                 <button type="button" className="btn btn-primary" disabled={busy} onClick={acceptProposal}>
@@ -364,7 +453,7 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
             <p className="week-suggest-empty">
               {dinners.length === 0
                 ? 'No dinner recipes available to suggest.'
-                : 'No open weeknights to fill: the ones left already have meals, Date Night, or a trip.'}
+                : 'No open weeknights in these seven days: each has a meal, Date Night, a trip or something else on.'}
             </p>
           ) : (
             <ul className="week-suggest-list">
@@ -390,75 +479,20 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
 
       <DndContext sensors={sensors} onDragEnd={handleDragEnd}>
         <div className="week-planner-body">
+          {folded.length > 0 && (
+            <Fold id="kitchen:earlier-days" className="week-earlier" title="Earlier this week" defaultOpen={false}
+              count={folded.reduce((n, d) => n + (byDate[iso(d)]?.length || 0), 0) || null}>
+              <div className="weekgrid">{folded.map(dayCell)}</div>
+            </Fold>
+          )}
           <div className="weekgrid">
-          {days.map((day) => {
-            const date = iso(day);
-            const meals = byDate[date] || [];
-            const stripDay = stripByDate[date];
-            const hasContext = Boolean(stripDay?.has_dining || stripDay?.has_trip || stripDay?.has_event);
-            return (
-              <DroppableDay key={date} date={date} className={`weekday${date === today ? ' today' : ''}`}>
-                <h4>
-                  {DAY_NAMES[(day.getDay() + 6) % 7]}
-                  <span className="daynum">{day.getDate()}</span>
-                </h4>
-
-                {hasContext && (
-                  <div className="week-context">
-                    {stripDay.has_dining && (
-                      <span className={`week-ctx-chip ${stripDay.dining_locked ? 'is-busy' : 'is-dining'}`}>
-                        {formatDiningLabel(stripDay)}
-                      </span>
-                    )}
-                    {stripDay.has_trip && (
-                      <span className="week-ctx-chip is-trip">{formatTripLabel(stripDay)}</span>
-                    )}
-                    {stripDay.has_event && (
-                      <span className="week-ctx-chip is-event">{formatEventLabel(stripDay)}</span>
-                    )}
-                  </div>
-                )}
-
-                {meals.map((meal) => (
-                  <div className="weekmeal" key={meal.id}>
-                    {meal.recipeId ? (
-                      <button type="button" className="linkish"
-                              onClick={() => onOpenRecipe(meal.recipeId)}>
-                        {meal.title}
-                      </button>
-                    ) : (
-                      <span>{meal.title}</span>
-                    )}
-                    {meal.recipeId && (
-                      <Servings meal={meal} makes={makes[meal.recipeId]} busy={busy}
-                        onChange={(value) => setServings(meal, value)} />
-                    )}
-                    <button type="button" className="weekx" aria-label={`Remove ${meal.title}`}
-                            disabled={busy} onClick={() => unplan(meal)}>×</button>
-                  </div>
-                ))}
-
-                {adding === date ? (
-                  <AddMeal
-                    recipes={recipes}
-                    busy={busy}
-                    onCancel={() => setAdding(null)}
-                    onAdd={(body) => plan(date, body)}
-                  />
-                ) : (
-                  <button type="button" className="weekadd" onClick={() => setAdding(date)}>
-                    + add
-                  </button>
-                )}
-              </DroppableDay>
-            );
-          })}
+          {[...(held ? [midday(held)] : []), ...days].map(dayCell)}
           </div>
 
           {shelfOpen && (
             <section className="week-shelf" aria-label="Quick-plan shelf">
               <div className="week-shelf-head">
-                <h3 className="week-shelf-title">Quick-plan shelf</h3>
+                <h2 className="week-shelf-title">Quick-plan shelf</h2>
                 <span className="week-shelf-hint">Drag onto a day or pick a day to plan</span>
               </div>
               {shelfRecipes.length === 0 ? (
@@ -483,11 +517,12 @@ export default function WeekTab({ recipes, pantry = {}, onOpenRecipe, onOpenList
         </div>
       </DndContext>
 
+      {listError && <p className="emptyhint">Could not count the shopping list: {listError}</p>}
       {list && (
         /* The list itself is the List tab now: checked off on both phones,
            amounts added up, by aisle. This says how much there is and goes
            there. */
-        <Fold id="kitchen:shopping-list" level={3} className="shoplist" title="Shopping list"
+        <Fold id="kitchen:shopping-list" className="shoplist" title="Shopping list"
           aside={<span className="shopaside"><span className="ct">{list.items.length}</span></span>}>
           {list.items.length === 0 ? (
             <p className="emptyhint">

@@ -17,6 +17,8 @@ there (see edits.py):
   * `GET|POST /calendar`     — the trip in Google Calendar: status, on, off.
   * `POST /stops/{id}/booked`, `PATCH /stops/{id}`, `POST /stops`,
     `DELETE /stops/{id}`, `POST /places/{id}/status` — the edits.
+  * `POST /stops/{id}/restore`, `POST /stops/{id}/booked/undo` — Undo for a
+    removed stop and for one marked booked. The partner's own only; the owner, either's.
 
 **Any route is for one trip**: `?trip=<id>` (a trip from `GET /trips`), Mexico City when
 none is named (`/plan` alone answers for the current trip instead, or says there is none).
@@ -439,6 +441,8 @@ def _editing(call):
 
     try:
         return call(edits)
+    except edits.ConfirmationChanged as exc:
+        raise HTTPException(409, {"error": str(exc), "confirmation": exc.now})
     except edits.EditRefused as exc:
         raise HTTPException(400, str(exc))
     except NotionError as exc:
@@ -550,10 +554,21 @@ def set_reservation(stop_id: str, body: dict = Body(...)) -> dict:
 
 @api_router.post("/stops/{stop_id}/booked")
 def mark_booked(stop_id: str, body: dict = Body(default={})) -> dict:
-    """Mark a stop booked, with whatever the venue gave as confirmation."""
+    """Mark a stop booked, with whatever the venue gave as `confirmation` (left out: not touched). `opened` is what
+    the form showed before it was typed over; a 409 says Notion has another, and what it is."""
     _page_is_visible(stop_id)
-    confirmation = _text_field(body if isinstance(body, dict) else {}, "confirmation")
-    return _editing(lambda e: e.mark_booked(stop_id, confirmation))
+    fields = {k: _text_field(body if isinstance(body, dict) else {}, k) for k in ("confirmation", "opened")}
+    return _editing(lambda e: e.mark_booked(stop_id, fields["confirmation"], opened=fields["opened"]))
+
+
+@api_router.post("/stops/{stop_id}/booked/undo")
+def undo_booked(stop_id: str, body: dict = Body(...)) -> dict:
+    """Undo one Mark booked (`undo`, from its answer), unless the stop's booking was changed since."""
+    _page_is_visible(stop_id)
+    if not isinstance(body, dict) or not isinstance(body.get("undo"), str):
+        raise HTTPException(400, "send the undo that Mark booked answered with")
+    _editing(lambda e: e.undo_booked(stop_id, body["undo"]))
+    return {"ok": True}
 
 
 @api_router.patch("/stops/{stop_id}")
@@ -584,7 +599,16 @@ def add_stop(body: dict = Body(...)) -> dict:
 def remove_stop(stop_id: str) -> dict:
     """Take back a stop the app added. Others are removed in Notion."""
     _page_is_visible(stop_id)
-    _editing(lambda e: e.remove_added_stop(stop_id))
+    undoable = _editing(lambda e: e.remove_added_stop(stop_id))
+    return {"ok": True} if undoable else {"ok": True, "undo": None}
+
+
+@api_router.post("/stops/{stop_id}/restore")
+def restore_stop(stop_id: str) -> dict:
+    """Undo of a removal: a stop the app added comes back out of Notion's trash, as it was."""
+    _page_is_visible(stop_id)
+    _trip_is_visible()                                   # removed, the stop's page no longer says which trip it is in
+    _editing(lambda e: e.restore_added_stop(stop_id))
     return {"ok": True}
 
 

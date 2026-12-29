@@ -37,6 +37,7 @@ from app.services.google_calendar import GoogleCalendarError
 from app.services.booking_window import (
     MONTH_NAMES,
     build_night,
+    by_odds,
     fmt_short,
     js_weekday,
     now_local,
@@ -347,7 +348,8 @@ def night_detail(target: date_type, db: Session = Depends(get_db)) -> NightOut:
         plan=None if viewer.called_off(plan) else viewer.night(plan),
         scans=scans,
         alarm=rows(night.alarm),
-        open_now=rows(night.open_now),
+        # Again, now that a check has replaced some estimates.
+        open_now=sorted(rows(night.open_now), key=lambda row: by_odds(row.verdict, row.window)),
         out=rows(night.out),
         clashes=clashes,
     )

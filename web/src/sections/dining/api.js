@@ -8,10 +8,11 @@
 // The section prefix lives here and nowhere else -- see the note in
 // sections/kitchen/api.js. Every call below still says "/api/restaurants".
 import { apiFetch } from "../../shared/api.js";
+import { noteNotShown } from "../../shared/store/status.js";
 
 const BASE = "/api/dining";
 
-async function request(path, { method = "GET", body, params } = {}) {
+async function request(path, { method = "GET", body, params, signal, keep = true } = {}) {
   let url = path.replace(/^\/api/, BASE);
   if (params) {
     const query = new URLSearchParams();
@@ -28,7 +29,8 @@ async function request(path, { method = "GET", body, params } = {}) {
     method,
     headers: body ? { "Content-Type": "application/json" } : undefined,
     body: body ? JSON.stringify(body) : undefined,
-  });
+    signal,
+  }, { keep });
 
   if (response.status === 204) return null;
 
@@ -51,7 +53,7 @@ async function request(path, { method = "GET", body, params } = {}) {
     if (/<!doctype html|<html/i.test(detail)) {
       detail = `The server returned ${response.status} — it may be restarting. Try again in a moment.`;
     }
-    throw new Error(detail);
+    throw Object.assign(new Error(detail), { status: response.status });
   }
   return payload;
 }
@@ -71,6 +73,15 @@ export function url(path) {
   return path.replace(/^\/api/, BASE);
 }
 
+let nightShown = null;
+
+/** The night being asked for. One is on screen at a time, so a saved copy of the last says nothing (store/status.js). */
+function showing(date) {
+  if (nightShown && nightShown !== date) noteNotShown(url(`/api/nights/${nightShown}`));
+  nightShown = date;
+  return date;
+}
+
 export const api = {
   restaurants: () => request("/api/restaurants"),
   updateRestaurant: (id, patch) =>
@@ -80,7 +91,7 @@ export const api = {
   deleteRestaurant: (id) => request(`/api/restaurants/${id}`, { method: "DELETE" }),
   // Your say on going: "yes" (Want to go), "no" (Not for me), or null to take it back.
   voteRestaurant: (id, vote) => request(`/api/restaurants/${id}/vote`, { method: "PUT", body: { vote } }),
-  restaurantNights: (id) => request(`/api/restaurants/${id}/nights`),
+  restaurantNights: (id, params) => request(`/api/restaurants/${id}/nights`, { params }),
   exportRestaurants: () => request("/api/restaurants/export"),
   importRestaurants: (payload) =>
     request("/api/restaurants/import", { method: "POST", body: payload }),
@@ -100,13 +111,16 @@ export const api = {
   // answer, which index.html may already have asked for (first_screen.py).
   firstScreen: () => request("/api/first-screen"),
   months: (start, count) => request("/api/calendar/months", { params: { start, count } }),
-  night: (date) => request(`/api/nights/${date}`),
+  night: (date) => request(`/api/nights/${showing(date)}`),
 
   blocks: (start, end) => request("/api/calendar/blocks", { params: { start, end } }),
   saveBlock: (block) => request("/api/calendar/blocks", { method: "POST", body: block }),
   deleteBlock: (id) => request(`/api/calendar/blocks/${id}`, { method: "DELETE" }),
 
   plans: () => request("/api/planned-nights"),
+  // The same from the server or not at all, for a write that depends on it: the device's
+  // saved copy may predate a booking.
+  plansNow: () => request("/api/planned-nights", { keep: false, signal: AbortSignal.timeout(15000) }),
   plan: (payload) => request("/api/planned-nights", { method: "POST", body: payload }),
   unplanDate: (date) => request(`/api/planned-nights/by-date/${date}`, { method: "DELETE" }),
   deletePlan: (id, removeHold) =>

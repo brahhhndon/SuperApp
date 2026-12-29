@@ -126,6 +126,19 @@ class TestDroppingOne:
         assert client.delete(f"/api/saved/{key}").json()["removed"] == 1
         assert saved(client) == []
 
+    def test_undo_keeps_it_again_as_it_was(self, client):
+        """The screen's Undo posts the row the list gave it."""
+        client.post("/api/saved", json={**AN_EVENT, "event_status": "moved"})
+        before = saved(client)[0]
+        client.delete("/api/saved/" + before["event_key"])
+        assert saved(client) == []
+        client.post("/api/saved", json=before)
+        after = saved(client)[0]
+        for row in (before, after):
+            row.pop("saved_id"), row.pop("saved_at")
+        assert after == before
+        assert after["event_status"] == "moved"
+
     def test_removing_something_that_is_not_there_is_not_an_error(self, client):
         r = client.delete("/api/saved/nothing-by-this-key")
         assert r.status_code == 200

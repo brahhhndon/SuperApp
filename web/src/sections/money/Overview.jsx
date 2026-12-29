@@ -15,7 +15,10 @@ import { DayChange } from './Portfolio.jsx';
 import MonthReviewCard from './MonthReview.jsx';
 import LeftToSpend from './LeftToSpend.jsx';
 import Goals from './Goals.jsx';
+import { filingYear } from './periods.js';
+import { TaxLink } from './TaxYear.jsx';
 import { PaceChart, Sparkline } from './Pace.jsx';
+import { asOfDay, fromOldBalance } from '../../shared/asOf.js';
 import { cardDue, dayHeading, daysBetween, inDays, isoDay, labelOf, monthShort, otherOwner, ownerLabel, parseDay, shortDate, share, usd, viewerOwner } from './lib.js';
 import Pending, { usePending } from '../../shared/Pending.jsx';
 import { EMPTY, spendingLink, toSearch } from './activityFilters.js';
@@ -25,6 +28,7 @@ import AccountSheet from './AccountSheet.jsx';
 import NetWorthSheet from './NetWorthSheet.jsx';
 import NeedsActions, { NeedsTitle, UndoNotice } from '../../shared/NeedsActions.jsx';
 import { refreshAttention, useAttention } from '../../shared/store/attention.js';
+import { isPartner } from '../../shared/viewer.js';
 
 /**
  * Overview: am I OK until payday? Safe to spend first, as one bar, then what
@@ -343,11 +347,14 @@ function MonthCard({ data }) {
   );
 }
 
+// What net worth adds up, as the server's (apps/money/views.py NET_ROLES): not "Other".
+const NET_ROLES = ['checking', 'savings', 'card', 'loan', 'investment'];
+
 const ROLE_GROUPS = [
   ['Cash', (a) => a.role === 'checking' || a.role === 'savings'],
   ['Cards and loans', (a) => a.role === 'card' || a.role === 'loan'],
   ['Investments', (a) => a.role === 'investment'],
-  ['Other', (a) => !['checking', 'savings', 'card', 'loan', 'investment'].includes(a.role)],
+  ['Other', (a) => !NET_ROLES.includes(a.role)],
 ];
 
 /**
@@ -373,6 +380,7 @@ function Accounts({ data }) {
   const change = span > 0 ? recent.at(-1) - recent[0] - later.reduce((sum, p) => sum + (p.new?.total || 0), 0) : null;
   const added = later.reduce((sum, p) => sum + (p.added || 0), 0);
   const shown = (data.accounts || []).filter((a) => !a.hidden);
+  const old = shown.filter((a) => a.as_of && !a.counted_once && NET_ROLES.includes(a.role));
   const byOwner = nw.by_owner || {};
   // Yours, joint, then the other person's: from the side of whoever is looking (lib.js).
   const split = shown.some((a) => a.owner && a.owner !== viewerOwner())
@@ -392,6 +400,9 @@ function Accounts({ data }) {
             <p className="money-stat-note">{change >= 0 ? 'Up' : 'Down'} {usd(Math.abs(change), { whole: true })} in {span} {span === 1 ? 'day' : 'days'}{added ? `, not counting ${added} ${added === 1 ? 'account' : 'accounts'} added` : ''}</p>
           )}
           {split.length > 1 && <p className="money-stat-note">{split.join(' · ')}</p>}
+          {old.length > 0 && (
+            <p className="money-stat-note">Counts {old.length} older {old.length === 1 ? 'balance' : 'balances'}, dated below</p>
+          )}
         </div>
         <Sparkline values={recent} label={`Net worth over the last ${span} ${span === 1 ? 'day' : 'days'}`} />
         <span className="visually-hidden">, see it over time</span>
@@ -413,6 +424,7 @@ function Accounts({ data }) {
                       <span className="money-row-sub">
                         {a.institution_name}{a.mask ? ` ••${a.mask}` : ''}{a.role === 'card' ? ' · owed' : ''}
                         {ownerLabel(a.owner) ? ` · ${ownerLabel(a.owner)}` : ''}
+                        {a.as_of ? ` · as of ${asOfDay(a.as_of)}` : ''}
                       </span>
                     </span>
                     <span className="money-row-amount">{usd(a.current, { whole: true })}</span>
@@ -485,6 +497,7 @@ export default function Overview({ status, onReconnected }) {
 
   const { safe } = data;
   const days = Math.max(1, daysBetween(data.today, safe.payday.date));
+  const oldChecking = fromOldBalance((safe.checking || []).filter((a) => a.as_of).map((a) => ({ name: a.name, since: a.as_of })));
   const broken = (status.logins || []).filter((l) => l.status === 'reconnect' || l.status === 'error');
 
   const cards = {
@@ -501,6 +514,7 @@ export default function Overview({ status, onReconnected }) {
           <p className="money-dim">
             About {usd(safe.per_day, { whole: true })} a day for {days} {days === 1 ? 'day' : 'days'} · checking {usd(safe.checking_total, { whole: true })}
           </p>
+          {oldChecking && <p className="money-warn"><Icon name="clock" /> {oldChecking}</p>}
           {safe.short > 0 && (
             <p className="money-warn" role="status">
               <Icon name="clock" /> {usd(safe.short, { whole: true })} short on {shortDate(safe.low.date)}
@@ -513,7 +527,13 @@ export default function Overview({ status, onReconnected }) {
         <WorkedOut safe={safe} open={explain} onClose={() => setExplain(false)} />
       </>
     ),
-    review: <NeedsYou data={data} />,
+    review: (
+      <>
+        <NeedsYou data={data} />
+        {/* While the forms arrive and are filed, the year they are for. */}
+        {filingYear(data.today) && <TaxLink year={filingYear(data.today)} />}
+      </>
+    ),
     left: <LeftToSpend />,
     coming: (
       <section className="money-panel" aria-labelledby="money-coming">
@@ -575,11 +595,10 @@ export default function Overview({ status, onReconnected }) {
                   onOpen={(id) => setInvesting({ id, back: false })} />
               ))}
             </ul>
-            {data.holdings.items.length > 5 && (
-              <button type="button" className="money-link money-hold-more" onClick={() => setInvesting({ all: true })}>
-                See all {data.holdings.items.length}<Icon name="forward" />
-              </button>
-            )}
+            {/* Always: allocation, gains and the tax year are only in the sheet, however few the holdings. */}
+            <button type="button" className="money-link money-hold-more" onClick={() => setInvesting({ all: true })}>
+              {data.holdings.items.length > 5 ? `See all ${data.holdings.items.length}` : isPartner() ? 'Gains and allocation' : 'Gains, allocation and tax year'}<Icon name="forward" />
+            </button>
             <p className="money-dim money-small">Read-only: nothing here can buy or sell.</p>
           </section>
         )}
@@ -602,7 +621,9 @@ export default function Overview({ status, onReconnected }) {
         <div className="money-banner" key={l.id} role="status">
           <Icon name="sync" />
           <span className="money-grow">{l.status_detail || `${l.institution_name} needs you to sign in again`}</span>
-          {l.status === 'reconnect' && (
+          {/* Coinbase takes a new key, in Settings; Plaid's sign-in refused it here. */}
+          {l.status === 'reconnect' && l.source === 'coinbase' && <a className="btn" href="#settings">Open Settings</a>}
+          {l.status === 'reconnect' && l.source !== 'coinbase' && (
             <button type="button" className="btn" onClick={() => reconnect(l)}>Sign in</button>
           )}
         </div>

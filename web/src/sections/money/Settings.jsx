@@ -20,6 +20,7 @@ import TagSettings from './TagSettings.jsx';
 import Problem from './Problem.jsx';
 import YourChanges, { GROUP_IDS, groupFold, groupHeading } from './YourChanges.jsx';
 import FindSetting, { goTo } from './FindSetting.jsx';
+import TypedSelect from './TypedSelect.jsx';
 
 
 // An account kind, in words, for a connection's health (N20).
@@ -521,10 +522,11 @@ export default function Settings({ onChanged }) {
                 {/* What an account is and whether it shows are his: his partner takes only Paid from, on a card. */}
                 {!partner && (
                   <>
-                    <select className="money-select money-select-small" aria-label={`What ${a.name} is`} value={a.role}
-                      onChange={(e) => act(() => money.patch(`/accounts/${encodeURIComponent(a.id)}`, { role: e.target.value }), `${a.name}: saved`)}>
+                    <TypedSelect id={`money-role-${a.id}`} label={`What ${a.name} is`} className="money-select money-select-small" value={a.role}
+                      saveAs={(role) => `Save as ${ROLES.find(([id]) => id === role)?.[1]}`}
+                      onSave={(role) => act(() => money.patch(`/accounts/${encodeURIComponent(a.id)}`, { role }), `${a.name}: saved`)}>
                       {ROLES.map(([id, label]) => <option key={id} value={id}>{label}</option>)}
-                    </select>
+                    </TypedSelect>
                     <label className="money-switch">
                       <input type="checkbox" role="switch" checked={!a.hidden} disabled={a.counted_once}
                         onChange={(e) => act(() => money.patch(`/accounts/${encodeURIComponent(a.id)}`, { hidden: !e.target.checked }), `${a.name}: saved`)} />

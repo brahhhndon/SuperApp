@@ -71,15 +71,19 @@ export default function Talks({ data, onChanged }) {
   const archived = all.filter((t) => t.archived);
   const roles = (data.roles || []).filter((r) => !r.archived);
   const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
 
   /* One request for the whole new order rather than one per row. A move
      renumbers every row after it, and five requests for one tap is both slow
      and a half-applied order away from nonsense if the third one fails. */
   async function move(from, to) {
     setBusy(true);
+    setError('');
     try {
       await career.put('/talks/order', { ids: moved(talks, from, to).map((t) => t.id) });
       await onChanged();
+    } catch (err) {
+      setError(err.message || 'Could not save that order.');
     } finally {
       setBusy(false);
     }
@@ -96,6 +100,7 @@ export default function Talks({ data, onChanged }) {
           summary line, so a tailored résumé can pick the two that suit a
           company instead of repeating the same sentence.
         </p>
+        {error && <p className="career-error" role="alert">{error}</p>}
         <ul className="career-list">
           {talks.map((talk, i) => (
             <TalkRow

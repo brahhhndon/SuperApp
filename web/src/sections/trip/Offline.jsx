@@ -44,6 +44,9 @@ export function offlineStatus(now = Date.now(), storage = viewerStorage()) {
   const status = {
     plan: plan?.saved && fresh(plan.saved, now) ? plan.saved : null,
     places: places?.saved && fresh(places.saved, now) ? { saved: places.saved, count: places.places.length } : null,
+    // When a copy too old to count as ready was saved: it still opens with no signal, so it is not "not saved".
+    oldPlan: plan?.saved && !fresh(plan.saved, now) ? plan.saved : null,
+    oldPlaces: places?.saved && !fresh(places.saved, now) ? places.saved : null,
     confirmations: stops.filter((s) => s.confirmation).length,
     // Tickets are files Notion signs for an hour: nothing on this phone, so the card says so.
     tickets: stops.filter((s) => s.tickets > 0).map((s) => ({ id: s.id, name: s.name, date: s.date }))
@@ -98,12 +101,15 @@ export function OfflineCard({ city = 'the city', timezone }) {
         : <Chip tone="warning">Not ready</Chip>}>
       <ul className="trip-offline">
         <Row done={Boolean(status.plan)}>
-          {status.plan ? `The plan is on this phone, saved ${ago(status.plan)}.` : 'The plan is not saved yet: open Plan once with a signal.'}
+          {status.plan ? `The plan is on this phone, saved ${ago(status.plan)}.`
+            : status.oldPlan ? `The plan on this phone was saved ${ago(status.oldPlan)} and may be out of date: open Plan with a signal.`
+              : 'The plan is not saved yet: open Plan once with a signal.'}
         </Row>
         <Row done={Boolean(status.places)}>
           {status.places
             ? `${status.places.count} places are on this phone, saved ${ago(status.places.saved)}.`
-            : 'The places are not saved yet.'}
+            : status.oldPlaces ? `The places on this phone were saved ${ago(status.oldPlaces)} and may be out of date.`
+              : 'The places are not saved yet.'}
           {!status.places && (
             <button type="button" className="btn btn-primary" onClick={saveNow} disabled={saving}>
               {saving ? 'Saving…' : 'Save places now'}

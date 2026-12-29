@@ -288,9 +288,10 @@ describe('a surprise night, to his partner', () => {
     const busy = (await screen.findByText('Sat Dec 5')).closest('.dn-prow');
     expect(within(busy).getByText('Busy')).toBeTruthy();
     expect(within(busy).queryAllByRole('button')).toHaveLength(0);
-    // His partner may remove an ordinary plan, but not hold it, confirm it or make a surprise of it.
+    // His partner may record a table and remove an ordinary plan, but not hold it or make a surprise of it.
     const ordinary = screen.getByText('Sat Dec 12').closest('.dn-prow');
-    expect(within(ordinary).queryByRole('button', { name: /Surprise|Got it|Add hold|Change time/ })).toBeNull();
+    expect(within(ordinary).queryByRole('button', { name: /Surprise|hold/ })).toBeNull();
+    expect(within(ordinary).getByRole('button', { name: 'Got it?' })).toBeTruthy();
     expect(within(ordinary).getByRole('button', { name: /Remove the plan/ })).toBeTruthy();
   });
 

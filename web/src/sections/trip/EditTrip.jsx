@@ -32,6 +32,8 @@ export function backTo(trip, changes) {
       back.private = Boolean(trip.private);
     } else if (was[key]) {
       back[key] = was[key];
+    } else if (key === 'language' || key === 'units') {
+      back[key] = '';                                          // it was blank, and the server takes a blank for these two
     }
   });
   return back;
@@ -55,8 +57,9 @@ export default function EditTrip({ open, onClose, trip, onSaved, onTrashed }) {
   if (f.end && f.end !== trip.end) changes.end = f.end;
   if (f.zone.trim() && f.zone.trim() !== (s.timezone || '')) changes.timezone = f.zone.trim();
   if (CODE.test(f.currency.trim()) && f.currency.trim().toUpperCase() !== (s.currency || '')) changes.currency = f.currency.trim().toUpperCase();
-  if (f.language.trim() && f.language.trim() !== (s.language || '')) changes.language = f.language.trim();
-  if (f.units && f.units !== (s.units || '')) changes.units = f.units;
+  // These two may go back to nothing: the trip then reads them from its country.
+  if (f.language.trim() !== (s.language || '')) changes.language = f.language.trim();
+  if (f.units !== (s.units || '')) changes.units = f.units;
   if (!partner && f.private !== Boolean(trip.private)) changes.private = f.private;
   if (home) changes.home = { lat: home.lat, lon: home.lon, label: home.name, address: home.label };
   const changed = Object.keys(changes).length > 0;

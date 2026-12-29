@@ -189,6 +189,9 @@ class TestSafeToSpend:
         rows += [self._rent("chk-2", "2026-{:02d}-09".format(m)) for m in (7, 8, 9, 10)]
 
         class Plaid:
+            def signed_in(self, _token):
+                return {}
+
             def transactions_sync(self, _token, _cursor):
                 return {"added": rows, "modified": [], "removed": [], "accounts": accounts, "next_cursor": "1",
                         "status": "HISTORICAL_UPDATE_COMPLETE"}

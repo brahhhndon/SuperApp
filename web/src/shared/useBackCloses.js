@@ -4,11 +4,17 @@ import { useEffect, useRef } from 'react';
 // The entries of what is open now.
 const live = new Set();
 
+/** Whether the entry with this state is a sheet's that is open now, not one it left behind. */
+export const sheetIsOpen = (state) => Boolean(state?.sheet && live.has(state.sheet));
+
 /**
  * Back over an entry whose sheet is gone goes one more. A link followed from inside a sheet goes
  * on top of the sheet's entry, which can then no longer be taken out: Back came to it later, the
  * same page again, and seemed to do nothing (Dec 24). Going Forward stops on it, or what lies
  * past it could not be reached. The shell's, with the router's location and navigation type.
+ *
+ * A page reloaded with a sheet over a pushed detail (`detail` in the state: the detail's own entry
+ * is under the sheet's) goes back to the detail's, or its first Back would do nothing.
  */
 export function useSkipClosedSheets(location, navigationType) {
   const at = useRef(null);
@@ -16,7 +22,9 @@ export function useSkipClosedSheets(location, navigationType) {
     const state = globalThis.history?.state;
     const from = at.current;
     at.current = state?.idx ?? 0;
-    if (navigationType === 'POP' && from > at.current && state?.sheet && !live.has(state.sheet)) globalThis.history.back();
+    const left = state?.sheet && !live.has(state.sheet);
+    const reloaded = from === null && state?.detail;
+    if (left && (reloaded || (navigationType === 'POP' && from > at.current))) globalThis.history.back();
   }, [location, navigationType]);
 }
 

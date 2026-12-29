@@ -32,6 +32,10 @@ export function eventStatus(event) {
 
 // ── Time ─────────────────────────────────────────────────────────────────────
 
+const MONTH = '(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)';
+// The 12 of "Dec 12 - 8pm" (or "12/12 - 8pm", "2026-12-12 - 8pm") is a day, not an hour.
+const SPAN = new RegExp(`(?<!\\b${MONTH}\\.?\\s+|\\d/|\\d-\\d{1,2}-)\\b(\\d{1,2})(?::(\\d{2}))?\\s*(?:-|–|—|to|until|till)\\s*(\\d{1,2})(?::(\\d{2}))?\\s*([ap])\\.?m\\b`, 'i');
+
 /**
  * Minutes past midnight for an event's start, mirroring the server's parser.
  *
@@ -46,12 +50,30 @@ export function startMinutes(event) {
   if (!m) return 24 * 60 + 1;
   // "7-9pm" starts at 7pm, not 9pm: the pm belongs to both ends. "11-1pm"
   // starts in the morning.
-  const span = /\b(\d{1,2})(?::(\d{2}))?\s*(?:-|–|—|to|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/i.exec(text);
+  const span = SPAN.exec(text);
   if (span && span.index < m.index && parseInt(span[1], 10) <= 12) {
     const start = at(span[1], span[2], span[5]);
     return start > at(span[3], span[4], span[5]) ? (start + 720) % 1440 : start;
   }
   return at(m[1], m[2], m[3]);
+}
+
+// How long an event with no end listed is taken to run.
+const USUAL_MINUTES = 180;
+
+/** Whether an event is over at `minute` of the day `today`. Never for one whose time can't be read. */
+export function isOver(event, today, minute) {
+  if (!today || event?._event_date !== today) return false;
+  const start = startMinutes(event);
+  if (start > 24 * 60) return false;
+  const text = (event.time || '').slice(0, 120);
+  const span = /(?:-|–|—|to|until|till)\s*(\d{1,2})(?::(\d{2}))?\s*([ap])\.?m\b/i.exec(text);
+  let end = start + USUAL_MINUTES;
+  if (span) {
+    end = (parseInt(span[1], 10) % 12) * 60 + (parseInt(span[2], 10) || 0) + (/p/i.test(span[3]) ? 720 : 0);
+    if (end <= start) end += 24 * 60;            // past midnight
+  }
+  return minute >= end;
 }
 
 /**
@@ -565,11 +587,13 @@ export const TIME_BANDS = ['Morning', 'Afternoon', 'Evening', 'All Day'];
  * Empty bands are dropped rather than shown empty: a heading with nothing
  * under it is a gap the reader has to interpret.
  */
-export function groupByTime(events) {
+export function groupByTime(events, { today, minute } = {}) {
+  const over = events.filter((event) => isOver(event, today, minute));
   const buckets = new Map(TIME_BANDS.map((band) => [band, []]));
   const other = [];
 
   for (const event of events) {
+    if (over.includes(event)) continue;
     const band = event.time_of_day || '';
     if (buckets.has(band)) buckets.get(band).push(event);
     else other.push(event);
@@ -583,6 +607,8 @@ export function groupByTime(events) {
   // the end of the day is the least misleading place for them — the beginning
   // would claim a morning the data does not support.
   if (other.length) groups.push({ key: 'unscheduled', label: 'Time not listed', events: other });
+  // Last, so the first thing on the screen can still be gone to.
+  if (over.length) groups.push({ key: 'over', label: 'Earlier today', events: over });
   return groups;
 }
 

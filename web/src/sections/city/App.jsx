@@ -1,6 +1,6 @@
 import { useBackOnline } from '../../shared/store/status.js';
 import PullToRefresh from '../../shared/PullToRefresh.jsx';
-import { Suspense, lazy, useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { Suspense, lazy, useCallback, useEffect, useEffectEvent, useMemo, useRef, useState } from 'react';
 import './city-split.css';
 import * as api from './api.js';
 import Controls from './components/Controls.jsx';
@@ -131,6 +131,8 @@ export default function CityApp() {
   // loading (a real search) | ready | error
   const [status, setStatus] = useState('peeking');
   const [error, setError] = useState('');
+  // The request that failed, for Try again: the same day and place, asked the same way.
+  const [failed, setFailed] = useState(null);
   const [toast, setToast] = useState('');
   const [sort, setSort] = useState(restored.sort);
   const [disabledSources, setDisabledSources] = useState(new Set());
@@ -177,6 +179,8 @@ export default function CityApp() {
   const [importing, setImporting] = useState(false);
   // An Undo offered with the toast: a function, or null.
   const [undo, setUndo] = useState(null);
+  // One message at a time: a new one takes the last one's Undo away with it.
+  const say = (text, undoIt = null) => { setToast(text); setUndo(() => undoIt); };
 
   // The server owns which boroughs exist and which are switched on, so enabling
   // one is a config change there with no edit here.
@@ -301,6 +305,7 @@ export default function CityApp() {
       // error about a day they already stepped past.
       if (!current()) return;
       setError(err.message || 'Could not reach the server.');
+      setFailed({ what: { date, borough, isWeekend }, mode });
       setStatus('error');
     }
   }, []);
@@ -461,6 +466,25 @@ export default function CityApp() {
   );
   const highlightedPlaceId = hoveredPlaceId || activePlaceId;
 
+  // Back on the app after midnight: a day that has passed since it was last looked at moves on to today,
+  // which only asks for a saved answer (the effect above). A day already past when it was chosen stays,
+  // and so does a weekend, whose answer covers all of it. Only on coming back, so an evening's list is
+  // never swapped while it is being read at midnight.
+  const lastSeen = useRef(todayIso());
+  const onReturn = useEffectEvent(() => {
+    const today = todayIso();
+    const before = lastSeen.current;
+    lastSeen.current = today;
+    if (state.isWeekend || state.date < before || state.date >= today) return;
+    closePlace();
+    setState((s) => ({ ...s, date: today }));
+  });
+  useEffect(() => {
+    const back = () => { if (document.visibilityState === 'visible') onReturn(); };
+    document.addEventListener('visibilitychange', back);
+    return () => document.removeEventListener('visibilitychange', back);
+  }, []);
+
   // The Filters sheet: the page's own filter and counts over a draft, so its
   // "Show N" is the number the list will have once it is applied.
   const withZips = useCallback((draft) => {
@@ -566,7 +590,14 @@ export default function CityApp() {
     }
   }, []);
 
-  useBackOnline(() => { refreshSaved(); refreshFollows(); });
+  useBackOnline(() => {
+    refreshSaved();
+    refreshFollows();
+    // Only what the pickers offer: the borough chosen stays.
+    api.fetchBoroughs()
+      .then((payload) => setRegistry({ boroughs: (payload.boroughs || []).filter((b) => b.enabled) }))
+      .catch(() => { /* the ones already offered stay */ });
+  });
   useEffect(() => {
     let live = true;
     api.fetchFollows()
@@ -596,7 +627,7 @@ export default function CityApp() {
       setToast(r?.created === false ? `Already following ${name}` : `Following ${name}`);
       setUndo(made && r?.created ? () => async () => { await api.unfollow(made.id); await refreshFollows(); } : null);
     } catch (err) {
-      setToast(err.message || `Could not follow ${name}`);
+      say(err.message || `Could not follow ${name}`);
     } finally {
       setFollowBusy(false);
     }
@@ -619,7 +650,7 @@ export default function CityApp() {
         await refreshFollows();
       });
     } catch (err) {
-      setToast(err.message || `Could not unfollow ${row.name}`);
+      say(err.message || `Could not unfollow ${row.name}`);
     } finally {
       await refreshFollows();
       setFollowBusy(false);
@@ -635,7 +666,7 @@ export default function CityApp() {
       const ids = r?.added || [];
       setUndo(ids.length ? () => async () => { await api.undoLidarrImport(ids); await refreshFollows(); } : null);
     } catch (err) {
-      setToast(err.message || 'Could not read Lidarr');
+      say(err.message || 'Could not read Lidarr');
     } finally {
       setImporting(false);
     }
@@ -662,16 +693,21 @@ export default function CityApp() {
     // fail by silently never matching, which looks exactly like "saving is
     // broken" and is much harder to see.
     const key = event.event_key;
-    if (!key) { setToast('This event cannot be saved'); return; }
+    if (!key) { say('This event cannot be saved'); return; }
     const wasSaved = savedKeys.has(key);
+    // What was kept, not the listing on screen: Undo puts back the same words and status.
+    const kept = savedEvents.find((e) => e.event_key === key) || event;
     setSavedKeys((keys) => {
       const next = new Set(keys);
       if (wasSaved) next.delete(key); else next.add(key);
       return next;
     });
     try {
-      if (wasSaved) await api.unsaveEvent(key);
-      else await api.saveEvent(event);
+      if (wasSaved) {
+        await api.unsaveEvent(key);
+        // It may not be in the results on screen, where its star could save it again.
+        say(`Removed ${event.title} from saved`, async () => { await api.saveEvent(kept); await refreshSaved(); });
+      } else await api.saveEvent(event);
       await refreshSaved();
     } catch (err) {
       setSavedKeys((keys) => {
@@ -679,7 +715,7 @@ export default function CityApp() {
         if (wasSaved) next.add(key); else next.delete(key);
         return next;
       });
-      setToast(err.message || 'Could not save that');
+      say(err.message || 'Could not save that');
     }
   };
 
@@ -689,10 +725,10 @@ export default function CityApp() {
   };
 
   const addToCalendar = (event) => {
-    if (!event?._event_date) { setToast('No date on this event to add'); return; }
+    if (!event?._event_date) { say('No date on this event to add'); return; }
 
     openCalendarFile({ ...event, date: event._event_date });
-    setToast('Opening in your calendar');
+    say('Opening in your calendar');
   };
 
   const saveDigest = async () => {
@@ -704,9 +740,9 @@ export default function CityApp() {
         events: visible,
         summary: data?.summary || '',
       });
-      setToast('Digest saved');
+      say('Digest saved');
     } catch (err) {
-      setToast(err.message || 'Could not save the digest');
+      say(err.message || 'Could not save the digest');
     } finally {
       setSavingDigest(false);
     }
@@ -736,7 +772,13 @@ export default function CityApp() {
       {/* Not <main>: the shell's <main> already holds every section, and a
           second one inside it is two "main" landmarks (axe). */}
       <div className="city-main">
-        {error && <div className="error-box" role="alert">{error}</div>}
+        {/* Try again asks as the failed request did: after a look for a saved answer it never starts a search. */}
+        {error && (
+          <div className="error-box" role="alert">
+            <p>{error}</p>
+            {failed && <button type="button" className="btn" onClick={() => search(failed.what, failed.mode)}>Try again</button>}
+          </div>
+        )}
 
         {/* Saved events, behind a toggle rather than a route.
             The star would otherwise be write-only — a thing you can do and
@@ -808,13 +850,13 @@ export default function CityApp() {
 
         {status === 'peeking' && (
           <div className="loading-state">
-            <h3>Checking for saved results…</h3>
+            <h2 className="loading-title">Checking for saved results…</h2>
           </div>
         )}
 
         {status === 'idle' && (
           <div className="loading-state">
-            <h3>{scopeLabel ? `Nothing searched yet for ${scopeLabel}` : 'Nothing searched yet'}</h3>
+            <h2 className="loading-title">{scopeLabel ? `Nothing searched yet for ${scopeLabel}` : 'Nothing searched yet'}</h2>
             <p>A search asks about a dozen sources and takes a little while.</p>
             <button type="button" className="btn btn-primary" onClick={() => search(
               { date: state.date, borough: state.borough, isWeekend: state.isWeekend }, 'find')}>
@@ -826,7 +868,7 @@ export default function CityApp() {
         {status === 'loading' && (
           <div className="loading-state">
             <div className="spinner" aria-hidden="true" />
-            <h3>{scopeLabel ? `Searching ${scopeLabel}…` : 'Searching…'}</h3>
+            <h2 className="loading-title">{scopeLabel ? `Searching ${scopeLabel}…` : 'Searching…'}</h2>
             <p>{loadingMessage}</p>
           </div>
         )}

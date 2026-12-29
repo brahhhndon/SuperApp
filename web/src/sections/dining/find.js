@@ -106,8 +106,17 @@ export function readFilters(hash) {
   };
 }
 
-/** The hash for a set of filters; "#admin" when there are none. */
-export function writeFilters(filters) {
+/** Whether an address is the Restaurants list's. */
+export const onRestaurants = (hash) => /^#\/?admin(\?|$)/.test(String(hash || ''));
+
+/** The open restaurant's id in an address, or null. */
+export function readOpen(hash) {
+  const id = new URLSearchParams(String(hash || '').split('?')[1] || '').get('open');
+  return onRestaurants(hash) && /^\d+$/.test(id || '') ? Number(id) : null;
+}
+
+/** The hash for a set of filters, and the restaurant open over them; "#admin" when there are none. */
+export function writeFilters(filters, open = null) {
   const p = new URLSearchParams();
   if (filters.q) p.set('q', filters.q);
   if (filters.occasion) p.set('occasion', filters.occasion);
@@ -122,6 +131,7 @@ export function writeFilters(filters) {
   if (filters.closed) p.set('closed', '1');
   if (filters.measure) p.set('measure', '1');
   if (filters.both) p.set('both', '1');
+  if (open != null) p.set('open', open);
   const query = p.toString().replace(/%24/g, '$').replace(/%2C/g, ',');
   return query ? `#admin?${query}` : '#admin';
 }

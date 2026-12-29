@@ -67,10 +67,13 @@ class AsyncFetcher:
         limits: httpx.Limits = DEFAULT_LIMITS,
     ) -> None:
         self._per_host = per_host
+        self._timeout = timeout
+        self._headers = headers or {}
+        self._transport = transport
         self._client = httpx.AsyncClient(
             timeout=timeout,
             limits=limits,
-            headers=headers or {},
+            headers=self._headers,
             transport=transport,
             # **requests follows redirects by default and httpx does not.**
             # This one line is the whole difference between a faithful port and
@@ -110,7 +113,7 @@ class AsyncFetcher:
         return await self.request("GET", url, **kwargs)
 
     async def get_capped(self, url: str, *, max_bytes: int, addresses: Sequence[str] = (),
-                         **kwargs: Any) -> httpx.Response:
+                         cookies: Optional[httpx.Cookies] = None, **kwargs: Any) -> httpx.Response:
         """A GET that stops reading once the body passes `max_bytes`.
 
         For a URL that came from someone else's page (a feed's `<link>`): a
@@ -118,18 +121,26 @@ class AsyncFetcher:
         `ResponseTooLarge` past the cap; the response returned is fully read.
 
         `addresses`: the ones the host was checked at (`page.addresses_of`), so
-        the request goes to one of them and not to a second DNS answer.
+        the request goes to one of them and not to a second DNS answer. Each such
+        request uses its own connection, and hands a redirect back. `cookies` are
+        sent with it and gain what the reply sets, for a caller following one
+        site's redirects.
         """
         async with self._gate(url):
             for i, address in enumerate(addresses):
                 try:
-                    return await self._get_capped(url, max_bytes, address, kwargs)
+                    async with httpx.AsyncClient(timeout=self._timeout, headers=self._headers, cookies=cookies,
+                                                 transport=self._transport) as own:
+                        reply = await self._get_capped(own, url, max_bytes, address, kwargs)
+                        if cookies is not None:
+                            cookies.update(own.cookies)
+                        return reply
                 except (httpx.ConnectError, httpx.ConnectTimeout):
                     if i == len(addresses) - 1:
                         raise
-            return await self._get_capped(url, max_bytes, None, kwargs)
+            return await self._get_capped(self._client, url, max_bytes, None, kwargs)
 
-    async def _get_capped(self, url: str, max_bytes: int, address: Optional[str],
+    async def _get_capped(self, client: httpx.AsyncClient, url: str, max_bytes: int, address: Optional[str],
                           kwargs: Dict[str, Any]) -> httpx.Response:
         target: Any = url
         headers = {**(kwargs.get("headers") or {}), "Accept-Encoding": page.ACCEPT_ENCODING}
@@ -138,7 +149,7 @@ class AsyncFetcher:
             target, named, extensions = page.pinned(httpx.URL(url), address)
             headers.update(named)
         sent: Dict[str, Any] = {**kwargs, "headers": headers, "extensions": extensions}
-        async with self._client.stream("GET", target, **sent) as resp:
+        async with client.stream("GET", target, **sent) as resp:
             body = page.Body(resp.headers.get("content-encoding", ""), max_bytes)
             # As sent, not `aiter_bytes`: that expands a whole chunk before it can be counted.
             async for chunk in resp.stream:                 # ty: ignore[not-iterable] — an async client's stream is

@@ -8,7 +8,7 @@
  * is a fourteen pixel strip down each side at that width.
  */
 
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { describe, expect, it, vi } from 'vitest';
 
 import DetailSheet from './DetailSheet.jsx';
@@ -168,5 +168,33 @@ describe('recipe cover and photo fetch', () => {
 
     fireEvent.error(img);
     expect(screen.getByText(/Photo link isn’t secure/i)).toBeInTheDocument();
+  });
+});
+
+describe('Serve, from the recipe', () => {
+  it('logs the cook, shows it in the cook log, and Undo takes it back', async () => {
+    let log = [];
+    globalThis.fetch = vi.fn(async (url, options = {}) => {
+      if (options.method === 'POST') {
+        log = [{ id: 'l1', recipeId: 1, cookedDay: '2031-09-15', cookedBy: 'me', ...JSON.parse(options.body) }];
+        return { ok: true, status: 201, json: async () => log[0] };
+      }
+      if (options.method === 'DELETE') { log = []; return { ok: true, status: 204, json: async () => null }; }
+      return { ok: true, status: 200, json: async () => log };
+    });
+    const toast = vi.fn();
+    render(<DetailSheet recipe={recipe} onClose={noop} onEdit={noop} onDelete={noop} onToggleFav={noop} onSetRating={noop}
+      onSetStatus={noop} onAuditRecipe={noop} onApplyFix={noop} onSuggestImprovement={noop} pantry={[]} toast={toast} />);
+    await screen.findByText(/Not cooked yet/);
+    fireEvent.click(screen.getByRole('button', { name: 'Cook' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Start cooking' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Serve' }));
+    fireEvent.change(screen.getByRole('textbox', { name: 'Note for next time' }), { target: { value: 'Less salt' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Save to the cook log' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());     // the note is in its field until then
+    expect(await screen.findByText(/Less salt/)).toBeTruthy();
+    expect(toast).toHaveBeenCalledWith('Saved to the cook log', expect.objectContaining({ label: 'Undo' }));
+    await act(() => toast.mock.calls[0][1].run());
+    expect(await screen.findByText(/Not cooked yet/)).toBeTruthy();
   });
 });

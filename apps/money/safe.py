@@ -45,7 +45,7 @@ import sqlite3
 from datetime import date, timedelta
 from typing import Any, Dict, List, Optional
 
-from apps.money import db, privacy, recurring
+from apps.money import db, freshness, privacy, recurring
 from core import access
 
 
@@ -210,12 +210,15 @@ def compute(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str,
     accounts = checking(conn, partner)
     lines = []
     total = 0.0
+    statuses = {r[0]: r[1] for r in conn.execute("SELECT id, status FROM logins")}
     for a in accounts:
         bal = a["available"] if a["available"] is not None else a["current"]
         bal = float(bal or 0)
         total += bal
         lines.append({"name": a["name"], "mask": a["mask"], "amount": _money(bal), "joint": bool(a["joint"]),
-                      "owner": a["owner"]})
+                      "owner": a["owner"],
+                      # Its last reading, when that is old: the figure starts from this balance.
+                      "as_of": freshness.since(statuses.get(a["login_id"], ""), a["balance_at"], today)})
     pay = payday(conn, today, partner)
     until = date.fromisoformat(pay["date"])
     going = leaving(conn, today, until, partner)

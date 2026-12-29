@@ -17,18 +17,24 @@ Four things, chosen because they are what happens on the move:
 Only columns the app already reads are written. A stop added here can be taken
 back out (to Notion's trash, which keeps it recoverable), but only one the app
 itself added: removing a stop you wrote in Notion is a decision for Notion.
+Undo brings it back out of the trash (`restore_added_stop`).
 """
 
 from __future__ import annotations
 
+import contextlib
 import json
 import logging
+import threading
+import time
+import uuid
 from datetime import date, timedelta
-from typing import Any, Dict, List, Optional
+from typing import Any, Dict, Generator, List, Optional
 
 from apps.trip import db, scope, template, when
-from apps.trip.notion import Client, NotionError, flatten
+from apps.trip.notion import Client, NotionError, flatten, normalize_id
 from apps.trip.sync import configured, ids_for
+from core import attribution
 from core.notion import p_place
 
 log = logging.getLogger("trip.edits")
@@ -50,6 +56,16 @@ NAME_LIMIT = 200
 
 class EditRefused(ValueError):
     """The request is wrong in a way the app can say — a 400, not a 502."""
+
+
+class ConfirmationChanged(EditRefused):
+    """Notion's Confirmation is one the person has not seen: a 409 that says what it is `now`."""
+
+    def __init__(self, now: str) -> None:
+        super().__init__(("Notion now says “{}” for this confirmation".format(now) if now
+                          else "This confirmation is now empty in Notion")
+                         + ", so nothing was saved. Save again to replace it.")
+        self.now = now
 
 
 # ── Property values, as Notion takes them ────────────────────────────────────
@@ -183,22 +199,184 @@ def _follow(trip_id: Optional[str] = None) -> None:
 
 # ── The four edits ───────────────────────────────────────────────────────────
 
-def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Optional[Client] = None) -> Dict[str, Any]:
-    conn = db.connect()
+BOOKED_UNDOS = 20                # how many Mark booked presses are remembered for their Undo, a trip
+
+
+def _booking_columns(page: Dict[str, Any]) -> Dict[str, str]:
+    """The three columns Mark booked writes, as a page holds them; an empty one is ""."""
+    props = flatten(page)["props"]
+    return {name: props.get(name) or "" for name in ("Booking", "Reservation status", "Confirmation")}
+
+
+def _records(conn, trip_id: str, what: str) -> List[Dict[str, Any]]:
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (scope.setting_key(what, trip_id),)).fetchone()
+    return json.loads(row["value"]) if row else []
+
+
+def _keep_record(conn, trip_id: str, what: str, stop_id: str, record: Optional[Dict[str, Any]], limit: int) -> None:
+    """Keep `record` as the stop's one record of `what`, or with None, none. The list is the trip's, so it is
+    read and written in one turn."""
+    with _LOCKS_LOCK:
+        kept = [r for r in _records(conn, trip_id, what) if r["stop"] != stop_id] + ([record] if record else [])
+        conn.execute("INSERT INTO settings (key, value) VALUES (?, ?) "
+                     "ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+                     (scope.setting_key(what, trip_id), json.dumps(kept[-limit:], ensure_ascii=False)))
+        conn.commit()
+
+
+# One change to a stop at a time, of those an Undo is about (remove, restore, book, undo): each reads the page and
+# the records and then writes, and two people may press at once. The app runs one process (Dockerfile: --workers 1),
+# so a lock in it is enough. Held for the Notion calls, whose waits have limits, and never for the calendar's.
+_STOP_LOCKS: Dict[str, List[Any]] = {}          # stop id -> [its lock, how many hold or wait for it]
+_LOCKS_LOCK = threading.Lock()
+STOP_WAIT = 30                                  # seconds to wait for a turn before saying so
+
+
+@contextlib.contextmanager
+def _one_at_a_time(stop_id: str) -> Generator[None, None, None]:
+    with _LOCKS_LOCK:
+        entry = _STOP_LOCKS.setdefault(stop_id, [threading.Lock(), 0])
+        entry[1] += 1
     try:
+        if not entry[0].acquire(timeout=STOP_WAIT):
+            raise EditRefused("this stop is being changed right now; try again in a moment")
+        try:
+            yield
+        finally:
+            entry[0].release()
+    finally:
+        with _LOCKS_LOCK:
+            entry[1] -= 1
+            if not entry[1]:
+                _STOP_LOCKS.pop(stop_id, None)
+
+
+UNDO_SECONDS = 600               # how long the partner's Undo is taken for: what they just did
+
+
+def _just_now(record: Dict[str, Any]) -> bool:
+    """Whether a press or removal is recent enough for the partner's Undo; one with no time kept is not."""
+    return record.get("at") is not None and time.time() - record["at"] <= UNDO_SECONDS
+
+
+def _still_in_itinerary(conn, trip_id: str, page: Dict[str, Any]) -> None:
+    """Refuse the partner's Undo on a page that has been moved to another database since."""
+    parent = normalize_id((page.get("parent") or {}).get("data_source_id"))
+    if not parent or parent != normalize_id(ids_for(conn, trip_id)["ids"]["itinerary"]):
+        raise EditRefused("this stop is no longer in this trip's itinerary, so nothing was undone")
+
+
+PARTS_LIMIT = 100                # rich-text pieces per property, Notion's limit
+
+
+def _confirmation(page: Dict[str, Any]) -> Optional[List[Dict[str, Any]]]:
+    """The Confirmation as Notion would take it back, its links, formatting and mentions kept; None when it holds
+    something that could not go back exactly as it was (a link preview, or more than Notion's limits)."""
+    parts = ((page.get("properties") or {}).get("Confirmation") or {}).get("rich_text") or []
+    out = []
+    for part in parts:
+        kind = part.get("type")
+        item = part.get(kind) or {}
+        if kind == "text" and len(item.get("content") or "") <= TEXT_LIMIT:
+            url = (item.get("link") or {}).get("url")
+            if url and url.startswith("/"):              # a link to a Notion page is answered without its host
+                url = "https://www.notion.so" + url
+            item = {"content": item.get("content") or "", "link": {"url": url} if url else None}
+        elif kind == "mention" and item.get("type") == "date" and item.get("date"):
+            item = {"type": "date", "date": item["date"]}
+        elif kind == "mention" and item.get("type") in ("user", "page", "database") \
+                and (item.get(item["type"]) or {}).get("id"):
+            item = {"type": item["type"], item["type"]: {"id": item[item["type"]]["id"]}}
+        else:
+            return None
+        out.append({"type": kind, kind: item, **({"annotations": part["annotations"]} if part.get("annotations") else {})})
+    return out if len(out) <= PARTS_LIMIT else None
+
+
+def mark_booked(stop_id: str, confirmation: Optional[str] = None, client: Optional[Client] = None, *,
+                opened: Optional[str] = None) -> Dict[str, Any]:
+    """Mark a stop booked. The answer's `undo` names this press for `undo_booked`; what the columns held is read
+    from Notion just before the write, since the snapshot can be some minutes behind.
+
+    `opened` is the Confirmation the form was filled with, from a copy that can be some minutes old: if Notion holds
+    neither that nor the new one (a press whose answer was lost), someone wrote it since. That is refused, and kept
+    in the snapshot so the plan shows it.
+
+    `undo` is None when the app cannot be sure of putting back what was there: a stop that is booked already (it
+    may be by an earlier press whose answer was lost), or a Confirmation that would not go back as it was."""
+    with _one_at_a_time(stop_id), contextlib.closing(db.connect()) as conn:
         if _row(conn, "itinerary", stop_id) is None:
             raise EditRefused("there is no such stop in the trip")
-        # Both columns: Reservation status decides the app's view where it is
-        # set, so changing only Booking left a "Requested" stop requested.
-        properties: Dict[str, Any] = {"Booking": {"select": {"name": "Booked"}},
-                                      "Reservation status": {"select": {"name": "Booked"}}}
-        if confirmation is not None:
-            properties["Confirmation"] = {"rich_text": text(confirmation.strip())}
         trip = _trip_of(conn, stop_id)
-        page = _send(client, lambda c: c.update_page(stop_id, properties), trip)
+
+        def book(c: Client) -> Any:
+            before = c.page(stop_id)
+            was, rich = _booking_columns(before), _confirmation(before)
+            now = was["Confirmation"]
+            if None not in (confirmation, opened) and now not in (opened.strip(), confirmation.strip()):
+                _store(conn, "itinerary", before, trip)
+                raise ConfirmationChanged(now)
+            # Both columns: Reservation status decides the app's view where it is
+            # set, so changing only Booking left a "Requested" stop requested.
+            properties: Dict[str, Any] = {"Booking": {"select": {"name": "Booked"}},
+                                          "Reservation status": {"select": {"name": "Booked"}}}
+            # A confirmation that says what the page says is not written: that would flatten its links.
+            if confirmation is not None and confirmation.strip() != now:
+                properties["Confirmation"] = {"rich_text": text(confirmation.strip())}
+            return was, rich, properties, c.update_page(stop_id, properties)
+
+        was, rich, sent, page = _send(client, book, trip)
         flat = _store(conn, "itinerary", page, trip)
-    finally:
-        conn.close()
+        press = {"id": uuid.uuid4().hex, "stop": stop_id, "by": attribution.current_person(), "at": time.time(),
+                 "was": was, "wrote": _booking_columns(page), "was_rich": None, "wrote_rich": None}
+        sure = not was["Booking"] == was["Reservation status"] == "Booked"
+        if "Confirmation" in sent:
+            press.update(was_rich=rich, wrote_rich=_confirmation(page))
+            sure = sure and None not in (press["was_rich"], press["wrote_rich"])
+        # Only the latest press on a stop can be undone: an earlier one's Undo would take the later one away.
+        _keep_record(conn, trip, "booked_undo", stop_id, press if sure else None, BOOKED_UNDOS)
+    _follow(trip)
+    return {**flat, "undo": press["id"] if sure else None}
+
+
+def undo_booked(stop_id: str, press_id: str, client: Optional[Client] = None) -> Dict[str, Any]:
+    """Undo of one `mark_booked`: Booking, Reservation status and Confirmation back together as they were, the
+    empty ones empty and the Confirmation with its links and formatting. The page is read first, and if any of the
+    three is not what that press left, someone has changed it since: nothing is written, and the refusal says so.
+    The partner undoes only a press they just made themselves; the owner, either's."""
+    partner = attribution.current_person() == "partner"
+    with _one_at_a_time(stop_id), contextlib.closing(db.connect()) as conn:
+        if _row(conn, "itinerary", stop_id) is None:
+            raise EditRefused("there is no such stop in the trip")
+        trip = _trip_of(conn, stop_id)
+        press = next((r for r in _records(conn, trip, "booked_undo") if r["id"] == press_id and r["stop"] == stop_id), None)
+        if press is None:
+            raise EditRefused("this can no longer be undone here; change the stop in Notion")
+        if partner and press.get("by") != "partner":
+            raise EditRefused("only the person who marked this stop booked can undo it")
+        if partner and not _just_now(press):
+            raise EditRefused("this can no longer be undone here; change the stop in Notion")
+        was, wrote = press["was"], press["wrote"]
+        properties: Dict[str, Any] = {
+            name: {"select": {"name": was[name]} if was[name] else None} for name in ("Booking", "Reservation status")}
+        if press["was_rich"] is not None:                # None: that press left the Confirmation alone
+            properties["Confirmation"] = {"rich_text": press["was_rich"]}
+
+        def back(c: Client) -> Dict[str, Any]:
+            page = c.page(stop_id)
+            if page.get("in_trash") or page.get("archived"):
+                raise EditRefused("this stop is in Notion's trash, so there is nothing to undo")
+            if partner:
+                _still_in_itinerary(conn, trip, page)
+            now = _booking_columns(page)
+            if now == was:                              # an Undo whose answer was lost: already done
+                return page
+            if now != wrote or ("Confirmation" in properties and _confirmation(page) != press["wrote_rich"]):
+                raise EditRefused("this stop was changed after it was marked booked, so nothing was undone")
+            return c.update_page(stop_id, properties)
+
+        flat = _store(conn, "itinerary", _send(client, back, trip), trip)
+        _keep_record(conn, trip, "booked_undo", stop_id, None, BOOKED_UNDOS)
     _follow(trip)
     return flat
 
@@ -499,22 +677,83 @@ def add_place(name: Optional[str], *, kind: Optional[str] = None, address: Optio
     return flat
 
 
-def remove_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> None:
-    """Take back a stop this app added — to Notion's trash, recoverable there."""
-    conn = db.connect()
-    try:
+REMOVALS = 20                    # how many of the partner's removals are remembered for their Undo, a trip
+
+
+def _note_removal(conn, trip_id: str, stop_id: str, theirs: Optional[Dict[str, Any]]) -> None:
+    """The stop's latest removal, if it is the partner's: anyone else's, or a restore, ends an earlier one. Kept
+    with when it was, and the page's last edit as Notion answered it: another one means it was changed since.
+
+    Notion rounds that time down to the minute, so a change in the same minute as the removal is not seen; and its
+    docs do not say that trashing or restoring a page counts as an edit."""
+    record = {"stop": stop_id, "at": time.time(), "edited": theirs.get("last_edited_time")} if theirs else None
+    _keep_record(conn, trip_id, "partner_removed_stops", stop_id, record, REMOVALS)
+
+
+def remove_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> bool:
+    """Take back a stop this app added — to Notion's trash, recoverable there. Whether this person may undo it:
+    not the partner when the page was in the trash already, since that removal may be someone else's."""
+    partner = attribution.current_person() == "partner"
+    with _one_at_a_time(stop_id), contextlib.closing(db.connect()) as conn:
         # The stop's own trip decides, when it is in the snapshot; `trip_id` names it otherwise.
         trip = _trip_of(conn, stop_id) if conn.execute("SELECT 1 FROM pages WHERE id = ?", (stop_id,)).fetchone() \
             else scope.resolve(trip_id)
         if stop_id not in _created(conn, trip):
             raise EditRefused("only a stop added from the app can be removed from the app; "
                               "remove the others in Notion")
-        _send(client, lambda c: c.update_page(stop_id, in_trash=True), trip)
+
+        def remove(c: Client) -> Optional[Dict[str, Any]]:
+            if partner:                                  # only their Undo depends on it
+                page = c.page(stop_id)
+                if page.get("in_trash") or page.get("archived"):
+                    return None
+            return c.update_page(stop_id, in_trash=True)
+
+        page = _send(client, remove, trip)
         conn.execute("DELETE FROM pages WHERE source = 'itinerary' AND id = ? AND trip_id = ?", (stop_id, trip))
         conn.commit()
-    finally:
-        conn.close()
+        _note_removal(conn, trip, stop_id, page if partner else None)
     _follow(trip)
+    return page is not None
+
+
+def restore_added_stop(stop_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> Dict[str, Any]:
+    """Undo of `remove_added_stop`: the page out of Notion's trash, and back in the snapshot as Notion has it.
+    No column is written. The page is read first: one already out of the trash (put back in Notion, or a second
+    press) is only read back in, so nothing changed there in between is touched. The partner puts back only a stop
+    they just removed themselves; the owner, either's."""
+    trip = scope.resolve(trip_id)
+    partner = attribution.current_person() == "partner"
+    with _one_at_a_time(stop_id), contextlib.closing(db.connect()) as conn:
+        if stop_id not in _created(conn, trip):
+            raise EditRefused("only a stop added from the app can be put back from the app; "
+                              "restore the others from Notion's trash")
+        theirs = next((r for r in _records(conn, trip, "partner_removed_stops") if r["stop"] == stop_id), None)
+        if partner:
+            if theirs is None:
+                raise EditRefused("only the person who removed this stop can put it back")
+            if not _just_now(theirs):
+                raise EditRefused("this can no longer be undone here; restore the stop from Notion's trash")
+
+        def back(c: Client) -> Dict[str, Any]:
+            try:
+                page = c.page(stop_id)
+            except NotionError as exc:
+                if exc.status == 404:
+                    raise EditRefused("this stop is no longer in Notion's trash, so it cannot be put back") from exc
+                raise
+            if partner:
+                _still_in_itinerary(conn, trip, page)
+            if page.get("in_trash") or page.get("archived"):
+                if partner and (not theirs.get("edited") or page.get("last_edited_time") != theirs["edited"]):
+                    raise EditRefused("this stop was changed in Notion after it was removed, so it was not put back")
+                page = c.update_page(stop_id, in_trash=False)
+            return page
+
+        flat = _store(conn, "itinerary", _send(client, back, trip), trip)
+        _note_removal(conn, trip, stop_id, None)
+    _follow(trip)
+    return flat
 
 
 def remove_added_place(place_id: str, client: Optional[Client] = None, trip_id: Optional[str] = None) -> None:

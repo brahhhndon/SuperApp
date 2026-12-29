@@ -1,4 +1,5 @@
 import { Link } from 'react-router';
+import { fromOldBalance } from './asOf.js';
 import Icon from './Icon.jsx';
 import { PantryRing, SpendSparkline, TempRangeBar } from './MicroCharts.jsx';
 import { SECTIONS } from './sections.js';
@@ -415,6 +416,7 @@ export function GlanceGrid({ tiles, moneyHidden = false, onTap, label = 'At a gl
           const maskMoney = isMoney && moneyHidden;
           const line = maskMoney ? 'Amounts hidden' : live.line;
           const more = maskMoney ? 'Tap to open Money' : live.more;
+          const old = isMoney && !maskMoney && fromOldBalance(live.old_checking);
           return (
             <Link
               key={section.id}
@@ -428,6 +430,7 @@ export function GlanceGrid({ tiles, moneyHidden = false, onTap, label = 'At a gl
                 <span className="glance-name">{section.short || section.name}</span>
               </span>
               <span className={`glance-line${live.error ? ' is-error' : ''}`}>{line}</span>
+              {old && <span className="glance-more">{old}</span>}
               {isMoney && <MoneyPacing pacing={live.pacing} hidden={moneyHidden} />}
               {isMoney && live.pacing && (
                 <SpendSparkline points={live.pacing.series || []} hidden={moneyHidden} label="Balance to payday" />

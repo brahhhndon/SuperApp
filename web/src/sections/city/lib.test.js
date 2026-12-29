@@ -37,6 +37,14 @@ describe('startMinutes', () => {
     expect(startMinutes(at('8:00pm – 11:00pm'))).toBe(20 * 60);
   });
 
+  it('does not take the day of a date for the start of a span', () => {
+    for (const time of ['Dec 12 - 8pm', 'December 12 – 8:00 PM', 'Fri, Dec. 12 to 8pm', 'Sept 7 - 8pm', '12/12 - 8pm', '2026-12-12 - 8pm', 'Dec 12 - 8-10pm']) {
+      expect(startMinutes(at(time)), time).toBe(20 * 60);
+    }
+    expect(startMinutes(at('Dec 12, 7-9pm'))).toBe(19 * 60);
+    for (const time of ['8 - 10pm', '8-10pm', '2026-12-12 8-10pm']) expect(startMinutes(at(time)), time).toBe(20 * 60);
+  });
+
   it('sorts anything it cannot read past the end of the day', () => {
     // 1441, not 0. An all-day event at 00:00 would head the list every time.
     for (const time of ['', 'All day', 'TBA', undefined]) {

@@ -7,7 +7,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { groupByTime, TIME_BANDS } from './lib.js';
+import { groupByTime, isOver, TIME_BANDS } from './lib.js';
 
 const ev = (title, time_of_day) => ({ title, time_of_day, source: 'Luma' });
 
@@ -57,5 +57,31 @@ describe('groupByTime', () => {
   it('exposes the bands it knows about', () => {
     expect(TIME_BANDS).toContain('Morning');
     expect(TIME_BANDS).toContain('Evening');
+  });
+});
+
+describe('what is already over', () => {
+  const TODAY = '2026-12-28';
+  const at = (time, over = {}) => ({ title: time, time, time_of_day: 'Morning', _event_date: TODAY, ...over });
+
+  it.each([
+    ['10am', 12 * 60, false], ['10am', 13 * 60, true],
+    ['10am - 6pm', 17 * 60, false], ['10am - 6pm', 18 * 60, true],
+    ['9pm - 2am', 23 * 60, false],
+    ['7-9pm', 20 * 60, false], ['7-9pm', 21 * 60, true],
+    ['All day', 23 * 60, false], ['', 23 * 60, false],
+  ])('"%s" at minute %i: %s', (time, minute, over) => {
+    expect(isOver(at(time), TODAY, minute)).toBe(over);
+  });
+
+  it('is never true of another day', () => {
+    expect(isOver(at('10am', { _event_date: '2026-12-29' }), TODAY, 23 * 60)).toBe(false);
+    expect(isOver(at('10am', { _event_date: '' }), TODAY, 23 * 60)).toBe(false);
+  });
+
+  it('comes last, and each event still once', () => {
+    const groups = groupByTime([at('9am'), at('8pm', { time_of_day: 'Evening' }), at('', { time_of_day: '' })],
+      { today: TODAY, minute: 18 * 60 });
+    expect(groups.map((g) => [g.label, g.events.length])).toEqual([['Evening', 1], ['Time not listed', 1], ['Earlier today', 1]]);
   });
 });

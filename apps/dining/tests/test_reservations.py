@@ -146,6 +146,17 @@ def test_nights_for_a_restaurant_answers_when_to_set_an_alarm(client):
     assert upcoming[0]["opens_label"] and upcoming[0]["drop_label"]
 
 
+def test_soonest_gives_the_next_nights_in_order(client):
+    """The Restaurants card plans from these: a place that releases 30 days ahead
+    still offers this weekend (2026-12-28)."""
+    place = client.get("/api/restaurants", params={"q": "Fausto"}).json()[0]
+    url = "/api/restaurants/{}/nights".format(place["id"])
+    nights = client.get(url, params={"soonest": True, "limit": 5}).json()["nights"]
+    every = client.get(url, params={"soonest": True, "limit": 40}).json()["nights"]
+    dates = [n["date"] for n in nights]
+    assert len(dates) == 5 and dates == sorted(dates) == [n["date"] for n in every][:5]
+
+
 def test_reverse_lookup_skips_nights_you_cannot_use(client):
     fausto = client.get("/api/restaurants", params={"q": "Fausto"}).json()[0]
     body = client.get(

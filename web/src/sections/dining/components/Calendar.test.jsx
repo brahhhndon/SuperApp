@@ -1,5 +1,5 @@
 /**
- * The month as a list, for a phone: the same days the grid draws, as rows
+ * The nights to come as a list, for a phone: the same days the grid draws, as rows
  * that say what each night is. Which of the two is shown is CSS; both are in
  * the document, so what is checked is that the list says what the cells say
  * and selects as they do.
@@ -52,5 +52,27 @@ describe('the month as a list', () => {
     expect(within(rows[3]).getByRole('button')).toHaveAttribute('aria-pressed', 'true');
     await userEvent.click(within(rows[0]).getByRole('button'));
     expect(onSelect).toHaveBeenCalledWith(MONTH.days[1]);
+  });
+
+  it('runs two weeks from today across the month’s end, and more on a tap', async () => {
+    const days = (month, from, to, over = {}) => Array.from({ length: to - from + 1 }, (_, i) => ({
+      date: `${month}-${String(from + i).padStart(2, '0')}`, day: from + i, is_past: false, block_type: null, winnable: 0, selectable: true, ...over,
+    }));
+    const months = [
+      { month_name: 'December', year: 2026, month: 12, lead_blanks: 2, days: [...days('2026-12', 20, 26, { is_past: true }), ...days('2026-12', 27, 31)] },
+      { month_name: 'January', year: 2027, month: 1, lead_blanks: 5, days: days('2027-01', 1, 31) },
+    ];
+    render(<Calendar month={months[0]} months={months} selected={null} scanDates={[]} onSelect={() => {}}
+      onPrev={() => {}} onNext={() => {}} canPrev={false} canNext />);
+    const rows = () => [...document.querySelectorAll('.dn-agenda-row')];
+    expect(screen.getByRole('heading', { name: 'Next 14 nights' })).toBeInTheDocument();
+    expect(rows()).toHaveLength(14);
+    expect(rows().at(-1)).toHaveTextContent('Sat9');
+    expect(rows().filter((r) => r.classList.contains('is-weekend')).map((r) => r.textContent.slice(0, 4)))
+      .toEqual(['Fri1', 'Sat2', 'Fri8', 'Sat9']);
+    await userEvent.click(screen.getByRole('button', { name: 'Show more nights' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Show more nights' }));
+    expect(rows()).toHaveLength(36);
+    expect(screen.queryByRole('button', { name: 'Show more nights' })).toBeNull();
   });
 });

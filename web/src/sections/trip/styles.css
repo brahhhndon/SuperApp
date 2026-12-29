@@ -198,7 +198,8 @@
   gap: var(--space-3);
 }
 
-.section-trip .trip-setup h2 {
+.section-trip .trip-setup h2,
+.section-trip .trip-setup-title {
   margin: 0;
   font-family: var(--font-display);
   font-size: var(--text-xl);
@@ -1130,6 +1131,17 @@
   flex-direction: column;
   gap: var(--space-2);
   margin-top: var(--space-2);
+}
+
+.section-trip .trip-recalled {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-3);
+}
+
+.section-trip .trip-recalled .btn {
+  flex: none;
 }
 
 .section-trip .trip-edit-form {

@@ -32,12 +32,10 @@ REVIEWED = {
         'Calendars, export and import is drawn for him only',
     ('sections/dining/api.js:backups', 'GET', '/api/dining/backups'):
         'no screen calls it',
-    ('sections/dining/api.js:confirmPlan', 'POST', '/api/dining/planned-nights/x1/confirm'):
-        'the hold and its confirm are drawn for him only',
     ('sections/dining/api.js:createBackup', 'POST', '/api/dining/backups'):
         'no screen calls it',
     ('sections/dining/api.js:createHold', 'POST', '/api/dining/planned-nights/x1/hold'):
-        'the hold and its confirm are drawn for him only',
+        'the hold is drawn for him only',
     ('sections/dining/api.js:createRestaurant', 'POST', '/api/dining/restaurants'):
         'New restaurant is drawn for him only',
     ('sections/dining/api.js:deleteAlarm', 'DELETE', '/api/dining/alarms/x1'):
@@ -282,7 +280,7 @@ REVIEWED = {
 
 def _refused():
     return {(f, m, p) for f, m, p in calls()
-            if not f.startswith("sections/career") and ("<" in p or not access.partner_allows(m, p))}
+            if not f.startswith("sections/career") and ("<" in p or not access.partner_allows(m, p.replace("x1", "1")))}
 
 
 def test_the_scan_reads_the_screens():

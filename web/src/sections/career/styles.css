@@ -151,6 +151,12 @@
   color: var(--ink-dim);
 }
 
+/* An h2's own size and margins: it is the page's h1 for its level, not its look. */
+.section-career .career-empty-title {
+  margin: 0.83em 0;
+  font-size: calc(1em * 1.5);
+}
+
 .section-career .career-empty code {
   background: var(--surface-2);
   padding: var(--space-0-5) var(--space-1);
@@ -1032,6 +1038,7 @@
    buttons stack into a stack of full-width blocks. */
 .section-career .career-row-actions {
   display: flex;
+  flex-wrap: wrap;            /* a stored résumé has four buttons: two lines on a phone */
   gap: var(--space-2);
   flex-shrink: 0;
 }

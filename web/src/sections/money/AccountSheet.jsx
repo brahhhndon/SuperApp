@@ -61,8 +61,9 @@ export default function AccountSheet({ account: a, pays = [], onClose }) {
             <div><dt>Kind</dt><dd>{ROLE_WORDS[a.role] || a.role}{ownerLabel(a.owner) ? ` · ${ownerLabel(a.owner)}` : ''}</dd></div>
             <div><dt>Bank</dt><dd>{a.institution_name || '—'}</dd></div>
             {pays.length > 0 && <div><dt>Pays</dt><dd>{pays.map((c) => `${c.name}${c.mask ? ` ••${c.mask}` : ''}`).join(', ')}</dd></div>}
-            <div><dt>Balance as of</dt><dd>{a.balance_at ? whenLocal(a.balance_at) : 'Not yet'}</dd></div>
-            <div><dt>Last synced</dt><dd>{a.synced_at ? whenLocal(a.synced_at) : 'Not yet'}</dd></div>
+            {/* The server sends these to whoever is told how that bank is doing (freshness.py). */}
+            {a.balance_at !== undefined && <div><dt>Balance as of</dt><dd>{a.balance_at ? whenLocal(a.balance_at) : 'Not yet'}</dd></div>}
+            {a.synced_at !== undefined && <div><dt>Last synced</dt><dd>{a.synced_at ? whenLocal(a.synced_at) : 'Not yet'}</dd></div>}
           </dl>
           <Link className="btn money-explain" to={{ search: toSearch({ ...EMPTY, account: a.id }), hash: '#activity' }} onClick={onClose}>
             See its purchases

@@ -32,6 +32,28 @@ describe('the offline pack', () => {
     expect(offlineStatus(Date.now() + 4 * 24 * 3600e3).ready).toBe(false);
   });
 
+  it('says a copy is old, not that there is none, and one tap saves the places again', async () => {
+    const DAY = 24 * 3600e3;
+    vi.useFakeTimers({ shouldAdvanceTime: true, now: Date.now() - 4 * DAY });
+    rememberPlan(PLAN);
+    rememberPlaces([{ id: 'p1', name: 'Contramar' }]);
+    vi.useRealTimers();
+    vi.spyOn(trip, 'get').mockResolvedValue({ places: [{ id: 'p1' }, { id: 'p2' }] });
+    render(<OfflineCard city="Mexico City" timezone="America/Mexico_City" />);
+    expect(screen.getByText('Not ready')).toBeInTheDocument();
+    expect(screen.queryByText(/not saved yet/)).not.toBeInTheDocument();
+    expect(screen.getByText(/The plan on this phone was saved 4 days ago/)).toBeInTheDocument();
+    expect(screen.getByText(/The places on this phone were saved 4 days ago/)).toBeInTheDocument();
+    await userEvent.click(screen.getByRole('button', { name: 'Save places now' }));
+    expect(await screen.findByText(/2 places are on this phone/)).toBeInTheDocument();
+  });
+
+  it('says not saved yet when there is no copy', () => {
+    render(<OfflineCard city="Mexico City" />);
+    expect(screen.getByText(/The plan is not saved yet/)).toBeInTheDocument();
+    expect(screen.getByText(/The places are not saved yet/)).toBeInTheDocument();
+  });
+
   it('saves the places with one tap, then says Ready offline', async () => {
     rememberPlan(PLAN);
     const get = vi.spyOn(trip, 'get').mockResolvedValue({ places: [{ id: 'p1' }, { id: 'p2' }] });

@@ -1,7 +1,10 @@
 import React, { useEffect, useState } from "react";
+import NightLead from "./NightLead.jsx";
+import TableForm from "./TableForm.jsx";
+import { useBusy } from "../../../shared/useBusy.js";
 import RestaurantCard from "./RestaurantCard.jsx";
-import { twelveHour } from "../../../shared/time.js";
-import { isPartner } from "../../../shared/viewer.js";
+import { isBooked } from "../planning.jsx";
+import { getViewer, isPartner } from "../../../shared/viewer.js";
 
 function Bucket({ label, color, items, sub, isOpen, onToggle, warn, children }) {
   if (!items.length) return null;
@@ -21,6 +24,30 @@ function Bucket({ label, color, items, sub, isOpen, onToggle, warn, children }) 
         </div>
       )}
     </div>
+  );
+}
+
+/** Not gone, by a live check or by the estimate. A place that sells out in minutes is "a slim
+    chance" on the day it opens, which is not "probably". */
+function probablyThere({ verdict: v }) {
+  return v?.cls !== "cold" && (v?.live || v?.speed_used !== 1);
+}
+
+const FIRST_SHOWN = 8;
+
+/** The best few of a long list, and the rest a tap away: a hundred open places is not an answer. */
+function BestFew({ rows, render }) {
+  const [all, setAll] = useState(false);
+  const shown = all ? rows : rows.slice(0, FIRST_SHOWN);
+  return (
+    <>
+      {render(shown)}
+      {rows.length > shown.length && (
+        <button type="button" className="btn dn-more" onClick={() => setAll(true)}>
+          Show all {rows.length}
+        </button>
+      )}
+    </>
   );
 }
 
@@ -130,21 +157,42 @@ function daysOutWords(days) {
   return `${days} day${days === 1 ? "" : "s"} out`;
 }
 
-/** The plan in the night's own line: booked, with its time, or only planned. */
-function planWords(plan) {
-  if (!plan) return "";
-  if (plan.reservation_time) return ` Booked: ${plan.display_name} at ${twelveHour(plan.reservation_time)}.`;
-  if (plan.status === "confirmed") return ` Booked: ${plan.display_name}.`;
-  return ` You've planned ${plan.display_name}. Not booked yet.`;
+/** A night that could not be read: why, and Try again, as a sheet or a panel like the night itself. */
+function NightProblem({ problem, onRetry, onClose }) {
+  const { busy, run, props } = useBusy();
+  const label = new Date(`${problem.date}T12:00:00`)
+    .toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" });
+  return (
+    <div className="dn-detail is-open">
+      <div className="dn-dhead">
+        <h3 className="dn-dtitle">{label}</h3>
+        {onClose && (
+          <button type="button" className="dn-dclose" onClick={onClose}>
+            <span aria-hidden="true">✕</span>
+            <span className="visually-hidden">Close {label}</span>
+          </button>
+        )}
+      </div>
+      <p className="dn-flag" role="alert">⚠ {problem.message}</p>
+      <button type="button" className="btn" {...props("again")} onClick={() => run("again", onRetry)}>
+        {busy ? "Trying…" : "Try again"}
+      </button>
+    </div>
+  );
 }
 
 export default function NightDetail({
   night,
+  problem = null,
+  onRetry,
   openBuckets,
   toggleBucket,
   openCards,
   toggleCard,
   onPlan,
+  onConfirm,
+  onRemove,
+  onTable,
   onLogScan,
   onLiveCheck,
   onToggleStar,
@@ -152,6 +200,7 @@ export default function NightDetail({
   onDeleteBlock,
   onClose,
   docked = false,
+  covered = false,
 }) {
   // Escape closes the sheet.
   //
@@ -161,14 +210,19 @@ export default function NightDetail({
   // nothing to close: Escape there emptied it, and the night the app had chosen
   // itself did not come back.
   //
+  // Nor does it while a question is open over the night (`covered`): that Escape
+  // answers the question.
+  //
   // The hook sits above the early return because hooks must not be conditional;
   // `onClose` being absent is what makes it a no-op, not the lack of a night.
   useEffect(() => {
-    if (!onClose || docked) return undefined;
+    if (!onClose || docked || covered) return undefined;
     const onKey = (event) => { if (event.key === 'Escape') onClose(); };
     document.addEventListener('keydown', onKey);
     return () => document.removeEventListener('keydown', onKey);
-  }, [onClose, docked]);
+  }, [onClose, docked, covered]);
+
+  if (problem) return <NightProblem key={problem.date} problem={problem} onRetry={onRetry} onClose={onClose} />;
 
   if (!night) {
     // Not `is-open`, so it stays an inline hint under the calendar rather than
@@ -203,11 +257,17 @@ export default function NightDetail({
   }
 
   const alarm = night.alarm || [];
+  // The server sorts these by odds (booking_window.by_odds).
   const openNow = night.open_now || [];
+  const likely = openNow.filter(probablyThere);
+  const gone = openNow.filter((row) => !probablyThere(row));
   // No release rule on file: neither closed nor something to set an alarm for.
   const unknown = (night.out || []).filter((row) => row.window?.state === "unknown");
   const out = (night.out || []).filter((row) => row.window?.state !== "unknown");
   const clashes = night.clashes || [];
+  const place = [...alarm, ...openNow, ...(night.out || [])].find((row) => plannedHere(night, row.restaurant));
+  // Unfolded as the night opens, unless there is a table already: then the question is answered.
+  const likelyOpen = openBuckets.likely ?? !isBooked(night.plan);
   const renderList = (rows) =>
     rows.map((row) => (
       <RestaurantCard
@@ -242,6 +302,9 @@ export default function NightDetail({
           </button>
         )}
       </div>
+      {night.plan && night.plan.status !== "cancelled" && (
+        <NightLead key={night.plan.id} plan={night.plan} restaurant={place?.restaurant} onConfirm={onConfirm} onRemove={onRemove} />
+      )}
       <p className="dn-dnote">
         {night.block
           ? `Calendar says: ${night.block.label || night.block.block_type}${
@@ -250,8 +313,11 @@ export default function NightDetail({
                 : ""
             }.`
           : "Nothing on the calendar this evening."}
-        {planWords(night.plan)}
       </p>
+
+      {onTable && !isBooked(night.plan) && (
+        <div className="dn-table"><TableForm key={night.date} night={night.date} onSave={(where, time) => onTable(where, night.date, time)} /></div>
+      )}
 
       {/* His partner marks an evening too (2026-11-13), but not a day from his Google Calendar. */}
       {(!isPartner() || night.block?.source !== "google_sync") && (
@@ -266,6 +332,17 @@ export default function NightDetail({
       <div style={{ height: 18 }} />
 
       <Bucket
+        label="You can probably get"
+        color="var(--sage)"
+        items={likely}
+        sub="Best chance first. These are estimates from how fast each place usually fills, unless a card says Live."
+        isOpen={likelyOpen}
+        onToggle={() => toggleBucket("likely", !likelyOpen)}
+      >
+        <BestFew key={night.date} rows={likely} render={renderList} />
+      </Bucket>
+
+      <Bucket
         label="Set an alarm"
         color="var(--brass)"
         items={alarm}
@@ -276,7 +353,7 @@ export default function NightDetail({
       >
         {clashes.map((clash, index) => (
           <div className="dn-clash" key={index}>
-            <h5>Pick one</h5>
+            <h4 className="dn-clash-title">Pick one</h4>
             <p>{clash.note}</p>
           </div>
         ))}
@@ -284,20 +361,22 @@ export default function NightDetail({
       </Bucket>
 
       <Bucket
-        label="Already open"
-        items={openNow}
-        sub="The window came and went. Fastest-selling first, so you can see what's realistic."
-        isOpen={!!openBuckets.open}
-        onToggle={() => toggleBucket("open")}
+        label="Mostly gone"
+        color="var(--bone-dim)"
+        items={gone}
+        sub="Their books opened a while ago. Each card says what's left to try: a cancellation alert, or walking in."
+        isOpen={!!openBuckets.gone}
+        onToggle={() => toggleBucket("gone")}
       >
-        {renderList(openNow)}
+        {renderList(gone)}
       </Bucket>
 
       <Bucket
         label="Release time not known"
         color="var(--bone-dim)"
         items={unknown}
-        sub="Nothing saved says when these release their tables, so no alarm can be set. Fill in the drop on the Restaurants screen."
+        sub={`Nothing saved says when these release their tables, so no alarm can be set. ${
+          isPartner() ? `${getViewer().ownerName} can fill` : "Fill"} in the drop on the Restaurants screen.`}
         isOpen={!!openBuckets.unknown}
         onToggle={() => toggleBucket("unknown")}
       >

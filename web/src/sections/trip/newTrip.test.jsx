@@ -399,8 +399,8 @@ describe('changing a trip', () => {
     days_until: 21, setup: { state: 'done', step: 'finish', error: null, done: 10, total: 10, by_app: true },
     settings: { where: 'Lisbon, Portugal', timezone: 'Europe/Lisbon', currency: 'EUR', home: { lat: 38.7, lon: -9.1, label: 'Baixa' } } });
 
-  async function open() {
-    answer({ current: 'lisbon', trips: [LISBON, MEXICO] });
+  async function open(settings = {}) {
+    answer({ current: 'lisbon', trips: [{ ...LISBON, settings: { ...LISBON.settings, ...settings } }, MEXICO] });
     shell();
     fireEvent.click(await screen.findByRole('button', { name: 'Edit trip' }));
     return screen.findByRole('form', { name: 'Change Lisbon' });
@@ -422,6 +422,51 @@ describe('changing a trip', () => {
     fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(api.patch).toHaveBeenCalledWith('/trips/lisbon', { name: 'Lisbon and Sintra', end: '2026-12-06' }));
     expect(await screen.findByText('Lisbon and Sintra was changed')).toBeTruthy();   // by its new name (review M4)
+  });
+
+  it('can be saved again: each opening starts from the trip as it is now, not from the last save', async () => {
+    api.patch.mockImplementation((_path, sent) => {
+      list = { ...list, trips: list.trips.map((t) => (t.id === 'lisbon' ? { ...t, ...sent } : t)) };
+      return Promise.resolve({});
+    });
+    const rename = async (from, to) => {
+      const form = await screen.findByRole('form', { name: `Change ${from}` });
+      fireEvent.change(within(form).getByLabelText('Name'), { target: { value: to } });
+      fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+      await screen.findByText(`${to} was changed`);
+    };
+    await open();
+    await rename('Lisbon', 'Lisbon and Sintra');
+    fireEvent.click(screen.getByRole('button', { name: 'Edit trip' }));
+    await rename('Lisbon and Sintra', 'Lisbon and Porto');
+    expect(api.patch).toHaveBeenLastCalledWith('/trips/lisbon', { name: 'Lisbon and Porto' });
+
+    // Undone, the form says what the trip says, so Save has nothing to send.
+    fireEvent.click(screen.getByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(screen.queryByRole('button', { name: 'Undo' })).toBeNull());
+    fireEvent.click(screen.getByRole('button', { name: 'Edit trip' }));
+    const form = await screen.findByRole('form', { name: 'Change Lisbon and Sintra' });
+    expect(within(form).getByLabelText('Name').value).toBe('Lisbon and Sintra');
+    expect(within(form).getByRole('button', { name: 'Save' }).disabled).toBe(true);
+  });
+
+  it('puts Temperatures back to Automatic and Language back to blank, and Undo writes them again', async () => {
+    const form = await open({ language: 'Portuguese', units: 'imperial' });
+    fireEvent.change(within(form).getByLabelText('Temperatures'), { target: { value: '' } });
+    fireEvent.change(within(form).getByLabelText('Language'), { target: { value: ' ' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/trips/lisbon', { language: '', units: '' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/trips/lisbon', { language: 'Portuguese', units: 'imperial' }));
+  });
+
+  it('Undo of a first Language and Temperatures leaves them blank again', async () => {
+    const form = await open();
+    fireEvent.change(within(form).getByLabelText('Temperatures'), { target: { value: 'metric' } });
+    fireEvent.change(within(form).getByLabelText('Language'), { target: { value: 'Portuguese' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Save' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Undo' }));
+    await waitFor(() => expect(api.patch).toHaveBeenLastCalledWith('/trips/lisbon', { language: '', units: '' }));
   });
 
   it('says what the server refused', async () => {

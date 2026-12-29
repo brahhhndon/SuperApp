@@ -8,7 +8,7 @@
  * and that the week points at the List (ListTab.test.jsx) rather than
  * keeping a second list of its own.
  */
-import { render, screen, waitFor } from '@testing-library/react';
+import { act, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import WeekTab from './WeekTab.jsx';
@@ -81,10 +81,119 @@ describe('planning a meal', () => {
     await waitFor(() => expect(document.querySelectorAll('.weekday')).toHaveLength(7));
   });
 
-  it('starts the week on Monday, because the shop does', async () => {
-    render(<WeekTab recipes={RECIPES} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
-    await waitFor(() => expect(document.querySelector('.weekday h4').textContent)
-      .toMatch(/^Mon/));
+  it('starts today, with the days that are over folded away', async () => {
+    const user = userEvent.setup();
+    planned = [{ id: 'p0', date: '2031-09-16', recipeId: 'r1', title: 'Braised Short Ribs', servings: null }];
+    vi.setSystemTime(new Date('2031-09-18T09:00:00'));             // a Thursday
+    try {
+      render(<WeekTab recipes={RECIPES} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
+      const earlier = await screen.findByRole('button', { name: 'Earlier this week 1' });
+      expect(document.querySelector('.weekday-name').textContent).toBe('Thu18');
+      expect(document.querySelectorAll('.weekday')).toHaveLength(7);
+      expect(screen.queryByText('Braised Short Ribs')).toBeNull();
+      await user.click(earlier);
+      expect(document.querySelectorAll('.weekday')).toHaveLength(10);
+      expect(screen.getByRole('button', { name: 'Braised Short Ribs' })).toBeTruthy();
+      await user.click(earlier);                                   // remembered on the device
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it('has nothing earlier on a Monday, or on another week', async () => {
+    const user = userEvent.setup();
+    vi.setSystemTime(new Date('2031-09-15T09:00:00'));
+    try {
+      render(<WeekTab recipes={RECIPES} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
+      await waitFor(() => expect(document.querySelectorAll('.weekday')).toHaveLength(7));
+      expect(screen.queryByRole('button', { name: /Earlier this week/ })).toBeNull();
+      await user.click(screen.getByRole('button', { name: 'Next week' }));
+      expect(document.querySelector('.weekday-name').textContent).toBe('Mon22');
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  // Dec 27 2026: on a Sunday it answered "No open weeknights to fill", though none had anything on.
+  it('suggests the weeknights ahead on a Sunday, busy ones read from both calendar weeks', async () => {
+    const user = userEvent.setup();
+    const answer = globalThis.fetch;
+    const strips = [];
+    globalThis.fetch = vi.fn(async (url, options) => {
+      if (!String(url).includes('/week-strip')) return answer(url, options);
+      const around = new URL(url, 'http://x').searchParams.get('around');
+      strips.push(around);
+      return { ok: true, status: 200, json: async () => ({
+        days: around === '2031-09-22' ? [{ date: '2031-09-23', has_dining: true, dining_label: 'Example' }] : [], errors: {},
+      }) };
+    });
+    vi.setSystemTime(new Date('2031-09-21T18:00:00'));             // a Sunday
+    try {
+      const box = ['a', 'b', 'c', 'd', 'e', 'f'].map((id) => ({ id, title: `Dinner ${id}`, cat: 'Dinner' }));
+      render(<WeekTab recipes={box} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Suggest weeknights' })).toBeEnabled());
+      expect(strips.slice(-2)).toEqual(['2031-09-15', '2031-09-22']);   // by their Mondays: the same address all week
+      await user.click(screen.getByRole('button', { name: 'Suggest weeknights' }));
+      await screen.findByRole('button', { name: 'Accept plan' });
+      expect([...document.querySelectorAll('.week-suggest-day')].map((d) => d.textContent))
+        .toEqual(['Mon 22', 'Wed 24', 'Thu 25', 'Fri 26']);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+});
+
+describe('offline, and overnight', () => {
+  // This device keeps each answer by its address, so one that moved on daily was lost each morning.
+  it('reads the meals at one address all week, and shows them without the shopping count', async () => {
+    const answer = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options) => {
+      if (String(url).includes('/shopping-list')) throw new Error('No connection');
+      return answer(url, options);
+    });
+    const asked = () => globalThis.fetch.mock.calls.map((c) => String(c[0])).findLast((u) => u.includes('/planned?'));
+    try {
+      const seen = [];
+      for (const day of ['2031-09-15', '2031-09-18', '2031-09-21']) {
+        planned = [{ id: 'p0', date: day, recipeId: 'r1', title: 'Braised Short Ribs', servings: null }];
+        vi.setSystemTime(new Date(`${day}T09:00:00`));
+        const { unmount } = render(<WeekTab recipes={RECIPES} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
+        expect(await screen.findByRole('button', { name: 'Braised Short Ribs' })).toBeTruthy();
+        expect(screen.getByText(/Could not count the shopping list/)).toBeTruthy();
+        seen.push(asked());
+        unmount();
+      }
+      expect(new Set(seen).size).toBe(1);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+
+  it.each([
+    ['2031-09-17', 'Wed17', 'Thu18'], ['2031-09-21', 'Sun21', 'Mon22'],
+  ])('keeps a meal being typed at midnight on %s, and drops the suggestions', async (day, before, after) => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    vi.setSystemTime(new Date(`${day}T23:59:30`));
+    const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+    const answer = globalThis.fetch;
+    globalThis.fetch = vi.fn(async (url, options) => (String(url).includes('/week-strip')
+      ? { ok: true, status: 200, json: async () => ({ days: [], errors: {} }) } : answer(url, options)));
+    try {
+      const box = ['a', 'b', 'c', 'd', 'e'].map((id) => ({ id, title: `Dinner ${id}`, cat: 'Dinner' }));
+      render(<WeekTab recipes={box} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
+      await waitFor(() => expect(document.querySelector('.weekday-name').textContent).toBe(before));
+      await waitFor(() => expect(screen.getByRole('button', { name: 'Suggest weeknights' })).toBeEnabled());
+      await user.click(screen.getByRole('button', { name: 'Suggest weeknights' }));
+      await screen.findByRole('button', { name: 'Accept plan' });
+      await user.click(screen.getAllByRole('button', { name: '+ add' })[0]);
+      await user.type(screen.getByPlaceholderText(/recipe or idea/i), 'leftovers');
+      await act(async () => { await vi.advanceTimersByTimeAsync(61_000); });
+      await waitFor(() => expect(document.querySelectorAll('.weekday-name')[1].textContent).toBe(after));
+      expect(screen.getByPlaceholderText(/recipe or idea/i)).toHaveValue('leftovers');
+      expect(screen.queryByRole('button', { name: 'Accept plan' })).toBeNull();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -151,7 +260,7 @@ describe('servings', () => {
 
   it('change on a planned meal', async () => {
     const user = userEvent.setup();
-    planned = [{ id: 'p0', date: '2031-09-15', recipeId: 'r1', title: 'Braised Short Ribs', servings: null }];
+    planned = [{ id: 'p0', date: '2031-09-17', recipeId: 'r1', title: 'Braised Short Ribs', servings: null }];
     const realFetch = globalThis.fetch;
     const patched = [];
     globalThis.fetch = vi.fn(async (url, options) => {
@@ -213,19 +322,15 @@ describe('a week containing a clock change', () => {
    *
    * `Today` genuinely was broken by `now + n * 86,400,000` — see
    * `src/shared/dst.test.js`, where reverting the fix fails two tests. This
-   * grid was not, and the reason is structural: it anchors on a Monday and the
-   * US transition happens at 02:00 on a Sunday, so every date it computes is
-   * reached *before* the clocks move. The bug needed a starting point at an
-   * arbitrary time of day, and the week grid never has one.
-   *
-   * The code was hardened anyway — midday anchor, `addDays` instead of
-   * millisecond addition — because the safety was accidental, not designed,
-   * and a planner that shows Sunday twice is worse than no planner. What these
+   * grid was not: it began on a Monday, so every date was reached before the
+   * clocks moved on a Sunday. It starts today since Dec 28 2026, so what keeps
+   * it right is the midday anchor and `addDays` instead of milliseconds.
+   * A planner that shows Sunday twice is worse than no planner. What these
    * tests pin is the property that matters: seven distinct days, in order,
    * over the range the server is actually asked for.
    */
   function daysShown() {
-    return [...document.querySelectorAll('.weekday h4')].map((h) => h.textContent);
+    return [...document.querySelectorAll('.weekday-name')].map((h) => h.textContent);
   }
 
   it('shows seven distinct days across the spring-forward', async () => {
@@ -235,7 +340,7 @@ describe('a week containing a clock change', () => {
       await waitFor(() => expect(document.querySelectorAll('.weekday')).toHaveLength(7));
       const shown = daysShown();
       expect(new Set(shown).size).toBe(7);
-      expect(shown[0]).toMatch(/^Mon/);
+      expect(shown[0]).toBe('Tue9');
     } finally {
       vi.useRealTimers();
     }
@@ -256,13 +361,11 @@ describe('a week containing a clock change', () => {
     vi.setSystemTime(new Date('2027-03-09T09:00:00-05:00'));
     try {
       render(<WeekTab recipes={RECIPES} onOpenRecipe={vi.fn()} toast={vi.fn()} />);
-      await waitFor(() => expect(globalThis.fetch).toHaveBeenCalled());
-      const url = globalThis.fetch.mock.calls
-        .map((c) => String(c[0])).find((u) => u.includes('/planned?'));
-      const start = new URL(url, 'http://x').searchParams.get('start');
-      const end = new URL(url, 'http://x').searchParams.get('end');
-      expect(start).toBe('2027-03-08');
-      expect(end).toBe('2027-03-14');
+      await waitFor(() => {
+        const url = globalThis.fetch.mock.calls.map((c) => String(c[0])).findLast((u) => u.includes('/shopping-list?'));
+        const asked = new URL(url, 'http://x').searchParams;
+        expect([asked.get('start'), asked.get('end')]).toEqual(['2027-03-09', '2027-03-15']);
+      });
     } finally {
       vi.useRealTimers();
     }

@@ -6,7 +6,7 @@
  *   Find   things across every section, from /api/search
  *   Do     verbs: switch theme, add something, the shortcut sheet, …
  *
- * Empty, it shows what was picked recently, then Go to and Do. Typing narrows
+ * Empty, it shows what was picked recently, then the sections and Do. Typing narrows
  * Go to and Do by words (every word must start a word in the label, or appear
  * in it), and Find fills in from the server.
  */
@@ -16,6 +16,20 @@ import { isPartner } from './viewer.js';
 
 const RECENT_KEY = 'palette.recent';
 const RECENT_MAX = 5;
+
+// Words people type for a place that its label does not have.
+const ALSO = {
+  'go-kitchen-list': 'shopping list groceries',
+  'go-kitchen-week': 'meal plan dinners',
+  'go-dining': 'reservations tables',
+  'go-dining-launchpad': 'release alarms',
+  'go-city': 'events tonight concerts',
+  'go-trip-book': 'reservations tickets',
+  'go-career-tailor': 'resume cv',
+  'go-money-recurring': 'bills subscriptions',
+  'go-money-activity': 'transactions purchases',
+  'go-money-spending': 'budget categories',
+};
 
 /** Every screen and tab the app has, each a Go to item. */
 export function goItems() {
@@ -36,10 +50,10 @@ export function goItems() {
     for (const tab of (s.tabs || []).flatMap((t) => t.pages || [t])) {
       const hash = tab.hash ?? `#${tab.id}`;
       if (!hash) continue;
-      out.push({ id: `go-${s.id}-${tab.id}`, label: `${s.name}: ${tab.label}`, href: `${s.path}${hash}` });
+      out.push({ id: `go-${s.id}-${tab.id}`, label: `${s.name}: ${tab.label}`, href: `${s.path}${hash}`, tab: true });
     }
   }
-  return out.map((item) => ({ ...item, group: 'Go to' }));
+  return out.map((item) => ({ ...item, also: ALSO[item.id], group: 'Go to' }));
 }
 
 /** Verbs. `actions` comes from the shell, which owns the theme and the sheet. */
@@ -59,7 +73,7 @@ export function doItems(actions = {}) {
       hint: 'Open this view on your Mac or iPhone',
       run: actions.sendHandoff,
     },
-    actions.cycleTheme && { id: 'do-theme', label: 'Switch theme', hint: 'Auto, light, dark', run: actions.cycleTheme },
+    actions.cycleTheme && { id: 'do-theme', label: 'Switch theme', hint: 'Auto, light, dark', also: 'display appearance colors', run: actions.cycleTheme },
     actions.showShortcuts && { id: 'do-keys', label: 'Show keyboard shortcuts', keys: '?', run: actions.showShortcuts },
   ].filter(Boolean).map((item) => ({ ...item, group: 'Do' }));
 }
@@ -93,7 +107,7 @@ export function score(item, query) {
   const words = fold(query).split(/\s+/).filter(Boolean);
   if (!words.length) return 0;
   const label = fold(item.label);
-  const hint = fold(item.hint);
+  const hint = fold(`${item.hint || ''} ${item.also || ''}`);
   let total = 0;
   for (const w of words) {
     if (new RegExp(`(^|[^a-z0-9])${w.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}`).test(label)) total += 0;
@@ -123,6 +137,9 @@ export function remember(id, storage = viewerStorage()) {
   } catch { /* recents are a convenience */ }
 }
 
+// Found by typing, and not in the empty list: they took the room of half the sections.
+const OWN_PAGES = new Set(['go-schedules', 'go-review', 'go-ai-log', 'go-vitals', 'go-widgets']);
+
 /** The palette's groups for a query: what the Combobox renders, in order. */
 export function paletteGroups({ query = '', actions = {}, found = [], recent = readRecent() } = {}) {
   const go = goItems();
@@ -133,7 +150,7 @@ export function paletteGroups({ query = '', actions = {}, found = [], recent = r
       .map((x) => ({ ...x, group: 'Recent', id: `recent-${x.id}`, of: x.id }));
     return [
       { value: 'Recent', items: recents },
-      { value: 'Go to', items: go.filter((x) => !recent.includes(x.id)).slice(0, 8) },
+      { value: 'Go to', items: go.filter((x) => !OWN_PAGES.has(x.id) && !x.tab && !recent.includes(x.id)) },
       { value: 'Do', items: verbs.filter((x) => !recent.includes(x.id)) },
     ].filter((g) => g.items.length);
   }
