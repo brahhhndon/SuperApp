@@ -10,7 +10,7 @@ On a phone the app opens on **Today**, with a tab bar at the bottom for Today, M
 
 Below is one date seen across every section at once: the night out from Date Night (booked, to book, or sold out), the meal at home from Recipe Box, the events you saved in NYC Today, and the stops of a trip. Each section only knew its own piece; this is the one screen that puts them side by side, so eating out on Thursday and a braise planned for Thursday are no longer two facts that never meet. Step back and forward a day, or jump to any date. **Arrange Today** hides the sections you don't want. Each block links to the section that owns it, and a few things, such as confirming dinner, can be done right here.
 
-Today also changes with the time of day. The morning has a short **brief** of cards that need you; the evening has **Wrap up the day**: what happened, tomorrow's dinner and what comes first. Tap the mode beside the title to choose another.
+Today also changes with the time of day. The morning has a short **brief** of cards that need you; the evening has **Wrap up the day**: what happened, tomorrow's dinner and what comes first. With nothing planned, Today shows only what has something in it: Money first, then a dinner to consider. Tap the mode beside the title to choose another.
 
 The **morning brief** is one sentence, fact first ("Dinner 8pm at a place you booked · a restaurant you starred releases at 10:00 · nothing else planned here"), sent as at most one push a day. Days with nothing fixed send nothing, and trip days leave it to the trip's own alerts. It is built from the same facts every screen reads, with no model involved.
 

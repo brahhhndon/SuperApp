@@ -128,7 +128,9 @@ describe('the brief that ends', () => {
   });
 
   it('zero cards says nothing needs you, and still ends', async () => {
-    stub(answer('morning', { brief: { top: [], ahead: [], total: 0, empty: 'Nothing needs you today.' } }));
+    // With a plan: a day with nothing planned draws no brief at all (today.test.jsx).
+    stub({ ...answer('morning', { brief: { top: [], ahead: [], total: 0, empty: 'Nothing needs you today.' } }),
+      kitchen: { meals: [{ id: 'm1', title: 'Short ribs' }] } });
     show();
     expect(await screen.findByText('Nothing needs you today.')).toBeInTheDocument();
     expect(screen.getByText("That's it for today")).toBeInTheDocument();

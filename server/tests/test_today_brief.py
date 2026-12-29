@@ -198,8 +198,11 @@ class TestTheDay:
         lead = tb.lead("day", now=now("13:00"), today_items=found, drop=None, day={}, missing_today=None,
                        tomorrow_items=[])
         assert (lead["eyebrow"], lead["title"]) == ("Later today", "Dinner at Lilia")
-        empty = tb.lead("day", now=now("13:00"), today_items=[], drop=None, day={}, missing_today=None, tomorrow_items=[])
-        assert empty["title"] == "Nothing else planned here today"
+
+    @pytest.mark.parametrize("mode", ["day", "evening"])
+    def test_with_nothing_planned_there_is_no_lead_card(self, mode):
+        assert tb.lead(mode, now=now("18:00"), today_items=[], drop=None, day={}, missing_today=None,
+                       tomorrow_items=[]) is None
 
     def test_release_leads_with_the_countdown(self):
         lead = tb.lead("release", now=now("09:35"), today_items=[], drop=DROP, day={}, missing_today=None,
@@ -219,6 +222,22 @@ class TestTheDay:
         assert preview["label"] == "Tomorrow, Sun Nov 15"
         assert preview["lines"] == ["Dinner 8:00pm at Lilia", "Jazz · 9:00pm"]
         assert tb.tomorrow_preview({}, TOMORROW)["lines"] == ["Nothing planned here yet"]
+
+    @pytest.mark.parametrize("today, tomorrow, quiet", [
+        ({}, {}, True),
+        (a_day(night=LILIA), {}, False),
+        ({}, a_day(meals=[{"title": "Short ribs"}]), False),
+        ({}, a_day(saved=[{"title": "Matinee", "time": "14:00"}]), False),
+        ({}, {"errors": {"kitchen": "locked"}}, False),        # not read is not nothing
+    ])
+    def test_the_shutdown_is_quiet_only_with_nothing_either_day(self, today, tomorrow, quiet):
+        at = now("18:00")
+        ahead = tb.items(tomorrow, [], at)
+        out = tb.shutdown(minute=18 * 60, today_items=tb.items(today, [DROP], at), brief={"total": 2, "handled_count": 1},
+                          tomorrow=tomorrow, tomorrow_items=ahead, missing_tomorrow=None, list_exists=True, done_at=None)
+        assert out["quiet"] is quiet
+        if not tomorrow.get("errors"):
+            assert tb.wrap_up_due(tb.items(today, [DROP], at), ahead) is not quiet
 
     def test_the_shutdown_walks_its_steps(self):
         tomorrow = a_day(meals=[{"title": "Short ribs"}], saved=[{"title": "Yoga", "time": "8:00 AM"}])

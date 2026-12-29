@@ -73,6 +73,8 @@ An Evening-mode card, not a push: what happened today → confirm tomorrow's din
 
 - Before the brief exists: "Brief at {briefTime}. Fixed today:" then the agenda (`briefTime` from the Display menu).
 - Nothing worth saying: "Nothing needs you today."
+- A day with nothing planned (no meal, night out, saved event or trip, and every section read): only what has something in it is drawn. Money comes first, then "Dinner tonight?", then one "Nothing planned" line with links to the sections. A table release still leads. There is no lead card, no brief and no "Your feedback" when the brief has no cards, and a section's tile shows only when it has news or couldn't load. (2026-12-29.)
+- The goals show once one of them has a count; the review always shows them. The evening wrap-up shows when something was planned today or is tomorrow, and the next brief asks after a skipped one only then. (2026-12-29.)
 - No meal, night out, busy evening or trip: "Dinner tonight?" offers one of the viewer's own recipes from 5am until 9pm, with its time start to finish and how much to buy (`DinnerCard.jsx`). **Cook this tonight** plans it, with Undo; **Another** shows the next; **Not tonight** hides it for the day. Nothing is saved before a tap, and no model is asked. The rules are the Recipe Box's own (`kitchen/suggest.js`): 45 minutes or less on a weeknight, longer only when those run out, and what was planned in the last three weeks last.
 - Free day: "Free day", one NYC suggestion, "Next: Lilia, Sat 8 pm".
 - AI unavailable: the factual cards labeled "Summary unavailable".

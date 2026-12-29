@@ -361,6 +361,18 @@ export function DayTimeline({ items, tripMeta, overlap, busy, onConfirmNight, on
 
 const GLANCE_ORDER = ['money', 'trip', 'dining', 'kitchen', 'city', 'career'];
 
+/**
+ * The tiles on a day with nothing planned: Money on its own, to go first, and
+ * of the rest only those with something to say. The others are the links in
+ * "Nothing planned". A section that couldn't load is still named.
+ */
+export function quietTiles(tiles) {
+  if (!tiles) return { money: null, rest: null };
+  const { money, ...others } = tiles;
+  const rest = Object.fromEntries(Object.entries(others).filter(([, tile]) => tile && (!tile.quiet || tile.error)));
+  return { money: money ? { money } : null, rest };
+}
+
 function MoneyPacing({ pacing, hidden }) {
   if (!pacing) return null;
   if (hidden) {
@@ -399,7 +411,7 @@ function MoneyPacing({ pacing, hidden }) {
  * Date Night, Recipes, NYC, Career for owner). Filtered automatically by
  * `SECTIONS` so the partner never sees Career.
  */
-export function GlanceGrid({ tiles, moneyHidden = false, onTap, label = 'At a glance' }) {
+export function GlanceGrid({ tiles, moneyHidden = false, onTap, label = 'At a glance', heading = true }) {
   if (!tiles) return null;
   const visible = GLANCE_ORDER
     .map((id) => SECTIONS.find((s) => s.id === id))
@@ -408,7 +420,7 @@ export function GlanceGrid({ tiles, moneyHidden = false, onTap, label = 'At a gl
 
   return (
     <section className="today-glance" aria-label={label}>
-      <h2 className="today-glance-heading">At a glance</h2>
+      {heading && <h2 className="today-glance-heading">At a glance</h2>}
       <div className="today-glance-grid">
         {visible.map((section) => {
           const live = tiles[section.id];
