@@ -34,6 +34,7 @@ import json
 import os
 import sys
 import tempfile
+import time
 from datetime import date, datetime, timedelta, timezone
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -70,7 +71,11 @@ def clean_environment(tmp: str) -> None:
         "TRIP_PUSH_ALERTS_ENABLED": "false",
         "TRIP_WATCH_ENABLED": "false", "TRIP_FLIGHTS_ENABLED": "false",
         "TRIP_TIMEZONE": "America/Mexico_City",
+        # The deployment's zone, whatever this machine's is: on a UTC machine
+        # Today's brief was recorded as 23:30, with the evening already over.
+        "TZ": "America/New_York",
     })
+    time.tzset()
 
 
 def pretend_trip_is_connected() -> None:
@@ -736,6 +741,16 @@ def main():
                      "/api/money/spending/flow?month={}&today={}".format(today.strftime("%Y-%m"), today.isoformat()),
                      "/api/money/spending/category?category=eating_out&month={}&today={}".format(
                          today.strftime("%Y-%m"), today.isoformat()),
+                     # Cards added to Money since: each said "Couldn't load this"
+                     # or was missing in the demo copy (found 2026-12-29).
+                     "/api/money/left-to-spend", "/api/money/goals", "/api/money/debts",
+                     "/api/money/holdings/summary", "/api/money/tags", "/api/money/audit",
+                     "/api/money/changes", "/api/money/shop-names", "/api/money/shop-merges",
+                     "/api/money/month-review/months", "/api/money/work", "/api/money/work/chart?months=12",
+                     "/api/money/recurring/calendar?month={}".format(today.strftime("%Y-%m")),
+                     "/api/money/who-paid?month={}".format(today.strftime("%Y-%m")),
+                     "/api/money/who-saved?month={}".format(today.strftime("%Y-%m")),
+                     "/api/money/with-partner?month={}".format(today.strftime("%Y-%m")),
                      # Home, as of the e2e suite's fixed clock (e2e/fixtures.js demoNow).
                      "/api/home?at={}T18:30:00".format(today.isoformat()),
                      # The weekly review, as of the demo day (server/review.py).

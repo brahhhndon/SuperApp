@@ -1,6 +1,6 @@
 {
  "note": "Fictional demo data. Regenerate with scripts/demo-seed.py; never edit by hand.",
- "recorded_at": "2026-12-25T02:27:57Z",
+ "recorded_at": "2026-12-29T21:15:44Z",
  "responses": {
   "GET /api/career/coach": {
    "arc": {
@@ -133,7 +133,7 @@
      "achievement_id": null,
      "body": "Northwind Software — Principal Solutions Architect ran for 56 months and has 3 lines in the record. Two years of work does not compress to that — what else happened?",
      "closed_at": "",
-     "created_at": "2026-12-25 02:27:56",
+     "created_at": "2026-12-29 21:15:43",
      "gap": "under_documented",
      "id": 1,
      "role_id": 1,
@@ -145,7 +145,7 @@
      "achievement_id": null,
      "body": "Northwind Software — Principal Solutions Architect — nothing recorded about who you dealt with. Who did you deal with, and how senior? Briefing a board and briefing a project team are different jobs with the same verb.",
      "closed_at": "",
-     "created_at": "2026-12-25 02:27:56",
+     "created_at": "2026-12-29 21:15:43",
      "gap": "facet:seniority",
      "id": 3,
      "role_id": 1,
@@ -157,7 +157,7 @@
      "achievement_id": null,
      "body": "Northwind Software — Principal Solutions Architect — nothing recorded about money. What was the money? Revenue influenced, budget owned, pipeline, deal sizes, cost saved — any of them. A senior role with no figure attached reads junior.",
      "closed_at": "",
-     "created_at": "2026-12-25 02:27:56",
+     "created_at": "2026-12-29 21:15:43",
      "gap": "facet:money",
      "id": 2,
      "role_id": 1,
@@ -169,7 +169,7 @@
      "achievement_id": null,
      "body": "Fabrikam — Implementation Consultant ran for 44 months and has 1 line in the record. Two years of work does not compress to that — what else happened?",
      "closed_at": "",
-     "created_at": "2026-12-25 02:27:56",
+     "created_at": "2026-12-29 21:15:43",
      "gap": "under_documented",
      "id": 5,
      "role_id": 3,
@@ -181,7 +181,7 @@
      "achievement_id": null,
      "body": "Contoso Analytics — Senior Solutions Engineer ran for 44 months and has 2 lines in the record. Two years of work does not compress to that — what else happened?",
      "closed_at": "",
-     "created_at": "2026-12-25 02:27:56",
+     "created_at": "2026-12-29 21:15:43",
      "gap": "under_documented",
      "id": 4,
      "role_id": 2,
@@ -206,7 +206,7 @@
    "documents": []
   },
   "GET /api/career/pdf-available": {
-   "available": false
+   "available": true
   },
   "GET /api/career/profile": {
    "education": [],
@@ -218,7 +218,7 @@
     "linkedin": "linkedin.com/in/example",
     "location": "Brooklyn, NY",
     "phone": "",
-    "updated_at": "2026-12-25 02:27:56"
+    "updated_at": "2026-12-29 21:15:42"
    },
    "roles": [
     {
@@ -1372,7 +1372,7 @@
      "neighborhood": "Brooklyn",
      "past": false,
      "price": "$15",
-     "saved_at": 1794007802.573439,
+     "saved_at": 1794007802.0340765,
      "saved_id": 1,
      "source": "Demo",
      "time": "8:00 PM",
@@ -1389,7 +1389,7 @@
      "neighborhood": "Brooklyn",
      "past": false,
      "price": "$15",
-     "saved_at": 1794007802.577313,
+     "saved_at": 1794007802.039913,
      "saved_id": 2,
      "source": "Demo",
      "time": "6:00 PM",
@@ -1448,9 +1448,9 @@
     "meals": [
      {
       "date": "2026-11-06",
-      "id": "bd051913-33de-44f8-972a-995b5b122ef1",
+      "id": "d6e47748-bbf4-4443-8dca-f3497997becd",
       "note": "",
-      "recipeId": "312729d6-18d5-4047-8acc-4bdf239946bb",
+      "recipeId": "7a23e198-07b5-4bbb-99c0-abde02e77a1d",
       "servings": null,
       "title": "Miso-honey salmon with soba"
      }
@@ -1470,8 +1470,8 @@
      "Cooking Miso-honey salmon with soba",
      "Jazz on the Roof 8:00pm"
     ],
-    "push": "Cooking Miso-honey salmon with soba · Jazz on the Roof 8:00pm · nothing else fixed.",
-    "sentence": "Cooking Miso-honey salmon with soba · Jazz on the Roof 8:00pm · nothing else fixed.",
+    "push": "Cooking Miso-honey salmon with soba · Jazz on the Roof 8:00pm · nothing else planned here.",
+    "sentence": "Cooking Miso-honey salmon with soba · Jazz on the Roof 8:00pm · nothing else planned here.",
     "trip_day": false
    },
    "city": {
@@ -1501,9 +1501,9 @@
     "meals": [
      {
       "date": "2026-11-06",
-      "id": "bd051913-33de-44f8-972a-995b5b122ef1",
+      "id": "d6e47748-bbf4-4443-8dca-f3497997becd",
       "note": "",
-      "recipeId": "312729d6-18d5-4047-8acc-4bdf239946bb",
+      "recipeId": "7a23e198-07b5-4bbb-99c0-abde02e77a1d",
       "servings": null,
       "title": "Miso-honey salmon with soba"
      }
@@ -1559,7 +1559,7 @@
       "title": "Cooking Miso-honey salmon with soba"
      }
     ],
-    "at": "2026-11-06T18:30:03.507222-05:00",
+    "at": "2026-11-06T18:30:03.977418-05:00",
     "brief": {
      "ahead": [
       {
@@ -1577,7 +1577,7 @@
        "slot": "ahead",
        "sources": [],
        "state": "new",
-       "why": "5 stops still to book."
+       "why": "1 stop still to book."
       },
       {
        "action": {
@@ -1674,9 +1674,9 @@
     "meals": [
      {
       "date": "2026-11-07",
-      "id": "7ffa5a0d-f0c5-4041-afb2-35e87b4785da",
+      "id": "38553fa0-cd9a-449a-8605-ada5a5ecb742",
       "note": "",
-      "recipeId": "2b65180a-456d-4e15-b427-38b4908c6dd1",
+      "recipeId": "47d28b1a-b6e6-4897-ad5c-3772e0dd05f6",
       "servings": null,
       "title": "Sheet-pan chicken shawarma"
      }
@@ -1787,7 +1787,7 @@
     "meals": [
      {
       "date": "2026-11-09",
-      "id": "f2a74af3-e167-4239-bbb9-9099e0073515",
+      "id": "5868cc98-f589-4c45-9d10-a6c75f655cf8",
       "note": "",
       "recipeId": null,
       "servings": null,
@@ -3993,11 +3993,11 @@
     },
     {
      "id": "restaurants_notion_sync",
-     "next_run": "2026-11-06T19:30:02.183608-05:00"
+     "next_run": "2026-11-06T19:30:01.281493-05:00"
     },
     {
      "id": "planned_nights_notion_sync",
-     "next_run": "2026-11-06T18:35:02.183856-05:00"
+     "next_run": "2026-11-06T18:35:01.281684-05:00"
     },
     {
      "id": "drop_alarm_push",
@@ -4006,10 +4006,6 @@
     {
      "id": "daily_discovery",
      "next_run": "2026-11-07T07:30:00-05:00"
-    },
-    {
-     "id": "discovery_research",
-     "next_run": "2026-11-07T00:30:02.184326-05:00"
     }
    ],
    "last_run": null,
@@ -4039,7 +4035,7 @@
      "drop_label": "Sat Nov 7 at 10:00am",
      "restaurant_id": 2,
      "restaurant_name": "Lilia",
-     "seconds_until": 55796.930044,
+     "seconds_until": 55797.054463,
      "target_dates": [
       "2026-12-05"
      ],
@@ -4054,7 +4050,7 @@
      "drop_label": "Sat Nov 7 at 10:00am",
      "restaurant_id": 1,
      "restaurant_name": "Via Carota",
-     "seconds_until": 55796.930044,
+     "seconds_until": 55797.054463,
      "target_dates": [
       "2026-12-07"
      ],
@@ -4069,7 +4065,7 @@
      "drop_label": "Sun Nov 8 at 10:00am",
      "restaurant_id": 2,
      "restaurant_name": "Lilia",
-     "seconds_until": 142196.930044,
+     "seconds_until": 142197.054463,
      "target_dates": [
       "2026-12-06"
      ],
@@ -4084,7 +4080,7 @@
      "drop_label": "Sun Nov 8 at 10:00am",
      "restaurant_id": 1,
      "restaurant_name": "Via Carota",
-     "seconds_until": 142196.930044,
+     "seconds_until": 142197.054463,
      "target_dates": [
       "2026-12-08"
      ],
@@ -4099,7 +4095,7 @@
      "drop_label": "Mon Nov 9 at 10:00am",
      "restaurant_id": 2,
      "restaurant_name": "Lilia",
-     "seconds_until": 228596.930044,
+     "seconds_until": 228597.054463,
      "target_dates": [
       "2026-12-07"
      ],
@@ -4114,7 +4110,7 @@
      "drop_label": "Mon Nov 9 at 10:00am",
      "restaurant_id": 1,
      "restaurant_name": "Via Carota",
-     "seconds_until": 228596.930044,
+     "seconds_until": 228597.054463,
      "target_dates": [
       "2026-12-09"
      ],
@@ -4129,7 +4125,7 @@
      "drop_label": "Tue Nov 10 at 10:00am",
      "restaurant_id": 2,
      "restaurant_name": "Lilia",
-     "seconds_until": 314996.930044,
+     "seconds_until": 314997.054463,
      "target_dates": [
       "2026-12-08"
      ],
@@ -4144,7 +4140,7 @@
      "drop_label": "Tue Nov 10 at 10:00am",
      "restaurant_id": 1,
      "restaurant_name": "Via Carota",
-     "seconds_until": 314996.930044,
+     "seconds_until": 314997.054463,
      "target_dates": [
       "2026-12-10"
      ],
@@ -4159,7 +4155,7 @@
      "drop_label": "Wed Nov 11 at 10:00am",
      "restaurant_id": 2,
      "restaurant_name": "Lilia",
-     "seconds_until": 401396.930044,
+     "seconds_until": 401397.054463,
      "target_dates": [
       "2026-12-09"
      ],
@@ -4174,7 +4170,7 @@
      "drop_label": "Wed Nov 11 at 10:00am",
      "restaurant_id": 1,
      "restaurant_name": "Via Carota",
-     "seconds_until": 401396.930044,
+     "seconds_until": 401397.054463,
      "target_dates": [
       "2026-12-11"
      ],
@@ -4184,13 +4180,13 @@
     }
    ],
    "message": "10 upcoming drops.",
-   "server_now": "2026-11-06T23:30:03.069Z",
-   "server_time": "2026-11-06T18:30:03.069956"
+   "server_now": "2026-11-06T23:30:02.945Z",
+   "server_time": "2026-11-06T18:30:02.945537"
   },
   "GET /api/dining/planned-nights": [
    {
     "calendar_event_id": null,
-    "created_at": "2026-11-06T18:30:02.358310",
+    "created_at": "2026-11-06T18:30:01.654988",
     "custom_name": null,
     "date": "2026-11-08",
     "date_label": "Sun Nov 8",
@@ -4202,11 +4198,11 @@
     "restaurant_id": 3,
     "status": "confirmed",
     "surprise": false,
-    "updated_at": "2026-11-06T18:30:02.366102"
+    "updated_at": "2026-11-06T18:30:01.671788"
    },
    {
     "calendar_event_id": null,
-    "created_at": "2026-11-06T18:30:02.372726",
+    "created_at": "2026-11-06T18:30:01.687252",
     "custom_name": null,
     "date": "2026-11-15",
     "date_label": "Sun Nov 15",
@@ -4218,11 +4214,11 @@
     "restaurant_id": 5,
     "status": "planned",
     "surprise": false,
-    "updated_at": "2026-11-06T18:30:02.372735"
+    "updated_at": "2026-11-06T18:30:01.687276"
    },
    {
     "calendar_event_id": null,
-    "created_at": "2026-11-06T18:30:02.379055",
+    "created_at": "2026-11-06T18:30:01.700752",
     "custom_name": "Anniversary: somewhere new",
     "date": "2026-11-22",
     "date_label": "Sun Nov 22",
@@ -4234,7 +4230,7 @@
     "restaurant_id": null,
     "status": "planned",
     "surprise": false,
-    "updated_at": "2026-11-06T18:30:02.379068"
+    "updated_at": "2026-11-06T18:30:01.700770"
    }
   ],
   "GET /api/dining/restaurants": [
@@ -4280,7 +4276,7 @@
     "starred": true,
     "their_vote": null,
     "tip": null,
-    "updated_at": "2026-11-06T18:30:02.316069",
+    "updated_at": "2026-11-06T18:30:01.544647",
     "vote": null
    },
    {
@@ -4326,7 +4322,7 @@
     "starred": false,
     "their_vote": null,
     "tip": null,
-    "updated_at": "2026-11-06T18:30:02.336093",
+    "updated_at": "2026-11-06T18:30:01.587711",
     "vote": null
    },
    {
@@ -4371,7 +4367,7 @@
     "starred": false,
     "their_vote": null,
     "tip": null,
-    "updated_at": "2026-11-06T18:30:02.311266",
+    "updated_at": "2026-11-06T18:30:01.534334",
     "vote": null
    },
    {
@@ -4416,7 +4412,7 @@
     "starred": false,
     "their_vote": null,
     "tip": "No reservations. Go before 6.",
-    "updated_at": "2026-11-06T18:30:02.340708",
+    "updated_at": "2026-11-06T18:30:01.598318",
     "vote": null
    },
    {
@@ -4461,7 +4457,7 @@
     "starred": false,
     "their_vote": null,
     "tip": null,
-    "updated_at": "2026-11-06T18:30:02.321269",
+    "updated_at": "2026-11-06T18:30:01.557734",
     "vote": null
    },
    {
@@ -4506,7 +4502,7 @@
     "starred": true,
     "their_vote": null,
     "tip": null,
-    "updated_at": "2026-11-06T18:30:02.305087",
+    "updated_at": "2026-11-06T18:30:01.522574",
     "vote": null
    },
    {
@@ -4551,7 +4547,7 @@
     "starred": false,
     "their_vote": null,
     "tip": null,
-    "updated_at": "2026-11-06T18:30:02.331116",
+    "updated_at": "2026-11-06T18:30:01.577367",
     "vote": null
    },
    {
@@ -4596,7 +4592,7 @@
     "starred": false,
     "their_vote": null,
     "tip": null,
-    "updated_at": "2026-11-06T18:30:02.326714",
+    "updated_at": "2026-11-06T18:30:01.567241",
     "vote": null
    },
    {
@@ -4641,7 +4637,7 @@
     "starred": false,
     "their_vote": null,
     "tip": null,
-    "updated_at": "2026-11-06T18:30:02.345181",
+    "updated_at": "2026-11-06T18:30:01.607890",
     "vote": null
    },
    {
@@ -4686,7 +4682,7 @@
     "starred": true,
     "their_vote": null,
     "tip": "Walk-ins at 5 PM sharp; the bar seats fill first.",
-    "updated_at": "2026-11-06T18:30:02.296250",
+    "updated_at": "2026-11-06T18:30:01.501144",
     "vote": null
    }
   ],
@@ -4709,7 +4705,7 @@
    "date": "2026-11-06",
    "hero": {
     "detail": "Cooking at home",
-    "href": "/kitchen?open=312729d6-18d5-4047-8acc-4bdf239946bb",
+    "href": "/kitchen?open=7a23e198-07b5-4bbb-99c0-abde02e77a1d",
     "kind": "kitchen",
     "label": "Tonight",
     "section": "kitchen",
@@ -4739,8 +4735,6 @@
      "href": "/kitchen#week",
      "line": "Tomorrow · Sheet-pan chicken shawarma",
      "more": "3 this week",
-     "pantry_matched": 6,
-     "pantry_total": 6,
      "quiet": false
     },
     "money": {
@@ -4826,7 +4820,7 @@
     "trip": {
      "href": "/trip#plan",
      "line": "Mexico City tomorrow",
-     "more": "5 stops to book",
+     "more": "1 stop to book",
      "quiet": false
     }
    },
@@ -4855,24 +4849,24 @@
   "GET /api/kitchen/planned?start=2026-11-02&end=2026-11-08": [
    {
     "date": "2026-11-06",
-    "id": "bd051913-33de-44f8-972a-995b5b122ef1",
+    "id": "d6e47748-bbf4-4443-8dca-f3497997becd",
     "note": "",
-    "recipeId": "312729d6-18d5-4047-8acc-4bdf239946bb",
+    "recipeId": "7a23e198-07b5-4bbb-99c0-abde02e77a1d",
     "servings": null,
     "title": "Miso-honey salmon with soba"
    },
    {
     "date": "2026-11-07",
-    "id": "7ffa5a0d-f0c5-4041-afb2-35e87b4785da",
+    "id": "38553fa0-cd9a-449a-8605-ada5a5ecb742",
     "note": "",
-    "recipeId": "2b65180a-456d-4e15-b427-38b4908c6dd1",
+    "recipeId": "47d28b1a-b6e6-4897-ad5c-3772e0dd05f6",
     "servings": null,
     "title": "Sheet-pan chicken shawarma"
    }
   ],
   "GET /api/kitchen/recipes": [
    {
-    "added": 1798165676000,
+    "added": 1798578942000,
     "audits": [],
     "canDelete": true,
     "cat": "Dinner",
@@ -4883,7 +4877,7 @@
      "Sheet pan"
     ],
     "fav": true,
-    "id": "312729d6-18d5-4047-8acc-4bdf239946bb",
+    "id": "7a23e198-07b5-4bbb-99c0-abde02e77a1d",
     "imageUrl": "",
     "ingredients": "2 salmon fillets\n2 tbsp white miso\n1 tbsp honey\n1 tbsp rice vinegar\n6 oz soba\n2 scallions",
     "instructions": "1. Whisk miso, honey and vinegar.\n2. Coat salmon; bake at 425°F for 12 minutes.\n3. Boil soba, rinse cold.\n4. Broil salmon 2 minutes; serve over soba with scallions.",
@@ -4928,7 +4922,7 @@
     "url": ""
    },
    {
-    "added": 1798165676000,
+    "added": 1798578942000,
     "audits": [],
     "canDelete": true,
     "cat": "Dinner",
@@ -4939,7 +4933,7 @@
      "Slow cooker"
     ],
     "fav": false,
-    "id": "2d1571a8-83b9-47ac-b171-cc4e2ab7bcd8",
+    "id": "ec947fd1-e5fc-4c6e-b6f9-9ad9e66f3bb2",
     "imageUrl": "",
     "ingredients": "2 cans white beans\n1 onion\n2 carrots\n3 cloves garlic\n1 parmesan rind\n4 cups broth\n2 sprigs rosemary",
     "instructions": "1. Everything into the slow cooker.\n2. Low for 6 hours.\n3. Pull the rind and rosemary; mash some beans for body.",
@@ -4979,7 +4973,7 @@
     "url": ""
    },
    {
-    "added": 1798165676000,
+    "added": 1798578942000,
     "audits": [],
     "canDelete": true,
     "cat": "Dinner",
@@ -4990,7 +4984,7 @@
      "Sheet pan"
     ],
     "fav": true,
-    "id": "2b65180a-456d-4e15-b427-38b4908c6dd1",
+    "id": "47d28b1a-b6e6-4897-ad5c-3772e0dd05f6",
     "imageUrl": "",
     "ingredients": "2 lb chicken thighs\n1 red onion\n2 tsp cumin\n2 tsp paprika\n1 tsp turmeric\n4 pitas\nGreek yogurt",
     "instructions": "1. Toss chicken and onion with spices and oil.\n2. Roast at 450°F for 30 minutes.\n3. Slice; serve in pitas with yogurt.",
@@ -5030,7 +5024,7 @@
     "url": ""
    },
    {
-    "added": 1798165676000,
+    "added": 1798578942000,
     "audits": [],
     "canDelete": true,
     "cat": "Dessert",
@@ -5041,7 +5035,7 @@
      "Stand mixer"
     ],
     "fav": true,
-    "id": "89620a93-0404-4404-b976-8b4927b63c50",
+    "id": "46f65290-6c52-4191-9701-fe4246988a22",
     "imageUrl": "",
     "ingredients": "1 cup butter, browned\n1 cup brown sugar\n1/2 cup sugar\n2 eggs\n2 1/4 cups flour\n1 tsp baking soda\n2 cups chocolate",
     "instructions": "1. Brown the butter; cool.\n2. Mix sugars, eggs, butter.\n3. Fold in flour, soda, chocolate.\n4. Rest 1 hour; bake at 375°F for 11 minutes.",
@@ -5087,7 +5081,7 @@
     "url": ""
    },
    {
-    "added": 1798165676000,
+    "added": 1798578942000,
     "audits": [],
     "canDelete": true,
     "cat": "Meal prep",
@@ -5098,7 +5092,7 @@
      "Dutch oven"
     ],
     "fav": false,
-    "id": "0dfae32c-1909-4c3d-9151-34de23926e84",
+    "id": "16ebec9c-7443-4dbc-a647-8f7d5c53b8e1",
     "imageUrl": "",
     "ingredients": "1 cup red lentils\n1 onion\n1 tbsp ginger\n2 tsp cumin seeds\n1 can coconut milk\nSpinach",
     "instructions": "1. Bloom cumin; soften onion and ginger.\n2. Add lentils and water; simmer 20 minutes.\n3. Stir in coconut milk and spinach.",
@@ -5138,7 +5132,7 @@
     "url": ""
    },
    {
-    "added": 1798165676000,
+    "added": 1798578942000,
     "audits": [],
     "canDelete": true,
     "cat": "Dinner",
@@ -5149,7 +5143,7 @@
      "Cast iron skillet"
     ],
     "fav": false,
-    "id": "5edb2bd3-f450-4549-a609-405f064240ce",
+    "id": "9209a004-2162-4942-a343-149256a1394a",
     "imageUrl": "",
     "ingredients": "1 lb shrimp\n2 ears corn\n1 lime\nCorn tortillas\nCotija\nCilantro",
     "instructions": "1. Char the corn; cut off the cob.\n2. Sear shrimp 2 minutes a side.\n3. Build tacos with corn, cotija, lime.",
@@ -5244,7 +5238,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 1,
      "id": "demo-tx-182",
      "kind": "spend",
@@ -5306,7 +5300,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-168",
      "kind": "income",
@@ -5368,7 +5362,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-132",
      "kind": "spend",
@@ -5430,7 +5424,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-131",
      "kind": "spend",
@@ -5492,7 +5486,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-130",
      "kind": "spend",
@@ -5554,7 +5548,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-129",
      "kind": "spend",
@@ -5616,7 +5610,7 @@
      "date": "2026-11-05",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-181",
      "kind": "spend",
@@ -5678,7 +5672,7 @@
      "date": "2026-11-05",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-128",
      "kind": "spend",
@@ -5740,7 +5734,7 @@
      "date": "2026-11-04",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-160",
      "kind": "spend",
@@ -5802,7 +5796,7 @@
      "date": "2026-11-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-165",
      "kind": "transfer",
@@ -5864,7 +5858,7 @@
      "date": "2026-11-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-159",
      "kind": "spend",
@@ -5926,7 +5920,7 @@
      "date": "2026-11-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-127",
      "kind": "spend",
@@ -5988,7 +5982,7 @@
      "date": "2026-11-02",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-126",
      "kind": "spend",
@@ -6050,7 +6044,7 @@
      "date": "2026-11-01",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-158",
      "kind": "spend",
@@ -6112,7 +6106,7 @@
      "date": "2026-11-01",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-157",
      "kind": "spend",
@@ -6174,7 +6168,7 @@
      "date": "2026-11-01",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-125",
      "kind": "spend",
@@ -6236,7 +6230,7 @@
      "date": "2026-10-31",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-124",
      "kind": "spend",
@@ -6298,7 +6292,7 @@
      "date": "2026-10-29",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-178",
      "kind": "card_payment",
@@ -6360,7 +6354,7 @@
      "date": "2026-10-29",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-123",
      "kind": "spend",
@@ -6422,7 +6416,7 @@
      "date": "2026-10-29",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-122",
      "kind": "spend",
@@ -6484,7 +6478,7 @@
      "date": "2026-10-28",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-177",
      "kind": "card_payment",
@@ -6546,7 +6540,7 @@
      "date": "2026-10-28",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-121",
      "kind": "spend",
@@ -6608,7 +6602,7 @@
      "date": "2026-10-27",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-120",
      "kind": "spend",
@@ -6670,7 +6664,7 @@
      "date": "2026-10-26",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-180",
      "kind": "saving",
@@ -6732,7 +6726,7 @@
      "date": "2026-10-25",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-179",
      "kind": "saving",
@@ -6794,7 +6788,7 @@
      "date": "2026-10-25",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-119",
      "kind": "spend",
@@ -6856,7 +6850,7 @@
      "date": "2026-10-25",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-118",
      "kind": "spend",
@@ -6918,7 +6912,7 @@
      "date": "2026-10-25",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-117",
      "kind": "spend",
@@ -6980,7 +6974,7 @@
      "date": "2026-10-23",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-169",
      "kind": "income",
@@ -7042,7 +7036,7 @@
      "date": "2026-10-22",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-116",
      "kind": "spend",
@@ -7104,7 +7098,7 @@
      "date": "2026-10-22",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-115",
      "kind": "spend",
@@ -7166,7 +7160,7 @@
      "date": "2026-10-22",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-114",
      "kind": "spend",
@@ -7228,7 +7222,7 @@
      "date": "2026-10-21",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-113",
      "kind": "spend",
@@ -7290,7 +7284,7 @@
      "date": "2026-10-19",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-112",
      "kind": "spend",
@@ -7352,7 +7346,7 @@
      "date": "2026-10-17",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-111",
      "kind": "spend",
@@ -7414,7 +7408,7 @@
      "date": "2026-10-17",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-110",
      "kind": "spend",
@@ -7476,7 +7470,7 @@
      "date": "2026-10-17",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-109",
      "kind": "spend",
@@ -7538,7 +7532,7 @@
      "date": "2026-10-16",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-108",
      "kind": "spend",
@@ -7600,7 +7594,7 @@
      "date": "2026-10-15",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-107",
      "kind": "spend",
@@ -7662,7 +7656,7 @@
      "date": "2026-10-13",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-106",
      "kind": "spend",
@@ -7724,7 +7718,7 @@
      "date": "2026-10-13",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-105",
      "kind": "spend",
@@ -7786,7 +7780,7 @@
      "date": "2026-10-12",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-152",
      "kind": "spend",
@@ -7848,7 +7842,7 @@
      "date": "2026-10-12",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-104",
      "kind": "spend",
@@ -7910,7 +7904,7 @@
      "date": "2026-10-10",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-103",
      "kind": "spend",
@@ -7972,7 +7966,7 @@
      "date": "2026-10-09",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-170",
      "kind": "income",
@@ -8034,7 +8028,7 @@
      "date": "2026-10-09",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-154",
      "kind": "spend",
@@ -8096,7 +8090,7 @@
      "date": "2026-10-09",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-102",
      "kind": "spend",
@@ -8158,7 +8152,7 @@
      "date": "2026-10-08",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-101",
      "kind": "spend",
@@ -8220,7 +8214,7 @@
      "date": "2026-10-07",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-99",
      "kind": "spend",
@@ -8282,7 +8276,7 @@
      "date": "2026-10-07",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-98",
      "kind": "spend",
@@ -8344,7 +8338,7 @@
      "date": "2026-10-07",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-151",
      "kind": "spend",
@@ -8406,7 +8400,7 @@
      "date": "2026-10-07",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-100",
      "kind": "spend",
@@ -8468,7 +8462,7 @@
      "date": "2026-10-05",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-97",
      "kind": "spend",
@@ -8530,7 +8524,7 @@
      "date": "2026-10-04",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-96",
      "kind": "spend",
@@ -8592,7 +8586,7 @@
      "date": "2026-10-04",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-156",
      "kind": "spend",
@@ -8654,7 +8648,7 @@
      "date": "2026-10-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-164",
      "kind": "transfer",
@@ -8716,7 +8710,7 @@
      "date": "2026-10-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-155",
      "kind": "spend",
@@ -8778,7 +8772,7 @@
      "date": "2026-10-02",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-95",
      "kind": "spend",
@@ -8840,7 +8834,7 @@
      "date": "2026-10-01",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-94",
      "kind": "spend",
@@ -8902,7 +8896,7 @@
      "date": "2026-10-01",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-93",
      "kind": "spend",
@@ -8964,7 +8958,7 @@
      "date": "2026-10-01",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-92",
      "kind": "spend",
@@ -9026,7 +9020,7 @@
      "date": "2026-10-01",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-153",
      "kind": "spend",
@@ -9088,7 +9082,7 @@
      "date": "2026-09-28",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-91",
      "kind": "spend",
@@ -9150,7 +9144,7 @@
      "date": "2026-09-27",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-90",
      "kind": "spend",
@@ -9212,7 +9206,7 @@
      "date": "2026-09-27",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-89",
      "kind": "spend",
@@ -9274,7 +9268,7 @@
      "date": "2026-09-27",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-88",
      "kind": "spend",
@@ -9336,7 +9330,7 @@
      "date": "2026-09-25",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-87",
      "kind": "spend",
@@ -9398,7 +9392,7 @@
      "date": "2026-09-25",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-171",
      "kind": "income",
@@ -9460,7 +9454,7 @@
      "date": "2026-09-24",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-86",
      "kind": "spend",
@@ -9522,7 +9516,7 @@
      "date": "2026-09-23",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-85",
      "kind": "spend",
@@ -9584,7 +9578,7 @@
      "date": "2026-09-22",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-84",
      "kind": "spend",
@@ -9646,7 +9640,7 @@
      "date": "2026-09-22",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-83",
      "kind": "spend",
@@ -9708,7 +9702,7 @@
      "date": "2026-09-19",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-82",
      "kind": "spend",
@@ -9770,7 +9764,7 @@
      "date": "2026-09-19",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-81",
      "kind": "spend",
@@ -9832,7 +9826,7 @@
      "date": "2026-09-19",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-80",
      "kind": "spend",
@@ -9894,7 +9888,7 @@
      "date": "2026-09-17",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-79",
      "kind": "spend",
@@ -9956,7 +9950,7 @@
      "date": "2026-09-17",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-78",
      "kind": "spend",
@@ -10018,7 +10012,7 @@
      "date": "2026-09-16",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-77",
      "kind": "spend",
@@ -10080,7 +10074,7 @@
      "date": "2026-09-15",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-76",
      "kind": "spend",
@@ -10142,7 +10136,7 @@
      "date": "2026-09-13",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-75",
      "kind": "spend",
@@ -10204,7 +10198,7 @@
      "date": "2026-09-12",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-74",
      "kind": "spend",
@@ -10266,7 +10260,7 @@
      "date": "2026-09-12",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-146",
      "kind": "spend",
@@ -10328,7 +10322,7 @@
      "date": "2026-09-11",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-73",
      "kind": "spend",
@@ -10390,7 +10384,7 @@
      "date": "2026-09-11",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-172",
      "kind": "income",
@@ -10452,7 +10446,7 @@
      "date": "2026-09-10",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-72",
      "kind": "spend",
@@ -10514,7 +10508,7 @@
      "date": "2026-09-10",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-71",
      "kind": "spend",
@@ -10576,7 +10570,7 @@
      "date": "2026-09-09",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-148",
      "kind": "spend",
@@ -10638,7 +10632,7 @@
      "date": "2026-09-07",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-70",
      "kind": "spend",
@@ -10700,7 +10694,7 @@
      "date": "2026-09-07",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-69",
      "kind": "spend",
@@ -10762,7 +10756,7 @@
      "date": "2026-09-07",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-68",
      "kind": "spend",
@@ -10824,7 +10818,7 @@
      "date": "2026-09-07",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-67",
      "kind": "spend",
@@ -10886,7 +10880,7 @@
      "date": "2026-09-07",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-145",
      "kind": "spend",
@@ -10948,7 +10942,7 @@
      "date": "2026-09-04",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-66",
      "kind": "spend",
@@ -11010,7 +11004,7 @@
      "date": "2026-09-04",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-150",
      "kind": "spend",
@@ -11072,7 +11066,7 @@
      "date": "2026-09-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-65",
      "kind": "spend",
@@ -11134,7 +11128,7 @@
      "date": "2026-09-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-64",
      "kind": "spend",
@@ -11196,7 +11190,7 @@
      "date": "2026-09-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-163",
      "kind": "transfer",
@@ -11258,7 +11252,7 @@
      "date": "2026-09-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-149",
      "kind": "spend",
@@ -11320,7 +11314,7 @@
      "date": "2026-09-02",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-63",
      "kind": "spend",
@@ -11382,7 +11376,7 @@
      "date": "2026-09-01",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-62",
      "kind": "spend",
@@ -11434,6 +11428,11 @@
     "spent": 17530.98,
     "unreviewed": 10
    }
+  },
+  "GET /api/money/audit": {
+   "created_at": null,
+   "findings": [],
+   "month": null
   },
   "GET /api/money/cards": {
    "items": [
@@ -12071,6 +12070,100 @@
     }
    ]
   },
+  "GET /api/money/changes": {
+   "count": 1,
+   "groups": [
+    {
+     "count": 1,
+     "id": "private",
+     "parts": [
+      {
+       "count": 1,
+       "hidden": 0,
+       "id": "purchases",
+       "items": [
+        {
+         "account": "Contoso Card ••1004",
+         "amount": 186.0,
+         "category": "Shopping",
+         "date": "2026-11-05",
+         "id": "demo-tx-181",
+         "private": true,
+         "sub": "",
+         "title": "Anniversary present",
+         "type": "tx",
+         "until": null
+        }
+       ],
+       "note": "",
+       "title": "Just this purchase"
+      }
+     ],
+     "title": "Private"
+    },
+    {
+     "count": 0,
+     "id": "names",
+     "parts": [],
+     "title": "Names"
+    },
+    {
+     "count": 0,
+     "id": "sorting",
+     "parts": [],
+     "title": "Sorting"
+    },
+    {
+     "count": 0,
+     "id": "notes",
+     "parts": [],
+     "title": "Splits, notes, tags and work"
+    },
+    {
+     "count": 0,
+     "id": "other",
+     "parts": [],
+     "title": "Hidden, targets and alerts"
+    }
+   ],
+   "locked": true,
+   "most": 50
+  },
+  "GET /api/money/debts": {
+   "cards_used": 0.137,
+   "items": [
+    {
+     "balance": 1642.08,
+     "due": "2026-11-20",
+     "id": "card",
+     "institution": "Contoso Card",
+     "interest_paid": [],
+     "kind": "card",
+     "kind_name": "",
+     "kind_words": "Card",
+     "limit": 12000.0,
+     "mask": "1004",
+     "minimum": 40.0,
+     "name": "Contoso Card",
+     "original": null,
+     "overdue": false,
+     "owner": "me",
+     "payoff": null,
+     "rate": null,
+     "rate_from": null,
+     "rate_type": null,
+     "term": null,
+     "used": 0.137
+    }
+   ],
+   "minimums": 40.0,
+   "paid_off": 0,
+   "partners": [],
+   "today": "2026-11-06",
+   "total": 1642.08,
+   "without_minimum": 0,
+   "without_rate": 1
+  },
   "GET /api/money/face-id": {
    "devices": [],
    "on": true,
@@ -12563,6 +12656,24 @@
    "start": 6120.0,
    "today": "2026-11-06"
   },
+  "GET /api/money/goals": {
+   "accounts": [
+    {
+     "balance": 6360.0,
+     "balance_at": "2026-11-06T23:30:02Z",
+     "goal_id": null,
+     "id": "sav",
+     "mask": "4822",
+     "name": "Savings",
+     "owner": "both",
+     "role": "savings",
+     "taken": false
+    }
+   ],
+   "dated": 0,
+   "items": [],
+   "on_track": 0
+  },
   "GET /api/money/heads-up": {
    "items": []
   },
@@ -12801,9 +12912,260 @@
    },
    "value": 14048.44
   },
+  "GET /api/money/holdings/summary": {
+   "allocation": {
+    "by_account": [
+     {
+      "id": "inv",
+      "institution": "Northwind Investing",
+      "name": "Brokerage",
+      "share": 1.0,
+      "value": 23900.1
+     }
+    ],
+    "by_type": [
+     {
+      "count": 1,
+      "id": "etf",
+      "label": "ETFs",
+      "share": 0.5878,
+      "value": 14048.44
+     },
+     {
+      "count": 2,
+      "id": "stock",
+      "label": "Stocks",
+      "share": 0.4122,
+      "value": 9851.66
+     }
+    ],
+    "largest": {
+     "name": "Total Market Index Fund",
+     "security_id": "demo-sec-1",
+     "share": 0.5878,
+     "ticker": "DTMF",
+     "value": 14048.44
+    },
+    "split": [
+     {
+      "id": "market",
+      "label": "Stocks and funds",
+      "share": 1.0,
+      "value": 23900.1
+     },
+     {
+      "id": "crypto",
+      "label": "Crypto",
+      "share": 0.0,
+      "value": 0.0
+     },
+     {
+      "id": "cash",
+      "label": "Cash",
+      "share": 0.0,
+      "value": 0.0
+     }
+    ],
+    "value": 23900.1
+   },
+   "benchmark": null,
+   "day": "2026-11-06",
+   "day_change": null,
+   "income": {
+    "dividends": 38.12,
+    "months": [
+     {
+      "dividends": 0.0,
+      "month": "2025-12",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-01",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-02",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-03",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-04",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-05",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-06",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-07",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-08",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-09",
+      "rewards": 0.0,
+      "total": 0.0
+     },
+     {
+      "dividends": 38.12,
+      "month": "2026-10",
+      "rewards": 0.0,
+      "total": 38.12
+     },
+     {
+      "dividends": 0.0,
+      "month": "2026-11",
+      "rewards": 0.0,
+      "total": 0.0
+     }
+    ],
+    "rewards": 0.0,
+    "total": 38.12,
+    "unpriced": 0
+   },
+   "quotes": false,
+   "realized": {
+    "all": {
+     "gain": null,
+     "known": 0,
+     "sales": 0,
+     "sheltered": 0,
+     "unknown": 0,
+     "unknown_proceeds": 0
+    },
+    "sales": [],
+    "since": "2025-10-02",
+    "this_year": {
+     "gain": null,
+     "known": 0,
+     "sales": 0,
+     "sheltered": 0,
+     "unknown": 0,
+     "unknown_proceeds": 0
+    },
+    "year": 2026
+   },
+   "unrealized": {
+    "cost_basis": 21160.0,
+    "gain": 2740.1,
+    "gain_pct": 0.1295,
+    "value_with_cost": 23900.1,
+    "without_cost": 0
+   }
+  },
   "GET /api/money/labels": {
    "items": [
     "Anniversary present"
+   ]
+  },
+  "GET /api/money/left-to-spend": {
+   "bills": [
+    {
+     "amount": 11.99,
+     "date": "2026-11-07",
+     "kind": "subscription",
+     "name": "Tunewave",
+     "private": false,
+     "variable": false
+    },
+    {
+     "amount": 17.99,
+     "date": "2026-11-12",
+     "kind": "subscription",
+     "name": "Streamline",
+     "private": false,
+     "variable": false
+    }
+   ],
+   "bills_total": 29.98,
+   "budgets": [],
+   "days_left": 25,
+   "income": {
+    "expected": [
+     {
+      "amount": 3450.0,
+      "date": "2026-11-20",
+      "name": "Acme Payroll",
+      "private": false,
+      "variable": false
+     }
+    ],
+    "expected_total": 3450.0,
+    "received": 3450.0,
+    "total": 6900.0
+   },
+   "kept": 0.0,
+   "last_day": "2026-11-30",
+   "left": 3831.79,
+   "month": "2026-11",
+   "partner_left_out": true,
+   "per_day": 153.27,
+   "ready": true,
+   "spent": 3038.23,
+   "spent_budgeted": 0.0,
+   "spent_flexible": 3038.23,
+   "today": "2026-11-06"
+  },
+  "GET /api/money/month-review/months": {
+   "items": [
+    {
+     "month": "2026-10",
+     "purchases": 35,
+     "spent": 1173.13
+    },
+    {
+     "month": "2026-09",
+     "purchases": 33,
+     "spent": 1036.26
+    },
+    {
+     "month": "2026-08",
+     "purchases": 32,
+     "spent": 926.68
+    },
+    {
+     "month": "2026-07",
+     "purchases": 29,
+     "spent": 850.16
+    },
+    {
+     "month": "2026-04",
+     "purchases": 1,
+     "spent": 65.0
+    },
+    {
+     "month": "2025-04",
+     "purchases": 1,
+     "spent": 65.0
+    }
    ]
   },
   "GET /api/money/month-review?today=2026-11-06": {
@@ -12866,9 +13228,9 @@
   "GET /api/money/overview?today=2026-11-06": {
    "accounts": [
     {
+     "as_of": null,
      "available": 6120.0,
      "balance_at": "2026-11-06T23:30:02Z",
-     "consent_expires": null,
      "counted_once": false,
      "credit_limit": null,
      "currency": "USD",
@@ -12878,7 +13240,6 @@
      "institution_name": "Fabrikam Credit Union",
      "joint": 0,
      "login_id": 1,
-     "login_status": "ok",
      "mask": "4821",
      "name": "Everyday checking",
      "official_name": "",
@@ -12892,9 +13253,9 @@
      "unshared_at": null
     },
     {
+     "as_of": null,
      "available": null,
      "balance_at": "2026-11-06T23:30:02Z",
-     "consent_expires": null,
      "counted_once": false,
      "credit_limit": null,
      "currency": "USD",
@@ -12904,7 +13265,6 @@
      "institution_name": "Fabrikam Credit Union",
      "joint": 1,
      "login_id": 1,
-     "login_status": "ok",
      "mask": "4822",
      "name": "Savings",
      "official_name": "",
@@ -12918,9 +13278,9 @@
      "unshared_at": null
     },
     {
+     "as_of": null,
      "available": null,
      "balance_at": "2026-11-06T23:30:02Z",
-     "consent_expires": null,
      "counted_once": false,
      "credit_limit": 12000.0,
      "currency": "USD",
@@ -12930,7 +13290,6 @@
      "institution_name": "Contoso Card",
      "joint": 0,
      "login_id": 2,
-     "login_status": "ok",
      "mask": "1004",
      "name": "Contoso Card",
      "official_name": "",
@@ -12944,9 +13303,9 @@
      "unshared_at": null
     },
     {
+     "as_of": null,
      "available": null,
      "balance_at": "2026-11-06T23:30:02Z",
-     "consent_expires": null,
      "counted_once": false,
      "credit_limit": null,
      "currency": "USD",
@@ -12956,7 +13315,6 @@
      "institution_name": "Northwind Investing",
      "joint": 1,
      "login_id": 3,
-     "login_status": "ok",
      "mask": "7710",
      "name": "Brokerage",
      "official_name": "",
@@ -12977,7 +13335,9 @@
      "date": "2026-11-07",
      "id": 6,
      "name": "Tunewave",
-     "source": "recurring"
+     "on_card": true,
+     "source": "recurring",
+     "variable": false
     },
     {
      "account": "Contoso Card",
@@ -12985,7 +13345,9 @@
      "date": "2026-11-12",
      "id": 5,
      "name": "Streamline",
-     "source": "recurring"
+     "on_card": true,
+     "source": "recurring",
+     "variable": false
     }
    ],
    "logins": [
@@ -13378,6 +13740,7 @@
     "checking": [
      {
       "amount": 6120.0,
+      "as_of": null,
       "joint": false,
       "mask": "4821",
       "name": "Everyday checking",
@@ -13768,6 +14131,85 @@
    "subscriptions_count": 3,
    "subscriptions_monthly": 35.4
   },
+  "GET /api/money/recurring/calendar?month=2026-11": {
+   "first_weekday": 6,
+   "items": [
+    {
+     "amount": 2400.0,
+     "date": "2026-11-01",
+     "expected": 2400.0,
+     "id": 3,
+     "kind": "bill",
+     "name": "Harbor Properties",
+     "state": "paid"
+    },
+    {
+     "amount": 64.99,
+     "date": "2026-11-03",
+     "expected": 64.99,
+     "id": 4,
+     "kind": "bill",
+     "name": "Lumen Fiber",
+     "state": "paid"
+    },
+    {
+     "amount": 52.0,
+     "date": "2026-11-04",
+     "expected": 52.0,
+     "id": 2,
+     "kind": "bill",
+     "name": "Cascade Wireless",
+     "state": "paid"
+    },
+    {
+     "amount": 3450.0,
+     "date": "2026-11-06",
+     "expected": 3450.0,
+     "id": 1,
+     "kind": "income",
+     "name": "Acme Payroll",
+     "state": "paid"
+    },
+    {
+     "amount": 11.99,
+     "date": "2026-11-07",
+     "expected": 11.99,
+     "id": 6,
+     "kind": "subscription",
+     "name": "Tunewave",
+     "state": "upcoming"
+    },
+    {
+     "amount": 17.99,
+     "date": "2026-11-12",
+     "expected": 17.99,
+     "id": 5,
+     "kind": "subscription",
+     "name": "Streamline",
+     "state": "upcoming"
+    },
+    {
+     "amount": 3450.0,
+     "date": "2026-11-20",
+     "expected": 3450.0,
+     "id": 1,
+     "kind": "income",
+     "name": "Acme Payroll",
+     "state": "upcoming"
+    },
+    {
+     "amount": 1284.16,
+     "date": "2026-11-20",
+     "expected": 1284.16,
+     "id": "card",
+     "kind": "card",
+     "name": "Contoso Card",
+     "state": "upcoming"
+    }
+   ],
+   "length": 30,
+   "month": "2026-11"
+  },
   "GET /api/money/review": {
    "auto": null,
    "need_count": 1,
@@ -13793,7 +14235,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 1,
      "id": "demo-tx-182",
      "kind": "spend",
@@ -13857,7 +14299,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-132",
      "kind": "spend",
@@ -13919,7 +14361,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-131",
      "kind": "spend",
@@ -13981,7 +14423,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-130",
      "kind": "spend",
@@ -14043,7 +14485,7 @@
      "date": "2026-11-06",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-129",
      "kind": "spend",
@@ -14105,7 +14547,7 @@
      "date": "2026-11-05",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-181",
      "kind": "spend",
@@ -14167,7 +14609,7 @@
      "date": "2026-11-05",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-128",
      "kind": "spend",
@@ -14229,7 +14671,7 @@
      "date": "2026-11-04",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-160",
      "kind": "spend",
@@ -14291,7 +14733,7 @@
      "date": "2026-11-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-159",
      "kind": "spend",
@@ -14353,7 +14795,7 @@
      "date": "2026-11-03",
      "date_night": 0,
      "datetime": null,
-     "first_seen": "2026-12-25T02:27:56Z",
+     "first_seen": "2026-12-29T21:15:42Z",
      "guess": 0,
      "id": "demo-tx-127",
      "kind": "spend",
@@ -14413,6 +14855,14 @@
    "payday": "auto",
    "set_aside_yearly": "off",
    "split_shared": "off"
+  },
+  "GET /api/money/shop-merges": {
+   "hidden": 0,
+   "items": []
+  },
+  "GET /api/money/shop-names": {
+   "hidden": 0,
+   "items": []
   },
   "GET /api/money/spending/category?category=eating_out&month=2026-11&today=2026-11-06": {
    "average": 157.79,
@@ -15152,6 +15602,7 @@
    "usual": 209.07
   },
   "GET /api/money/status": {
+   "behind": [],
    "connected": true,
    "ending": [],
    "last_run": null,
@@ -15253,6 +15704,16 @@
     "ready": true
    }
   },
+  "GET /api/money/tags": {
+   "items": [],
+   "suggested": [
+    "trip",
+    "reimbursable",
+    "gift",
+    "tax-deductible",
+    "work"
+   ]
+  },
   "GET /api/money/trips": {
    "items": [
     {
@@ -15271,6 +15732,714 @@
      "source": "trip",
      "start": "2026-11-07",
      "total": 0.0
+    }
+   ]
+  },
+  "GET /api/money/who-paid?month=2026-11": {
+   "current": true,
+   "history": [
+    {
+     "month": "2025-12",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-01",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-02",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-03",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-04",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 0.0,
+       "count": 1,
+       "spent": 65.0
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-05",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-06",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-07",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 2593.46,
+       "count": 33,
+       "spent": 3443.62
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-08",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 2592.0,
+       "count": 36,
+       "spent": 3518.68
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-09",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 2596.23,
+       "count": 37,
+       "spent": 3632.49
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-10",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 2594.83,
+       "count": 39,
+       "spent": 3767.96
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-11",
+     "owners": {
+      "both": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      },
+      "me": {
+       "bills": 2609.17,
+       "count": 14,
+       "spent": 3038.23
+      },
+      "partner": {
+       "bills": 0.0,
+       "count": 0,
+       "spent": 0.0
+      }
+     }
+    }
+   ],
+   "month": "2026-11",
+   "owners": {
+    "both": {
+     "bills": 0.0,
+     "count": 0,
+     "spent": 0.0
+    },
+    "me": {
+     "bills": 2609.17,
+     "count": 14,
+     "spent": 3038.23
+    },
+    "partner": {
+     "bills": 0.0,
+     "count": 0,
+     "spent": 0.0
+    }
+   },
+   "rent": {
+    "alone": 0,
+    "alone_count": 0,
+    "events": 0,
+    "hers": 0,
+    "his": 0,
+    "landlord": 0
+   }
+  },
+  "GET /api/money/who-saved?month=2026-11": {
+   "current": true,
+   "history": [
+    {
+     "month": "2025-12",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-01",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-02",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-03",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-04",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-05",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-06",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-07",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-08",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-09",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-10",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 1,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 500.0,
+       "savings": 500.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    },
+    {
+     "month": "2026-11",
+     "owners": {
+      "both": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "me": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      },
+      "partner": {
+       "count": 0,
+       "elsewhere": 0.0,
+       "investments": 0.0,
+       "saved": 0.0,
+       "savings": 0.0
+      }
+     }
+    }
+   ],
+   "month": "2026-11",
+   "owners": {
+    "both": {
+     "count": 0,
+     "elsewhere": 0.0,
+     "investments": 0.0,
+     "saved": 0.0,
+     "savings": 0.0
+    },
+    "me": {
+     "count": 0,
+     "elsewhere": 0.0,
+     "investments": 0.0,
+     "saved": 0.0,
+     "savings": 0.0
+    },
+    "partner": {
+     "count": 0,
+     "elsewhere": 0.0,
+     "investments": 0.0,
+     "saved": 0.0,
+     "savings": 0.0
+    }
+   }
+  },
+  "GET /api/money/with-partner?month=2026-11": {
+   "month": "2026-11",
+   "owed": [],
+   "shared": {
+    "count": 0,
+    "half": null,
+    "split": false,
+    "total": 0.0
+   }
+  },
+  "GET /api/money/work": {
+   "owed": 0.0,
+   "rules": [],
+   "total": 0.0,
+   "trips": [],
+   "unattached": {
+    "count": 0,
+    "total": 0.0
+   }
+  },
+  "GET /api/money/work/chart?months=12": {
+   "months": [
+    {
+     "month": "2025-12",
+     "personal": 0,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-01",
+     "personal": 0,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-02",
+     "personal": 0,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-03",
+     "personal": 0,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-04",
+     "personal": 65.0,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-05",
+     "personal": 0,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-06",
+     "personal": 0,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-07",
+     "personal": 850.16,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-08",
+     "personal": 926.68,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-09",
+     "personal": 1036.26,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-10",
+     "personal": 1173.13,
+     "segments": [],
+     "work": 0
+    },
+    {
+     "month": "2026-11",
+     "personal": 429.06,
+     "segments": [],
+     "work": 0
     }
    ]
   },
@@ -15359,7 +16528,15 @@
       "name": "Mexico City",
       "start": "2026-11-07",
       "when": "tomorrow"
-     }
+     },
+     "trips": [
+      {
+       "end": "2026-11-10",
+       "name": "Mexico City",
+       "start": "2026-11-07",
+       "when": "tomorrow"
+      }
+     ]
     },
     "back": [],
     "inbox": {
@@ -15390,7 +16567,27 @@
     "key": "2026-11-01",
     "label": "Oct 26 – Nov 1",
     "to": "2026-11-01"
-   }
+   },
+   "week_goals": [
+    {
+     "count": 0,
+     "id": "cooked",
+     "label": "Cooked at home",
+     "line": "Cooked at home 0 of 3 that week",
+     "met": false,
+     "period": "that week",
+     "target": 3
+    },
+    {
+     "count": 0,
+     "id": "dates",
+     "label": "Date nights",
+     "line": "Date nights 0 of 2 this month",
+     "met": false,
+     "period": "this month",
+     "target": 2
+    }
+   ]
   },
   "GET /api/schedules": {
    "jobs": [
@@ -15493,19 +16690,6 @@
      "trigger": "cron"
     },
     {
-     "description": "every 6 hours",
-     "enabled": true,
-     "feature": "dining",
-     "id": "discovery_research",
-     "kwargs": {
-      "hours": 6
-     },
-     "last_result": null,
-     "next_run": "2026-11-07T00:30:02.184326-05:00",
-     "running": false,
-     "trigger": "interval"
-    },
-    {
      "description": "every minute: a push 15 and 2 minutes before a drop",
      "enabled": true,
      "feature": "dining",
@@ -15528,7 +16712,7 @@
       "minutes": 5
      },
      "last_result": null,
-     "next_run": "2026-11-06T18:35:02.183856-05:00",
+     "next_run": "2026-11-06T18:35:01.281684-05:00",
      "running": false,
      "trigger": "interval"
     },
@@ -15541,7 +16725,7 @@
       "hours": 1
      },
      "last_result": null,
-     "next_run": "2026-11-06T19:30:02.183608-05:00",
+     "next_run": "2026-11-06T19:30:01.281493-05:00",
      "running": false,
      "trigger": "interval"
     },
@@ -15554,7 +16738,7 @@
       "minutes": 5
      },
      "last_result": null,
-     "next_run": "2026-11-06T18:35:02.196780-05:00",
+     "next_run": "2026-11-06T18:35:01.310078-05:00",
      "running": false,
      "trigger": "interval"
     },
@@ -15598,7 +16782,7 @@
      "last_result": {
       "message": "0 model(s) listed",
       "ok": true,
-      "ran_at": "2026-11-06T18:30:02.262483"
+      "ran_at": "2026-11-06T18:30:01.445976"
      },
      "next_run": "2026-11-07T04:05:00-05:00",
      "running": false,
@@ -15642,7 +16826,7 @@
       "minutes": 10
      },
      "last_result": null,
-     "next_run": "2026-11-06T18:40:02.259558-05:00",
+     "next_run": "2026-11-06T18:40:01.442811-05:00",
      "running": false,
      "trigger": "interval"
     },
@@ -15659,6 +16843,19 @@
      "next_run": "2026-11-07T07:30:00-05:00",
      "running": false,
      "trigger": "cron"
+    },
+    {
+     "description": "every 10 minutes until noon, only when that morning's brief failed",
+     "enabled": true,
+     "feature": "today",
+     "id": "today_brief_retry",
+     "kwargs": {
+      "minutes": 10
+     },
+     "last_result": null,
+     "next_run": "2026-11-06T18:40:01.442589-05:00",
+     "running": false,
+     "trigger": "interval"
     }
    ],
    "overridden": []
@@ -16082,7 +17279,7 @@
     "issues": 0,
     "places": 5,
     "stops": 6,
-    "to_book": 5
+    "to_book": 1
    },
    "days": [
     {
@@ -16917,7 +18114,7 @@
     "last_attempt": {
      "changes": null,
      "error": null,
-     "finished_at": "2026-12-25T02:27:56Z",
+     "finished_at": "2026-12-29T21:15:42Z",
      "guide": null,
      "id": 1,
      "itinerary_rows": 6,
@@ -16925,14 +18122,14 @@
      "ok": true,
      "place_rows": 5,
      "requests": null,
-     "started_at": "2026-12-25T02:27:56Z",
+     "started_at": "2026-12-29T21:15:42Z",
      "stay": null,
      "trip_name": "Mexico City"
     },
     "last_success": {
      "changes": null,
      "error": null,
-     "finished_at": "2026-12-25T02:27:56Z",
+     "finished_at": "2026-12-29T21:15:42Z",
      "guide": null,
      "id": 1,
      "itinerary_rows": 6,
@@ -16940,7 +18137,7 @@
      "ok": true,
      "place_rows": 5,
      "requests": null,
-     "started_at": "2026-12-25T02:27:56Z",
+     "started_at": "2026-12-29T21:15:42Z",
      "stay": null,
      "trip_name": "Mexico City"
     }
@@ -17055,461 +18252,6 @@
        "walk_min": null,
        "website": null,
        "zone": "Roma Norte"
-      }
-     ],
-     "reservation": {
-      "cancel_by": null,
-      "contact": "",
-      "deposit": "",
-      "manage": null,
-      "name": "",
-      "number": "",
-      "party": null,
-      "platform": null,
-      "policy": "",
-      "reconfirm_by": null,
-      "status": null
-     },
-     "setting": null,
-     "starts": null,
-     "tickets": 0,
-     "time": "",
-     "url": null,
-     "verified": null,
-     "who": []
-    },
-    {
-     "added_here": false,
-     "address": "",
-     "backup": "",
-     "booking": {
-      "by": null,
-      "detail": "no booking window stated",
-      "phrase": "",
-      "place": null,
-      "rank": 4,
-      "status": "unknown"
-     },
-     "booking_state": null,
-     "bring": [
-      "Passports",
-      "pesos"
-     ],
-     "calendar_clash": "",
-     "categories": [],
-     "confirmation": "",
-     "cost": "",
-     "date": "2026-11-07",
-     "day": null,
-     "duration": null,
-     "ends": null,
-     "exact": false,
-     "getting_there": "",
-     "hours_check": {
-      "state": "none",
-      "text": "Not a venue (flight)"
-     },
-     "id": "s1",
-     "kind": "Travel",
-     "link": null,
-     "name": "Land at MEX, taxi to Roma Norte",
-     "notes": "",
-     "open": [],
-     "optional": false,
-     "order": 1,
-     "places": [],
-     "reservation": {
-      "cancel_by": null,
-      "contact": "",
-      "deposit": "",
-      "manage": null,
-      "name": "",
-      "number": "",
-      "party": null,
-      "platform": null,
-      "policy": "",
-      "reconfirm_by": null,
-      "status": null
-     },
-     "setting": null,
-     "starts": null,
-     "tickets": 0,
-     "time": "",
-     "url": null,
-     "verified": null,
-     "who": [
-      "Alex",
-      "Sam"
-     ]
-    },
-    {
-     "added_here": false,
-     "address": "",
-     "backup": "",
-     "booking": {
-      "by": null,
-      "detail": "no booking window stated",
-      "phrase": "",
-      "place": "Almanegra Café",
-      "rank": 4,
-      "status": "unknown"
-     },
-     "booking_state": null,
-     "bring": [],
-     "calendar_clash": "",
-     "categories": [],
-     "confirmation": "",
-     "cost": "",
-     "date": "2026-11-08",
-     "day": null,
-     "duration": 45,
-     "ends": null,
-     "exact": false,
-     "getting_there": "From home: walk ~8 min — estimate",
-     "hours_check": {
-      "state": "open",
-      "text": "Open — 08:00–20:00 (demo)"
-     },
-     "id": "s2",
-     "kind": "Eat",
-     "link": null,
-     "name": "Coffee at Almanegra",
-     "notes": "",
-     "open": [
-      {
-       "detail": "open Sunday 08:00–20:00",
-       "place": "Almanegra Café",
-       "status": "open"
-      }
-     ],
-     "optional": false,
-     "order": 1,
-     "places": [
-      {
-       "accolades": "",
-       "address": null,
-       "booking_link": null,
-       "categories": [],
-       "closed_days": [],
-       "closed_on_trip_days": "",
-       "dress_code": "",
-       "fifty_best": "",
-       "friends": [],
-       "from": [],
-       "good_for": [],
-       "google_maps": null,
-       "google_place_id": null,
-       "holiday_hours": "",
-       "hours": "Daily 08:00-20:00",
-       "how_to_book": "",
-       "id": "almanegra",
-       "instagram": null,
-       "kind": "coffee",
-       "km": null,
-       "last_check": "",
-       "lat": 19.4171,
-       "lists": [],
-       "live_check": false,
-       "lon": -99.1622,
-       "michelin": [],
-       "name": "Almanegra Café",
-       "neighborhood": "",
-       "notes": "",
-       "open_late": false,
-       "order_this": "",
-       "payment": null,
-       "phone": null,
-       "pick": null,
-       "platform": null,
-       "price": null,
-       "price_pp": "",
-       "priority": null,
-       "rating": null,
-       "rec": "research",
-       "reservation_window": "",
-       "reserve": false,
-       "review_summary": "",
-       "reviews": null,
-       "score": 7,
-       "shortlists": [],
-       "signals": [],
-       "standout": false,
-       "status": null,
-       "tags": [],
-       "tier": "none",
-       "type": "Cafés",
-       "typical_wait": "",
-       "url": null,
-       "verified": null,
-       "verify_notes": "",
-       "walk_in": null,
-       "walk_min": null,
-       "website": null,
-       "zone": "Roma Norte"
-      }
-     ],
-     "reservation": {
-      "cancel_by": null,
-      "contact": "",
-      "deposit": "",
-      "manage": null,
-      "name": "",
-      "number": "",
-      "party": null,
-      "platform": null,
-      "policy": "",
-      "reconfirm_by": null,
-      "status": null
-     },
-     "setting": "Indoor",
-     "starts": null,
-     "tickets": 0,
-     "time": "",
-     "url": null,
-     "verified": null,
-     "who": [
-      "Alex",
-      "Sam"
-     ]
-    },
-    {
-     "added_here": false,
-     "address": "",
-     "backup": "Castillo de Chapultepec, next door (demo)",
-     "booking": {
-      "by": null,
-      "detail": "no booking window stated",
-      "phrase": "",
-      "place": "Museo Nacional de Antropología",
-      "rank": 4,
-      "status": "unknown"
-     },
-     "booking_state": null,
-     "bring": [
-      "Rain layer",
-      "water"
-     ],
-     "calendar_clash": "Alex's recurring call 11:00–11:30 (demo)",
-     "categories": [],
-     "confirmation": "",
-     "cost": "",
-     "date": "2026-11-08",
-     "day": null,
-     "duration": 150,
-     "ends": null,
-     "exact": false,
-     "getting_there": "From Almanegra: Uber ~15 min — estimate",
-     "hours_check": {
-      "state": "warning",
-      "text": "Closes 18:00; plan to leave by 17:30 (demo)"
-     },
-     "id": "s3",
-     "kind": "Do",
-     "link": null,
-     "name": "Museo de Antropología",
-     "notes": "",
-     "open": [
-      {
-       "detail": "open Sunday 09:00–18:00",
-       "place": "Museo Nacional de Antropología",
-       "status": "open"
-      }
-     ],
-     "optional": false,
-     "order": 2,
-     "places": [
-      {
-       "accolades": "",
-       "address": null,
-       "booking_link": null,
-       "categories": [],
-       "closed_days": [],
-       "closed_on_trip_days": "",
-       "dress_code": "",
-       "fifty_best": "",
-       "friends": [],
-       "from": [],
-       "good_for": [],
-       "google_maps": null,
-       "google_place_id": null,
-       "holiday_hours": "",
-       "hours": "Tue-Sun 09:00-18:00 · Closed: Mon",
-       "how_to_book": "",
-       "id": "anthropologia",
-       "instagram": null,
-       "kind": "other",
-       "km": null,
-       "last_check": "",
-       "lat": 19.426,
-       "lists": [],
-       "live_check": false,
-       "lon": -99.1863,
-       "michelin": [],
-       "name": "Museo Nacional de Antropología",
-       "neighborhood": "",
-       "notes": "",
-       "open_late": false,
-       "order_this": "",
-       "payment": null,
-       "phone": null,
-       "pick": null,
-       "platform": null,
-       "price": null,
-       "price_pp": "",
-       "priority": null,
-       "rating": null,
-       "rec": "research",
-       "reservation_window": "",
-       "reserve": false,
-       "review_summary": "",
-       "reviews": null,
-       "score": 10,
-       "shortlists": [],
-       "signals": [],
-       "standout": false,
-       "status": null,
-       "tags": [],
-       "tier": "none",
-       "type": "Museums",
-       "typical_wait": "",
-       "url": null,
-       "verified": null,
-       "verify_notes": "",
-       "walk_in": null,
-       "walk_min": null,
-       "website": null,
-       "zone": "Polanco"
-      }
-     ],
-     "reservation": {
-      "cancel_by": null,
-      "contact": "",
-      "deposit": "",
-      "manage": null,
-      "name": "",
-      "number": "",
-      "party": null,
-      "platform": null,
-      "policy": "",
-      "reconfirm_by": null,
-      "status": null
-     },
-     "setting": "Mixed",
-     "starts": null,
-     "tickets": 0,
-     "time": "",
-     "url": null,
-     "verified": null,
-     "who": [
-      "Alex",
-      "Sam"
-     ]
-    },
-    {
-     "added_here": false,
-     "address": "",
-     "backup": "",
-     "booking": {
-      "by": null,
-      "detail": "no booking window stated",
-      "phrase": "",
-      "place": "Tacos Los Caramelos",
-      "rank": 4,
-      "status": "unknown"
-     },
-     "booking_state": null,
-     "bring": [],
-     "calendar_clash": "",
-     "categories": [],
-     "confirmation": "",
-     "cost": "",
-     "date": "2026-11-09",
-     "day": null,
-     "duration": null,
-     "ends": null,
-     "exact": false,
-     "getting_there": "",
-     "hours_check": null,
-     "id": "s5",
-     "kind": "Eat",
-     "link": null,
-     "name": "Tacos crawl",
-     "notes": "",
-     "open": [
-      {
-       "detail": "open Monday 10:00–23:00",
-       "place": "Tacos Los Caramelos",
-       "status": "open"
-      }
-     ],
-     "optional": false,
-     "order": 1,
-     "places": [
-      {
-       "accolades": "",
-       "address": null,
-       "booking_link": null,
-       "categories": [],
-       "closed_days": [],
-       "closed_on_trip_days": "",
-       "dress_code": "",
-       "fifty_best": "",
-       "friends": [],
-       "from": [],
-       "good_for": [
-        "Lunch",
-        "Dinner",
-        "Late night"
-       ],
-       "google_maps": null,
-       "google_place_id": null,
-       "holiday_hours": "",
-       "hours": "Daily 10:00-23:00",
-       "how_to_book": "",
-       "id": "caramelos",
-       "instagram": null,
-       "kind": "eat",
-       "km": null,
-       "last_check": "",
-       "lat": 19.412,
-       "lists": [],
-       "live_check": false,
-       "lon": -99.174,
-       "michelin": [],
-       "name": "Tacos Los Caramelos",
-       "neighborhood": "",
-       "notes": "",
-       "open_late": true,
-       "order_this": "",
-       "payment": null,
-       "phone": null,
-       "pick": null,
-       "platform": null,
-       "price": null,
-       "price_pp": "",
-       "priority": null,
-       "rating": null,
-       "rec": "research",
-       "reservation_window": "",
-       "reserve": false,
-       "review_summary": "",
-       "reviews": null,
-       "score": 8,
-       "shortlists": [],
-       "signals": [],
-       "standout": false,
-       "status": null,
-       "tags": [],
-       "tier": "none",
-       "type": "Tacos & street food",
-       "typical_wait": "~15 min at peak (demo)",
-       "url": null,
-       "verified": null,
-       "verify_notes": "",
-       "walk_in": null,
-       "walk_min": null,
-       "website": null,
-       "zone": "Condesa"
       }
      ],
      "reservation": {
@@ -19935,7 +20677,8 @@
      "within": true
     }
    ],
-   "since": "2026-10-30T23:30:03Z"
+   "opens": [],
+   "since": "2026-10-30T23:30:02Z"
   },
   "POST /api/city/events": {
    "data": {

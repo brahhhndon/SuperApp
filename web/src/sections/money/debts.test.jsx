@@ -143,10 +143,10 @@ describe('the Debts card and sheet', () => {
     const card = (await screen.findByRole('heading', { name: 'Debts' })).closest('section');
     expect(within(card).getByText('$21,200')).toBeTruthy();
     expect(within(card).getByText(/3 debts · \$520 a month in minimums · 1 paid off/)).toBeTruthy();
-    const gold = within(card).getByRole('button', { name: /Gold ending 1004: \$1,200 owed, past due/ });
+    const gold = within(card).getByRole('button', { name: /Gold ••1004.*Past due.*\$1,200, open Debts/ });
     expect(gold.textContent).toContain('Past due');
     expect(gold.textContent).toContain('rate not shared');
-    expect(within(card).getByRole('button', { name: /Car ending 0042/ }).textContent).toContain('Auto loan · 7.9% APR · $455 minimum');
+    expect(within(card).getByRole('button', { name: /Car ••0042/ }).textContent).toContain('Auto loan · 7.9% APR · $455 minimum');
   });
 
   it('keeps last year’s loan interest beside this year’s', async () => {
