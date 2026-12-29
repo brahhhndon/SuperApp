@@ -414,7 +414,7 @@ def tomorrow_preview(tomorrow: Optional[Dict[str, Any]], on: date) -> Dict[str, 
 def lead(mode: str, *, now: datetime, today_items: List[Dict[str, Any]], drop: Optional[Dict[str, Any]],
          day: Dict[str, Any], missing_today: Optional[Dict[str, Any]],
          tomorrow_items: List[Dict[str, Any]]) -> Optional[Dict[str, Any]]:
-    """The mode's lead card (today.md, the Modes table's "Leads with")."""
+    """The mode's lead card (today.md, the Modes table's "Leads with"), or None with nothing to lead with."""
     minute = now.hour * 60 + now.minute
     if mode == "release" and drop:
         return {"kind": "release", "eyebrow": "Release", "title": drop.get("title") or "A table releases",
@@ -440,8 +440,7 @@ def lead(mode: str, *, now: datetime, today_items: List[Dict[str, Any]], drop: O
         if later:
             return {"kind": later["kind"], "eyebrow": "Later today", "title": later["title"], "facts": "", "why": "",
                     "action": {"label": "Open", "href": later["href"]}}
-        return {"kind": "today", "eyebrow": "Next", "title": "Nothing else planned here today", "facts": "", "why": "",
-                "action": None}
+        return None
     if mode == "evening":
         night = _live_night((day.get("dining") or {}).get("planned"))
         shop = shopping_line(missing_today)
@@ -458,8 +457,7 @@ def lead(mode: str, *, now: datetime, today_items: List[Dict[str, Any]], drop: O
                     "facts": shop["headline"] if shop else "Everything is on hand",
                     "why": shop["why"] if shop else "", "missing": shop["items"] if shop else [],
                     "action": {"label": "Shopping list" if shop else "Open the week", "href": "/kitchen#week"}}
-        return {"kind": "today", "eyebrow": "Tonight", "title": "Nothing planned tonight", "facts": "", "why": "",
-                "action": None}
+        return None
     if mode == "closed":
         first = first_item(tomorrow_items)
         return {"kind": "today", "eyebrow": "Done for the day", "title": first["title"] if first else "Nothing planned here tomorrow",
@@ -477,7 +475,10 @@ def shutdown(*, minute: int, today_items: List[Dict[str, Any]], brief: Dict[str,
 
     Only a plan whose time has ended has happened. One still ahead or under
     way, or with no time (a dinner to cook), is `planned`: the app can't say
-    it happened, and dropping it would hide it."""
+    it happened, and dropping it would hide it.
+
+    `quiet` when nothing was planned today and nothing is tomorrow: Today then
+    draws no wrap-up, and tomorrow's brief doesn't ask after it (wrap_up_due)."""
     plans = [i for i in today_items if i["kind"] != "release"]
     over = [i.get("end") is not None and i["end"] <= minute for i in plans]
     happened = [i["title"] for i, done in zip(plans, over) if done]
@@ -508,4 +509,10 @@ def shutdown(*, minute: int, today_items: List[Dict[str, Any]], brief: Dict[str,
     return {"happened": happened or ["Nothing yet" if planned else "Nothing was planned here today"],
             "planned": planned, "dinner": dinner,
             "first": {"title": first["title"], "time": first["time"], "href": first["href"]} if first else None,
+            "quiet": not plans and dinner is None and first is None and not tomorrow.get("errors"),
             "done": bool(done_at), "done_at": done_at}
+
+
+def wrap_up_due(that_day: List[Dict[str, Any]], next_day: List[Dict[str, Any]]) -> bool:
+    """Whether a day had a wrap-up to finish, from its own plans and the next day's (`quiet`, above)."""
+    return any(i["kind"] != "release" for i in that_day) or first_item(next_day) is not None

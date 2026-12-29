@@ -14,7 +14,7 @@ import { useBackOnline } from './store/status.js';
 import ArrangeButton from './ArrangeButton.jsx';
 import { usePointerNavigation } from './pointerNav.js';
 import { useMoneyHidden } from './moneyPrivacy.js';
-import { DayTimeline, GlanceGrid, HeroCard, buildTimelineItems, withoutHero } from './TodayCommand.jsx';
+import { DayTimeline, GlanceGrid, HeroCard, buildTimelineItems, quietTiles, withoutHero } from './TodayCommand.jsx';
 import {
   Brief, FeedbackLog, Handled, LeadCard, ModeChip, Shutdown, briefOpenFor, repeatsHero, useTodayActions,
 } from './TodayBrief.jsx';
@@ -196,6 +196,7 @@ export default function Today() {
   }), [today]);
   const [day, setDay] = useState(null);
   const [home, setHome] = useState(null);
+  const [homeAnswered, setHomeAnswered] = useState(false);
   const [weekState, setWeekState] = useState({ key: null, data: null, error: '' });
   const [peekItem, setPeekItem] = useState(null);
   const [peekLoaded, setPeekLoaded] = useState(false);
@@ -221,7 +222,7 @@ export default function Today() {
         }
       },
       () => { /* Today still renders from /api/day if /api/home is unavailable */ },
-    );
+    ).finally(() => setHomeAnswered(true));
   }, []);
 
   useEffect(() => { loadHome(); }, [loadHome]);
@@ -349,6 +350,9 @@ export default function Today() {
   const block = day?.dining?.block || null;
   const trip = day?.trip?.stops?.length ? day.trip : null;
   const empty = !planned && !block && meals.length === 0 && saved.length === 0 && !trip;
+  // Today with nothing planned, and every section read: only what has something in it is drawn,
+  // Money first (docs/specs/today.md, "A day with nothing planned").
+  const quiet = offset === 0 && Boolean(day) && empty && !Object.keys(day.errors || {}).length;
   // No meal, night out, busy evening or trip, all of them read, and still time to cook.
   const hour = new Date(now).getHours();
   const dinnerOpen = offset === 0 && Boolean(day) && !meals.length && !planned && !block && !trip
@@ -358,7 +362,13 @@ export default function Today() {
   const hero = offset === 0 && home?.hero && !home.hero.quiet ? home.hero : null;
   const timelineItems = withoutHero(buildTimelineItems(day, shownIds), hero);
   const tripVisible = trip && shownIds.includes('trip');
-  const hasRail = offset === 0 && Boolean(home?.tiles || review?.goals?.length);
+  // The day says where the tiles go, so they wait for it: Money would move from under a thumb.
+  const tiles = offset === 0 && (day || error) ? home?.tiles || null : null;
+  const { money: moneyFirst, rest } = quiet ? quietTiles(tiles) : { money: null, rest: tiles };
+  const goals = review?.goals?.some((g) => g.count > 0) ? review.goals : null;
+  const hasRail = offset === 0 && Boolean((rest && Object.keys(rest).length) || goals);
+  const leadCard = brief && !repeatsHero(brief.lead, hero) ? <LeadCard lead={brief.lead} /> : null;
+  const emptyBrief = quiet && !brief?.brief?.total;
 
   const prefetchDate = useCallback((d) => {
     const kept = prefetchedDays.current.get(d);
@@ -490,20 +500,25 @@ export default function Today() {
             </p>
           )}
 
-          {dinnerOpen && (
+          {quiet && leadCard}
+          {moneyFirst && <GlanceGrid tiles={moneyFirst} moneyHidden={moneyHidden} onTap={tap} label="Money" heading={false} />}
+
+          {dinnerOpen && (homeAnswered || !quiet) && (
             <Suspense fallback={null}><DinnerCard key={date} date={date} onChanged={refresh} say={say} /></Suspense>
           )}
 
           {brief && (
             <>
-              {!repeatsHero(brief.lead, hero) && <LeadCard lead={brief.lead} />}
+              {!quiet && leadCard}
               {mode.id === 'evening' && (
                 <Shutdown shutdown={brief.shutdown} busy={actions.busy}
                   onConfirmDinner={actions.confirmDinner} onDone={actions.shutdown} />
               )}
-              <Brief brief={brief.brief} end={brief.end} busy={actions.busy}
-                open={briefOpen}
-                onToggle={() => setBriefOpenIn((was) => ({ ...was, [mode.id]: !briefOpen }))} onAct={actions.act} />
+              {!emptyBrief && (
+                <Brief brief={brief.brief} end={brief.end} busy={actions.busy}
+                  open={briefOpen}
+                  onToggle={() => setBriefOpenIn((was) => ({ ...was, [mode.id]: !briefOpen }))} onAct={actions.act} />
+              )}
               {mode.id === 'closed' && (
                 <Shutdown shutdown={brief.shutdown} busy={actions.busy}
                   onConfirmDinner={actions.confirmDinner} onDone={actions.shutdown} />
@@ -548,13 +563,13 @@ export default function Today() {
           />
 
           {brief && <Handled handled={brief.brief?.handled} onUndo={actions.undo} busy={actions.busy} />}
-          {brief && <FeedbackLog />}
+          {brief && !emptyBrief && <FeedbackLog />}
         </div>
 
         {hasRail && (
           <aside className="today-rail" aria-label="Overview">
-            <GlanceGrid tiles={home?.tiles} moneyHidden={moneyHidden} onTap={tap} />
-            <GoalsStrip goals={review?.goals} />
+            <GlanceGrid tiles={rest} moneyHidden={moneyHidden} onTap={tap} />
+            <GoalsStrip goals={goals} />
           </aside>
         )}
       </div>

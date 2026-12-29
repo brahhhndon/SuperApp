@@ -61,6 +61,76 @@ describe('a day with nothing in it', () => {
   });
 });
 
+describe('today with nothing planned (Dec 29)', () => {
+  const MODE = { id: 'evening', label: 'Evening', reason: '', modes: [], overridden: false };
+  const NO_CARDS = { top: [], ahead: [], handled: [], total: 0, handled_count: 0, empty: 'Nothing needs you today.' };
+  const SHUTDOWN = { happened: ['Nothing was planned here today'], planned: [], dinner: null, first: null, quiet: true, done: false };
+  const tile = (line, quiet = false, more = {}) => ({ line, more: '', href: '/x', quiet, ...more });
+  const TILES = {
+    money: tile('$100 safe to spend'), trip: tile('No trip planned', true), dining: tile('Sat · Lilia'),
+    kitchen: tile('Nothing planned', true), city: tile("Couldn't load", true, { error: true }), career: tile('Up to date', true),
+  };
+  const GOALS = [{ id: 'cooked', label: 'Cooked at home', count: 0, target: 3, period: 'this week', met: false },
+    { id: 'dates', label: 'Date nights', count: 0, target: 2, period: 'this month', met: false }];
+  const answer = ({ day = {}, brief = NO_CARDS, lead = null, shutdown = SHUTDOWN, goals = GOALS, home = { tiles: TILES } } = {}) => {
+    globalThis.fetch = vi.fn(async (url) => {
+      const path = String(url);
+      let body = { date: today(), ...EMPTY, mode: MODE, today: { brief, lead, shutdown, end: null }, ...day };
+      if (path.includes('/api/home')) body = home;
+      else if (path.includes('/api/review')) body = { due: false, goals };
+      return { ok: true, status: 200, json: async () => body };
+    });
+  };
+  const before = (a, b) => Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+  it('puts Money first, keeps only tiles with news or trouble, and says "nothing" once', async () => {
+    answer();
+    show();
+    const money = await screen.findByText('$100 safe to spend');
+    expect(money.closest('.today-rail')).toBeNull();
+    expect(before(money, screen.getByText(/Nothing planned/))).toBe(true);
+    expect([...document.querySelectorAll('.today-rail .glance-card')].map((t) => t.dataset.for)).toEqual(['dining', 'city']);
+    for (const gone of ['Brief', 'Evening wrap-up', 'Goals']) expect(screen.queryByLabelText(gone)).toBeNull();
+    expect(screen.queryByText('Your feedback')).toBeNull();
+    expect(screen.getAllByText(/nothing/i)).toHaveLength(1);
+  });
+
+  it('still draws a brief with a card, a release, and goals with a count', async () => {
+    answer({
+      brief: { ...NO_CARDS, empty: '', total: 1, ahead: [{ id: 'n', section: 'dining', headline: 'Sat: Lilia' }] },
+      lead: { kind: 'release', eyebrow: 'Release', title: 'Torrisi releases' },
+      goals: [{ ...GOALS[0], count: 1 }, GOALS[1]],
+    });
+    show();
+    const lead = await screen.findByText('Torrisi releases');
+    expect(before(lead, await screen.findByText('$100 safe to spend'))).toBe(true);
+    expect(screen.getByLabelText('Brief')).toHaveTextContent('Sat: Lilia');
+    expect(await screen.findByLabelText('Goals')).toHaveTextContent('1 of 3');
+  });
+
+  it('is not quiet when a section could not be read', async () => {
+    answer({ day: { errors: { kitchen: 'locked' } } });
+    show();
+    expect(await screen.findByText(/kitchen could not be read/)).toBeInTheDocument();
+    expect((await screen.findByText('$100 safe to spend')).closest('.today-rail')).not.toBeNull();
+    expect(screen.getByLabelText('Brief')).toBeInTheDocument();
+  });
+
+  it('a day with a plan keeps every tile beside it', async () => {
+    answer({ day: { kitchen: { meals: [{ id: 'm1', title: 'Short Ribs', recipeId: 'r1' }] } } });
+    show();
+    await screen.findByText('Short Ribs');
+    expect((await screen.findByText('$100 safe to spend')).closest('.today-rail')).not.toBeNull();
+    expect(document.querySelectorAll('.today-rail .glance-card')).toHaveLength(6);
+  });
+
+  it('a wrap-up already finished can still be undone', async () => {
+    answer({ shutdown: { ...SHUTDOWN, done: true } });
+    show();
+    expect(await screen.findByLabelText('Evening wrap-up')).toHaveTextContent('Done for the day');
+  });
+});
+
 describe('a day with things in it', () => {
   it('a travel day shows the trip headline, warnings, and stops chronologically on the timeline', async () => {
     stub({

@@ -196,7 +196,8 @@ export function Brief({ brief, end, open, onToggle, onAct, busy }) {
 }
 
 export function Shutdown({ shutdown, onConfirmDinner, onDone, busy }) {
-  if (!shutdown) return null;
+  // Nothing today and nothing tomorrow (server/today_brief.py): there is no day to wrap up.
+  if (!shutdown || (shutdown.quiet && !shutdown.done)) return null;
   const { dinner, first } = shutdown;
   if (shutdown.done) {
     return (

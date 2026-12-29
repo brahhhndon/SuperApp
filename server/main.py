@@ -1698,17 +1698,19 @@ def _today_from(day, raw: Dict[str, Any], now) -> Dict[str, Any]:
 
     rows = today_store.recent(person, day)
     state = today_store.day_state(person, day.isoformat())
+    drops = homepage.releases(attention)
+    today_items = today_brief.items(raw, drops, now)
     yesterday = (day - timedelta(days=1)).isoformat()
     skipped = (not today_store.day_state(person, yesterday)["shutdown_at"]
-               and today_store.ever_shut_down(person, yesterday))
+               and today_store.ever_shut_down(person, yesterday)
+               and today_brief.wrap_up_due(today_brief.items(_json.loads(_one_day(yesterday).body), [], now),
+                                           today_brief.items(raw, [], now)))
 
-    drops = homepage.releases(attention)
     cards = today_brief.candidates(
         today=day, minute=minute, day=raw, attention=attention, built=built, missing_today=missing_today,
         upcoming_nights=coming["nights"], upcoming_saved=coming["saved"], shutdown_skipped=skipped,
         zone=now.tzinfo)
     brief = today_brief.triaged(cards, rows, day)
-    today_items = today_brief.items(raw, drops, now)
     tomorrow_items = today_brief.items(tomorrow, [], now)
 
     mode = today_mode.choose(now, {
