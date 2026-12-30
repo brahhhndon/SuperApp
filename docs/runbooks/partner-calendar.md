@@ -28,7 +28,7 @@ Nothing new is needed if `MAIL_TOKEN_KEY` or `MONEY_TOKEN_KEY` is already set (M
 Deploy as usual:
 
 ```bash
-cd <app-dir> && git pull && docker compose up -d --build && bash scripts/verify-deploy.sh
+cd <app-dir> && git pull && GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build && bash scripts/verify-deploy.sh
 ```
 
 ### 3. She connects

@@ -12,7 +12,7 @@
 #     cd <app-dir>
 #     git log --oneline -15          # find the last commit that was known good
 #     git checkout <sha>
-#     docker compose up -d --build
+#     GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build
 #
 # The data survives it. Every database and backup lives under ./data, which is
 # bind-mounted and gitignored, so checking out an older commit changes the code
@@ -36,6 +36,11 @@ services:
       # frontend, so nothing narrower would work.
       context: .
       dockerfile: Dockerfile
+      # The commit being built, which /livez reports. Set in the deploy line, after the
+      # pull (docs/runbooks/restore.md), never in .env, where it would go stale.
+      # Unset is fine: /livez then names no commit.
+      args:
+        GIT_COMMIT: "${GIT_COMMIT:-}"
 
     image: super-app:latest
     container_name: super-app
