@@ -250,6 +250,14 @@ def test_a_plan_changes_nothing_and_an_undo_puts_everything_back(db, script):
     assert [script._saved(r) for r in _all(db)] == before
 
 
+@pytest.mark.parametrize("link,expected", [
+    ("https://news.google.com/rss/articles/x", True), ("https://news.google.com.example.com/x", False),
+    ("https://example.com/news.google.com", False), (None, False),
+])
+def test_only_a_google_news_link_counts_as_headline_only(script, link, expected):
+    assert script._is_headline_only(Discovery(name="Fern", source_url=link)) is expected
+
+
 def test_a_dismissal_holds_for_the_copies(db, script):
     _row(db, "The Harbor Point Inn", status="dismissed")
     _row(db, "Harbor Point Inn", times_seen=9)

@@ -32,6 +32,7 @@ from datetime import date, datetime
 from difflib import SequenceMatcher
 from itertools import combinations
 from typing import Any, Dict, List
+from urllib.parse import urlsplit
 
 sys.path.insert(0, __file__.rsplit("/scripts/", 1)[0])
 
@@ -62,7 +63,7 @@ def current_headlines() -> Dict[str, str]:
 
 
 def _is_headline_only(row: Discovery) -> bool:
-    return "news.google.com" in (row.source_url or "")
+    return urlsplit(row.source_url or "").hostname == "news.google.com"
 
 
 def _why_not_a_place(row: Discovery, headlines: Dict[str, str]):
