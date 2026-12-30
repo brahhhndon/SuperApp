@@ -424,7 +424,7 @@ def test_an_opening_that_already_happened_is_never_excluded_by_age(db):
 
 
 def test_no_opening_date_at_all_is_never_excluded(db):
-    articles = _articles(("Something Opens", "Eater"))
+    articles = _articles(("Mystery Spot Opens", "Eater"))
 
     def fake_fetch(query, limit=15):
         return articles if "greenpoint" in query.lower() else []
@@ -1057,6 +1057,7 @@ def test_two_candidates_sharing_one_source_index_both_get_created(db):
     """A roundup item's body text can name several restaurants — each is its
     own candidate, all pointing back at the same article for source info."""
     articles = _articles(("Weekly Roundup", "Eater"))
+    articles[0].body_text = "New this week: Cafe Wands, and Ritual Bar next door."
 
     def fake_fetch(query, limit=15):
         return articles if "greenpoint" in query.lower() else []
@@ -1271,7 +1272,7 @@ def test_junk_fields_in_a_candidate_are_cleaned_not_stored_literally(db):
     """Some models return the literal string "null" instead of JSON null
     despite instructions — _clean() has to catch that."""
     def fake_fetch(query, limit=15):
-        return _articles(("Something", "Src")) if "greenpoint" in query.lower() else []
+        return _articles(("Test Spot Opens", "Src")) if "greenpoint" in query.lower() else []
 
     def fake_extract(prompt, max_tokens, within_rate_limit):
         return "groq", [{"source_index": 0, "name": "Test Spot", "neighborhood": "null", "borough": "", "cuisine": "  ", "summary": "N/A"}]
@@ -1951,7 +1952,7 @@ def test_a_later_source_fills_in_what_the_first_one_lacked(db):
     calls = {"n": 0}
 
     def fake_fetch(query, limit=15):
-        return _articles(("A roundup", "Src"))
+        return _articles(("A roundup, with Arthur", "Src"))
 
     def fake_extract(prompt, max_tokens, within_rate_limit):
         calls["n"] += 1
@@ -1981,7 +1982,7 @@ def test_a_later_source_never_downgrades_the_first(db):
     calls = {"n": 0}
 
     def fake_fetch(query, limit=15):
-        return _articles(("A roundup", "Src"))
+        return _articles(("A roundup, with Arthur", "Src"))
 
     def fake_extract(prompt, max_tokens, within_rate_limit):
         calls["n"] += 1
@@ -2396,7 +2397,7 @@ def test_a_curated_page_yields_every_restaurant_on_it(db, one_page):
     """These pages exist to list many openings at once — the pass is
     worthless if it only takes the first."""
     def fake_body(url):
-        return "Long list of July openings. " * 60
+        return "July openings: Maison Madison, Zoli’s, Peck Inn. " * 60
 
     def fake_extract(prompt, max_tokens, within_rate_limit):
         return "gemini", _page_candidates("Maison Madison", "Zoli's", "Peck Inn")
@@ -2479,7 +2480,7 @@ def test_a_provider_failure_does_not_mark_a_page_as_read(db, one_page):
             raise ProviderError("all free providers failed")
         return "gemini", _page_candidates("Recovered Spot")
 
-    with patch.object(discoveries, "fetch_article_body", lambda url: "Body. " * 100), \
+    with patch.object(discoveries, "fetch_article_body", lambda url: "Recovered Spot. " * 100), \
          patch.object(discoveries, "fetch_google_news_rss", lambda q, limit=15: []), \
          patch.object(discoveries, "call_free_provider", flaky):
         discoveries.run_discovery_pipeline(db)
@@ -2498,7 +2499,7 @@ def test_an_unreadable_page_does_not_stop_the_others(db, monkeypatch):
     )
 
     def fake_body(url):
-        return None if "dead" in url else "Real list. " * 100
+        return None if "dead" in url else "Survivor opens. " * 100
 
     def fake_extract(prompt, max_tokens, within_rate_limit):
         return "gemini", _page_candidates("Survivor")
@@ -2593,7 +2594,7 @@ def test_one_feed_failing_does_not_abort_the_others(db, monkeypatch):
     def fake_fetch_direct_feed(url, limit=15):
         if "bad" in url:
             raise RuntimeError("dead feed")
-        return [Article(title="Good Article", link=url, source="Good")]
+        return [Article(title="Found It Opens", link=url, source="Good")]
 
     def fake_extract(prompt, max_tokens, within_rate_limit):
         return "gemini", [{"source_index": 0, "name": "Found It", "neighborhood": None, "borough": None, "cuisine": None, "summary": None}]

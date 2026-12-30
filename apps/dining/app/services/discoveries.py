@@ -47,6 +47,15 @@ from app.services.news_search import (
     fetch_google_news_rss,
     search_publisher_feed,
 )
+from app.services.place_match import (
+    PlaceIndex,
+    core_words,
+    is_a_description,
+    is_grounded,
+    name_key,
+    place,
+    says_it_is_temporary,
+)
 from app.services.rate_limit import within_rate_limit
 from app.services.web_search import search_web
 
@@ -312,9 +321,9 @@ Pay attention to each item's publication date against today's date. An article i
 
 {listing}
 
-Identify ONLY the items that are genuinely about a NEW restaurant, bar, or cafe IN NEW YORK CITY that has recently opened or is about to open, AND that name the specific restaurant. Some of these sources also cover other cities — skip anything located anywhere else (Los Angeles, Atlanta, Miami, wherever), no matter how appealing. Exclude "best of" listicles, anniversary retrospectives, pieces about a restaurant permanently closing, and anything unrelated to a specific new opening. Also exclude any item that describes an opening (or several) without actually naming the restaurant — e.g. "Two New Steakhouses Open in Midtown" or "A West Village Restaurant Returns" — even if it's clearly about a real opening, UNLESS its article text below actually names it. Never invent a descriptive placeholder name (like "unnamed Midtown steakhouse") to stand in for a name nothing here gives you; skip that item entirely instead. If none of the items describe a genuine, named new opening, return an empty array — do not invent one just because items were provided.
+Identify ONLY the items that are genuinely about a NEW restaurant, bar, or cafe IN NEW YORK CITY that has recently opened or is about to open, AND that name the specific restaurant. Some of these sources also cover other cities — skip anything located anywhere else (Los Angeles, Atlanta, Miami, wherever), no matter how appealing. Exclude "best of" listicles, anniversary retrospectives, pieces about a restaurant permanently closing, and anything unrelated to a specific new opening. Also exclude any item that describes an opening (or several) without actually naming the restaurant — e.g. "Two New Steakhouses Open in Midtown" or "A West Village Restaurant Returns" — even if it's clearly about a real opening, UNLESS its article text below actually names it. Never invent a descriptive placeholder name (like "unnamed Midtown steakhouse") to stand in for a name nothing here gives you; skip that item entirely instead. Exclude anything that isn't meant to last: a one-day return, a dinner or tasting event, a takeover, a guest-chef series, and any pop-up or residency, however long it runs. A lasting restaurant that began as a pop-up counts as lasting. If none of the items describe a genuine, named new opening, return an empty array — do not invent one just because items were provided.
 
-For each genuine, named new opening, respond with an object: {{"source_index": <the number of the item it came from>, "name": "restaurant name, exactly as given", "city": "the city this restaurant is in — New York if it's an NYC opening, or the actual city if the item slipped through from somewhere else", "neighborhood": "neighborhood if mentioned, else null", "borough": "Brooklyn, Manhattan, Queens, etc if determinable, else null", "cuisine": "cuisine type if mentioned, else null", "summary": "one sentence describing what's opening, based only on what's given here — do not invent details", "opening_status": "one of: already_open (described in the past tense or as a current fact — opened, debuted, is now open — even without a specific date), opening_soon (announced but not yet open, with nothing suggesting it's a distant plan), or future_announcement (a press release or plan for something well out — no firm near-term opening implied)", "opening_date": "your best estimate of when it opened or opens, as YYYY-MM-DD if a specific date is given (including relative ones like 'this weekend' or 'last month', resolved against that item's publication date), YYYY-MM if only a month is given, YYYY if only a year is given, or null if nothing here gives timing information — never guess a date nothing supports", "opening_date_basis": "where that date came from — 'stated' if the text named that exact day, 'relative' if you worked the day out from wording like 'this weekend' or 'opens Friday', 'month' if only a month was given, 'year' if only a year, or null alongside a null date. Be honest here rather than flattering: 'stated' is reserved for a day the text actually names", "buzz_signal": "a short quote or close paraphrase, in the article's own words, of anything signaling real anticipation or popularity — 'highly anticipated', from the team behind a specific known hit, 'sold out its first week', a chef with a notable track record — or null if nothing here actually supports one; never invent buzz just because a restaurant sounds appealing"}}.
+For each genuine, named new opening, respond with an object: {{"source_index": <the number of the item it came from>, "name": "restaurant name, exactly as given", "city": "the city this restaurant is in — New York if it's an NYC opening, or the actual city if the item slipped through from somewhere else", "neighborhood": "neighborhood if mentioned, else null", "borough": "Brooklyn, Manhattan, Queens, etc if determinable, else null", "cuisine": "cuisine type if mentioned, else null", "summary": "one sentence describing what's opening, based only on what's given here — do not invent details", "stay": "'temporary' if this is an event, a pop-up, a residency or anything else with an end, 'lasting' if it is meant to stay, or null if nothing here says", "opening_status": "one of: already_open (described in the past tense or as a current fact — opened, debuted, is now open — even without a specific date), opening_soon (announced but not yet open, with nothing suggesting it's a distant plan), or future_announcement (a press release or plan for something well out — no firm near-term opening implied)", "opening_date": "your best estimate of when it opened or opens, as YYYY-MM-DD if a specific date is given (including relative ones like 'this weekend' or 'last month', resolved against that item's publication date), YYYY-MM if only a month is given, YYYY if only a year is given, or null if nothing here gives timing information — never guess a date nothing supports", "opening_date_basis": "where that date came from — 'stated' if the text named that exact day, 'relative' if you worked the day out from wording like 'this weekend' or 'opens Friday', 'month' if only a month was given, 'year' if only a year, or null alongside a null date. Be honest here rather than flattering: 'stated' is reserved for a day the text actually names", "buzz_signal": "a short quote or close paraphrase, in the article's own words, of anything signaling real anticipation or popularity — 'highly anticipated', from the team behind a specific known hit, 'sold out its first week', a chef with a notable track record — or null if nothing here actually supports one; never invent buzz just because a restaurant sounds appealing"}}.
 
 Respond with ONLY a JSON array, no markdown fences, no preamble.""".format(
         today=now_local().date().isoformat(), count=len(articles), listing=listing
@@ -400,7 +409,7 @@ def _build_validation_prompt(created_pairs: List[tuple]) -> str:
 For each entry, respond with an object: {{"index": <the entry's number>, "verdict": "ok" or "remove", "neighborhood": ..., "borough": ..., "cuisine": ..., "opening_date": ..., "opening_date_basis": ...}}.
 
 Rules:
-- "remove" ONLY when the entry is clearly wrong as a whole: not actually a specific restaurant/bar/cafe (a venue, a chef's name, an event), not in New York City, not genuinely a new or upcoming opening, or a name that is a description rather than a name. An entry with several sources is wrong only if none of them supports it. When in doubt, "ok" — a human reviews everything downstream.
+- "remove" ONLY when the entry is clearly wrong as a whole: not actually a specific restaurant/bar/cafe (a venue, a chef's name, an event), not meant to last (a one-day return, a dinner event, a takeover, a pop-up or residency of any length; a lasting restaurant that began as a pop-up is fine), not in New York City, not genuinely a new or upcoming opening, or a name that is a description rather than a name. An entry with several sources is wrong only if none of them supports it. When in doubt, "ok" — a human reviews everything downstream.
 - For the field values: provide a value ONLY where the source text supports filling a blank (currently None) or correcting a clear error — otherwise null. Do not restate values that are already correct; null means "no change". opening_date must be YYYY-MM-DD, YYYY-MM, or YYYY, and only what the source text actually supports.
 - Each entry's current basis is shown above. If the article text names an exact day where the entry only has a month, give the full date and set opening_date_basis to "stated" — that correction is one of the most useful things this pass can do. Use "stated" only for a day the text actually names; "relative" for one you worked out from wording like "opens Friday"; "month" or "year" when that's all the text supports.
 
@@ -438,8 +447,9 @@ def _validate_created(
         withdrawn.add(index)
         db.expunge(row)
         # Forgotten by name too, or a later source in this run would be folded
-        # into a row that is never saved.
-        seen_this_run.pop(row.normalized_name, None)
+        # into a row that is never saved. More than one wording can point at it.
+        for norm in [n for n, held in seen_this_run.items() if held is row]:
+            del seen_this_run[norm]
         result.created -= 1
         result.removed_by_validation += 1
 
@@ -557,6 +567,22 @@ def _apply_sighting(
         row.priority_tier = display_tier
 
 
+def _what_was_read(article: Optional[Article], articles: List[Article]) -> str:
+    """The text a candidate's name has to come from: its own article, or the
+    whole batch when the model didn't say which one it meant."""
+    return " ".join(
+        "{} {}".format(_headline_key(a), a.body_text or "")
+        for a in ([article] if article is not None else articles)
+    )
+
+
+def _known_places(db: Session, seen_this_run: dict) -> PlaceIndex:
+    """Every place already held, plus the ones this run has added, which a
+    SELECT can't see yet."""
+    unsaved = {id(row): row for row in seen_this_run.values() if row in db.new}
+    return PlaceIndex.of([*db.scalars(select(Discovery)).all(), *unsaved.values()])
+
+
 def _run_batch(
     db: Session, tier: str, query: str, articles: List[Article],
     existing_restaurant_names: set, seen_this_run: dict, updates_only: bool = False,
@@ -599,6 +625,7 @@ def _run_batch(
 
     result.candidates_extracted = len(candidates)
     created_pairs: List[tuple] = []
+    known = _known_places(db, seen_this_run)
 
     for candidate in candidates:
         if not isinstance(candidate, dict):
@@ -607,8 +634,27 @@ def _run_batch(
         if not name or _looks_like_a_placeholder_name(name):
             continue
 
+        source_index = candidate.get("source_index")
+        article = (
+            articles[source_index]
+            if isinstance(source_index, int) and 0 <= source_index < len(articles)
+            else None
+        )
+        if article is not None and core_words(name) and not is_grounded(name, _what_was_read(article, articles)):
+            # A slip of the number, when another item does name it.
+            article = next((a for a in articles if is_grounded(name, _what_was_read(a, articles))), article)
+        if is_a_description(name, article is not None and not article.body_text) or not is_grounded(
+            name, _what_was_read(article, articles)
+        ):
+            # Told not to, a model still names the nameless: with a phrase
+            # about the place, or with a restaurant the source never mentions.
+            # Both change from day to day, so each day added another row.
+            log.info("no such name in the source: %r", name)
+            result.skipped_unnamed += 1
+            continue
+
         norm = normalize_name(name)
-        if norm in existing_restaurant_names:
+        if norm in existing_restaurant_names or name_key(name) in existing_restaurant_names:
             result.skipped_dedup += 1
             continue
 
@@ -616,6 +662,13 @@ def _run_batch(
             # Extracted fine, just not in NYC — the national sources (Resy's
             # blog) legitimately cover other cities' openings too.
             result.skipped_out_of_area += 1
+            continue
+
+        if (_clean(candidate.get("stay")) or "").lower() == "temporary" or says_it_is_temporary(
+            _clean(candidate.get("summary"))
+        ):
+            # The owner's choice (2026-12-29): only places meant to last.
+            result.skipped_temporary += 1
             continue
 
         raw_status = (_clean(candidate.get("opening_status")) or "").lower()
@@ -628,13 +681,6 @@ def _run_batch(
         # extraction gave nothing and `status` above is just the default,
         # store null rather than a guess dressed up as knowledge.
         stored_status = raw_status if raw_status in ("already_open", "opening_soon") else None
-
-        source_index = candidate.get("source_index")
-        article = (
-            articles[source_index]
-            if isinstance(source_index, int) and 0 <= source_index < len(articles)
-            else None
-        )
 
         published_at = _parse_published_at(article.published_at) if article is not None else None
         opening_date, parsed_precision = _parse_opening_date(candidate.get("opening_date"))
@@ -679,6 +725,17 @@ def _run_batch(
         existing = seen_this_run.get(norm) or db.scalar(
             select(Discovery).where(Discovery.normalized_name == norm)
         )
+        if existing is None:
+            # Not under these exact words. It may still be a place already
+            # held under others.
+            same = known.find(
+                place(
+                    name, _clean(candidate.get("neighborhood")), _clean(candidate.get("borough")),
+                    article.link if article else None, opening_date, date_basis,
+                ),
+                headline=_headline_key(article) if article is not None and not article.body_text else None,
+            )
+            existing = same[0] if same else None
 
         if is_premature and updates_only:
             # A targeted re-search turning up an old "coming eventually"
@@ -761,6 +818,7 @@ def _run_batch(
         # source in the same run can find it — to enrich it, and to avoid
         # inserting a second row with the same normalized_name.
         seen_this_run[norm] = row
+        known.add(row)
         created_pairs.append((row, [article] if article is not None else []))
         result.created += 1
 
@@ -1224,7 +1282,7 @@ Unlike a news story, this page is *meant* to be a list: it names many restaurant
 {body}
 ---
 
-For each restaurant named on the page, respond with an object: {{"source_index": 0, "name": "restaurant name exactly as given", "city": "the city it's in — New York unless the page says otherwise", "neighborhood": "neighborhood if given, else null", "borough": "Brooklyn, Manhattan, Queens, etc if determinable, else null", "cuisine": "cuisine type if given, else null", "summary": "one sentence describing it, based only on this page", "opening_status": "already_open, opening_soon, or future_announcement — as the page describes it", "opening_date": "when it opened or opens, as YYYY-MM-DD / YYYY-MM / YYYY, resolving relative wording against this page's own date; null if the page doesn't say", "opening_date_basis": "stated if the page names the day, relative if you worked it out from wording, month or year if that's all it gives, else null", "buzz_signal": "a short quote from the page signalling real anticipation or acclaim, or null — never invented"}}.
+For each restaurant named on the page, respond with an object: {{"source_index": 0, "name": "restaurant name exactly as given", "city": "the city it's in — New York unless the page says otherwise", "neighborhood": "neighborhood if given, else null", "borough": "Brooklyn, Manhattan, Queens, etc if determinable, else null", "cuisine": "cuisine type if given, else null", "summary": "one sentence describing it, based only on this page", "stay": "'temporary' if this is an event, a pop-up, a residency or anything else with an end, 'lasting' if it is meant to stay, or null if nothing here says", "opening_status": "already_open, opening_soon, or future_announcement — as the page describes it", "opening_date": "when it opened or opens, as YYYY-MM-DD / YYYY-MM / YYYY, resolving relative wording against this page's own date; null if the page doesn't say", "opening_date_basis": "stated if the page names the day, relative if you worked it out from wording, month or year if that's all it gives, else null", "buzz_signal": "a short quote from the page signalling real anticipation or acclaim, or null — never invented"}}.
 
 Skip anything that isn't a specific, named restaurant, bar or cafe: section headings, neighborhoods, the publication's own staff, and any place the page describes as closed. If the page names none, return an empty array.
 
@@ -1332,7 +1390,8 @@ def _process_curated_pages(
         # provider outage doesn't mark it done and skip it tomorrow.
         settings_store.set_raw(db, key, digest)
         for field in ("candidates_extracted", "created", "updated", "skipped_dedup",
-                      "skipped_premature", "skipped_out_of_area", "removed_by_validation"):
+                      "skipped_premature", "skipped_out_of_area", "skipped_unnamed",
+                      "skipped_temporary", "removed_by_validation"):
             setattr(total, field, getattr(total, field) + getattr(result, field))
         total.provider_used = result.provider_used
 
@@ -1348,6 +1407,8 @@ def _filter_summary(tier_results: List[DiscoveryTierResult]) -> Optional[str]:
     tab watching when it runs). None when nothing was filtered."""
     premature = sum(t.skipped_premature for t in tier_results)
     out_of_area = sum(t.skipped_out_of_area for t in tier_results)
+    unnamed = sum(t.skipped_unnamed for t in tier_results)
+    temporary = sum(t.skipped_temporary for t in tier_results)
     removed = sum(t.removed_by_validation for t in tier_results)
 
     parts = []
@@ -1355,6 +1416,10 @@ def _filter_summary(tier_results: List[DiscoveryTierResult]) -> Optional[str]:
         parts.append("{} premature".format(premature))
     if out_of_area:
         parts.append("{} out-of-area".format(out_of_area))
+    if temporary:
+        parts.append("{} temporary".format(temporary))
+    if unnamed:
+        parts.append("{} without a real name".format(unnamed))
     if removed:
         parts.append("{} withdrawn by validation".format(removed))
     return ", ".join(parts) if parts else None
@@ -1393,7 +1458,9 @@ def _run_discovery_pipeline(db: Session) -> DiscoveryRunResult:
     started_at = now_local()
 
     existing_restaurant_names = {
-        normalize_name(r.name) for r in db.scalars(select(Restaurant)).all()
+        key
+        for name in db.scalars(select(Restaurant.name)).all()
+        for key in (normalize_name(name), name_key(name))
     }
 
     geo_tiers = _tiers()

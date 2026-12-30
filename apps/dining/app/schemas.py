@@ -1064,6 +1064,11 @@ class DiscoveryTierResult(BaseModel):
     # National sources (Resy's blog) surface other cities' openings — these
     # were extracted fine, just aren't in NYC.
     skipped_out_of_area: int = 0
+    # Nothing in the source names it: a description, or a name made up for a
+    # headline that never gave one.
+    skipped_unnamed: int = 0
+    # Events, pop-ups and residencies: only places meant to last are kept.
+    skipped_temporary: int = 0
     # Created by extraction, then withdrawn by the validation pass before
     # ever reaching the queue.
     removed_by_validation: int = 0
