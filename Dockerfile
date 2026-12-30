@@ -188,6 +188,12 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
 COPY docker-entrypoint.sh /usr/local/bin/docker-entrypoint.sh
 RUN chmod +x /usr/local/bin/docker-entrypoint.sh
 
+# The commit this image was built from, for /livez. In the image rather than the
+# container's settings, so going back to super-app:previous reports that one's own.
+# Down here because it changes with every commit: nothing below it is worth caching.
+ARG GIT_COMMIT=""
+ENV GIT_COMMIT=${GIT_COMMIT}
+
 # No USER here on purpose: the container starts as root so the entrypoint can
 # chown the bind-mounted /data before dropping to PUID:PGID.
 ENTRYPOINT ["docker-entrypoint.sh"]

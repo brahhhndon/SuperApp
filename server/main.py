@@ -2228,6 +2228,13 @@ def whoami(request: Request) -> JSONResponse:
     return JSONResponse(body)
 
 
+def _running_commit() -> Optional[str]:
+    """The commit the image was built from (the Dockerfile's GIT_COMMIT), or None when
+    it was not given or is not a commit id: no answer beats a wrong one."""
+    commit = os.environ.get("GIT_COMMIT", "").strip().lower()
+    return commit if re.fullmatch(r"[0-9a-f]{7,64}", commit) else None
+
+
 @app.get("/livez", include_in_schema=False)
 async def livez() -> Dict[str, Any]:
     """Liveness: the process is up and its event loop is answering.
@@ -2240,8 +2247,13 @@ async def livez() -> Dict[str, Any]:
     unhealthy, so one locked career.db restarted all six sections every few
     minutes (platform review, Nov 13). Section health is `/healthz` and
     `/api/status`, which report "degraded" without restarting anything.
+
+    It also names the running commit, when known, for the Release Planner. To any
+    caller: the planner's container reaches this app through a Docker bridge
+    (172.x), which is never a trusted network, and the repository is public.
     """
-    return {"ok": True}
+    commit = _running_commit()
+    return {"ok": True, "commit": commit} if commit else {"ok": True}
 
 
 def _section_health() -> Tuple[Dict[str, Any], List[str]]:
