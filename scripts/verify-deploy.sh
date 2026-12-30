@@ -323,6 +323,22 @@ offsite_state() {
     fi
 }
 
+# The commit /livez names, which the Release Planner reads. Arguments: the image's, and the checkout's (full).
+# A warning only: the checks above already fail a deploy whose code did not arrive.
+commit_state() {
+    if [ -z "$1" ]; then
+        warn "running commit" "unknown, so /livez names none: deploy with GIT_COMMIT=\$(git rev-parse --short HEAD)"
+    elif [ -n "$2" ] && [ "${2#"$1"}" != "$2" ]; then
+        say "ok" "running commit" "$1"
+    else
+        warn "running commit" "the image says $1, the checkout is at ${2:0:8}: rebuild with GIT_COMMIT set"
+    fi
+}
+
+echo
+echo "── Commit ───────────────────────────────────────────────────────────"
+commit_state "$(docker exec "$CONTAINER" printenv GIT_COMMIT 2>/dev/null)" "$(git rev-parse HEAD 2>/dev/null)"
+
 echo
 echo "── Backups ──────────────────────────────────────────────────────────"
 OFFSITE_PROBE=$(docker exec -u 99:100 "$CONTAINER" python -c '

@@ -214,7 +214,7 @@ Prefer not to expose it at all? Use Tailscale, list its range in `TRUSTED_NETWOR
 ## Updating
 
 ```bash
-cd SuperApp && docker tag super-app:latest super-app:previous && git pull && docker compose up -d --build && bash scripts/verify-deploy.sh
+cd SuperApp && docker tag super-app:latest super-app:previous && git pull && GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build && bash scripts/verify-deploy.sh
 ```
 
 `verify-deploy.sh` confirms the running container actually has the new code and settings (it compares by hash, never printing a value). Database migrations run automatically at start and only ever add.

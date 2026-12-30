@@ -578,7 +578,7 @@ while, and so did a comment in docker-compose.yml offering a rollback that had
 not been possible for months.
 
 ```bash
-docker compose up -d --build         # the whole app
+GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build   # the whole app
 bash scripts/verify-deploy.sh        # and check it actually arrived
 ```
 

@@ -117,7 +117,7 @@ forward.
    0600 original). It is never written under `/data`.
 
    ```bash
-   ssh root@<server> 'cd /mnt/user/appdata/super-app && git pull && docker compose up -d --build --force-recreate'
+   ssh root@<server> 'cd /mnt/user/appdata/super-app && git pull && GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build --force-recreate'
    ```
 5. **Check it.** The first command should report `"configured": true` and
    `"host_env_readable": true`. The second command uploads now:
@@ -195,7 +195,7 @@ didn't keep (`CLEARED` in `core/backup_loss.py`).
 Before each deploy, keep the image that is running:
 
 ```bash
-ssh root@<server> 'cd /mnt/user/appdata/super-app && docker tag super-app:latest super-app:previous && git pull && docker compose up -d --build && bash scripts/verify-deploy.sh'
+ssh root@<server> 'cd /mnt/user/appdata/super-app && docker tag super-app:latest super-app:previous && git pull && GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build && bash scripts/verify-deploy.sh'
 ```
 
 To go back to it, in seconds and with nothing to build:

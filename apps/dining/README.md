@@ -476,10 +476,24 @@ Discoveries never contact Resy, OpenTable or Tock: sources are news and press
 only (see `app/routers/discoveries.py`). The only code that asks a platform
 anything is Check now, and only when a person presses it.
 
-Deduplication is name-based (lowercase, punctuation stripped) against both
-the tracked restaurant list and previously-seen discoveries, so a restaurant
-mentioned again on a later run updates its "last seen" rather than showing up
-twice, and one you've dismissed never comes back.
+A restaurant is one row, however the news words its name
+(`app/services/place_match.py`). The same words count as the same place, give or
+take accents, spacing, "the" and "and". Looser matches need more than the name:
+the same article, or the same neighborhood within 30 days. Two neighborhoods are
+always two places, so branches of a chain stay apart, unless the news gives both
+exactly the same name: then they share a row. A place mentioned again updates its
+"last seen", and one you've dismissed stays dismissed under any wording.
+
+A name has to be in the article it came from. Many headlines never name the
+restaurant, and a model asked for one makes it up. Descriptions ("a new
+Greenpoint restaurant") are skipped too, and so is anything not meant to last:
+one-day events, dinners, takeovers, pop-ups and residencies. When the source
+doesn't say, the place is kept. The line under **Check now** counts what was
+left out.
+
+`scripts/join_discoveries.py` cleans up rows made before these rules. `--plan`
+only writes the list of changes, `--apply` makes exactly those and saves a way
+back, and `--undo` takes it.
 
 At least one provider key needs to be set for extraction to produce
 anything; with all four blank, "Check now" still runs but every tier reports
