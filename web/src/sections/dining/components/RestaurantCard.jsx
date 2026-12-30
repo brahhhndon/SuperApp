@@ -69,9 +69,10 @@ export function Sources({ restaurant: r }) {
 /** Out to the booking page. The app never books. */
 export function ReserveLink({ restaurant: r }) {
   if (!r.booking_url) return <span className="dn-nobook">No public booking page</span>;
+  const label = r.platform ? `${r.link_verified ? "Reserve on" : "Search"} ${r.platform_name}` : "Open the booking page";
   return (
     <a className={`btn${r.link_verified ? " btn-accent" : ""}`} href={r.booking_url} {...linkProps(r.booking_url)}>
-      {r.link_verified ? `Reserve on ${r.platform_name}` : `Search ${r.platform_name}`} ↗
+      {label} ↗
     </a>
   );
 }

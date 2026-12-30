@@ -55,18 +55,20 @@ const SPEEDS = [
 // Sunday-first, matching the open_days convention carried over from the JS.
 const DOW = ["Sun", "Mon", "Tue", "Wed", "Thu", "Fri", "Sat"];
 
+// Nothing is guessed: a release rule, platform or price nobody gave used to be
+// saved as if it were known (30 days at 9:00am on Resy, 2026-12-29).
 const BLANK = {
   name: "",
   neighborhood: "",
   borough: "",
   cuisine: "",
-  price_tier: "$$$",
+  price_tier: "",
   michelin: "",
   difficulty: "",
-  platform: "resy",
-  drop_type: "rolling",
-  days_out: 30,
-  drop_hour: 9,
+  platform: "",
+  drop_type: "",
+  days_out: "",
+  drop_hour: "",
   drop_minute: 0,
   open_days: null,
   meals: null,
@@ -307,6 +309,9 @@ function EditForm({ keep, initial, onSave, onCancel, onDelete, saving }) {
       prime_speed_tier: numberOrNull(draft.prime_speed_tier),
       neighborhood: draft.neighborhood || null,
       borough: draft.borough || null,
+      price_tier: draft.price_tier || null,
+      platform: draft.platform || null,
+      drop_type: draft.drop_type || null,
       cuisine: draft.cuisine || null,
       michelin: draft.michelin || null,
       difficulty: draft.difficulty || null,
@@ -375,7 +380,7 @@ function EditForm({ keep, initial, onSave, onCancel, onDelete, saving }) {
         </Field>
         {draft.drop_type === "rolling" && (
           <Field label="Days out">
-            <input inputMode="numeric" className="dn-input" style={{ width: 80 }} type="number" min="1" max="365"
+            <input inputMode="numeric" className="dn-input" style={{ width: 80 }} type="number" min="1" max="365" required={!draft.id}
               value={draft.days_out ?? ""} onChange={set("days_out")} />
           </Field>
         )}

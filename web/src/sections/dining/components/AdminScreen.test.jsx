@@ -545,6 +545,18 @@ describe('what was typed and not saved (2026-12-28)', () => {
     expect(nameBox(other)).toHaveValue('Bong');
   });
 
+  it('a new one starts with nothing guessed: no price, platform or release', async () => {
+    api.createRestaurant.mockResolvedValue({ id: 9 });
+    show();
+    await screen.findByText('Torrisi');
+    await userEvent.click(screen.getByRole('button', { name: '+ New restaurant' }));
+    await userEvent.type(screen.getByLabelText('Name'), 'Fig & Ash');
+    await userEvent.click(screen.getByRole('button', { name: 'Save' }));
+    await waitFor(() => expect(api.createRestaurant).toHaveBeenCalledTimes(1));
+    expect(api.createRestaurant.mock.calls[0][0]).toMatchObject({
+      name: 'Fig & Ash', price_tier: null, platform: null, drop_type: null, days_out: null, drop_hour: null });
+  });
+
   describe('more typed while a new one is being added', () => {
     const FIRST = { ...ROWS[2], id: 9, name: 'First Place', tip: null };
     const add = async (name = 'First Place') => {

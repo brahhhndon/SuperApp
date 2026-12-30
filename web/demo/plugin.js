@@ -378,7 +378,7 @@ export function answer(demo, method, url, reqBody = null) {
     return { status: 200, body: { id: 'demo', status: 'draft', source: 'app', text: 'Lilia in Williamsburg, the mafaldini',
       filed: { kind: 'restaurant', kind_name: 'Restaurant', confidence: 0.94, ask: false, how: 'model', model: 'demo',
         title: 'Lilia', why: 'A restaurant to try, with the dish to order.', match: null,
-        fields: { name: 'Lilia', neighborhood: 'Williamsburg', cuisine: 'Italian', url: '', note: 'Order the mafaldini.' } } } };
+        fields: { name: 'Lilia', neighborhood: 'Williamsburg', cuisine: 'Italian', note: 'Order the mafaldini.' } } } };
   }
   if (method === 'POST' && pathname === '/api/trip/sync') {
     // What the real server answers when Notion has not changed: every source

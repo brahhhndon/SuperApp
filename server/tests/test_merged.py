@@ -3254,6 +3254,56 @@ class TestQuickCapture:
         rows = [r for r in client.get("/api/dining/restaurants").json() if r["name"] == "Twin Check"]
         assert len(rows) == 1 and rows[0]["tip"].startswith("Bar seats.\n") and "Get the duck." in rows[0]["tip"]
 
+    PAGE = {"name": "Blank Check", "neighborhood": "Greenpoint", "borough": "Brooklyn", "cuisine": "French", "price": "$$$", "michelin": "*",
+            "openDays": "Tue, Wed", "bookingUrl": "https://resy.com/cities/new-york-ny/venues/blank-check"}
+
+    def captured(self, client, fields, text="https://guide.example/blank-check"):
+        """A page's card, saved as it opens."""
+        import capture
+
+        filed = capture._filed("restaurant", 1, fields["name"], fields, "", how="schema.org")
+        filed["match"] = capture.match("restaurant", filed["fields"])
+        made = capture._insert("app", text, filed)
+        saved = client.post("/api/capture/{}/save".format(made["id"]), json={"kind": "restaurant", "fields": filed["fields"]}).json()
+        row = next(r for r in client.get("/api/dining/restaurants").json() if r["name"] == fields["name"])
+        return made, saved, row
+
+    def test_a_pages_details_are_saved_and_no_release_is_guessed(self, client):
+        _, saved, row = self.captured(client, {**self.PAGE, "name": "Page Check"})
+        assert (row["borough"], row["price_tier"], row["michelin"], row["open_days"], row["platform"]) == ("Brooklyn", "$$$", "*", [2, 3], "resy")
+        assert row["booking_url"] == self.PAGE["bookingUrl"] and row["link_verified"] is False
+        assert (row["drop_type"], row["days_out"], row["drop_hour"], row["tip"]) == (None, None, None, None)
+
+    def test_a_saved_places_blanks_are_filled_and_the_rest_stays(self, client):
+        client.post("/api/dining/restaurants", json={"name": "Blank Check", "cuisine": "Bistro", "price_tier": "$$", "tip": "Bar seats."})
+        made, saved, row = self.captured(client, self.PAGE)
+        assert set(made["filed"]["match"]["blanks"]) == {"neighborhood", "borough", "michelin", "openDays", "bookingUrl"}
+        assert (row["cuisine"], row["price_tier"], row["tip"]) == ("Bistro", "$$", "Bar seats.")      # his, untouched
+        assert (row["neighborhood"], row["michelin"], row["open_days"], row["platform"]) == ("Greenpoint", "*", [2, 3], "resy")
+        assert saved["saved"]["label"] == ("Blank Check in Date Night now has its neighborhood, borough, Michelin rating, open days "
+                                           "and booking link")
+        # Undo blanks what it filled, and leaves what was changed since.
+        client.patch("/api/dining/restaurants/{}".format(row["id"]), json={"neighborhood": "Bushwick"})
+        client.post("/api/capture/{}/undo".format(made["id"]))
+        row = client.get("/api/dining/restaurants/{}".format(row["id"])).json()
+        assert (row["neighborhood"], row["michelin"], row["open_days"], row["booking_url"], row["platform"]) == ("Bushwick", None, None, None, None)
+        assert (row["cuisine"], row["tip"]) == ("Bistro", "Bar seats.")
+
+    def test_a_page_that_books_elsewhere_is_said_and_not_filled_in(self, client):
+        client.post("/api/dining/restaurants", json={"name": "Other Platform", "platform": "opentable", "open_dates": "2027-01-04"})
+        made, _, row = self.captured(client, {**self.PAGE, "name": "Other Platform"})
+        assert (row["platform"], row["booking_url"], row["open_days"]) == ("opentable", None, None)
+        assert "saved as booking on OpenTable, and this page books on Resy" in made["filed"]["match"]["note"]
+
+    def test_a_page_with_no_booking_link_is_kept_as_a_note(self, client):
+        _, _, row = self.captured(client, {"name": "No Link Check", "michelin": "*"})
+        assert row["booking_url"] is None and row["tip"].endswith(": https://guide.example/blank-check")
+
+    def test_a_link_with_nothing_to_fill_is_kept_as_a_note(self, client):
+        client.post("/api/dining/restaurants", json={"name": "Nothing Blank"})
+        _, saved, row = self.captured(client, {"name": "Nothing Blank"})
+        assert row["tip"].endswith("https://guide.example/blank-check") and saved["saved"]["action"] == "appended"
+
     def test_a_recipe_lands_in_the_box_as_an_idea(self, client, filer):
         filer.append({"kind": "recipe", "confidence": 0.88, "title": "Capture soup",
                       "fields": {"title": "Capture soup", "notes": "From Sam's mum."}})

@@ -22,7 +22,7 @@ const filed = (over = {}) => ({
   id: 'c1', status: 'draft', text: 'Dhamaka on the LES, Blake says get the goat',
   filed: { kind: 'restaurant', kind_name: 'Restaurant', confidence: 0.92, ask: false, how: 'model',
     title: 'Dhamaka', why: 'A restaurant to try.', match: null,
-    fields: { name: 'Dhamaka', neighborhood: 'LES', cuisine: 'Indian', url: '', note: 'Get the goat.' } },
+    fields: { name: 'Dhamaka', neighborhood: 'LES', cuisine: 'Indian', note: 'Get the goat.' } },
   ...over,
 });
 
@@ -200,7 +200,8 @@ describe('saving', () => {
     await user.type(name, 'Dhamaka NYC');
     await user.click(screen.getByRole('button', { name: 'Save' }));
     expect(capture.post).toHaveBeenNthCalledWith(2, '/c1/save', { kind: 'restaurant',
-      fields: { name: 'Dhamaka NYC', neighborhood: 'LES', cuisine: 'Indian', url: '', note: 'Get the goat.' } });
+      fields: { name: 'Dhamaka NYC', neighborhood: 'LES', borough: '', cuisine: 'Indian', price: '', michelin: '', openDays: '',
+        bookingUrl: '', note: 'Get the goat.' } });
     const done = await screen.findByRole('status');
     expect(done.textContent).toMatch(/Dhamaka is on the Date Night list/);
     expect(within(done).getByRole('link', { name: 'Open' })).toHaveAttribute('href', '/dining');
@@ -243,6 +244,53 @@ describe('saving', () => {
     await user.click(await screen.findByRole('button', { name: 'Save' }));
     expect((await screen.findByRole('alert')).textContent).toMatch(/needs its date/);
     expect(screen.getByRole('group', { name: 'Filed as Event' })).toBeTruthy();
+  });
+});
+
+describe('a restaurant’s page', () => {
+  const PAGE = { name: 'Fig & Ash', neighborhood: 'Greenpoint', borough: 'Brooklyn', cuisine: 'French', price: '$$$', michelin: '*',
+    openDays: 'Tue, Wed', bookingUrl: 'https://resy.com/cities/new-york-ny/venues/fig-and-ash', note: '' };
+  const open = async (match = null) => {
+    capture.post.mockResolvedValueOnce(filed({ filed: { ...filed().filed, how: 'schema.org', title: PAGE.name, fields: PAGE, match } }));
+    const user = userEvent.setup();
+    paint();
+    await user.type(field(), 'x');
+    await user.click(screen.getByRole('button', { name: 'File it' }));
+    return [user, within(await screen.findByRole('group', { name: 'Filed as Restaurant' }))];
+  };
+  const sent = async (user) => {
+    capture.post.mockResolvedValueOnce({ ...filed(), status: 'saved', saved: { label: 'Saved', href: '/dining' } });
+    await user.click(screen.getByRole('button', { name: 'Save' }));
+    return capture.post.mock.calls[1][1].fields;
+  };
+
+  it('shows what the page says, each of it to change', async () => {
+    const [user, card] = await open();
+    expect(card.getByRole('combobox', { name: 'Price' })).toHaveValue('$$$');
+    expect(card.getByRole('combobox', { name: 'Michelin' })).toHaveDisplayValue('★ One star');
+    expect(card.getByRole('textbox', { name: 'Booking link' })).toHaveValue(PAGE.bookingUrl);
+    expect(card.getByRole('button', { name: 'Tue' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(card.getByRole('button', { name: 'Mon' }));
+    await user.click(card.getByRole('button', { name: 'Tue' }));
+    await user.selectOptions(card.getByRole('combobox', { name: 'Borough' }), '');
+    expect(await sent(user)).toEqual({ ...PAGE, openDays: 'Mon, Wed', borough: '' });
+  });
+
+  it('shows only the blanks of one already saved', async () => {
+    const [, card] = await open({ section: 'dining', name: 'fig & ash', blanks: ['michelin', 'bookingUrl'], note: '' });
+    expect(card.getByText(/Already in Date Night: fig & ash\. These are blank there, and Save fills them in/)).toBeTruthy();
+    expect(card.getByRole('combobox', { name: 'Michelin' })).toBeTruthy();
+    expect(card.queryByRole('combobox', { name: 'Price' })).toBeNull();
+    expect(card.queryByRole('group', { name: 'Open for dinner' })).toBeNull();
+  });
+
+  it('says when there is nothing to fill, and shows it all again under another name', async () => {
+    const [user, card] = await open({ section: 'dining', name: 'Fig & Ash', blanks: [], note: 'It is saved as booking on Tock.' });
+    expect(card.getByText(/It has all of these details/)).toBeTruthy();
+    expect(card.getByText('It is saved as booking on Tock.')).toBeTruthy();
+    await user.type(card.getByRole('textbox', { name: 'Name' }), ' Bar');
+    expect(card.queryByText(/Already in Date Night/)).toBeNull();
+    expect(card.getByRole('combobox', { name: 'Price' })).toHaveValue('$$$');
   });
 });
 

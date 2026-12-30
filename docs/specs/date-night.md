@@ -100,6 +100,10 @@ still opens the form, where Measure on Resy is. It is in the address
 its filters where they were, Back from its form is back to the card, and a reload opens it again. The nights come from
 `GET /restaurants/{id}/nights?soonest=true`.
 
+**A new restaurant's form starts blank** (2026-12-29): no price, platform, release type, days out or drop hour is
+filled in ahead, since a guess saved there read as a fact. The release preview asks for the drop hour instead of
+showing midnight. To have the details read from a page, paste its link in Add (`capture-and-search.md`).
+
 ## The open night's address (2026-12-28)
 
 Below 1200px, where a night is a sheet over the calendar, it is in the address (`/dining#tracker?night=2026-12-29`) with
