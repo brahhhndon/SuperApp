@@ -301,11 +301,49 @@ class TestHealthzReadsTheData:
         assert logging_["options"]["max-file"] == "5"
         assert logging_["options"]["max-size"].endswith("m")
 
-    def test_livez_needs_no_sign_in_and_tells_nothing(self, env):
+    @pytest.mark.parametrize("built_with, body", [
+        (None, {"ok": True}),
+        ("", {"ok": True}),
+        ("1a2b3c4", {"ok": True, "commit": "1a2b3c4"}),
+        (" 1A2B3C4D\n", {"ok": True, "commit": "1a2b3c4d"}),
+        ("a" * 40, {"ok": True, "commit": "a" * 40}),
+        # Not a commit id: left out, never passed on.
+        ("unknown", {"ok": True}),
+        ("1a2b3c", {"ok": True}),
+        ("$(git rev-parse --short HEAD)", {"ok": True}),
+    ])
+    def test_livez_needs_no_sign_in_and_tells_only_the_commit(self, env, monkeypatch, built_with, body):
         import main
 
-        response = TestClient(main.app, client=("203.0.113.9", 5000)).get("/livez")
-        assert response.status_code == 200 and response.json() == {"ok": True}
+        if built_with is None:
+            monkeypatch.delenv("GIT_COMMIT", raising=False)
+        else:
+            monkeypatch.setenv("GIT_COMMIT", built_with)
+        # An outside address, and the Docker bridge the Release Planner arrives from.
+        for ip in ("203.0.113.9", "172.23.0.1"):
+            response = TestClient(main.app, client=(ip, 5000)).get("/livez")
+            assert response.status_code == 200 and response.json() == body
+
+    def test_the_commit_reaches_the_image(self):
+        """Compose hands GIT_COMMIT to the build, and the image keeps it. Not in the
+        container's settings: an older image must report its own commit."""
+        import yaml
+
+        service = yaml.safe_load(open(os.path.join(REPO, "docker-compose.yml"), encoding="utf-8"))["services"]["super-app"]
+        assert service["build"]["args"] == {"GIT_COMMIT": "${GIT_COMMIT:-}"}
+        assert "GIT_COMMIT" not in service["environment"]
+        final = open(os.path.join(REPO, "Dockerfile"), encoding="utf-8").read().rsplit("\nFROM ", 1)[1]
+        assert final.index('\nARG GIT_COMMIT=""\n') < final.index("\nENV GIT_COMMIT=${GIT_COMMIT}\n")
+
+    def test_every_written_deploy_line_names_the_commit_after_the_pull(self):
+        """A deploy line without it builds an image that can't say what it runs."""
+        root = pathlib.Path(REPO)
+        docs = [root / "CLAUDE.md", root / "README.md", *(root / "docs").rglob("*.md")]
+        lines = [line for path in docs for line in path.read_text(encoding="utf-8").splitlines()
+                 if "git pull" in line and "up -d --build" in line]
+        assert len(lines) >= 5
+        for line in lines:
+            assert "git pull && GIT_COMMIT=$(git rev-parse --short HEAD) docker compose up -d --build" in line, line
 
 
 # ── The frontend ─────────────────────────────────────────────────────────────
