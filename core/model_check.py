@@ -64,7 +64,7 @@ def configured_models() -> List[Tuple[str, str]]:
     """(provider, model id) for every model this deployment would call."""
     out = [(p, llm.model_for(p)) for p in llm.FREE_PROVIDERS]
     out += [("gemini", llm.VISION_MODEL), ("gemini", llm.EMBED_MODEL)]
-    out += [("claude", m) for m in (llm.CLAUDE_MODEL, llm.PERSONAL_MODEL, llm.AGENT_MODEL)]
+    out += [("claude", m) for m in (llm.CLAUDE_MODEL, llm.PERSONAL_MODEL, llm.NEWS_MODEL, llm.AGENT_MODEL)]
     seen, unique = set(), []
     for pair in out:
         if pair[1] and pair not in seen:
@@ -140,6 +140,7 @@ def check(config: Optional[llm.LLMConfig] = None,
 # Which .env name sets which model, where one provider serves several.
 _SETTINGS = {
     "claude": (("CLAUDE_MODEL", "CLAUDE_MODEL"), ("PERSONAL_MODEL", "PERSONAL_MODEL"),
+               ("NEWS_MODEL", "NEWS_MODEL"),
                ("MONEY_AGENT_MODEL", "AGENT_MODEL")),
     "gemini": (("GEMINI_MODEL", "GEMINI_MODEL"), ("VISION_MODEL", "VISION_MODEL"),
                ("EMBED_MODEL", "EMBED_MODEL")),
@@ -173,15 +174,21 @@ def run_job() -> str:
 # "Listed" is not "callable". On Nov 19 every model in Ollama Cloud's catalog,
 # gemma4:31b included, answered a free key with 402 ("premium — not in the
 # free tier"), and the catalog check above reported it listed every night. So
-# a second nightly job sends one tiny prompt to each configured free rung,
-# never Claude, and records how it ended:
+# a second nightly job asks each configured free rung, never Claude, one real
+# question, and records how it ended:
 #
-#   answered   it replied (even unparseably: the HTTP call worked)
+#   answered   it replied, and the answer was right
 #   no_key     nothing to probe
 #   paid_only  402: the model is not in that account's free tier
 #   busy       429: the key and model work, the window is spent; not skipped
 #   error      any other 4xx (401, 403, 404, 410): a durable answer about the key or model
 #   down       a 5xx, a timeout or a network error; not skipped
+#   no_answer  it replied twice with nothing, or with the wrong thing
+#
+# The question is a small copy of what Discoveries asks: made-up news items,
+# one of them an opening. It used to be `Reply with exactly ["ok"]`, with any
+# HTTP 200 counted as an answer, so a model that returned nothing to every real
+# prompt passed every night (Dec 30).
 #
 # `down` is not skipped because it says nothing lasting (review Nov 20, M1): a
 # DNS or WAN blip at 04:20, or one provider's 503, used to be `error` and took
@@ -189,16 +196,29 @@ def run_job() -> str:
 # were back minutes later. A rung that is really down still fails fast in the
 # ladder and the next rung is tried, which is what the ladder is for.
 #
-# A rung that was `paid_only` or `error` for the model it runs now is skipped
+# A rung that was `paid_only`, `error` or `no_answer` for the model it runs now is skipped
 # by the free ladder (core/llm.py `_free_ladder`) until a later probe passes;
 # changing its model id in .env un-skips it, since the new id was not probed.
 # The job fails while any rung is skipped, so /schedules shows which and why.
 
 PROBE_HOUR = 4
 PROBE_MINUTE = 20
-PROBE_PROMPT = 'Reply with exactly ["ok"] and nothing else.'
-PROBE_TOKENS = 16
-SKIPPED_OUTCOMES = ("paid_only", "error")
+PROBE_NAME = "Larkspur Lantern"
+PROBE_PROMPT = """Here are 3 news items, numbered.
+
+0. City to repave two avenues in Queens next spring
+1. {name}, a noodle bar from two first-time owners, opens in Greenpoint
+2. Ferry riders ask for later weekend boats
+
+List only the items about a named restaurant that is opening. For each, respond with an object: \
+{{"source_index": <the item's number>, "name": "the restaurant's name, exactly as given"}}.
+
+Respond with ONLY a JSON array, no markdown fences, no preamble.""".format(name=PROBE_NAME)
+# Room for gpt-oss to think: it has no room added for it (llm.budget_for).
+PROBE_TOKENS = 1000
+# One odd reply should not cost a rung a day, so it is asked again once.
+PROBE_TRIES = 2
+SKIPPED_OUTCOMES = ("paid_only", "error", "no_answer")
 
 _probe_cache: Dict[str, Any] = {"mtime": None, "data": None}
 
@@ -251,6 +271,8 @@ def last_probe() -> Optional[Dict[str, Any]]:
 def _reason(result: Dict[str, Any]) -> str:
     if result.get("outcome") == "paid_only":
         return "402: paid only"
+    if result.get("outcome") == "no_answer":
+        return "no usable answer: {}".format(str(result.get("detail") or "")[:80])
     return "probe failed: {}".format(str(result.get("detail") or "error")[:80])
 
 
@@ -267,21 +289,39 @@ def skipped_rungs() -> Dict[str, str]:
     return out
 
 
+def _probe_answered(items: Any) -> bool:
+    """The one opening, by name, and nothing else."""
+    if not isinstance(items, list) or len(items) != 1 or not isinstance(items[0], dict):
+        return False
+    return str(items[0].get("name") or "").strip().lower() == PROBE_NAME.lower()
+
+
 def _probe_one(provider: str, config: llm.LLMConfig) -> Dict[str, Any]:
     model = llm.model_for(provider)
     if not config.key_for(provider):
         return {"model": model, "outcome": "no_key", "detail": ""}
+    result: Dict[str, Any] = {}
+    for _ in range(PROBE_TRIES):
+        result = _ask_once(provider, model, config)
+        if result["outcome"] != "no_answer":
+            break
+    return result
+
+
+def _ask_once(provider: str, model: str, config: llm.LLMConfig) -> Dict[str, Any]:
     try:
-        llm.call_model(PROBE_PROMPT, PROBE_TOKENS, provider, config)
-        return {"model": model, "outcome": "answered", "detail": ""}
+        items = llm.call_model(PROBE_PROMPT, PROBE_TOKENS, provider, config)
+        if _probe_answered(items):
+            return {"model": model, "outcome": "answered", "detail": ""}
+        return {"model": model, "outcome": "no_answer", "detail": "the wrong answer to the test question"}
     except llm.ProviderError as exc:
         if exc.status == 402:
             return {"model": model, "outcome": "paid_only", "detail": str(exc)[:200]}
         if exc.status == 429:
             return {"model": model, "outcome": "busy", "detail": str(exc)[:200]}
         if exc.status is None:
-            # HTTP 200 and a reply that did not parse: callable.
-            return {"model": model, "outcome": "answered", "detail": str(exc)[:200]}
+            # HTTP 200 with an empty reply, or one that is not JSON.
+            return {"model": model, "outcome": "no_answer", "detail": str(exc)[:200]}
         outcome = "down" if exc.status >= 500 else "error"
         return {"model": model, "outcome": outcome, "detail": "{}: {}".format(exc.status, exc)[:200]}
     except Exception as exc:                          # noqa: BLE001 — a timeout or network error: transient
@@ -289,7 +329,7 @@ def _probe_one(provider: str, config: llm.LLMConfig) -> Dict[str, Any]:
 
 
 def probe(config: Optional[llm.LLMConfig] = None) -> Dict[str, Any]:
-    """One tiny prompt to each free rung (never Claude), recorded and saved."""
+    """One real question to each free rung (never Claude), recorded and saved."""
     from datetime import datetime, timezone
 
     config = config or llm.LLMConfig.from_env()
@@ -350,8 +390,8 @@ def start_scheduler(run_at_start: bool = True):
                               "still in its provider's catalog".format(HOUR, MINUTE),
                   hour=HOUR, minute=MINUTE)
     scheduler.add("model_callable_probe", FEATURE, run_probe_job, "cron",
-                  description="nightly at {}:{:02d}am: one tiny prompt to each free rung (never Claude); "
-                              "a rung that answers 402 or fails is skipped by the free ladder until "
+                  description="nightly at {}:{:02d}am: one real question to each free rung (never Claude); "
+                              "a rung that answers 402, nothing or wrongly is skipped by the free ladder until "
                               "the next probe passes".format(PROBE_HOUR, PROBE_MINUTE),
                   hour=PROBE_HOUR, minute=PROBE_MINUTE)
     coreschedules.apply_saved(scheduler)

@@ -39,7 +39,7 @@ from app.services import settings_store
 from app.services.booking_window import now_local
 from core import geo_nyc as geo
 
-from app.services.llm_providers import ProviderError, call_free_provider
+from app.services.llm_providers import ProviderError, call_free_provider, call_news_fallback
 from app.services.news_search import (
     Article,
     fetch_article_body,
@@ -66,6 +66,56 @@ log = logging.getLogger(__name__)
 # can carry full article bodies) plus, per the false-negative found in
 # check_llm_keys.py, room for a reasoning model's preamble before its answer.
 MAX_TOKENS = 4000
+
+
+def _shape(**fields: Any) -> dict:
+    """A structured-output schema for one object: every field required, and
+    nothing else allowed."""
+    return {"type": "object", "properties": fields, "required": list(fields),
+            "additionalProperties": False}
+
+
+_TEXT = {"type": "string"}
+_TEXT_OR_NULL = {"type": ["string", "null"]}
+_INDEX_OR_NULL = {"type": ["integer", "null"]}
+
+# What each prompt below asks for, as a fixed answer format for Claude. The free
+# providers are only told in words.
+_CANDIDATE = _shape(
+    source_index={"type": "integer"}, name=_TEXT, city=_TEXT_OR_NULL, neighborhood=_TEXT_OR_NULL,
+    borough=_TEXT_OR_NULL, cuisine=_TEXT_OR_NULL, summary=_TEXT, stay=_TEXT_OR_NULL,
+    opening_status=_TEXT_OR_NULL, opening_date=_TEXT_OR_NULL, opening_date_basis=_TEXT_OR_NULL,
+    buzz_signal=_TEXT_OR_NULL,
+)
+_VERDICT = _shape(
+    index={"type": "integer"}, verdict={"type": "string", "enum": ["ok", "remove"]},
+    neighborhood=_TEXT_OR_NULL, borough=_TEXT_OR_NULL, cuisine=_TEXT_OR_NULL,
+    opening_date=_TEXT_OR_NULL, opening_date_basis=_TEXT_OR_NULL,
+)
+_OPENING = _shape(
+    is_same_restaurant={"type": "boolean"}, opening_date=_TEXT_OR_NULL,
+    opening_date_basis=_TEXT_OR_NULL, source_index=_INDEX_OR_NULL, opening_status=_TEXT_OR_NULL,
+)
+
+
+def _ask(prompt: str, max_tokens: int, shape: dict, thinking: bool = False) -> Tuple[str, list]:
+    """A free provider's answer, or Claude Haiku's when none of them gave one.
+
+    Everything asked here is public news, which is why a free tier may read it
+    at all. Haiku is paid (a fraction of a cent a batch), so it comes second
+    and only on a failure; an empty list is an answer. When Haiku cannot answer
+    either, the error says why both failed."""
+    try:
+        return call_free_provider(prompt, max_tokens, within_rate_limit)
+    except ProviderError as free:
+        if not settings.anthropic_api_key:
+            raise
+        log.warning("no free provider answered, asking Claude: %s", free)
+        try:
+            return call_news_fallback(prompt, max_tokens, shape, within_rate_limit, thinking)
+        except ProviderError as paid:
+            raise ProviderError("{}; Claude: {}".format(free, paid)) from paid
+
 
 # Escalating retry spacing for the opening-date research loop, in days,
 # indexed by attempt number. The last value repeats forever — some openings
@@ -430,9 +480,9 @@ def _validate_created(
     uncommitted, never seen by a human), which is what makes withdrawal via
     expunge safe."""
     try:
-        _, verdicts = call_free_provider(
-            _build_validation_prompt(created_pairs), MAX_TOKENS, within_rate_limit
-        )
+        # With thinking: this is a judgment, and Haiku let 13 wrong entries
+        # through without it against 4 with it (Dec 30).
+        _, verdicts = _ask(_build_validation_prompt(created_pairs), MAX_TOKENS, _VERDICT, thinking=True)
     except ProviderError as exc:
         log.warning("validation pass failed, keeping batch as extracted: %s", exc)
         return
@@ -608,10 +658,8 @@ def _run_batch(
         return result
 
     try:
-        provider, candidates = call_free_provider(
-            (prompt_builder or _build_extraction_prompt)(articles),
-            max_tokens or MAX_TOKENS,
-            within_rate_limit,
+        provider, candidates = _ask(
+            (prompt_builder or _build_extraction_prompt)(articles), max_tokens or MAX_TOKENS, _CANDIDATE
         )
     except ProviderError as exc:
         result.error = "extraction failed: {}".format(exc)
@@ -1121,9 +1169,9 @@ def _research_one(row: Discovery, deep: bool = False) -> bool:
     keep = settings.discovery_research_per_row * (6 if deep else 2)
     articles = [_enrich_body_text(a) for a in deduped[:keep]]
     try:
-        _, answer = call_free_provider(
-            _build_research_prompt(row, articles), MAX_TOKENS, within_rate_limit
-        )
+        # With thinking too: without it Haiku read "opens Friday" as the day the
+        # article ran (Dec 30), and the date is the whole question here.
+        _, answer = _ask(_build_research_prompt(row, articles), MAX_TOKENS, _OPENING, thinking=True)
     except ProviderError as exc:
         log.warning("research extraction failed for %r: %s", row.name, exc)
         return False

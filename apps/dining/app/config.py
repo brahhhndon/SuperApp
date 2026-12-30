@@ -357,7 +357,8 @@ class Settings(BaseSettings):
     opencode_zen_api_key: str = ""
     ollama_api_key: str = ""
     local_embed_url: str = ""
-    # Optional — not one of the free four, and not tried by call_free_provider.
+    # Optional. Not one of the free providers: Claude Haiku reads a batch of
+    # news only when all of them failed (services/discoveries.py `_ask`).
     anthropic_api_key: str = ""
 
     # Set by tests to point at a scratch database.
