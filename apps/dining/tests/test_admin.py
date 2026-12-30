@@ -167,6 +167,13 @@ def test_preview_needs_enough_to_go_on(client):
     assert rolling["ok"] is False
     assert "days-out" in rolling["message"]
 
+    # No hour is not midnight.
+    hourless = client.post(
+        "/api/restaurants/window-preview", json={"drop_type": "rolling", "days_out": 30}
+    ).json()
+    assert (hourless["ok"], hourless["entries"]) == (False, [])
+    assert "drop hour" in hourless["message"]
+
     guestlist = client.post(
         "/api/restaurants/window-preview", json={"drop_type": "none"}
     ).json()

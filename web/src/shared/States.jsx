@@ -674,12 +674,17 @@ export default function States() {
       <section aria-labelledby="states-capture">
         <h2 id="states-capture">Add (capture)</h2>
         <State name="filed by Claude">
-          <CaptureCardView kind="restaurant" fields={{ name: 'Dhamaka', neighborhood: 'Lower East Side', cuisine: 'Indian', url: '', note: 'Blake: get the goat.' }}
+          <CaptureCardView kind="restaurant" fields={{ name: 'Dhamaka', neighborhood: 'Lower East Side', cuisine: 'Indian', note: 'Blake: get the goat.' }}
             filed={{ kind: 'restaurant', how: 'model', why: 'A restaurant to try, with a friend\u2019s tip.', ask: false }} />
         </State>
         <State name="from the page, matching one already saved">
           <CaptureCardView kind="recipe" fields={{ title: 'Miso-butter salmon', cuisine: 'Japanese', protein: 'Salmon', url: 'https://example.test/salmon', notes: '', ingredients: '2 salmon fillets\n2 tbsp white miso', instructions: 'Whisk in a bowl.\nRoast on a sheet pan to 125\u00b0F.' }}
             filed={{ kind: 'recipe', how: 'schema.org', why: 'The page describes itself as a recipe.', match: { section: 'kitchen', name: 'Miso-butter salmon' } }} />
+        </State>
+        <State name="a page for a restaurant already saved: only its blanks">
+          <CaptureCardView kind="restaurant" fields={{ name: 'Dhamaka', cuisine: 'Indian', price: '$$', michelin: 'Bib Gourmand', openDays: 'Tue, Wed, Thu, Fri, Sat', bookingUrl: '' }}
+            filed={{ kind: 'restaurant', how: 'schema.org', why: 'The page describes itself as a restaurant.', note: 'No booking page was found on this link.',
+              match: { section: 'dining', name: 'Dhamaka', blanks: ['michelin', 'openDays', 'bookingUrl'], note: '' } }} />
         </State>
         <State name="unsure: asks">
           <CaptureCardView kind="unknown" fields={{ text: 'that place a friend liked near the park' }}

@@ -23,7 +23,12 @@ filled in: filing by hand still works.
 
 **Existing first.** A restaurant or recipe already in the app is offered as
 the match ("Already in Date Night"), and saving adds the capture to it as a
-note instead of making a second one.
+note instead of making a second one. A restaurant's blank fields are filled
+from the card too; one that has a value keeps it.
+
+**A restaurant's page** is also read by rule for its price, Michelin rating,
+borough, open days and booking page (`server/place_page.py`). Only a booking
+page is kept as the booking link, never the guide or website it was found on.
 
 **Nothing is written until Save**, and Save can be undone for a minute. Where
 a capture goes:
@@ -60,6 +65,7 @@ from core import llm
 from core import page as corepage
 from core import page_text
 from core import schedules as coreschedules
+from server import place_page
 
 log = logging.getLogger("server.capture")
 
@@ -68,7 +74,7 @@ KIND_NAMES = {"restaurant": "Restaurant", "recipe": "Recipe", "event": "Event", 
               "career_win": "Career win", "unknown": "Something else"}
 # What each kind may carry. Anything else the filer returns is dropped.
 FIELDS = {
-    "restaurant": ("name", "neighborhood", "cuisine", "url", "note"),
+    "restaurant": ("name", "neighborhood", "borough", "cuisine", "price", "michelin", "openDays", "bookingUrl", "note"),
     "recipe": ("title", "url", "imageUrl", "cuisine", "protein", "notes", "ingredients", "instructions",
                "category", "servings", "prepTime", "cookTime"),
     "event": ("title", "date", "time", "venue", "url"),
@@ -542,11 +548,28 @@ def _schema_org(html: str, url: str) -> Optional[Dict[str, Any]]:
                     "url": url,
                 }, "The page describes itself as an event.", how="schema.org")
             if types & PLACE_TYPES:
-                return _filed("restaurant", 1.0, _text(thing.get("name")), {
-                    "name": _text(thing.get("name")), "cuisine": _text(thing.get("servesCuisine")), "url": url,
-                    "neighborhood": "", "note": "",
+                filed = _filed("restaurant", 1.0, _text(thing.get("name")), {
+                    "name": _text(thing.get("name")), "cuisine": _text(thing.get("servesCuisine")),
                 }, "The page describes itself as a restaurant.", how="schema.org")
+                return _with_page(filed, html, url, guide_words=True)
     return None
+
+
+def _with_page(filed: Dict[str, Any], html: str, url: str, guide_words: bool = False) -> Dict[str, Any]:
+    """A restaurant's card with what its page says by rule in the fields still
+    blank. `guide_words`: the page's fuller list of cuisines over schema.org's one."""
+    found, note = place_page.read(html, url, _ld_things(html), lambda t: bool(_types(t) & PLACE_TYPES))
+    fields = {**found, **{k: v for k, v in filed["fields"].items() if v}}
+    if guide_words and found.get("cuisine"):
+        fields["cuisine"] = found["cuisine"]
+    if found.get("neighborhood") and fields["neighborhood"] == found["neighborhood"] and not filed["fields"]["neighborhood"]:
+        # Zip codes cross neighborhoods: Lilia, in Williamsburg, has Greenpoint's.
+        note = " ".join(x for x in ("The neighborhood is a guess from the zip code.", note) if x)
+    fields["borough"] = fields.get("borough") or place_page.area_of(fields.get("neighborhood") or "")
+    filed["fields"] = _clean("restaurant", fields)
+    if note:
+        filed["note"] = " ".join(x for x in (filed.get("note"), note) if x)
+    return filed
 
 
 def page_summary(html: str) -> Dict[str, str]:
@@ -587,6 +610,9 @@ CAPTURE>>>"""
 
 def _clean(kind: str, fields: Dict[str, Any]) -> Dict[str, str]:
     out: Dict[str, str] = {}
+    if kind == "restaurant" and not fields.get("bookingUrl"):
+        # The filer has one place for a link. Only a booking page goes in as one.
+        fields = {**fields, "bookingUrl": place_page.booking_page(str(fields.get("url") or ""))}
     for name in FIELDS[kind]:
         value = fields.get(name)
         value = "" if value is None else str(value)
@@ -600,6 +626,12 @@ def _clean(kind: str, fields: Dict[str, Any]) -> Dict[str, str]:
             out["date"] = ""
     if out.get("url") and not re.match(r"^https?://", out["url"], re.IGNORECASE):
         out["url"] = ""
+    if kind == "restaurant":
+        out["bookingUrl"] = out["bookingUrl"] if re.match(r"^https?://", out["bookingUrl"], re.IGNORECASE) else ""
+        out["price"] = place_page.one_of(out["price"], place_page.PRICES)
+        out["michelin"] = place_page.one_of(place_page.STARS.get(out["michelin"], out["michelin"]), place_page.MICHELIN)
+        out["borough"] = place_page.one_of(out["borough"], place_page.BOROUGHS)
+        out["openDays"] = place_page.open_days(out["openDays"])
     if "imageUrl" in out:
         out["imageUrl"] = safe_image_url(out["imageUrl"]) if out.get("imageUrl") else ""
     return out
@@ -750,6 +782,8 @@ def read(text: str, config: Optional[llm.LLMConfig] = None, within_budget=None,
     except CaptureError as exc:
         out = file_text(url, config, within_budget, today)
         out["note"] = "The page could not be read ({}); filed from the link alone.".format(exc)
+        if out["kind"] == "restaurant" and not out["fields"]["bookingUrl"]:
+            out["fields"]["bookingUrl"] = place_page.booking_page(url)
         return out
     found = schema_org(html, final)
     if found:
@@ -758,7 +792,11 @@ def read(text: str, config: Optional[llm.LLMConfig] = None, within_budget=None,
     described = "A link: {}\nPage title: {}\nPage description: {}\nSite: {}".format(
         final, page["title"], page["description"], page["site"])
     out = file_text(described, config, within_budget, today)
-    if out["kind"] in ("restaurant", "recipe", "event"):
+    if out["kind"] == "restaurant":
+        # Its booking link comes off the page's own links, not out of the filer's words.
+        out["fields"]["bookingUrl"] = ""
+        out = _with_page(out, html, final)
+    if out["kind"] in ("recipe", "event"):
         # Always the page that was read, not an address the filer took from its words.
         out["fields"]["url"] = final
     if out["kind"] == "recipe" and not out["fields"].get("imageUrl"):
@@ -775,6 +813,31 @@ def _norm(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", (text or "").casefold()).strip()
 
 
+# A card's field, its column in Date Night, and its name in a sentence.
+PLACE_COLUMNS = {
+    "neighborhood": ("neighborhood", "neighborhood"), "borough": ("borough", "borough"),
+    "cuisine": ("cuisine", "cuisine"), "price": ("price_tier", "price"), "michelin": ("michelin", "Michelin rating"),
+    "openDays": ("open_days", "open days"), "bookingUrl": ("booking_url", "booking link"),
+}
+
+
+def _blanks(r: Any, fields: Dict[str, str]) -> Tuple[List[str], str]:
+    """(the card's fields a saved restaurant has nothing in, a note). Its open
+    days are not blank when it opens on set dates, nor its link when the page
+    books somewhere other than the platform it is saved under."""
+    from core.availability import PLATFORM_NAMES, platform_of
+
+    blanks = [name for name, (column, _) in PLACE_COLUMNS.items() if not getattr(r, column)]
+    if r.open_dates and "openDays" in blanks:
+        blanks.remove("openDays")
+    on = platform_of(fields.get("bookingUrl"))
+    if "bookingUrl" in blanks and on and r.platform and r.platform != on:
+        blanks.remove("bookingUrl")
+        return blanks, "It is saved as booking on {}, and this page books on {}. Change that in its form.".format(
+            PLATFORM_NAMES.get(r.platform, r.platform), PLATFORM_NAMES[on])
+    return blanks, ""
+
+
 def match(kind: str, fields: Dict[str, str]) -> Optional[Dict[str, Any]]:
     """The restaurant or recipe this capture already is, if any."""
     name = _norm(fields.get("name") if kind == "restaurant" else fields.get("title") if kind == "recipe" else "")
@@ -788,7 +851,9 @@ def match(kind: str, fields: Dict[str, str]) -> Optional[Dict[str, Any]]:
         try:
             for r in db.query(Restaurant).all():
                 if _norm(r.name) == name:
-                    return {"section": "dining", "id": r.id, "name": r.name, "href": "/dining"}
+                    blanks, note = _blanks(r, fields)
+                    return {"section": "dining", "id": r.id, "name": r.name, "href": "/dining",
+                            "blanks": blanks, "note": note}
         finally:
             db.close()
     if kind == "recipe":
@@ -865,10 +930,31 @@ def save(capture_id: str, kind: str, fields: Dict[str, Any], request: Any = None
     return get(capture_id)
 
 
+def _place_values(fields: Dict[str, str], names: Any) -> Dict[str, Any]:
+    """Date Night's columns for the card's fields that say something."""
+    from core.availability import platform_of
+    from app.models import web_url
+
+    out: Dict[str, Any] = {}
+    for name in names:
+        value: Any = fields.get(name)
+        if name == "openDays":
+            days = place_page.open_days_numbers(value or "")
+            value = json.dumps(days) if days else None
+        elif name == "bookingUrl":
+            value = web_url(value)
+        if value:
+            out[PLACE_COLUMNS[name][0]] = value
+    if platform_of(out.get("booking_url")):
+        out["platform"] = platform_of(out["booking_url"])
+    return out
+
+
 def _save_restaurant(fields: Dict[str, str], found: Optional[Dict[str, Any]], text: str) -> Dict[str, Any]:
     from app.database import SessionLocal
     from app.models import Restaurant
-    from app.services import notion_sync
+    from app.services import drop_alarms
+    from app.services import notion_sync as dining_sync
 
     if not (fields.get("name") or found):
         raise CaptureError("A restaurant needs a name.")
@@ -877,21 +963,35 @@ def _save_restaurant(fields: Dict[str, str], found: Optional[Dict[str, Any]], te
         if found:
             r = db.get(Restaurant, found["id"])
             before = r.tip
-            note = fields.get("note") or text
-            r.tip = ((before or "").rstrip() + "\n" + _day_note(note)).strip()
+            filled = {k: v for k, v in _place_values(fields, _blanks(r, fields)[0]).items() if not getattr(r, k)}
+            for column, value in filled.items():
+                setattr(r, column, value)
+            # A link that filled something has done its work, unless there is still
+            # nowhere to book: then it is the one way back. Words are kept as a note.
+            spent = filled and (text == IMAGE_CAPTURE_TEXT or (URL.match(text) and r.booking_url))
+            note = fields.get("note") or ("" if spent else text)
+            if note:
+                r.tip = ((before or "").rstrip() + "\n" + _day_note(note)).strip()
             db.commit()
-            notion_sync.after_change(r, fields=("Tip",))
-            return {"action": "appended", "section": "dining", "id": r.id, "field": "tip", "before": before,
+            changed = [*filled, *(["tip"] if note else [])]
+            dining_sync.after_change(r, fields=dining_sync.columns_of(changed))
+            if "open_days" in filled:
+                drop_alarms.drops_changed()
+            done = {"action": "appended", "section": "dining", "id": r.id, "field": "tip", "before": before,
                     "label": "Added to {} in Date Night".format(r.name), "href": "/dining"}
-        from app.models import web_url
-
-        r = Restaurant(name=fields["name"], neighborhood=fields.get("neighborhood") or None,
-                       cuisine=fields.get("cuisine") or None, booking_url=web_url(fields.get("url")),
-                       tip=fields.get("note") or None)
+            if filled:
+                said = [words for column, words in PLACE_COLUMNS.values() if column in filled]
+                done.update(action="filled", filled=filled, noted=bool(note), label="{} in Date Night now has its {}".format(
+                    r.name, " and ".join(filter(None, [", ".join(said[:-1]), said[-1]]))))
+            return done
+        values = _place_values(fields, PLACE_COLUMNS)
+        # No booking link: the page it came from is kept as a note, not lost.
+        link = _day_note(text) if URL.match(text) and not values.get("booking_url") else ""
+        r = Restaurant(name=fields["name"], tip="\n".join(filter(None, [fields.get("note"), link])) or None, **values)
         db.add(r)
         db.commit()
         db.refresh(r)
-        notion_sync.after_change(r)
+        dining_sync.after_change(r)
         return {"action": "created", "section": "dining", "id": r.id,
                 "label": "{} is on the Date Night list".format(r.name), "href": "/dining"}
     finally:
@@ -980,10 +1080,11 @@ def undo(capture_id: str) -> Dict[str, Any]:
     if saved_at is None or time.time() - saved_at > UNDO_SECONDS:
         raise CaptureError("Too late to undo here; change it where it was saved.")
     section, action = done.get("section"), done.get("action")
-    if section == "dining" and action in ("created", "appended"):
+    if section == "dining" and action in ("created", "appended", "filled"):
         from app.database import SessionLocal
         from app.models import Restaurant
-        from app.services import notion_sync, removals
+        from app.services import drop_alarms, removals
+        from app.services import notion_sync as dining_sync
 
         db = SessionLocal()
         try:
@@ -992,11 +1093,19 @@ def undo(capture_id: str) -> Dict[str, Any]:
                 if action == "created":
                     removals.forget_restaurant(db, r)
                     db.commit()
-                    notion_sync.after_change(r, deleted=True)
+                    dining_sync.after_change(r, deleted=True)
                 else:
-                    r.tip = done.get("before")
+                    # What was filled goes blank again, unless it was changed since.
+                    back = [k for k, v in (done.get("filled") or {}).items() if getattr(r, k) == v]
+                    for column in back:
+                        setattr(r, column, None)
+                    if action == "appended" or done.get("noted"):
+                        r.tip = done.get("before")
+                        back.append("tip")
                     db.commit()
-                    notion_sync.after_change(r, fields=("Tip",))
+                    dining_sync.after_change(r, fields=dining_sync.columns_of(back))
+                    if "open_days" in back:
+                        drop_alarms.drops_changed()
         finally:
             db.close()
     elif section == "kitchen" and action in ("created", "appended"):

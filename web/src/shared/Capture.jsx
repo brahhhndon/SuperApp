@@ -36,7 +36,8 @@ export const KINDS = [
 
 // Each kind's fields, in the order the card shows them (the server's FIELDS).
 export const FIELDS = {
-  restaurant: [['name', 'Name'], ['neighborhood', 'Neighborhood'], ['cuisine', 'Cuisine'], ['url', 'Link'], ['note', 'Note', true]],
+  restaurant: [['name', 'Name'], ['neighborhood', 'Neighborhood'], ['borough', 'Borough'], ['cuisine', 'Cuisine'],
+    ['price', 'Price'], ['michelin', 'Michelin'], ['openDays', 'Open for dinner'], ['bookingUrl', 'Booking link'], ['note', 'Note', true]],
   recipe: [['title', 'Title'], ['cuisine', 'Cuisine'], ['protein', 'Protein'], ['url', 'Link'], ['notes', 'Notes', true],
     ['ingredients', 'Ingredients', true], ['instructions', 'Instructions', true]],
   event: [['title', 'Title'], ['date', 'Date'], ['time', 'Time'], ['venue', 'Venue'], ['url', 'Link']],
@@ -45,6 +46,15 @@ export const FIELDS = {
   unknown: [['text', 'Note', true]],
 };
 
+// A restaurant's fields that hold one of a list, as Date Night keeps them.
+const same = (...values) => values.map((v) => [v, v]);
+const CHOICES = {
+  borough: same('Manhattan', 'Brooklyn', 'Queens', 'Bronx', 'Staten Island', 'Westchester', 'New Jersey'),
+  price: same('$', '$$', '$$$', '$$$$'),
+  michelin: [['*', '★ One star'], ['**', '★★ Two stars'], ['***', '★★★ Three stars'], ...same('Bib Gourmand', 'Recommended')],
+};
+const DAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+
 const LIST_LINE_MAX = 200;                          // the list's own limit; it would cut the rest
 const UNDO_MS = 8000;
 
@@ -52,10 +62,38 @@ function blankFields(kind, from = {}) {
   return Object.fromEntries((FIELDS[kind] || []).map(([name]) => [name, from[name] ?? '']));
 }
 
+/** Which days it serves dinner: "Tue, Wed". None picked is every day, or not known. */
+function DaysField({ label, value, onChange, disabled }) {
+  const on = value ? value.split(', ') : [];
+  const toggle = (day) => onChange(DAYS.filter((d) => (d === day ? !on.includes(d) : on.includes(d))).join(', '));
+  return (
+    <fieldset className="cap-row cap-days">
+      <legend>{label}</legend>
+      <div>
+        {DAYS.map((day) => (
+          <button type="button" key={day} className={`shell-display-option${on.includes(day) ? ' is-on' : ''}`}
+            aria-pressed={on.includes(day)} onClick={() => toggle(day)} disabled={disabled}>{day}</button>
+        ))}
+      </div>
+      {!on.length && <span>None picked: kept as every day</span>}
+    </fieldset>
+  );
+}
+
+/** A restaurant already saved, as long as the card still names it: only its blanks can be filled. */
+function savedPlace(filed, kind, fields) {
+  const plain = (name) => String(name || '').trim().toLowerCase();
+  return kind === 'restaurant' && filed.kind === kind && filed.match?.blanks
+    && plain(fields.name) === plain(filed.fields?.name ?? filed.match.name) ? filed.match : null;
+}
+
 /** The filer's card: kind, fields, why. Pure, for the states page. */
 export function CaptureCardView({ filed, kind, fields, busy = '', error = '', onKind, onField, onSave, onDiscard }) {
   const how = filed.how === 'schema.org' ? 'From the page itself'
     : filed.how === 'image' ? 'AI · read from the photo by Claude' : 'AI · filed by Claude';
+  const place = savedPlace(filed, kind, fields);
+  const shown = (FIELDS[kind] || []).filter(([name]) => !place || name === 'name' || name === 'note' || place.blanks.includes(name));
+  const fills = place && shown.some(([name]) => name !== 'name' && name !== 'note' && fields[name]);
   const kindName = KINDS.find((k) => k.id === kind)?.name || 'Something else';
   return (
     // A group, not a <section>: a labeled section is a landmark, and two cards
@@ -70,22 +108,38 @@ export function CaptureCardView({ filed, kind, fields, busy = '', error = '', on
           {KINDS.map((k) => <option key={k.id} value={k.id}>{k.name} · {k.goes}</option>)}
         </select>
       </label>
-      {filed.match && kind === filed.kind && (
+      {place && (
+        <p className="cap-note">
+          Already in Date Night: {place.name}.{' '}
+          {fills ? 'These are blank there, and Save fills them in. What it already has stays.'
+            : place.blanks.length ? 'Nothing here fills its blanks. Save adds this to it as a note.'
+              : 'It has all of these details. Save adds this to it as a note.'}
+        </p>
+      )}
+      {place?.note && <p className="cap-note">{place.note}</p>}
+      {filed.match && !filed.match.blanks && kind === filed.kind && (
         <p className="cap-note">
           Already in {filed.match.section === 'dining' ? 'Date Night' : 'the Recipe Box'}: {filed.match.name}.
           Save adds this to it as a note.
         </p>
       )}
-      {(FIELDS[kind] || []).map(([name, label, long]) => (
+      {shown.map(([name, label, long]) => (name === 'openDays' ? (
+        <DaysField key={name} label={label} value={fields[name] ?? ''} onChange={(v) => onField?.(name, v)} disabled={Boolean(busy)} />
+      ) : (
         <label className="cap-row" key={name}>
           <span>{label}</span>
           {long
             ? <textarea rows={name === 'text' || name === 'note' || name === 'notes' ? 3 : 4} value={fields[name] ?? ''}
               onChange={(e) => onField?.(name, e.target.value)} disabled={Boolean(busy)} />
-            : <input type={name === 'date' ? 'date' : 'text'} value={fields[name] ?? ''}
+            : CHOICES[name] ? (
+              <select value={fields[name] ?? ''} onChange={(e) => onField?.(name, e.target.value)} disabled={Boolean(busy)}>
+                <option value="">Not known</option>
+                {CHOICES[name].map(([value, words]) => <option key={value} value={value}>{words}</option>)}
+              </select>
+            ) : <input type={name === 'date' ? 'date' : 'text'} value={fields[name] ?? ''}
               onChange={(e) => onField?.(name, e.target.value)} disabled={Boolean(busy)} />}
         </label>
-      ))}
+      )))}
       {filed.why && <p className="cap-why">{filed.why}</p>}
       {error && <p className="cap-error" role="alert">{error}</p>}
       <div className="cap-actions">

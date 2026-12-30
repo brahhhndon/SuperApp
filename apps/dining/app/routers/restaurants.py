@@ -443,6 +443,9 @@ def window_preview(payload: WindowPreviewRequest) -> WindowPreviewResponse:
     if payload.drop_type == "rolling" and not payload.days_out:
         return WindowPreviewResponse(ok=False, message="A rolling window needs a days-out value.")
 
+    if payload.drop_hour is None:
+        return WindowPreviewResponse(ok=False, message="Add the drop hour to see when books open.")
+
     # A transient row: never added to the session, just something the window
     # logic can read.
     stub = Restaurant(

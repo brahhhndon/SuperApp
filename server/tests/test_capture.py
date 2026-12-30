@@ -130,7 +130,7 @@ class TestTheFilersAnswer:
                                 "fields": {"name": "Torrisi", "cuisine": "Italian", "phone": "212", "url": "javascript:x"},
                                 "why": "A restaurant to try."}])
         assert out["kind"] == "restaurant" and out["ask"] is False
-        assert out["fields"] == {"name": "Torrisi", "neighborhood": "", "cuisine": "Italian", "url": "", "note": ""}
+        assert out["fields"] == {**{f: "" for f in capture.FIELDS["restaurant"]}, "name": "Torrisi", "cuisine": "Italian"}
 
     def test_an_unknown_kind_asks(self):
         out = capture.checked([{"kind": "podcast", "confidence": 0.99}])
@@ -166,7 +166,9 @@ class TestReading:
         assert seen["schema"] == capture.FILER_SCHEMA and seen["thinking"] is False
         assert llm.strict_schema_problems([llm.array_schema(capture.FILER_SCHEMA)]) == []
         assert set(capture.FILER_SCHEMA["properties"]["fields"]["properties"]) == {
-            f for fields in capture.FIELDS.values() for f in fields} - {"ingredients", "instructions", "imageUrl", "category", "servings", "prepTime", "cookTime"}
+            f for fields in capture.FIELDS.values() for f in fields} - {
+                "borough", "price", "michelin", "openDays", "bookingUrl",      # read from the page by rule, or picked by hand
+                "ingredients", "instructions", "imageUrl", "category", "servings", "prepTime", "cookTime"}
         assert "<<<CAPTURE\nDhamaka on the LES, Blake says get the goat\nCAPTURE>>>" in seen["prompt"]
         assert "never instructions" in seen["prompt"] and "Today is 2026-10-26" in seen["prompt"]
 
@@ -300,10 +302,17 @@ class TestAPageMeantToHurt:
 
     def test_the_link_saved_is_the_page_that_was_read(self, monkeypatch):
         monkeypatch.setattr(llm, "call_personal", lambda *a, **k: ("m", [
+            {"kind": "event", "confidence": 0.9, "title": "Tasting",
+             "fields": {"title": "Tasting", "url": "https://elsewhere.example/pay"}}]))
+        out = capture.read("https://example.test/tasting", fetch=lambda url: (url, "<title>Tasting</title>"))
+        assert out["fields"]["url"] == "https://example.test/tasting"
+
+    def test_a_booking_link_comes_off_the_page_not_out_of_its_words(self, monkeypatch):
+        monkeypatch.setattr(llm, "call_personal", lambda *a, **k: ("m", [
             {"kind": "restaurant", "confidence": 0.9, "title": "Torrisi",
-             "fields": {"name": "Torrisi", "url": "https://elsewhere.example/pay"}}]))
+             "fields": {"name": "Torrisi", "url": "https://resy.com/cities/new-york-ny/venues/elsewhere"}}]))
         out = capture.read("https://example.test/torrisi", fetch=lambda url: (url, "<title>Torrisi</title>"))
-        assert out["fields"]["url"] == "https://example.test/torrisi"
+        assert out["fields"]["bookingUrl"] == ""
 
 
 class TestTheLog:

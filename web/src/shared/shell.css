@@ -1039,6 +1039,10 @@ a.section-tab { text-decoration: none; white-space: nowrap; }
    Oct 29). Drawn as a plain field it keeps the card's width, and a tap still
    opens the system's date picker. */
 .cap-row input[type="date"] { appearance: none; max-inline-size: 100%; }
+.cap-days { margin: 0; padding: 0; border: 0; min-width: 0; }
+.cap-days legend { margin-bottom: var(--space-1); padding: 0; }
+.cap-days > div { display: grid; grid-template-columns: repeat(auto-fit, minmax(2.6rem, 1fr)); gap: var(--space-1); max-inline-size: 28rem; }
+.cap-days .shell-display-option { padding-inline: 0; justify-content: center; text-align: center; }
 .cap-actions { display: flex; gap: var(--space-2); flex-wrap: wrap; }
 .cap-error { margin: var(--space-1-5) 0 0; font-size: var(--text-md); color: var(--critical); }
 .cap-done { margin: var(--space-2) 0 0; font-size: var(--text-md); color: var(--ink); }
@@ -1055,7 +1059,7 @@ a.section-tab { text-decoration: none; white-space: nowrap; }
 /* Save, Discard and File are a phone's primary actions here: 44px under a
    finger, as the schedules' buttons are (CLAUDE.md rule 6). */
 @media (pointer: coarse) {
-  .cap-form .shell-display-option, .cap-direct .shell-display-option, .cap-actions .shell-display-option, .cap-tray-actions .shell-display-option { min-height: 44px; }
+  .cap-form .shell-display-option, .cap-direct .shell-display-option, .cap-actions .shell-display-option, .cap-days .shell-display-option, .cap-tray-actions .shell-display-option { min-height: 44px; }
 }
 
 /* Found by meaning: a model's ranking, not a word match. Dimmer, labeled. */

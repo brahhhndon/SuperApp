@@ -55,6 +55,13 @@ describe('Check now', () => {
   });
 });
 
+it('a booking link on no known site is just the booking page', () => {
+  const r = row();
+  card({ row: { ...r, restaurant: { ...r.restaurant, platform: null, platform_name: 'the platform' } } });
+  expect(screen.getByRole('link', { name: /Open the booking page/ })).toBeInTheDocument();
+  expect(screen.queryByText(/the platform/)).toBeNull();
+});
+
 describe('meals on the card (2026-11-04)', () => {
   const withMeals = (meals, daytime) => {
     const r = row();
