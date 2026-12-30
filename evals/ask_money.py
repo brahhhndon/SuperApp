@@ -22,7 +22,7 @@ ANTHROPIC_API_KEY, so run it on the server, from the checkout, as the app's user
 Prints one line per question per model, then for each model: correct out of
 23, dollars spent (from the usage each response reported, at list prices) and
 dollars per correct answer. Keep whichever answers correctly more cheaply;
-MONEY_AGENT_MODEL in .env picks it. `--models` takes other pairs, e.g.
+MONEY_AGENT_MODEL and MONEY_AGENT_EFFORT in .env pick it. `--models` takes other pairs, e.g.
 `--models claude-sonnet-5-5:low,claude-sonnet-5-5:medium`.
 """
 

@@ -82,7 +82,7 @@ Every AI feature is optional. Personal data (career, captures, money, private no
 | `LOCAL_EMBED_URL` | Search by meaning on your own server (on by default, through the `embedder` container). Blank uses Gemini instead |
 | `LLM_TRAINING_OPTED_OUT` | Providers where you've switched off training on your data, so career features may use them |
 | `LLM_REQUEST_CAPS_LIFTED` | Providers whose daily request cap you've raised |
-| `CLAUDE_MODEL`, `PERSONAL_MODEL`, `MONEY_AGENT_MODEL`, `VISION_MODEL`, `EMBED_MODEL`, and one `*_MODEL` per provider | Optional model overrides for when a provider retires a model. `scripts/pick-model.sh` tests which models actually answer |
+| `CLAUDE_MODEL`, `PERSONAL_MODEL`, `MONEY_AGENT_MODEL`, `VISION_MODEL`, `EMBED_MODEL`, and one `*_MODEL` per provider | Optional model overrides for when a provider retires a model. `MONEY_AGENT_EFFORT` sets how hard Money's model works. `scripts/pick-model.sh` tests which models actually answer |
 
 `bash scripts/check-llm-keys.sh` checks which keys work without printing them.
 

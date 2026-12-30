@@ -419,6 +419,7 @@ services:
       PERSONAL_MODEL: "${PERSONAL_MODEL:-}"
       NEWS_MODEL: "${NEWS_MODEL:-}"
       MONEY_AGENT_MODEL: "${MONEY_AGENT_MODEL:-}"
+      MONEY_AGENT_EFFORT: "${MONEY_AGENT_EFFORT:-}"
       VISION_MODEL: "${VISION_MODEL:-}"
       EMBED_MODEL: "${EMBED_MODEL:-}"
       # Search by meaning through the on-server embedder below (server/meaning.py):

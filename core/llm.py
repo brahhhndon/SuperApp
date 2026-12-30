@@ -1293,6 +1293,22 @@ def call_claude(prompt: str, max_tokens: int, config: LLMConfig,
 # Thinking blocks are passed back unchanged, as the API requires.
 
 AGENT_MODEL = _model("MONEY_AGENT_MODEL", "claude-opus-5-5")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+
+def _effort(env_name: str, default: str) -> str:
+    """How hard a model works, from .env. A word the API does not take would
+    fail every question with a 400, so it is reported and the default kept."""
+    value = (os.environ.get(env_name) or "").strip().lower() or default
+    if value not in EFFORTS:
+        log.warning("%s=%r is not one of %s; using %s", env_name, value, ", ".join(EFFORTS), default)
+        return default
+    return value
+
+
+# Set beside AGENT_MODEL, because they are chosen together: a model is measured
+# at one effort (evals/ask_money.py), and is a different buy at another.
+AGENT_EFFORT = _effort("MONEY_AGENT_EFFORT", "low")
 AGENT_TIMEOUT = 90.0
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
@@ -1309,7 +1325,7 @@ def _claude_request(body: Dict[str, Any], config: "LLMConfig") -> Dict[str, Any]
 
 def call_claude_tools(system: str, question: str, tools: List[Dict[str, Any]],
                       run_tool: Callable[[str, Dict[str, Any]], Any], finish: str,
-                      config: "LLMConfig", model: Optional[str] = None, effort: str = "low",
+                      config: "LLMConfig", model: Optional[str] = None, effort: Optional[str] = None,
                       max_turns: int = 8, max_tokens: int = 8000,
                       on_step: Optional[Callable[[str, Dict[str, Any]], None]] = None,
                       history: Optional[List[Dict[str, Any]]] = None, cache: bool = False,
@@ -1341,7 +1357,7 @@ def call_claude_tools(system: str, question: str, tools: List[Dict[str, Any]],
             "system": system,
             "tools": tools,
             "messages": messages,
-            "output_config": {"effort": effort},
+            "output_config": {"effort": effort or AGENT_EFFORT},
             "fallbacks": "default",
         }
         if cache:
@@ -1392,7 +1408,7 @@ def call_claude_tools(system: str, question: str, tools: List[Dict[str, Any]],
 
 
 def call_claude_json(system: str, prompt: str, schema: Dict[str, Any], config: "LLMConfig",
-                     model: Optional[str] = None, effort: str = "low", max_tokens: int = 8000) -> Any:
+                     model: Optional[str] = None, effort: Optional[str] = None, max_tokens: int = 8000) -> Any:
     """One request whose answer is constrained to `schema` (structured
     outputs), parsed. For one-shot judgments such as the subscription audit."""
     if not config.anthropic_api_key:
@@ -1402,7 +1418,7 @@ def call_claude_json(system: str, prompt: str, schema: Dict[str, Any], config: "
         "max_tokens": max_tokens,
         "system": system,
         "messages": [{"role": "user", "content": prompt}],
-        "output_config": {"effort": effort, "format": {"type": "json_schema", "schema": schema}},
+        "output_config": {"effort": effort or AGENT_EFFORT, "format": {"type": "json_schema", "schema": schema}},
         "fallbacks": "default",
     }, config))
     if data.get("stop_reason") == "max_tokens":
