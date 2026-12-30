@@ -338,6 +338,10 @@ def _is_out_of_area(city: Optional[str], borough: Optional[str]) -> bool:
     return False
 
 
+# The longest one reading of an article may keep a place out of the queue.
+MAX_SNOOZE_DAYS = 365
+
+
 def _snooze_premature(
     existing: Discovery, opening_date: Optional[date_type], precision: Optional[str] = None
 ) -> None:
@@ -349,7 +353,8 @@ def _snooze_premature(
     look-ahead window, or the standard snooze length when there's no date to
     compute from. Only ever extends a snooze, never shortens one — the goal
     is "stop cluttering the active queue," not overriding a human's own
-    snooze choice."""
+    snooze choice. Never past MAX_SNOOZE_DAYS either: the date is a model's
+    reading, and one wrong year would otherwise hide a place for decades."""
     if opening_date is not None:
         if existing.opening_date is None:
             existing.opening_date = opening_date
@@ -357,7 +362,9 @@ def _snooze_premature(
         resurface_at = datetime.combine(
             opening_date - timedelta(days=settings.discovery_max_days_ahead), datetime.min.time()
         )
-        resurface_at = max(resurface_at, now_local())
+        resurface_at = min(
+            max(resurface_at, now_local()), now_local() + timedelta(days=MAX_SNOOZE_DAYS)
+        )
     else:
         resurface_at = now_local() + timedelta(days=settings.discovery_snooze_days)
 
@@ -365,9 +372,14 @@ def _snooze_premature(
         existing.snoozed_until = resurface_at
 
 
+# Articles shown per entry when the batch is checked. The text of each is
+# long, and a fourth source rarely changes the answer.
+MAX_SOURCES_SHOWN = 3
+
+
 def _build_validation_prompt(created_pairs: List[tuple]) -> str:
     lines = []
-    for i, (row, article) in enumerate(created_pairs):
+    for i, (row, articles) in enumerate(created_pairs):
         lines.append(
             "{}. name: {} | neighborhood: {} | borough: {} | cuisine: {} | "
             "opening_date: {} (basis: {})".format(
@@ -375,20 +387,20 @@ def _build_validation_prompt(created_pairs: List[tuple]) -> str:
                 row.opening_date, row.opening_date_precision or "unknown",
             )
         )
-        if article is not None:
+        for article in articles[:MAX_SOURCES_SHOWN]:
             lines.append("   Source headline: {}".format(article.title))
             if article.body_text:
                 lines.append("   Article text: {}".format(article.body_text))
     listing = "\n".join(lines)
 
-    return """Today's date is {today}. Below are restaurant-opening entries just extracted from news coverage, each followed by the source it was extracted from. Review each entry against its own source.
+    return """Today's date is {today}. Below are restaurant-opening entries just extracted from news coverage, each followed by the source or sources that named it. Review each entry against its own sources.
 
 {listing}
 
 For each entry, respond with an object: {{"index": <the entry's number>, "verdict": "ok" or "remove", "neighborhood": ..., "borough": ..., "cuisine": ..., "opening_date": ..., "opening_date_basis": ...}}.
 
 Rules:
-- "remove" ONLY when the entry is clearly wrong as a whole: not actually a specific restaurant/bar/cafe (a venue, a chef's name, an event), not in New York City, not genuinely a new or upcoming opening, or a name that is a description rather than a name. When in doubt, "ok" — a human reviews everything downstream.
+- "remove" ONLY when the entry is clearly wrong as a whole: not actually a specific restaurant/bar/cafe (a venue, a chef's name, an event), not in New York City, not genuinely a new or upcoming opening, or a name that is a description rather than a name. An entry with several sources is wrong only if none of them supports it. When in doubt, "ok" — a human reviews everything downstream.
 - For the field values: provide a value ONLY where the source text supports filling a blank (currently None) or correcting a clear error — otherwise null. Do not restate values that are already correct; null means "no change". opening_date must be YYYY-MM-DD, YYYY-MM, or YYYY, and only what the source text actually supports.
 - Each entry's current basis is shown above. If the article text names an exact day where the entry only has a month, give the full date and set opening_date_basis to "stated" — that correction is one of the most useful things this pass can do. Use "stated" only for a day the text actually names; "relative" for one you worked out from wording like "opens Friday"; "month" or "year" when that's all the text supports.
 
@@ -398,7 +410,7 @@ Respond with ONLY a JSON array, one object per entry, no markdown fences, no pre
 
 
 def _validate_created(
-    db: Session, result: DiscoveryTierResult, created_pairs: List[tuple]
+    db: Session, result: DiscoveryTierResult, created_pairs: List[tuple], seen_this_run: dict
 ) -> None:
     """A second, focused pass over rows this batch just created: fill what
     the batch extraction left blank, correct clear errors, and withdraw
@@ -420,18 +432,29 @@ def _validate_created(
         log.warning("validation pass returned a malformed response, keeping batch as extracted")
         return
 
+    withdrawn = set()
+
+    def withdraw(index: int, row: Discovery) -> None:
+        withdrawn.add(index)
+        db.expunge(row)
+        # Forgotten by name too, or a later source in this run would be folded
+        # into a row that is never saved.
+        seen_this_run.pop(row.normalized_name, None)
+        result.created -= 1
+        result.removed_by_validation += 1
+
     for verdict in verdicts:
         if not isinstance(verdict, dict):
             continue
         index = verdict.get("index")
         if not (isinstance(index, int) and 0 <= index < len(created_pairs)):
             continue
-        row, _article = created_pairs[index]
+        if index in withdrawn:
+            continue  # models repeat themselves; the first withdrawal stands
+        row, _articles = created_pairs[index]
 
         if (_clean(verdict.get("verdict")) or "").lower() == "remove":
-            db.expunge(row)
-            result.created -= 1
-            result.removed_by_validation += 1
+            withdraw(index, row)
             log.info("validation withdrew %r", row.name)
             continue
 
@@ -469,9 +492,7 @@ def _validate_created(
             # something that may already have happened.
             days_ahead = (filled - now_local().date()).days
             if days_ahead > settings.discovery_max_days_ahead:
-                db.expunge(row)
-                result.created -= 1
-                result.removed_by_validation += 1
+                withdraw(index, row)
                 log.info("validation withdrew %r (opens %s)", row.name, filled)
                 continue
             row.opening_date = filled
@@ -700,6 +721,9 @@ def _run_batch(
                 display_tier=display_tier, confident=confident,
             )
             result.updated += 1
+            for row, sources in created_pairs:
+                if row is existing and article is not None and article not in sources:
+                    sources.append(article)
             continue
 
         if updates_only:
@@ -737,11 +761,11 @@ def _run_batch(
         # source in the same run can find it — to enrich it, and to avoid
         # inserting a second row with the same normalized_name.
         seen_this_run[norm] = row
-        created_pairs.append((row, article))
+        created_pairs.append((row, [article] if article is not None else []))
         result.created += 1
 
     if created_pairs and settings.discovery_validation_enabled:
-        _validate_created(db, result, created_pairs)
+        _validate_created(db, result, created_pairs, seen_this_run)
 
     return result
 
@@ -911,7 +935,7 @@ def _build_research_prompt(row: Discovery, articles: List[Article]) -> str:
 
 These articles are not necessarily announcements — a review, a roundup, or a passing mention is just as useful, and often more reliable, because it usually refers to when the place opened as a matter of record ("which opened in June", "since debuting last month"). Use any of it.
 
-Respond with ONLY a JSON object, no markdown fences, no preamble: {{"is_same_restaurant": true or false, "opening_date": "YYYY-MM-DD, YYYY-MM, YYYY, or null", "opening_date_basis": "stated, relative, month, year, or null", "opening_status": "already_open, opening_soon, or null"}}.
+Respond with ONLY a JSON object, no markdown fences, no preamble: {{"is_same_restaurant": true or false, "opening_date": "YYYY-MM-DD, YYYY-MM, YYYY, or null", "opening_date_basis": "stated, relative, month, year, or null", "source_index": <the number of the article the date came from, or null>, "opening_status": "already_open, opening_soon, or null"}}.
 
 Rules:
 - Set is_same_restaurant false if this coverage is about a different place that happens to share a name — a location in another city, or an unrelated business. Everything else is then ignored, which is the right outcome: a wrong date is worse than no date.
@@ -1060,14 +1084,32 @@ def _research_one(row: Discovery, deep: bool = False) -> bool:
 
     found, parsed_precision = _parse_opening_date(answer.get("opening_date"))
     basis = _basis_for(answer, parsed_precision)
-    if found is not None and _precision_rank(found, basis) > _precision_rank(
-        row.opening_date, row.opening_date_precision
+    incoming = _precision_rank(found, basis)
+    current = _precision_rank(row.opening_date, row.opening_date_precision)
+    # At equal precision the newer article wins, as in _apply_sighting: an
+    # announced date slips, and the later article is the one that knows.
+    source_index = answer.get("source_index")
+    published = (
+        _parse_published_at(articles[source_index].published_at)
+        if isinstance(source_index, int) and 0 <= source_index < len(articles)
+        else None
+    )
+    newer_source = (
+        published is not None
+        and row.source_published_at is not None
+        and published > row.source_published_at
+    )
+    if found is not None and (
+        incoming > current
+        or (incoming == current and newer_source and found != row.opening_date)
     ):
         log.info(
             "research: %r %s -> %s (%s)", row.name, row.opening_date, found, basis
         )
         row.opening_date = found
         row.opening_date_precision = basis
+        if newer_source:
+            row.source_published_at = published
 
     status = (_clean(answer.get("opening_status")) or "").lower()
     if status in ("already_open", "opening_soon"):

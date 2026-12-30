@@ -3025,3 +3025,102 @@ def test_is_out_of_area_still_excludes_elsewhere():
 def test_is_out_of_area_never_excludes_on_blanks():
     assert discoveries._is_out_of_area(None, None) is False
     assert discoveries._is_out_of_area("", "") is False
+
+
+# ── when the answer is wrong, repeated, or about someone else ────────────────
+
+
+def _run_with(monkeypatch, db, by_query, provider):
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "discovery_validation_enabled", True)
+
+    def fake_fetch(query, limit=15):
+        return next((found for word, found in by_query.items() if word in query.lower()), [])
+
+    with patch.object(discoveries, "fetch_google_news_rss", fake_fetch), \
+         patch.object(discoveries, "call_free_provider", provider):
+        return discoveries.run_discovery_pipeline(db)
+
+
+def test_a_repeated_remove_verdict_withdraws_once(db, monkeypatch):
+    """The second one used to withdraw a row already withdrawn, which raised
+    and ended the whole run."""
+    extraction = [{"source_index": 0, "name": "Chef Manu"}]
+    verdicts = [{"index": 0, "verdict": "remove"}, {"index": 0, "verdict": "remove"}]
+
+    result = _run_with(
+        monkeypatch, db, {"greenpoint": _articles(("Chef Manu", "Time Out"))},
+        _extraction_then_verdicts(extraction, verdicts),
+    )
+
+    greenpoint = next(t for t in result.tiers if t.tier == "greenpoint")
+    assert (greenpoint.created, greenpoint.removed_by_validation) == (0, 1)
+    assert db.scalar(select(Discovery).where(Discovery.name == "Chef Manu")) is None
+
+
+def test_a_withdrawn_place_named_by_a_later_source_is_saved(db, monkeypatch):
+    """Withdrawn on one source's word, then named properly by the next. It used
+    to be folded into the row that was never saved."""
+    def provider(prompt, max_tokens, within_rate_limit):
+        if "verdict" in prompt:
+            return "gemini", [{"index": 0, "verdict": "remove" if "Rumor" in prompt else "ok"}]
+        return "gemini", [{"source_index": 0, "name": "Fern"}]
+
+    _run_with(
+        monkeypatch, db,
+        {"greenpoint": _articles(("Rumor about Fern", "Blog")),
+         "manhattan": _articles(("Fern Opens", "Eater"))},
+        provider,
+    )
+
+    row = db.scalar(select(Discovery).where(Discovery.name == "Fern"))
+    assert row is not None
+    assert row.source_name == "Eater"
+
+
+def test_the_check_sees_every_source_that_named_a_place(db, monkeypatch):
+    """Two publishers in one batch: the check used to see only the first, so
+    one weak article could withdraw what the other had right."""
+    prompts = []
+    extraction = [{"source_index": 0, "name": "Fern"}, {"source_index": 1, "name": "Fern"}]
+
+    _run_with(
+        monkeypatch, db,
+        {"greenpoint": _articles(("Fern, a chef to watch", "Blog"), ("Fern Opens", "Eater"))},
+        _extraction_then_verdicts(extraction, [{"index": 0, "verdict": "ok"}], prompts),
+    )
+
+    assert "Source headline: Fern, a chef to watch" in prompts[0]
+    assert "Source headline: Fern Opens" in prompts[0]
+
+
+def test_one_wrong_far_date_hides_a_place_for_a_year_at_most(db):
+    row = _research_row(db)
+    discoveries._snooze_premature(row, date(2099, 1, 1), "year")
+    assert row.snoozed_until <= now_local() + timedelta(days=discoveries.MAX_SNOOZE_DAYS)
+
+
+@pytest.mark.parametrize("days_newer,expected", [(10, date(2026, 8, 2)), (-10, date(2026, 5, 20))])
+def test_research_corrects_a_slipped_day_only_from_a_newer_article(db, research_on, days_newer, expected):
+    row = _research_row(
+        db, opening_date=date(2026, 5, 20), opening_date_precision="stated",
+        opening_status="opening_soon",
+    )
+    published = row.source_published_at + timedelta(days=days_newer)
+
+    def fake_fetch(query, limit=15):
+        return [] if "Pizza 4P's" not in query else [
+            Article(title="Pizza 4P's pushed back", link="https://example.com/r",
+                    source="Eater", published_at=published.isoformat())
+        ]
+
+    answer = {"is_same_restaurant": True, "opening_date": "2026-08-02",
+              "opening_date_basis": "stated", "source_index": 0}
+
+    with patch.object(discoveries, "fetch_google_news_rss", fake_fetch), \
+         patch.object(discoveries, "call_free_provider", _research_answer(answer)):
+        discoveries.run_discovery_pipeline(db)
+
+    db.refresh(row)
+    assert row.opening_date == expected
