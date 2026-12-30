@@ -25,8 +25,8 @@
 import { api } from './api.js';
 
 export const FREE_PROVIDERS = [
-  'groq', 'gemini', 'cerebras', 'mistral', 'cloudflare', 'openrouter',
-  'nvidia', 'opencode', 'ollama',
+  'groq', 'gemini', 'cerebras', 'mistral', 'cloudflare',
+  'nvidia', 'opencode',
 ];
 
 const PROVIDER_LABELS = {

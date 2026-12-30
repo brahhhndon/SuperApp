@@ -113,3 +113,22 @@ def call_free_provider(
     """
     with _llm.logged_as(_llm.current_feature("dining")):
         return _llm.call_free_provider(prompt, max_tokens, config(), within_rate_limit)
+
+
+def call_news_fallback(
+    prompt: str,
+    max_tokens: int,
+    schema: dict,
+    within_rate_limit: Optional[Callable[..., bool]] = None,
+    thinking: bool = False,
+) -> Tuple[str, list]:
+    """Claude Haiku, for public news no free provider would read. Paid, so the
+    caller tries `call_free_provider` first. `shared=False`: no other feature
+    draws on this key, so nothing of it is held back for one."""
+    allowed = None
+    if within_rate_limit is not None:
+        def allowed(key: str) -> bool:
+            return within_rate_limit(key, shared=False)
+
+    with _llm.logged_as(_llm.current_feature("dining")):
+        return _llm.call_news_fallback(prompt, max_tokens, config(), schema, allowed, thinking)

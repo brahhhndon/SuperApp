@@ -72,6 +72,14 @@ def config():
     )
 
 
+def every_key():
+    """A config with a key for every provider, so no rung is left out."""
+    return LLMConfig(
+        groq_api_key="k", gemini_api_key="k", cerebras_api_key="k", mistral_api_key="k",
+        cloudflare_account_id="acct", cloudflare_api_token="k", nvidia_api_key="k",
+        opencode_api_key="k", openrouter_api_key="k", ollama_api_key="k")
+
+
 @pytest.fixture
 def capture(monkeypatch):
     """Records the outgoing request and returns a canned response."""
@@ -358,7 +366,7 @@ class TestFailover:
 
         monkeypatch.setattr(llm, "call_model", fake)
         with pytest.raises(llm.ProviderError) as excinfo:
-            call_free_provider("p", 100, config)
+            call_free_provider("p", 100, every_key())
         for provider in FREE_PROVIDERS:
             assert "{} exploded".format(provider) in str(excinfo.value)
 
@@ -577,7 +585,7 @@ class TestRetiredProvidersAreGone:
 
 
 class TestTheNewProvidersAreWiredThrough:
-    @pytest.mark.parametrize("provider", ["cloudflare", "openrouter"])
+    @pytest.mark.parametrize("provider", ["cloudflare", "nvidia"])
     def test_each_is_in_the_free_pool_and_dispatchable(self, provider):
         assert provider in FREE_PROVIDERS
         assert provider in llm._DISPATCH
@@ -693,7 +701,7 @@ class TestTheLadderGivesUpBeforeTheProxyDoes:
         monkeypatch.setattr(llm.time, "monotonic", lambda: clock["now"])
 
         with pytest.raises(llm.ProviderError) as caught:
-            llm.call_free_provider("p", 100, llm.LLMConfig())
+            llm.call_free_provider("p", 100, every_key())
 
         # Three rungs at 40s: the third starts at 80s, which is already past
         # the deadline, so only two are attempted.
@@ -710,7 +718,7 @@ class TestTheLadderGivesUpBeforeTheProxyDoes:
         monkeypatch.setattr(llm, "call_model", slow)
         monkeypatch.setattr(llm.time, "monotonic", lambda: clock["now"])
         with pytest.raises(llm.ProviderError) as caught:
-            llm.call_free_provider("p", 100, llm.LLMConfig())
+            llm.call_free_provider("p", 100, every_key())
         said = str(caught.value)
         assert "stopped after" in said
         # An honest count, so a report of "everything failed" cannot hide that
@@ -722,23 +730,162 @@ class TestTheLadderGivesUpBeforeTheProxyDoes:
         slow, so every rung is available and the first one answers."""
         monkeypatch.setattr(llm, "call_model",
                             lambda prompt, mt, provider, config: ["ok"])
-        provider, items = llm.call_free_provider("p", 100, llm.LLMConfig())
+        provider, items = llm.call_free_provider("p", 100, every_key())
         assert items == ["ok"]
         assert provider in llm.FREE_PROVIDERS
 
-    def test_a_provider_already_answering_is_never_cut_off(self, monkeypatch):
-        """Checked between rungs, not enforced mid-request. A slow provider
-        that eventually succeeds still counts."""
+    @pytest.mark.parametrize("ask,key", [
+        (llm.call_nvidia, "nvidia_api_key"), (llm.call_gemini, "gemini_api_key")])
+    def test_a_provider_that_keeps_sending_is_cut_off_on_time(self, monkeypatch, ask, key):
+        """httpx's timeout is per read, so a provider sending a byte now and
+        then never reached it: one held the ladder for 78 seconds (Dec 30). The
+        limit is on the clock, whatever the connection is doing."""
+        import threading
+        import time
+
+        release = threading.Event()
+        monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: release.wait(20))
+        token = llm._RUNG_CAP.set(0.05)
+        started = time.monotonic()
+        try:
+            with pytest.raises(llm.httpx.ReadTimeout, match="no complete answer within"):
+                ask("p", 100, llm.LLMConfig(**{key: "k"}))
+            assert time.monotonic() - started < 5
+        finally:
+            llm._RUNG_CAP.reset(token)
+            release.set()
+
+    def test_an_error_on_the_request_reaches_the_caller_as_it_was(self, monkeypatch):
+        def refused(*args, **kwargs):
+            raise llm.httpx.ConnectError("no route to host")
+
+        monkeypatch.setattr(llm.httpx, "post", refused)
+        with pytest.raises(llm.httpx.ConnectError, match="no route"):
+            llm.call_groq("p", 100, llm.LLMConfig(groq_api_key="k"))
+
+
+class TestTheLadderAsksOnlyWhoCanAnswer:
+    """Dec 30: OpenCode was asked 208 times in a month with no key, and Groq
+    was sent 17,000-token batches its free tier always refuses."""
+
+    def _asked(self, monkeypatch, prompt, config, **more):
+        tried = []
+
+        def fails(prompt, max_tokens, provider, cfg):
+            tried.append(provider)
+            raise llm.ProviderError("no")
+
+        monkeypatch.setattr(llm, "call_model", fails)
+        with pytest.raises(llm.ProviderError) as caught:
+            llm.call_free_provider(prompt, 100, config, **more)
+        return tried, str(caught.value)
+
+    def test_a_provider_without_a_key_is_never_asked(self, monkeypatch):
+        tried, said = self._asked(monkeypatch, "p", llm.LLMConfig(groq_api_key="k", cloudflare_api_token="k"))
+        assert tried == ["groq"]              # Cloudflare has no account id
+        assert "opencode" not in said and "cloudflare" not in said
+
+    def test_no_key_at_all_says_so(self, monkeypatch):
+        tried, said = self._asked(monkeypatch, "p", llm.LLMConfig())
+        assert tried == [] and "has a key" in said
+
+    def test_a_long_prompt_skips_groq_and_spends_none_of_its_budget(self, monkeypatch):
+        charged = []
+        tried, said = self._asked(
+            monkeypatch, "word" * 17_000, llm.LLMConfig(groq_api_key="k", mistral_api_key="k"),
+            within_budget=lambda provider: charged.append(provider) or True)
+        assert tried == charged == ["mistral"]
+        assert "groq: skipped, about 17,000 tokens is too long" in said
+
+    def test_a_short_prompt_still_goes_to_groq(self, monkeypatch):
+        tried, _said = self._asked(monkeypatch, "word" * 5_000, llm.LLMConfig(groq_api_key="k"))
+        assert tried == ["groq"]
+
+    def test_the_two_dropped_providers_are_not_asked_even_with_a_key(self, monkeypatch):
+        tried, _said = self._asked(monkeypatch, "p", every_key())
+        assert not {"openrouter", "ollama"} & set(tried)
+
+    def test_three_providers_get_a_turn_when_two_hang(self, monkeypatch):
         clock = {"now": 0.0}
+        tried = []
 
-        def one_slow_success(prompt, max_tokens, provider, config):
-            clock["now"] += 90.0          # well past the deadline, and it works
-            return ["late but fine"]
+        def hangs(prompt, max_tokens, provider, cfg):
+            tried.append(provider)
+            clock["now"] += llm.timeout_for(provider)
+            raise llm.ProviderError("timed out")
 
-        monkeypatch.setattr(llm, "call_model", one_slow_success)
+        monkeypatch.setattr(llm, "call_model", hangs)
         monkeypatch.setattr(llm.time, "monotonic", lambda: clock["now"])
-        _, items = llm.call_free_provider("p", 100, llm.LLMConfig())
-        assert items == ["late but fine"]
+        monkeypatch.setattr(llm, "timeout_for", lambda provider: llm._RUNG_CAP.get())
+        with pytest.raises(llm.ProviderError):
+            llm.call_free_provider("p", 100, every_key())
+        assert len(tried) == 3 and clock["now"] <= llm.FAILOVER_DEADLINE
+
+
+class TestGemmaOnCloudflare:
+    def test_it_is_told_not_to_think_and_given_time(self, capture):
+        calls = capture(openai_shape('["ok"]'))
+        llm.call_cloudflare("p", 100, every_key())
+        assert calls[0]["json"]["model"] == "@cf/google/gemma-4-26b-a4b-it"
+        assert calls[0]["json"]["chat_template_kwargs"] == {"enable_thinking": False}
+        assert llm.timeout_for("cloudflare") == llm.REASONING_TIMEOUT
+        assert llm.budget_for("cloudflare", 100) == 100      # no thinking to make room for
+
+    def test_another_model_is_sent_nothing_extra(self, capture, monkeypatch):
+        monkeypatch.setattr(llm, "CLOUDFLARE_MODEL", "@cf/qwen/qwen3.8-27b")
+        calls = capture(openai_shape('["ok"]'))
+        llm.call_cloudflare("p", 100, every_key())
+        assert set(calls[0]["json"]) == {"model", "max_tokens", "messages"}
+
+
+class TestTheNewsFallback:
+    """Claude Haiku, for public news no free provider would read."""
+
+    SCHEMA = {"type": "object", "properties": {"name": {"type": "string"}},
+              "required": ["name"], "additionalProperties": False}
+
+    @pytest.fixture(autouse=True)
+    def _records(self, tmp_path, monkeypatch):
+        monkeypatch.setenv("MIRROR_DB_PATH", str(tmp_path / "mirror.db"))
+
+    def _reply(self):
+        return {"model": llm.NEWS_MODEL, "stop_reason": "end_turn",
+                "usage": {"input_tokens": 10_000, "output_tokens": 1_000},
+                "content": [{"type": "text", "text": '{"items": [{"name": "Larkspur Lantern"}]}'}]}
+
+    def test_it_asks_haiku_in_the_fixed_format_without_thinking(self, capture, config):
+        calls = capture(self._reply())
+        model, items = llm.call_news_fallback("p", 4000, config, self.SCHEMA)
+        body = calls[0]["json"]
+        assert (model, items) == ("claude-haiku-5-5", [{"name": "Larkspur Lantern"}])
+        assert body["model"] == "claude-haiku-5-5" and body["max_tokens"] == 4000
+        assert body["thinking"] == {"type": "disabled"}
+        assert body["output_config"]["format"]["schema"] == llm.array_schema(self.SCHEMA)
+
+    def test_a_judgment_may_think_and_gets_room_for_it(self, capture, config):
+        calls = capture(self._reply())
+        llm.call_news_fallback("p", 4000, config, self.SCHEMA, thinking=True)
+        assert "thinking" not in calls[0]["json"]
+        assert calls[0]["json"]["max_tokens"] == 4000 + llm.PERSONAL_THINKING_ROOM
+
+    def test_its_cost_is_recorded(self, capture, config):
+        from core import ai_log
+
+        capture(self._reply())
+        with llm.logged_as("dining"):
+            llm.call_news_fallback("p", 4000, config, self.SCHEMA)
+        row = ai_log.recent()[0]
+        assert (row["feature"], row["model"], row["outcome"]) == ("dining", "claude-haiku-5-5", "ok")
+        assert row["cost_usd"] == pytest.approx(0.0015)
+
+    def test_the_daily_cap_and_the_hourly_limit_both_stop_it(self, capture, config, monkeypatch):
+        calls = capture(self._reply())
+        with pytest.raises(llm.ProviderError, match="rate limit"):
+            llm.call_news_fallback("p", 4000, config, self.SCHEMA, lambda key: False)
+        monkeypatch.setenv("AI_DAILY_DOLLAR_CAP", "0")
+        with pytest.raises(llm.SpendCapReached):
+            llm.call_news_fallback("p", 4000, config, self.SCHEMA)
+        assert calls == []
 
 
 class TestAReasoningModelThatNeverAnswered:
@@ -1082,11 +1229,11 @@ class TestPerFeatureProfiles:
 
     def test_a_deferred_provider_is_still_reached_when_the_others_are_gone(self, capture):
         calls = capture(openai_shape('["ok"]'))
-        only_deferred = llm.LLMConfig(openrouter_api_key="o")
+        only_deferred = llm.LLMConfig(cerebras_api_key="c")
 
         provider, _out = llm.call_free_provider("p", 10, only_deferred, feature="city")
 
-        assert provider == "openrouter"
+        assert provider == "cerebras"
         assert calls
 
     def test_load_still_spreads_inside_a_tier(self):
@@ -1119,14 +1266,13 @@ class TestPerFeatureProfiles:
         """A typo in a profile is silent: it excludes nothing and defers
         nothing, and the feature quietly gets the default."""
         for name, profile in llm.PROFILES.items():
-            assert profile.exclude <= set(llm.FREE_PROVIDERS), name
-            assert profile.last <= set(llm.FREE_PROVIDERS), name
+            assert profile.exclude <= set(llm._DISPATCH), name
+            assert profile.last <= set(llm._DISPATCH), name
             assert not (profile.exclude & profile.last), name
 
 
 class TestOllamaCloud:
     def test_it_reads_its_own_environment_variable(self):
-        assert "ollama" in llm.FREE_PROVIDERS
         config = llm.LLMConfig.from_env({"OLLAMA_API_KEY": "oll-xxx"})
         assert config.key_for("ollama") == "oll-xxx"
 
@@ -1240,7 +1386,6 @@ class TestWhoTrainsOnWhatYouSend:
         outage, not a policy."""
         left = [p for p in llm.FREE_PROVIDERS if p not in llm.PROFILES["career"].exclude]
         assert len(left) >= 4
-        assert "ollama" in left      # the one that promises neither logging nor training
 
     def test_an_operator_can_declare_an_opt_out_they_actually_made(self, monkeypatch):
         """Mistral's opt-out lives in their console and nothing in an API
@@ -1465,10 +1610,10 @@ class TestACallersDeadline:
         monkeypatch.setattr(llm, "call_model", hangs)
         monkeypatch.setattr(llm.time, "monotonic", lambda: clock["now"])
         monkeypatch.setattr(llm, "_family_of", lambda p: "llama" if p == "groq" else "qwen")
+        config = llm.LLMConfig(groq_api_key="k", nvidia_api_key="k", mistral_api_key="k")
         with pytest.raises(llm.ProviderError):
-            call_free_provider("p", 100, llm.LLMConfig(groq_api_key="k", nvidia_api_key="k", openrouter_api_key="k"),
-                               deadline=35.0)
-        assert waited[0] == ("groq", llm.DEADLINE_RUNG_SECONDS)
+            call_free_provider("p", 100, config, deadline=35.0)
+        assert waited[0] == ("groq", llm.RUNG_FLOOR_SECONDS)
         assert len(waited) == 2 and clock["now"] <= 35.0
 
     def test_gemini_keeps_to_its_share(self, monkeypatch):
@@ -1603,7 +1748,7 @@ class TestAnUnusableAnswerIsAFailure:
             return [] if provider != llm.FREE_PROVIDERS[-1] else [{"ok": True}]
 
         monkeypatch.setattr(llm, "call_model", fake)
-        provider, items = call_free_provider("p", 100, config, accept=bool)
+        provider, items = call_free_provider("p", 100, every_key(), accept=bool)
         assert items == [{"ok": True}]
         assert provider == llm.FREE_PROVIDERS[-1]
 
@@ -1850,15 +1995,15 @@ class TestOneSlowRungCannotSpendTheWholeLadder:
 
         monkeypatch.setattr(llm, "call_model", times_out_then_answers)
         monkeypatch.setattr(llm.time, "monotonic", lambda: clock["now"])
-        _, items = llm.call_free_provider("p", 100, llm.LLMConfig())
+        _, items = llm.call_free_provider("p", 100, every_key())
         assert items == ["second rung"]
         assert waited[0] <= llm.FAILOVER_DEADLINE / 2
-        assert waited[1] >= llm.REQUEST_TIMEOUT
+        assert waited[1] >= llm.RUNG_FLOOR_SECONDS
 
     def test_the_cap_is_only_inside_the_ladder(self, monkeypatch):
         self._reasoning_everywhere(monkeypatch)
         monkeypatch.setattr(llm, "call_model", lambda *a: ["ok"])
-        llm.call_free_provider("p", 100, llm.LLMConfig())
+        llm.call_free_provider("p", 100, every_key())
         assert llm.timeout_for("cloudflare") == llm.REASONING_TIMEOUT
 
     def test_the_last_rung_may_use_all_that_is_left(self):

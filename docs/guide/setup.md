@@ -75,10 +75,9 @@ Every AI feature is optional. Personal data (career, captures, money, private no
 | `ANTHROPIC_API_KEY` | Claude, from the [Anthropic Console](https://console.anthropic.com). Needed for anything personal: quick capture filing, Money's sorting and Ask Money, career tailoring. Paid |
 | `GEMINI_API_KEY` | Google's Gemini, from [Google AI Studio](https://aistudio.google.com). Also the trip's menu reader, and search by meaning (public fields only) if you blank `LOCAL_EMBED_URL` |
 | `GROQ_API_KEY`, `MISTRAL_API_KEY`, `CEREBRAS_API_KEY` | Further free or low-cost providers for public-data tasks. Each provider's console issues the key |
-| `OPENROUTER_API_KEY` | [OpenRouter](https://openrouter.ai), for its free models |
 | `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_AI_API_TOKEN` | Cloudflare Workers AI. Both are needed |
 | `NVIDIA_API_KEY` | NVIDIA's hosted models (build.nvidia.com). These keys expire after six months |
-| `OPENCODE_ZEN_API_KEY`, `OLLAMA_API_KEY` | Two more gateways. Read the notes in `.env.example` about which free tiers train on your prompts |
+| `OPENCODE_ZEN_API_KEY` | One more gateway. Read the notes in `.env.example` about which free tiers train on your prompts |
 | `AI_DAILY_DOLLAR_CAP` | The most Claude may spend in a day (default $3; `off` removes the limit). Set a monthly limit in the Anthropic Console as well |
 | `LOCAL_EMBED_URL` | Search by meaning on your own server (on by default, through the `embedder` container). Blank uses Gemini instead |
 | `LLM_TRAINING_OPTED_OUT` | Providers where you've switched off training on your data, so career features may use them |
