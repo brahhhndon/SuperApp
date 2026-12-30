@@ -847,7 +847,7 @@
    },
    "verdict": {
     "cls": "cold",
-    "head": "Open opened 29 days ago — likely tight",
+    "head": "Opened 29 days ago — likely tight",
     "sub": "This far past the drop, treat it as a long shot except weekday off-peak. Worth a quick check, not a plan.",
     "speed_used": 2,
     "speed_used_label": "Holds a while",
@@ -896,7 +896,7 @@
    },
    "verdict": {
     "cls": "ok",
-    "head": "Open opened 5 days ago — good odds",
+    "head": "Opened 5 days ago — good odds",
     "sub": "Still inside the window where prime times are usually there.",
     "speed_used": 2,
     "speed_used_label": "Holds a while",

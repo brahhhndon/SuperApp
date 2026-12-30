@@ -11,7 +11,7 @@ function row({ liveCheck = true, verdict = {} } = {}) {
   return {
     restaurant: {
       id: 7, name: 'Le Bernardin', neighborhood: 'Midtown', borough: 'Manhattan', cuisine: 'French',
-      price_tier: '$$$$', michelin: '***', difficulty_name: 'Very hard', platform_name: 'Resy',
+      price_tier: '$$$$', michelin: '***', difficulty_name: 'Very hard', platform: 'resy', platform_name: 'Resy',
       drop_type: 'monthly_1', speed_tier: 2, booking_url: 'https://resy.com/cities/new-york-ny/venues/le-bernardin',
       link_verified: true, live_check: liveCheck, starred: false,
     },

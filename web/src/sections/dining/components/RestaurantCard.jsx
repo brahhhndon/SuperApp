@@ -217,7 +217,7 @@ export default function RestaurantCard({
             {r.starred && <span className="dn-starred">★ </span>}
             {r.both_want && <span className="dn-both-tag">Both want · </span>}
             {r.price_tier}
-            {r.michelin ? ` · ${r.michelin}` : ""} · {r.platform_name}
+            {r.michelin ? ` · ${r.michelin}` : ""}{r.platform ? ` · ${r.platform_name}` : ""}
           </span>
         </div>
         <p className="dn-cwhere">

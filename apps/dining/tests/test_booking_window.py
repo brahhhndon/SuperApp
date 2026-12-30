@@ -208,7 +208,7 @@ def test_singular_day_wording():
     r = FakeRestaurant(speed_tier=2, days_out=30, drop_hour=8)
     target = (NOW.date() - timedelta(days=1)) + timedelta(days=30)
     v = verdict_for(r, window_for(r, target, NOW))
-    assert "opened 1 day ago" in v.head
+    assert v.head == "Opened 1 day ago — good odds"      # it said "Open opened 1 day ago"
     assert "1 days" not in v.head
 
 

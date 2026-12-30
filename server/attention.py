@@ -76,6 +76,11 @@ def captures_waiting() -> List[Dict[str, Any]]:
                  "Save, change or discard them under Add.", [{"label": "Open Add", "href": "/search"}])]
 
 
+# A job's description says when it runs and how, which is no title for an alert.
+# This one's ran to three lines ("a rung that answers 402 or fails is skipped…").
+JOB_TITLES = {"model_callable_probe": "The free AI model check found a problem"}
+
+
 def job_failures() -> List[Dict[str, Any]]:
     from core import schedules as coreschedules
     out = []
@@ -85,7 +90,7 @@ def job_failures() -> List[Dict[str, Any]]:
             ran = last.get("ran_at")
             out.append(item(
                 "job:" + job["id"], "fyi", job.get("feature") or "schedules",
-                "{} is failing".format(job.get("description") or job["id"]),
+                JOB_TITLES.get(job["id"]) or "{} is failing".format(job.get("description") or job["id"]),
                 str(last.get("message") or ""), [{"label": "Open Schedules", "href": "/schedules"}],
                 ran.isoformat() if isinstance(ran, datetime) else ran))
     return out

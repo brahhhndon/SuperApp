@@ -1003,7 +1003,7 @@ export default function AdminScreen({ onClose, say, planning, planned, went = 0 
                   {row.needs_measure && <>{" "}<span className="dn-todo-tag">Measure</span></>}
                 </span>{" "}
                 <span className="dn-cmeta">
-                  {row.platform_name} ·{" "}
+                  {row.platform ? `${row.platform_name} · ` : ""}
                   {releaseWords(row)}
                 </span>
               </span>{" "}
