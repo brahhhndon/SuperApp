@@ -96,11 +96,15 @@ const LONG_NIGHT = { ...NIGHT, open_now: Array.from({ length: 14 }, (_, i) => {
 
 // On the owner's Mac (Dec 29) the docked night slid down over the cards below it, and before the
 // page had scrolled its last rows were under the window's foot, where a wheel over it stopped.
-test('a long night on a computer covers no other panel, and a wheel over it reaches its end', async ({ page }) => {
+test('a long night on a computer covers no other panel, and a wheel over it reaches its end', async ({ page, browserName }) => {
   const { width, height } = page.viewportSize();
   test.skip(width < 1200, 'below Large the night is a sheet (reach.spec.js)');
   await page.route(/\/api\/dining\/nights\//, (r) => r.fulfill({ json: LONG_NIGHT }));
   await open(page, DATE_NIGHT);
+  // Linux WebKit scrolls no page by wheel, however bare, once `html` sets this; Safari's does.
+  if (browserName === 'webkit' && process.platform === 'linux') {
+    await page.addStyleTag({ content: 'html { overscroll-behavior: auto !important; }' });
+  }
   const night = page.locator('.dn-detail.is-open');
   const last = night.getByRole('button', { name: 'Show all 14' });
   await expect(last).toBeAttached();
