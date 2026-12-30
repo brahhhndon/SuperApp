@@ -244,7 +244,8 @@ def verdict_for(
 
     if window.state == "open":
         since = window.since_days or 0
-        ago = "opened today" if since == 0 else "opened {} ago".format(_plural_days(since))
+        when_opened = "today" if since == 0 else "{} ago".format(_plural_days(since))
+        ago = "opened " + when_opened
 
         if speed == 0:
             return Verdict(
@@ -276,7 +277,7 @@ def verdict_for(
             if since <= 7:
                 return Verdict(
                     "ok",
-                    "Open {} — good odds".format(ago),
+                    "Opened {} — good odds".format(when_opened),
                     "Still inside the window where prime times are usually there.",
                     speed,
                     override,
@@ -284,14 +285,14 @@ def verdict_for(
             if since <= 21:
                 return Verdict(
                     "",
-                    "Open {} — thinning out".format(ago),
+                    "Opened {} — thinning out".format(when_opened),
                     "Weeknights more likely than weekends at this point. Check specific times rather than assuming.",
                     speed,
                     override,
                 )
             return Verdict(
                 "cold",
-                "Open {} — likely tight".format(ago),
+                "Opened {} — likely tight".format(when_opened),
                 "This far past the drop, treat it as a long shot except weekday off-peak. Worth a quick check, not a plan.",
                 speed,
                 override,

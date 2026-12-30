@@ -39,6 +39,12 @@ const ROWS = [
   place({ id: 3, name: 'Torrisi', needs_measure: true, measurable: true, drop_hour: 22 }),
 ];
 
+it('names no booking site for a place saved without one', async () => {
+  api.restaurants.mockResolvedValue([place({ name: 'Bar', platform: null, platform_name: 'the platform', drop_type: 'none' })]);
+  show();
+  expect((await screen.findByText('guest list')).textContent).toBe('guest list');
+});
+
 // As App has it: one planning for the section, its question drawn beside the screen.
 function Section({ say = () => {} }) {
   const [planned, setPlanned] = useState(0);

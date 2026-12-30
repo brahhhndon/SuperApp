@@ -110,7 +110,8 @@
    line ran 8px past a 393px phone wherever the ✕ glyph came from a wider
    fallback face (Linux WebKit in CI). */
 .section-dining .dn-prow { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin-bottom: var(--space-1); }
-.section-dining .dn-prow .dn-pjump { flex: 1 1 12rem; flex-wrap: wrap; min-width: 0; }
+/* No inset on the left: the buttons that wrap below start in line with the name. */
+.section-dining .dn-prow .dn-pjump { flex: 1 1 12rem; flex-wrap: wrap; min-width: 0; padding-left: 0; }
 .section-dining .dn-pjump { flex: 1; display: flex; align-items: baseline; gap: var(--space-2-5); background: none; border: none; padding: var(--space-2) var(--space-2); margin: 0; text-align: left; cursor: pointer; border-radius: var(--radius-xs); color: inherit; font-family: inherit; transition: background var(--dur-fast) var(--ease-out); }
 @media (--fine) { .section-dining .dn-pjump:hover { background: var(--felt); } }
 @media not (--fine) { .section-dining .dn-pjump { min-height: var(--row-h-sm); } }
@@ -121,6 +122,7 @@
 .section-dining .dn-pname { font-family: var(--display); font-size: var(--text-lg); font-weight: var(--weight-strong); }
 .section-dining .dn-phold { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  color: var(--bone-dim); border: 1px solid var(--hairline); border-radius: var(--radius-pill); padding: var(--space-0-5) var(--space-2); white-space: nowrap; }
 
+.section-dining .dn-planned .btn:has(+ .dn-icsnote) { margin-top: var(--space-3); }
 .section-dining .dn-icsnote { font-size: var(--text-xs); color: var(--bone-dim); margin: var(--space-2) 0 0; line-height: 1.4; }
 
 .section-dining .dn-detail { border-top: 1px solid var(--hairline); padding-top: var(--space-4); }
@@ -798,8 +800,10 @@
     position: sticky;
     top: calc(var(--sticky-top, var(--shell-bar-h, 56px)) + var(--space-3));
     max-height: calc(100vh - var(--sticky-top, var(--shell-bar-h, 56px)) - var(--space-6));
+    /* No `overscroll-behavior: contain`: before the page has scrolled, the panel starts under
+       the page's heading and ends below the window, and with it a wheel over the panel
+       stopped there, the last rows out of reach (the owner's Mac, Dec 29). */
     overflow-y: auto;
-    overscroll-behavior: contain;
   }
   .section-dining .dn-detail.is-open {
     padding: var(--space-4);
@@ -1110,6 +1114,8 @@
 
 /* Each person's say on a restaurant (2026-11-14): your two choices, theirs beside them. */
 .section-dining .dn-votes { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); margin: var(--space-2) 0; }
+/* In a card's own box, not its padded body: in line with the name above. */
+.section-dining .dn-card > .dn-votes { margin: 0; padding: 0 var(--space-3) var(--space-3); }
 .section-dining .dn-their-vote { color: var(--bone-dim); font-size: var(--text-sm); }
 .section-dining .dn-both-tag { color: var(--brass); }
 

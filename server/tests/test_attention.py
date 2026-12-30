@@ -94,3 +94,16 @@ class TestBookingsThatWait:
         monkeypatch.setattr(mail, "enabled", lambda: False)
         monkeypatch.setattr(bookings, "unfiled", lambda: [])
         assert attention.bookings_waiting() == []
+
+
+def test_the_model_check_failing_is_said_in_plain_words(monkeypatch):
+    from core import schedules
+    failed = {"ok": False, "message": "NVIDIA (probe failed: 404)", "ran_at": None}
+    monkeypatch.setattr(schedules, "describe", lambda: [
+        {"id": "model_callable_probe", "feature": "models", "last_result": failed,
+         "description": "nightly: a rung that answers 402 or fails is skipped by the free ladder"},
+        {"id": "some_backup", "feature": "kitchen", "last_result": failed, "description": "nightly at 03:00"}])
+    probe, other = attention.job_failures()
+    assert probe["title"] == "The free AI model check found a problem"
+    assert probe["detail"] == "NVIDIA (probe failed: 404)"
+    assert other["title"] == "nightly at 03:00 is failing"

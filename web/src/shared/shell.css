@@ -243,10 +243,22 @@
   color: var(--surface);
   font-weight: var(--weight-strong);
 }
-.shell-needs-panel {
-  width: min(var(--panel-w), calc(100vw - 2 * var(--space-4)));
-  max-height: min(70vh, var(--panel-max-h));
-  overflow-y: auto;
+/* Both classes, because .shell-display-panel comes later in this file: with one
+   class its `width: max-content` won, and a long alert took the panel off the
+   left of the window (the owner's Mac, Dec 29). A phone keeps the Display
+   panel's own rule, from gutter to gutter. */
+.shell-display-panel.shell-needs-panel { overflow-wrap: anywhere; }
+@media (--medium) {
+  .shell-display-panel.shell-needs-panel {
+    width: min(var(--panel-w), calc(100vw - 2 * var(--space-4)));
+    max-height: min(70vh, var(--panel-max-h));
+  }
+}
+/* Below --large the tools beside the bell take up more of the bar than the panel can give:
+   hung from the bell it ran off the left at 600px, so it hangs from the bar's right edge. */
+@media (--medium) and (not (--large)) {
+  .shell-display.shell-needs { position: static; }
+  .shell-display-panel.shell-needs-panel { right: var(--space-4); }
 }
 .shell-needs-group { display: flex; flex-direction: column; gap: var(--space-1-5); }
 .shell-needs-items { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
@@ -1359,13 +1371,17 @@ a.section-tab { text-decoration: none; white-space: nowrap; }
 /* A panel with nothing to say takes no room — unless it is being arranged. */
 .board:not(.is-arranging) .board-cell:has(> .board-cell-body:empty) { display: none; }
 /* Docked beside its neighbors, like Date Night's night detail always was. */
-.board-cell.is-sticky { position: sticky; top: calc(var(--sticky-top, var(--shell-bar-h, 56px)) + var(--space-3)); }
+/* The cell is as tall as its row and what is in it sticks, so it stops where the row
+   does. A sticky cell itself slid on over the rows below, whose chevrons then showed
+   through it (the owner's Mac, Dec 29). */
+.board-cell.is-sticky { align-self: stretch; }
+.board-cell.is-sticky > .board-cell-body { position: sticky; top: calc(var(--sticky-top, var(--shell-bar-h, 56px)) + var(--space-3)); }
 .board.is-arranging .board-cell {
   outline: 1px dashed var(--rule);
   outline-offset: var(--space-1);
   border-radius: var(--radius-sm);
 }
-.board.is-arranging .board-cell.is-sticky { position: static; }
+.board.is-arranging .board-cell.is-sticky > .board-cell-body { position: static; }
 .board-cell.is-dragging { opacity: 0.5; }
 .board-cell-bar {
   display: flex;
