@@ -63,7 +63,7 @@ for _provider in llm.FREE_PROVIDERS:
         MODELS[_provider] = getattr(llm, _constant)
 
 for _provider in ("groq", "gemini", "cerebras", "mistral", "cloudflare",
-                  "openrouter", "nvidia", "opencode", "ollama"):
+                  "nvidia", "opencode"):
     if _provider not in MODELS:
         _stale.append(_provider)
 

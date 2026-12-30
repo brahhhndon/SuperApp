@@ -42,9 +42,8 @@ function serverProviders() {
 const SERVER = [
   { id: 'groq', family: 'gpt-oss-120b' }, { id: 'gemini', family: 'gemini' },
   { id: 'cerebras', family: 'gpt-oss-120b' }, { id: 'mistral', family: 'deepseek' },
-  { id: 'cloudflare', family: 'qwen' }, { id: 'openrouter', family: 'nemotron' },
+  { id: 'cloudflare', family: 'gemma' },
   { id: 'nvidia', family: 'mistral' }, { id: 'opencode', family: 'deepseek' },
-  { id: 'ollama', family: 'gemma' },
 ];
 const serverFamilies = () => Object.fromEntries(SERVER.map((p) => [p.id, p.family]));
 

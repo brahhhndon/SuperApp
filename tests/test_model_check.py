@@ -141,10 +141,12 @@ def test_it_can_be_switched_off(monkeypatch):
 
 
 class FakePost:
-    """`httpx.post` answering per URL substring: a status, or 200 with a reply."""
+    """`httpx.post` answering per URL substring: a status, or 200 with a reply
+    (the right answer to the probe's question unless told otherwise)."""
 
-    def __init__(self, answers):
+    def __init__(self, answers, reply='[{"source_index": 1, "name": "Larkspur Lantern"}]'):
         self.answers = answers
+        self.reply = reply
         self.seen = []
 
     def __call__(self, url, headers=None, json=None, timeout=None):
@@ -152,7 +154,7 @@ class FakePost:
         for marker, status in self.answers.items():
             if marker in url:
                 if status == 200:
-                    return _Reply({"choices": [{"message": {"content": '["ok"]'}}]}, 200)
+                    return _Reply({"choices": [{"message": {"content": self.reply}}]}, 200)
                 return _Reply({"error": {"message": "premium — not in the free tier"}}, status)
         raise AssertionError("unexpected call " + url)
 
@@ -169,18 +171,18 @@ def probe_store(tmp_path, monkeypatch):
 
 
 def _config():
-    return llm.LLMConfig(groq_api_key="g", ollama_api_key="o", nvidia_api_key="n",
+    return llm.LLMConfig(groq_api_key="g", mistral_api_key="m", nvidia_api_key="n",
                          anthropic_api_key="a")
 
 
 def test_the_probe_records_each_free_rung_and_never_claude(monkeypatch, probe_store):
-    post = FakePost({"groq.com": 200, "ollama.com": 402, "nvidia.com": 404})
+    post = FakePost({"groq.com": 200, "mistral.ai": 402, "nvidia.com": 404})
     monkeypatch.setattr(llm.httpx, "post", post)
     results = model_check.probe(_config())["results"]
     assert {p: r["outcome"] for p, r in results.items() if r["outcome"] != "no_key"} == {
-        "groq": "answered", "ollama": "paid_only", "nvidia": "error"}
+        "groq": "answered", "mistral": "paid_only", "nvidia": "error"}
     assert results["cerebras"]["outcome"] == "no_key"
-    assert results["ollama"]["model"] == llm.OLLAMA_MODEL
+    assert results["mistral"]["model"] == llm.MISTRAL_MODEL
     assert "claude" not in results
     assert not any("anthropic.com" in url for url in post.seen)
     assert probe_store.exists()
@@ -188,33 +190,33 @@ def test_the_probe_records_each_free_rung_and_never_claude(monkeypatch, probe_st
 
 def test_a_402_rung_is_skipped_by_the_ladder_until_a_probe_passes(monkeypatch, probe_store):
     monkeypatch.setattr(llm, "_shuffled", lambda items: list(items))
-    monkeypatch.setattr(llm.httpx, "post", FakePost({"ollama.com": 402, "groq.com": 200}))
-    model_check.probe(llm.LLMConfig(ollama_api_key="o", groq_api_key="g"))
-    assert model_check.skipped_rungs() == {"ollama": "402: paid only"}
+    monkeypatch.setattr(llm.httpx, "post", FakePost({"mistral.ai": 402, "groq.com": 200}))
+    model_check.probe(llm.LLMConfig(mistral_api_key="m", groq_api_key="g"))
+    assert model_check.skipped_rungs() == {"mistral": "402: paid only"}
 
-    post = FakePost({"ollama.com": 200, "groq.com": 503})
+    post = FakePost({"mistral.ai": 200, "groq.com": 503})
     monkeypatch.setattr(llm.httpx, "post", post)
     with pytest.raises(llm.ProviderError) as caught:
-        llm.call_free_provider("p", 10, llm.LLMConfig(ollama_api_key="o", groq_api_key="g"))
-    assert not any("ollama.com" in url for url in post.seen)
-    assert "ollama: skipped until its next probe passes (402: paid only)" in str(caught.value)
+        llm.call_free_provider("p", 10, llm.LLMConfig(mistral_api_key="m", groq_api_key="g"))
+    assert not any("mistral.ai" in url for url in post.seen)
+    assert "mistral: skipped until its next probe passes (402: paid only)" in str(caught.value)
 
-    monkeypatch.setattr(llm.httpx, "post", FakePost({"ollama.com": 200, "groq.com": 200}))
-    model_check.probe(llm.LLMConfig(ollama_api_key="o", groq_api_key="g"))   # Ollama answers now
+    monkeypatch.setattr(llm.httpx, "post", FakePost({"mistral.ai": 200, "groq.com": 200}))
+    model_check.probe(llm.LLMConfig(mistral_api_key="m", groq_api_key="g"))   # Mistral answers now
     assert model_check.skipped_rungs() == {}
 
 
 def test_the_skip_list_survives_a_restart(monkeypatch, probe_store):
-    monkeypatch.setattr(llm.httpx, "post", FakePost({"ollama.com": 402}))
-    model_check.probe(llm.LLMConfig(ollama_api_key="o"))
+    monkeypatch.setattr(llm.httpx, "post", FakePost({"mistral.ai": 402}))
+    model_check.probe(llm.LLMConfig(mistral_api_key="m"))
     monkeypatch.setattr(model_check, "_probe_cache", {"mtime": None, "data": None})
-    assert model_check.skipped_rungs() == {"ollama": "402: paid only"}
+    assert model_check.skipped_rungs() == {"mistral": "402: paid only"}
 
 
 def test_a_new_model_id_is_not_skipped_for_the_old_ones_402(monkeypatch, probe_store):
-    monkeypatch.setattr(llm.httpx, "post", FakePost({"ollama.com": 402}))
-    model_check.probe(llm.LLMConfig(ollama_api_key="o"))
-    monkeypatch.setattr(llm, "OLLAMA_MODEL", "qwen3:235b")
+    monkeypatch.setattr(llm.httpx, "post", FakePost({"mistral.ai": 402}))
+    model_check.probe(llm.LLMConfig(mistral_api_key="m"))
+    monkeypatch.setattr(llm, "MISTRAL_MODEL", "qwen3:235b")
     assert model_check.skipped_rungs() == {}
 
 
@@ -233,15 +235,15 @@ def test_a_5xx_or_a_network_blip_at_probe_time_does_not_skip_the_rung(monkeypatc
     answers = FakePost({"groq.com": 503, "nvidia.com": 200})
 
     def post(url, headers=None, json=None, timeout=None):
-        if "ollama.com" in url:
+        if "mistral.ai" in url:
             raise httpx.ConnectError("no route to host")
         return answers(url, headers, json, timeout)
 
     monkeypatch.setattr(llm.httpx, "post", post)
-    results = model_check.probe(llm.LLMConfig(groq_api_key="g", ollama_api_key="o",
+    results = model_check.probe(llm.LLMConfig(groq_api_key="g", mistral_api_key="m",
                                               nvidia_api_key="n"))["results"]
     assert results["groq"]["outcome"] == "down"
-    assert results["ollama"]["outcome"] == "down"
+    assert results["mistral"]["outcome"] == "down"
     assert model_check.skipped_rungs() == {}
 
     # And the ladder asks them, so the morning's first call reaches a provider that recovered.
@@ -257,22 +259,44 @@ def test_a_definite_4xx_still_skips_the_rung(monkeypatch, probe_store):
     assert list(model_check.skipped_rungs()) == ["groq"]
 
 
+@pytest.mark.parametrize("reply", ["", "[]", '["ok"]', "Sorry, I cannot help.",
+                                   '[{"source_index": 0, "name": "City to repave"}]'])
+def test_no_answer_or_a_wrong_one_skips_the_rung(monkeypatch, probe_store, reply):
+    """Dec 30: a model that returned nothing to every real prompt passed the
+    old probe each night, because any HTTP 200 counted as an answer."""
+    post = FakePost({"groq.com": 200}, reply)
+    monkeypatch.setattr(llm.httpx, "post", post)
+    results = model_check.probe(llm.LLMConfig(groq_api_key="g"))["results"]
+    assert results["groq"]["outcome"] == "no_answer"
+    assert len(post.seen) == model_check.PROBE_TRIES, "asked again once before it is skipped"
+    assert model_check.skipped_rungs()["groq"].startswith("no usable answer")
+
+
+def test_one_odd_reply_is_forgiven(monkeypatch, probe_store):
+    good = FakePost({"groq.com": 200})
+    bad = FakePost({"groq.com": 200}, "")
+    posts = iter([bad, good])
+    monkeypatch.setattr(llm.httpx, "post", lambda *a, **k: next(posts)(*a, **k))
+    results = model_check.probe(llm.LLMConfig(groq_api_key="g"))["results"]
+    assert results["groq"]["outcome"] == "answered"
+
+
 def test_the_job_names_an_unreachable_rung_without_failing(monkeypatch, probe_store):
-    monkeypatch.setattr(llm.httpx, "post", FakePost({"groq.com": 200, "ollama.com": 502}))
+    monkeypatch.setattr(llm.httpx, "post", FakePost({"groq.com": 200, "mistral.ai": 502}))
     monkeypatch.setattr(llm.LLMConfig, "from_env", classmethod(
-        lambda cls, env=None: llm.LLMConfig(groq_api_key="g", ollama_api_key="o")))
-    assert "unreachable tonight (not skipped): Ollama Cloud" in model_check.run_probe_job()
+        lambda cls, env=None: llm.LLMConfig(groq_api_key="g", mistral_api_key="m")))
+    assert "unreachable tonight (not skipped): Mistral" in model_check.run_probe_job()
 
 
 def test_the_job_fails_naming_the_skipped_rungs(monkeypatch, probe_store):
-    monkeypatch.setattr(llm.httpx, "post", FakePost({"groq.com": 200, "ollama.com": 402}))
+    monkeypatch.setattr(llm.httpx, "post", FakePost({"groq.com": 200, "mistral.ai": 402}))
     monkeypatch.setattr(llm.LLMConfig, "from_env", classmethod(
-        lambda cls, env=None: llm.LLMConfig(groq_api_key="g", ollama_api_key="o")))
+        lambda cls, env=None: llm.LLMConfig(groq_api_key="g", mistral_api_key="m")))
     with pytest.raises(llm.ProviderError) as caught:
         model_check.run_probe_job()
     message = str(caught.value)
     assert message.startswith("skipped by the free ladder until the next probe passes: "
-                              "Ollama Cloud (402: paid only)")
+                              "Mistral (402: paid only)")
     assert "answered: Groq" in message and "no key: " in message
 
 
