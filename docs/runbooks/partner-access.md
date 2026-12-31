@@ -33,8 +33,10 @@ slices; this page says what each one does and what you must do and not do.
    you, so her limits would hold only while her token verified (security review F2).
    Set it to false after `GET /api/access-shadow` has reported `would_refuse: 0`. A
    gate built with her address configured enforces even so, as a second lock.
-4. **`TRUSTED_NETWORKS` must stay the tailnet only** (`100.64.0.0/10`), never a LAN
-   range and never a 172.x range.
+4. **`TRUSTED_NETWORKS` lists your own tailnet devices only**, each as a /32 (for example
+   `100.64.0.10/32,100.64.0.11/32`; `tailscale status` shows them), never a LAN range and
+   never a 172.x one. A device that is wiped or reinstalled gets a new address: update the
+   list then. One that is not listed signs in through the tunnel hostname.
 5. **Never put her devices on the tailnet.** A tailnet request carries no identity and
    is yours, everywhere. She reaches the app through the tunnel hostname only.
 6. **`ACCESS_OWNER_NAME`** (optional): what her screen calls you; blank is "Owner".
@@ -46,7 +48,7 @@ slices; this page says what each one does and what you must do and not do.
 
 ## How the gate decides
 
-- `owner`: a trusted network (the tailnet), loopback inside the container, no
+- `owner`: a trusted network (a tailnet device you listed), loopback inside the container, no
   configuration at all, or a verified token naming an address in
   `CF_ACCESS_ALLOWED_EMAILS`. Unchanged from before.
 - `partner`: **only** a verified Cloudflare Access token naming an address in
