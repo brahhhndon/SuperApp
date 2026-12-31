@@ -32,7 +32,7 @@ from datetime import date, datetime, timedelta, timezone
 from html.parser import HTMLParser
 from typing import Any, Callable, Dict, Iterable, List, Optional, Tuple
 
-from core import page_text
+from core import new_year, page_text
 
 KINDS = ("reservation", "flight", "lodging", "order")
 
@@ -791,6 +791,23 @@ def _model_fields(value: Any) -> Dict[str, Any]:
     return out
 
 
+# The dates a booking or a delivery looks forward to. One this many days before
+# its email, with no year in the email, is next year's (core/new_year.py). Less
+# is left alone: a late parcel, or the receipt for a stay that has ended.
+_AHEAD = {"reservation": ("date",), "flight": ("departs", "arrives"), "lodging": ("check_in", "check_out"),
+          "order": ("expected",)}
+LATE_DAYS = 60
+
+
+def _right_years(kind: str, fields: Dict[str, Any], received: Optional[date], words: str) -> None:
+    """The model's dates, each in the year the email means."""
+    for name in _AHEAD[kind]:
+        if fields.get(name):
+            fields[name] = new_year.ahead(fields[name], received, words, LATE_DAYS)
+    if kind == "order" and fields.get("date"):
+        fields["date"] = new_year.behind(fields["date"], received, words)
+
+
 def from_model(sender: str, subject: str, text: str, received: Optional[date],
                ask: Callable[[str], list]) -> List[Found]:
     """The fallback: `ask(prompt)` is the personal-model call and returns the
@@ -799,11 +816,12 @@ def from_model(sender: str, subject: str, text: str, received: Optional[date],
     prompt = PROMPT.format(received=received.isoformat() if received else "an unknown date",
                            sender=sender_domain(sender) or "unknown", subject=(subject or "")[:300],
                            text=(text or "")[:MODEL_TEXT_CHARS])
-    return checked_reply(ask(prompt))
+    return checked_reply(ask(prompt), received, "{}\n{}".format(subject or "", text or ""))
 
 
-def checked_reply(reply: Any) -> List[Found]:
-    """The model's rows, checked to the same shape as the other readers'."""
+def checked_reply(reply: Any, received: Optional[date], words: str) -> List[Found]:
+    """The model's rows, checked to the same shape as the other readers', and
+    their years against the day the email came and its own `words`."""
     out: List[Found] = []
     for entry in reply if isinstance(reply, list) else []:
         if not isinstance(entry, dict) or entry.get("kind") not in KINDS:
@@ -818,9 +836,15 @@ def checked_reply(reply: Any) -> List[Found]:
                 continue
             if found[1].get("time") and not re.fullmatch(r"\d{2}:\d{2}", found[1]["time"]):
                 found[1].pop("time")
+        _right_years(*found, received, words)
         if useful(*found):
             out.append(found)
     return out
+
+
+def words_of(html: str, text: str) -> str:
+    """An email's words: its plain part, or its HTML's."""
+    return (text or "")[:MAX_CHARS] or html_to_text((html or "")[:MAX_CHARS])
 
 
 def extract(sender: str, subject: str, html: str, text: str, received: Optional[date] = None,
@@ -834,7 +858,7 @@ def extract(sender: str, subject: str, html: str, text: str, received: Optional[
     found = from_schema(microdata_objects(html))
     if found:
         return "microdata", found
-    words = text or html_to_text(html)
+    words = words_of(html, text)
     found = from_sender(sender, subject, words, received)
     if found:
         return sender_domain(sender).split(".")[-2] if "." in sender_domain(sender) else "sender", found

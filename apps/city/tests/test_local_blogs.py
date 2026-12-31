@@ -400,6 +400,12 @@ class TestNormalization:
         return {"url": "https://greenpointers.test/1", "published": NOW.date(),
                 "title": "Weekend"}
 
+    @pytest.mark.parametrize("words, day", [("on January 9", "2027-01-09"), ("on January 9, 2026", "2026-01-09")])
+    def test_january_in_a_post_of_december_is_next_year(self, words, day):
+        post = {**self._post(), "published": datetime(2026, 12, 28).date(), "text": "A block party " + words}
+        got = app._norm_blog_event(self._raw(date="2026-01-09"), post, reg.by_key("greenpointers"))
+        assert got["_event_date"] == day
+
     def test_it_becomes_an_event(self):
         source = reg.by_key("greenpointers")
         got = app._norm_blog_event(self._raw(), self._post(), source)
