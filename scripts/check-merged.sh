@@ -309,6 +309,29 @@ else
 fi
 
 # ── Access ───────────────────────────────────────────────────────────────────
+
+# What one TRUSTED_NETWORKS entry is: "device" (a single tailnet address), "range"
+# (more than one, all inside the tailnet) or "outside" (anything else, so not the
+# owner's to trust). Tailscale hands out 100.64.0.0/10, which is 100.64 to 100.127,
+# and fd7a:115c:a1e0::/48.
+trusted_kind() {
+  local addr="${1%%/*}" bits="" second
+  case "$1" in */*) bits="${1#*/}" ;; esac
+  case "$bits" in *[!0-9]*) echo outside; return ;; esac
+  case "$addr" in
+    fd7a:115c:a1e0:*)
+      bits="${bits:-128}"
+      if [ "$bits" -eq 128 ]; then echo device; elif [ "$bits" -ge 48 ]; then echo range; else echo outside; fi ;;
+    100.*.*.*)
+      bits="${bits:-32}"
+      second="${addr#100.}"; second="${second%%.*}"
+      case "$second" in ''|*[!0-9]*) echo outside; return ;; esac
+      if [ "$second" -lt 64 ] || [ "$second" -gt 127 ] || [ "$bits" -lt 10 ] || [ "$bits" -gt 32 ]; then echo outside
+      elif [ "$bits" -eq 32 ]; then echo device; else echo range; fi ;;
+    *) echo outside ;;
+  esac
+}
+
 head_ "Access gate"
 team="$(env_in CF_TEAM_DOMAIN)"
 aud="$(env_in CF_ACCESS_AUD)"
@@ -339,7 +362,7 @@ esac
 
 if [ -z "$trusted" ]; then
   warn "TRUSTED_NETWORKS is empty"
-  note "this is the way back in if the Access config is wrong — set your Tailscale CIDR"
+  note "this is the way back in if the Access config is wrong — list your Tailscale devices, each as a /32"
 else
   ok "TRUSTED_NETWORKS is set"
 fi
@@ -360,15 +383,22 @@ if [ -n "$partner" ]; then
                     note "a request with no Access token is admitted as the owner, and the LAN sends none"
                     note "set ACCESS_SHADOW_MODE=false before she signs in" ;;
   esac
-  lan=""
+  lan=""; wide=""
   for net in ${trusted//,/ }; do
-    case "$net" in 100.64.*|fd7a:*) ;; *) lan="$lan $net" ;; esac
+    case "$(trusted_kind "$net")" in
+      device) ;;
+      range)  wide="$wide $net" ;;
+      *)      lan="$lan $net" ;;
+    esac
   done
   if [ -n "$lan" ]; then
     bad "TRUSTED_NETWORKS holds more than the tailnet:${lan}"
-    note "a trusted range is the owner, everywhere: only 100.64.0.0/10 (and Tailscale's IPv6)"
+    note "a trusted address is the owner, everywhere: only the owner's own tailnet devices"
+  elif [ -n "$wide" ]; then
+    warn "TRUSTED_NETWORKS covers more than single devices:${wide}"
+    note "any device on it is the owner: list each of the owner's devices as a /32"
   else
-    ok "TRUSTED_NETWORKS is the tailnet only"
+    ok "TRUSTED_NETWORKS is single tailnet devices only"
   fi
 fi
 

@@ -115,7 +115,7 @@ ones. Service worker caches the shell only.
 - Cloudflare Access protects the app. The installed iPhone app and the Mac Dock app each keep their own cookies, so the owner signs in once inside each. Give the app hostname a long session.
 - Every API call sends `X-Requested-With: XMLHttpRequest` and `credentials: 'same-origin'`, so an expired session returns 401 instead of a login page. On 401 show "Sign in again", which does a top-level navigation to the network.
 - The service worker never serves a cached HTML shell in place of a navigation that the network answered (only on network error), and never caches `/api`.
-- The app gate trusts only the tailnet (`TRUSTED_NETWORKS` = 100.64.0.0/10). Never add 172.x. `BIND_ADDR=0.0.0.0` on 8090 stays.
+- The app gate trusts only the owner's own tailnet devices, each listed in `TRUSTED_NETWORKS` as a /32 (for example `100.64.0.10/32,100.64.0.11/32`), never a whole range. Never add 172.x. `BIND_ADDR=0.0.0.0` on 8090 stays.
 - No webhook comes in today. A path that has to bypass Access for one needs a path-scoped Bypass policy, an explicit exemption in the app gate for that path only, a signature check, and nothing but queueing work.
 - The iPhone Shortcut calls `/api/capture` with a Cloudflare Access service token scoped to that one path. (Planned: the gate lets service tokens read only `SERVICE_TOKEN_PATHS`, which does not include it yet.)
 - Every answer carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `frame-ancestors 'none'; base-uri 'self'` and `Referrer-Policy: strict-origin-when-cross-origin` (`server/main.py` `SECURITY_HEADERS`). A fuller content policy would have to name every host maps, pictures and Plaid load from.
