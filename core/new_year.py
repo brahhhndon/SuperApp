@@ -18,9 +18,9 @@ from typing import Optional
 # More than half a year off: the same day in the next year (or the one before) is nearer.
 HALF_A_YEAR = 183
 
-_MONTHS = ("jan(?:uary)?", "feb(?:ruary)?", "mar(?:ch)?", "apr(?:il)?", "may", "june?", "july?", "aug(?:ust)?",
-           "sep(?:t(?:ember)?)?", "oct(?:ober)?", "nov(?:ember)?", "dec(?:ember)?")
-_ANY_MONTH = "(?:{})".format("|".join(_MONTHS))
+MONTHS = ("jan(?:uary)?", "feb(?:ruary)?", "mar(?:ch)?", "apr(?:il)?", "may", "june?", "july?", "aug(?:ust)?",
+          "sep(?:t(?:ember)?)?", "oct(?:ober)?", "nov(?:ember)?", "dec(?:ember)?")
+_ANY_MONTH = "(?:{})".format("|".join(MONTHS))
 _TH = r"(?:st|nd|rd|th)?"
 # The rest of a range, whose year is written once, at its end: "Jan 3 - 5, 2026", "Jan 3 to Sun, Feb 1, 2026".
 _TO = (r"(?:\s*(?:-|–|—|to|through|until)\s*(?:[a-z]{{3,9}}\.?,?\s+)?(?:{month}\.?\s+)?\d{{1,2}}{th}"
@@ -31,7 +31,7 @@ _TO_DAY = r"(?:\s*(?:-|–|—|to|through|until)\s*\d{{1,2}}{})?".format(_TH)
 
 def _written(day: date, text: str) -> bool:
     """Whether `text` gives this day with its year."""
-    month, short = _MONTHS[day.month - 1], "{:02d}".format(day.year % 100)
+    month, short = MONTHS[day.month - 1], "{:02d}".format(day.year % 100)
     m, d, y = "0?{}".format(day.month), "0?{}".format(day.day), day.year
     year = r",?\s+{}(?!\d)".format(y)
     return re.search("|".join((
