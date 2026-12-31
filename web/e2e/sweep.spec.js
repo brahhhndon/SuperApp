@@ -15,6 +15,10 @@
  *   misaligned     a row of label-and-number stats whose numbers do not line up
  *   pageWide       the page wider than the screen
  *   unclickable    a tab that cannot be pressed (covered, or not pressable in 3s)
+ *   unlabeled      a field whose only name is its placeholder, which goes as soon as
+ *                  something is typed (axe accepts one; Career had five, Dec 31)
+ *   smallTargets   under a mouse, a button or field under 24px (This week's × was
+ *                  12 x 13, Dec 31)
  *   pastEdge       anything past the screen's right edge that is not in a row
  *                  that scrolls: a bar fixed to the screen never widens the
  *                  page, so pageWide missed Recipe Box's Export at 23px (Oct 29)
@@ -26,12 +30,12 @@
  * What it finds is also written to test-results/sweep-<project>.json.
  */
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { ROUTES, calm, expect, open, test } from './fixtures.js';
+import { ROUTES, UNPICTURED, calm, expect, open, test } from './fixtures.js';
 
 const TABS = '[role="tab"], .section-tab, .shell-side-tab, .k-tab';
 
 function inspect() {
-  const out = { pageWide: [], pastEdge: [], scrollers: [], noWayHome: [], underPill: [], clock24: [], clockStyle: [], longText: [], misaligned: [], shortTargets: [] };
+  const out = { pageWide: [], pastEdge: [], scrollers: [], noWayHome: [], underPill: [], clock24: [], clockStyle: [], longText: [], misaligned: [], shortTargets: [], smallTargets: [], unlabeled: [] };
   // 0. The page itself wider than the screen: everything scrolls sideways.
   if (document.documentElement.scrollWidth > document.documentElement.clientWidth + 1) {
     out.pageWide.push(`${document.documentElement.scrollWidth} in ${document.documentElement.clientWidth}`);
@@ -115,6 +119,23 @@ function inspect() {
       const after = getComputedStyle(el, '::after');
       if (after.content !== 'none' && after.position === 'absolute' && el.offsetParent) r = el.offsetParent.getBoundingClientRect();
       if (r.height < 43.5) out.shortTargets.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24)}"`);
+    }
+  }
+  // 2d. The same under a mouse, at WCAG 2.5.8's 24px. A checkbox is as big as
+  //     its label; a link or an "edit" inside a sentence is exempt.
+  if (matchMedia('(pointer: fine)').matches) {
+    for (const el of document.querySelectorAll('main button, main select, main input, main a[href]')) {
+      if (!visible(el) || getComputedStyle(el).display === 'inline' || el.matches('.career-inline-edit, .visually-hidden')) continue;
+      let r = (el.matches('input') && el.closest('label') ? el.closest('label') : el).getBoundingClientRect();
+      const after = getComputedStyle(el, '::after');
+      if (after.content !== 'none' && after.position === 'absolute' && el.offsetParent) r = el.offsetParent.getBoundingClientRect();
+      if (r.height < 23.5 || r.width < 23.5) out.smallTargets.push(`${name(el)} ${Math.round(r.width)}×${Math.round(r.height)} "${(el.textContent || el.getAttribute('aria-label') || '').trim().slice(0, 24)}"`);
+    }
+  }
+  // 2e. A field named only by its placeholder.
+  for (const el of document.querySelectorAll('input:not([type="hidden"]), select, textarea')) {
+    if (visible(el) && !el.labels?.length && !el.hasAttribute('aria-label') && !el.hasAttribute('aria-labelledby')) {
+      out.unlabeled.push(`${name(el)} "${el.placeholder || ''}"`);
     }
   }
   // 3. A 24-hour time in the words on screen.
@@ -235,7 +256,7 @@ function check(report, file) {
 
 test('every route and tab reads right @sweep', async ({ page }, info) => {
   test.setTimeout(240_000);
-  check(await sweep(page, ROUTES), `sweep-${info.project.name}`);
+  check(await sweep(page, [...ROUTES, ...UNPICTURED]), `sweep-${info.project.name}`);
 });
 
 // The iPhone's Text Size at its largest step before the accessibility sizes

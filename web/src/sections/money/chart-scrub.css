@@ -86,6 +86,12 @@
   outline-offset: 2px;
 }
 
+/* The slider under a finger. */
+@media (pointer: coarse) {
+  .section-money .money-pace-range,
+  .section-money .money-clear-chip { min-height: var(--row-h-sm); }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .section-money .money-clear-chip {
     transition-duration: var(--dur-instant);

@@ -352,6 +352,8 @@
 .section-dining .dn-topbar { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .section-dining .dn-manage { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  color: var(--bone-dim); text-decoration: none; }
 @media (--fine) { .section-dining .dn-manage:hover { color: var(--brass); } }
+/* 24px to press under a mouse (WCAG 2.5.8): the words alone are 16. */
+.section-dining button.dn-manage { min-height: 24px; }
 @media (pointer: coarse) { .section-dining button.dn-manage { min-height: var(--row-h-sm); display: inline-flex; align-items: center; } }
 
 /* ── admin screen ───────────────────────────────────────────────────────── */

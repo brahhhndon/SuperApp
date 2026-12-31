@@ -819,6 +819,8 @@ export default function Settings({ onChanged }) {
         <p className="money-dim">
           A number a month for the categories you care about. Spending shows it as “$420 of $600”, never as a warning.
           Roll over carries what’s left, or what went over, into the next month, from this month on.
+        </p>
+        <p className="money-dim">
           A target is a budget for both people: it counts everything spent in its category, whoever paid.
         </p>
         <ul className="money-rows">

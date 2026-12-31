@@ -199,6 +199,7 @@ function DropLink({ roles, onChanged }) {
           autoComplete="off"
           type="url"
           value={url}
+          aria-label="Link to the talk, article or recording"
           placeholder="https://…"
           onChange={(e) => { setUrl(e.target.value); setError(''); }}
           onKeyDown={(e) => { if (e.key === 'Enter' && url.trim()) read(); }}

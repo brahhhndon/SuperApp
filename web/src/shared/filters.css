@@ -65,6 +65,23 @@
   font-weight: var(--weight-body);
 }
 
+/* With a mouse and the room for it: the label sits beside its pills, and a pill
+   is a mouse's size, not a finger's. Three rows of filters over a list took
+   enough of a laptop's screen to put the first purchase, place or restaurant
+   near or past the bottom of it (review, Dec 24). */
+@media (--expanded) and (--fine) {
+  .filter-set {
+    display: grid;
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+    align-items: baseline;
+  }
+
+  .filter-set > * { grid-column: 2; }
+  .filter-set > .filter-label { grid-column: 1; margin: 0; }
+  .filter-row { padding-bottom: 0; gap: var(--space-1); }
+  .filter-chip { min-height: var(--row-h-xs); padding: var(--space-1) var(--space-2-5); }
+}
+
 /* SavedSearches: one-tap searches above a section's filters (SavedSearches.jsx). */
 
 .saved-searches .saved-add,

@@ -527,6 +527,7 @@
 
 .section-career .career-checkbox {
   display: flex;
+  min-height: 24px;
   gap: var(--space-2);
   align-items: flex-start;
   font-size: var(--text-md);
@@ -978,6 +979,8 @@
 
 /* A tag that can be switched on, as against one that just reports. */
 .section-career .career-tag.toggle {
+  min-height: 24px;
+  font-family: var(--font-body);
   cursor: pointer;
   border-style: dashed;
   color: var(--ink-dim);
@@ -1032,6 +1035,8 @@
   font-size: var(--text-lg);
   line-height: 1;
 }
+/* The arrow alone made it 20px tall under a mouse. */
+@media (--fine) { .section-career .career-move { min-height: 24px; } }
 
 /* Two verbs on one row need to stay two verbs when the row wraps on a phone —
    the media query above turns .career-row into a column, and without this the
