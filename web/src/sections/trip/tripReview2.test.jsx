@@ -4,7 +4,7 @@
  */
 import { fireEvent, render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { HomeCard } from './App.jsx';
+import { HomeCard } from './Now.jsx';
 import { backTo } from './EditTrip.jsx';
 import { OfflineCard } from './Offline.jsx';
 import { MEXICO_CITY, TripConfigContext, fromPlan } from './tripConfig.js';
