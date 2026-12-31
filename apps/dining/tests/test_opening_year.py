@@ -194,11 +194,15 @@ def test_a_standing_list_is_read_as_todays(db, new_years):
     assert row.opening_date == date(2027, 1, 8)
 
 
-def test_the_second_check_cannot_bring_the_old_year_back(db, new_years, monkeypatch):
+@pytest.mark.parametrize("tier, published", [
+    ("greenpoint", "Sun, 20 Dec 2026 10:00:00 GMT"),
+    ("pages", None),                                     # a standing list has no date of its own
+])
+def test_the_second_check_cannot_bring_the_old_year_back(db, new_years, monkeypatch, tier, published):
     monkeypatch.setattr(settings, "discovery_validation_enabled", True)
-    article = _article("Tern & Vale Is Coming in January", "Tern & Vale opens on January 8.")
+    article = _article("Tern & Vale Is Coming in January", "Tern & Vale opens on January 8.", published)
     verdict = {"index": 0, "verdict": "ok", "opening_date": "2026-01-08", "opening_date_basis": "stated"}
-    _, row = _run(db, article, [[_read("2027-01", "month", "opening_soon")], [verdict]])
+    _, row = _run(db, article, [[_read("2027-01", "month", "opening_soon")], [verdict]], tier)
     assert (row.opening_date, row.opening_date_precision) == (date(2027, 1, 8), "stated")
 
 

@@ -490,7 +490,8 @@ Respond with ONLY a JSON array, one object per entry, no markdown fences, no pre
 
 
 def _validate_created(
-    db: Session, result: DiscoveryTierResult, created_pairs: List[tuple], seen_this_run: dict
+    db: Session, result: DiscoveryTierResult, created_pairs: List[tuple], seen_this_run: dict,
+    written_on: Optional[date_type] = None,
 ) -> None:
     """A second, focused pass over rows this batch just created: fill what
     the batch extraction left blank, correct clear errors, and withdraw
@@ -562,7 +563,7 @@ def _validate_created(
         # that read "opens August 14" in the body.
         filled, parsed_precision = _parse_opening_date(verdict.get("opening_date"))
         basis = _basis_for(verdict, parsed_precision)
-        filled, status = _in_its_year(row.name, filled, basis, row.opening_status, articles)
+        filled, status = _in_its_year(row.name, filled, basis, row.opening_status, articles, written_on)
         if filled is not None and _precision_rank(filled, basis) > _precision_rank(
             row.opening_date, row.opening_date_precision
         ):
@@ -697,6 +698,8 @@ def _run_batch(
     result.candidates_extracted = len(candidates)
     created_pairs: List[tuple] = []
     known = _known_places(db, seen_this_run)
+    # A standing list has no date of its own, and is read as today's.
+    written_on = now_local().date() if tier == "pages" else None
 
     for candidate in candidates:
         if not isinstance(candidate, dict):
@@ -747,11 +750,10 @@ def _run_batch(
         date_basis = _basis_for(candidate, parsed_precision)
         if raw_status not in ("already_open", "opening_soon", "future_announcement"):
             raw_status = ""
-        # Before anything below reads either: they decide what is hidden. A
-        # standing list has no date of its own, and is read as today's.
+        # Before anything below reads either: they decide what is hidden.
         opening_date, settled_status = _in_its_year(
             name, opening_date, date_basis, raw_status or None,
-            [article] if article is not None else [], now_local().date() if tier == "pages" else None,
+            [article] if article is not None else [], written_on,
         )
         raw_status = settled_status or ""
         status = raw_status or "already_open"
@@ -899,7 +901,7 @@ def _run_batch(
         result.created += 1
 
     if created_pairs and settings.discovery_validation_enabled:
-        _validate_created(db, result, created_pairs, seen_this_run)
+        _validate_created(db, result, created_pairs, seen_this_run, written_on)
 
     return result
 
