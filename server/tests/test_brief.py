@@ -65,7 +65,7 @@ class TestASurprise:
 
     SURPRISE = {"date": "2026-11-12", "name": "Lilia", "status": "confirmed", "time": "19:30",
                 "surprise": True, "notes": "Conf #A1B2C3"}
-    # The partner's view of the same night (main._night_view).
+    # The partner's view of the same night (seen.night_view).
     HERS = {"date": "2026-11-12", "name": "Busy", "status": "confirmed", "time": None,
             "surprise": False, "locked": True, "notes": ""}
 

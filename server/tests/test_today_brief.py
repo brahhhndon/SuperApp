@@ -28,7 +28,7 @@ def a_day(night=None, meals=(), saved=(), stops=(), warnings=()):
 
 
 LILIA = {"id": 7, "date": "2026-11-14", "name": "Lilia", "status": "planned", "time": "20:00", "notes": "", "surprise": False}
-# The partner's view of his surprise (main._night_view).
+# The partner's view of his surprise (seen.night_view).
 BUSY = {"id": 9, "date": "2026-11-14", "name": "Busy", "status": "confirmed", "time": None, "notes": "",
         "surprise": False, "locked": True}
 DROP = {"id": "drop:3:2026-11-14T10:00:00-05:00", "level": "today", "section": "dining",

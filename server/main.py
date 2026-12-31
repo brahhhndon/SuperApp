@@ -355,7 +355,7 @@ app.include_router(dining_partner_calendar.oauth_router)
 
 # Gmail on one label (core/mail.py): the owner's routes, and the consent's
 # round-trip at /auth/gmail/..., beside Calendar's and for the same reason.
-from server import mail_api  # noqa: E402
+from server import mail_api, seen  # noqa: E402
 
 app.include_router(mail_api.router)
 app.include_router(mail_api.oauth_router)
@@ -855,24 +855,6 @@ def _one_schedule(scheduler: Any, job_id: str) -> Dict[str, Any]:
 # ── One date, all three sections ─────────────────────────────────────────────
 
 
-PARTNER_BUSY = "Busy"
-
-
-def _saved_scope() -> tuple:
-    """Whose saved events Today and the day read, as an SQL clause and its arguments.
-
-    NYC Today keeps them per verified email (`user_key`). The owner's Today reads
-    his, which is everyone's but the partner's, as it always was with one user;
-    the partner's reads hers and nothing of his. With no partner email known she
-    has none."""
-    city_gate = city.access_gate
-
-    if access_core.is_partner():
-        key = city_gate.user_key_for_email(access_core.viewer_email())
-        return (" AND user_key = ?", [key]) if key else (" AND 0", [])
-    return city_gate.saved_scope("owner")
-
-
 def _follow_news(city_app, day) -> List[Dict[str, Any]]:
     """The shows found for this person's follows on `day` or the day before,
     each with its sentence ("New: Caribou announced at Brooklyn Steel, Feb 12")."""
@@ -882,55 +864,13 @@ def _follow_news(city_app, day) -> List[Dict[str, Any]]:
     if conn is None:
         return []
     try:
-        scope, scope_args = _saved_scope()           # hers, or his: never the other's
+        scope, scope_args = seen.saved_scope()       # hers, or his: never the other's
         shows = followlib.news_for_day(conn, day, scope, scope_args)
     finally:
         conn.close()
     return [{"title": s["title"], "venue": s["venue"] or "", "date": s["event_date"],
              "time": s["time"] or "", "url": s["url"] or "", "name": s["name"],
              "kind": s["kind"], "said": followlib.phrase(s)} for s in shows]
-
-
-def _seen_nights(rows) -> List[Any]:
-    """The planned nights the person asking is told of: for the partner, not a
-    surprise he called off, which Date Night's own routes leave out too
-    (viewer.called_off): to her that evening is simply free (Neon review of
-    2026-11-22, #9: /api/day drew it as a cancelled "Busy")."""
-    from app import viewer
-
-    return [r for r in rows if not viewer.called_off(r)]
-
-
-def _night_view(session, night) -> Dict[str, Any]:
-    """A planned night as /api/day and /api/home show it, its name resolved."""
-    from app.models import Restaurant
-
-    if access_core.is_partner() and bool(getattr(night, "surprise", False)):
-        # Not hers to read (the owner, 2026-11-11): the date is taken, and that is all.
-        # Not even whether he has confirmed it: "planned", as viewer.night draws it.
-        return {
-            "id": night.id,
-            "date": str(night.date)[:10] if night.date else None,
-            "name": PARTNER_BUSY,
-            "status": "planned",
-            "time": None,
-            "notes": "",
-            "surprise": False,
-            "locked": True,
-        }
-    name = night.custom_name
-    if not name and night.restaurant_id:
-        restaurant = session.get(Restaurant, night.restaurant_id)
-        name = restaurant.name if restaurant else None
-    return {
-        "id": night.id,
-        "date": str(night.date)[:10] if night.date else None,
-        "name": name or "Planned",
-        "status": night.status,
-        "time": night.reservation_time,
-        "notes": night.notes or "",
-        "surprise": bool(getattr(night, "surprise", False)),
-    }
 
 
 @app.get("/api/day/{date}")
@@ -1010,18 +950,16 @@ def _one_day(date: str, brief: bool = False, at: Optional[str] = None) -> JSONRe
         from sqlalchemy import select
 
         from app.database import SessionLocal as DiningSession
-        from app.models import CalendarBlock, PlannedNight
+        from app.models import CalendarBlock
 
         session = DiningSession()
         try:
-            night = next(iter(_seen_nights(session.scalars(
-                select(PlannedNight).where(PlannedNight.date == day)
-            ).all())), None)
+            night = next(iter(seen.nights(session, day, day)), None)
             block = session.scalars(
                 select(CalendarBlock).where(CalendarBlock.date == day)
             ).first()
             out["dining"] = {
-                "planned": None if night is None else _night_view(session, night),
+                "planned": night,
                 "block": None if block is None else {
                     "type": block.block_type,
                     # A block is a day on his calendar: she sees that it is taken, not why.
@@ -1061,51 +999,44 @@ def _one_day(date: str, brief: bool = False, at: Optional[str] = None) -> JSONRe
     try:
         import city as city_app
 
-        conn = city_app._saved_conn()
-        if conn is None:
+        rows = seen.saved_events(
+            "event_key, event_date, title, venue, address, url, source, "
+            "category, price, time, payload, status",
+            "event_date = ?", [day.isoformat()])
+        if rows is None:
             out["city"] = {"saved": []}
         else:
-            try:
-                scope, scope_args = _saved_scope()
-                rows = conn.execute(
-                    "SELECT event_key, event_date, title, venue, address, url, source, "
-                    "category, price, time, payload, status FROM saved_events "
-                    "WHERE event_date = ?" + scope,
-                    [day.isoformat()] + scope_args,
-                ).fetchall()
-                saved_items = []
-                for ek, ed, t, v, addr, u, src, cat, pr, tm, raw_payload, st in rows:
-                    item: Dict[str, Any] = {
-                        "event_key": ek or "",
-                        "date": ed or day.isoformat(),
-                        "title": t,
-                        "venue": v or "",
-                        "address": addr or "",
-                        "url": u or "",
-                        "source": src or "",
-                        "category": cat or "",
-                        "price": pr or "",
-                        "time": tm or "",
-                    }
-                    if st:
-                        item["event_status"] = st
-                    if raw_payload:
-                        try:
-                            extra = json.loads(raw_payload)
-                        except (TypeError, ValueError):
-                            extra = None
-                        if isinstance(extra, dict):
-                            for pk in (
-                                "description", "image_url", "lineup", "neighborhood",
-                                "zip_code", "indoor_outdoor", "is_free",
-                                "time_of_day", "tickets_sold_out",
-                            ):
-                                if pk in extra and extra[pk] not in (None, "", []):
-                                    item[pk] = extra[pk]
-                    saved_items.append(item)
-                out["city"] = {"saved": _by_clock(saved_items)}
-            finally:
-                conn.close()
+            saved_items = []
+            for ek, ed, t, v, addr, u, src, cat, pr, tm, raw_payload, st in rows:
+                item: Dict[str, Any] = {
+                    "event_key": ek or "",
+                    "date": ed or day.isoformat(),
+                    "title": t,
+                    "venue": v or "",
+                    "address": addr or "",
+                    "url": u or "",
+                    "source": src or "",
+                    "category": cat or "",
+                    "price": pr or "",
+                    "time": tm or "",
+                }
+                if st:
+                    item["event_status"] = st
+                if raw_payload:
+                    try:
+                        extra = json.loads(raw_payload)
+                    except (TypeError, ValueError):
+                        extra = None
+                    if isinstance(extra, dict):
+                        for pk in (
+                            "description", "image_url", "lineup", "neighborhood",
+                            "zip_code", "indoor_outdoor", "is_free",
+                            "time_of_day", "tickets_sold_out",
+                        ):
+                            if pk in extra and extra[pk] not in (None, "", []):
+                                item[pk] = extra[pk]
+                saved_items.append(item)
+            out["city"] = {"saved": _by_clock(saved_items)}
         # What the people you follow announced this morning or yesterday
         # (apps/city/follows.py), yours only: the brief names it.
         out["city"]["announced"] = _follow_news(city_app, day)
@@ -1201,15 +1132,11 @@ def week_strip(around: Optional[str] = Query(None, description="YYYY-MM-DD insid
         from sqlalchemy import select
 
         from app.database import SessionLocal as DiningSession
-        from app.models import CalendarBlock, PlannedNight
+        from app.models import CalendarBlock
 
         session = DiningSession()
         try:
-            nights = session.scalars(
-                select(PlannedNight).where(PlannedNight.date >= start, PlannedNight.date <= end)
-            ).all()
-            for n in _seen_nights(nights):
-                view = _night_view(session, n)
+            for view in seen.nights(session, start, end):
                 if view.get("status") == "cancelled":
                     continue
                 entry = days_by_iso.get(view.get("date"))
@@ -1252,24 +1179,13 @@ def week_strip(around: Optional[str] = Query(None, description="YYYY-MM-DD insid
 
     # ── city: saved events ───────────────────────────────────────────────────
     try:
-        import city as city_app
-
-        conn = city_app._saved_conn()
-        if conn is not None:
-            try:
-                scope, scope_args = _saved_scope()
-                rows = conn.execute(
-                    "SELECT event_date, COUNT(*) FROM saved_events "
-                    "WHERE event_date BETWEEN ? AND ?" + scope + " GROUP BY event_date",
-                    [start.isoformat(), end.isoformat()] + scope_args,
-                ).fetchall()
-            finally:
-                conn.close()
-            for event_date, count in rows:
-                entry = days_by_iso.get(event_date)
-                if entry is not None and count:
-                    entry["has_event"] = True
-                    entry["event_count"] = int(count)
+        rows = seen.saved_events("event_date, COUNT(*)", "event_date BETWEEN ? AND ?",
+                                 [start.isoformat(), end.isoformat()], then="GROUP BY event_date")
+        for event_date, count in rows or []:
+            entry = days_by_iso.get(event_date)
+            if entry is not None and count:
+                entry["has_event"] = True
+                entry["event_count"] = int(count)
     except Exception as exc:                          # noqa: BLE001
         errors["city"] = _section_error(exc)
 
@@ -1377,19 +1293,12 @@ def _home_facts(at: Optional[str], for_widget: bool, day: Optional[str]):
 
     nights = []
     try:
-        from sqlalchemy import select
-
         from app.database import SessionLocal as DiningSession
-        from app.models import PlannedNight
 
         session = DiningSession()
         try:
-            rows = session.scalars(
-                # Not the canceled ones: six of them ahead of a dinner hid it.
-                select(PlannedNight).where(PlannedNight.date >= today, PlannedNight.status != "cancelled")
-                .order_by(PlannedNight.date).limit(6)
-            ).all()
-            nights = [_night_view(session, n) for n in _seen_nights(rows)]
+            # Not the canceled ones: six of them ahead of a dinner hid it.
+            nights = seen.nights(session, today, cancelled=False, limit=6)
         finally:
             session.close()
     except Exception as exc:                      # noqa: BLE001
@@ -1439,18 +1348,7 @@ def _home_facts(at: Optional[str], for_widget: bool, day: Optional[str]):
 
     saved = []
     try:
-        conn = city._saved_conn()
-        if conn is not None:
-            try:
-                scope, scope_args = _saved_scope()
-                rows = conn.execute(
-                    "SELECT event_date, title, venue, time FROM saved_events "
-                    "WHERE event_date BETWEEN ? AND ?" + scope,
-                    [today.isoformat(), end] + scope_args,
-                ).fetchall()
-            finally:
-                conn.close()
-            saved = _by_clock([{"date": d, "title": t, "venue": v or "", "time": tm or ""} for d, t, v, tm in rows])
+        saved = seen.saved_between(today, date_type.fromisoformat(end))
     except Exception as exc:                      # noqa: BLE001
         errors["city"] = _section_error(exc)
 
@@ -1619,31 +1517,17 @@ def _upcoming(day, days: int) -> Dict[str, Any]:
     nights: List[Dict[str, Any]] = []
     saved: List[Dict[str, Any]] = []
     try:
-        from sqlalchemy import select
-
         from app.database import SessionLocal as DiningSession
-        from app.models import PlannedNight
 
         session = DiningSession()
         try:
-            rows = session.scalars(select(PlannedNight).where(PlannedNight.date >= first, PlannedNight.date <= last)
-                                   .order_by(PlannedNight.date)).all()
-            nights = [_night_view(session, n) for n in _seen_nights(rows)]
+            nights = seen.nights(session, first, last)
         finally:
             session.close()
     except Exception:                                 # noqa: BLE001
         log.exception("today: the coming nights could not be read")
     try:
-        conn = city._saved_conn()
-        if conn is not None:
-            try:
-                scope, scope_args = _saved_scope()
-                rows = conn.execute(
-                    "SELECT event_date, title, venue, time FROM saved_events WHERE event_date BETWEEN ? AND ?"
-                    + scope, [first.isoformat(), last.isoformat()] + scope_args).fetchall()
-            finally:
-                conn.close()
-            saved = _by_clock([{"date": d, "title": t, "venue": v or "", "time": tm or ""} for d, t, v, tm in rows])
+        saved = seen.saved_between(first, last)
     except Exception:                                 # noqa: BLE001
         log.exception("today: the coming saved events could not be read")
     return {"nights": nights, "saved": saved}
@@ -1872,13 +1756,11 @@ def _review_facts(today, start, end) -> Dict[str, Any]:
         from sqlalchemy import select
 
         from app.database import SessionLocal as DiningSession
-        from app.models import PlannedNight, Restaurant
+        from app.models import Restaurant
 
         session = DiningSession()
         try:
-            rows = session.scalars(select(PlannedNight).where(PlannedNight.date >= start, PlannedNight.date <= end)
-                                   .order_by(PlannedNight.date)).all()
-            facts["nights"] = [_night_view(session, n) for n in _seen_nights(rows)]
+            facts["nights"] = seen.nights(session, start, end)
             facts["restaurants"] = [{"name": r.name, "starred": bool(r.starred), "closed": bool(r.closed)}
                                     for r in session.scalars(select(Restaurant).order_by(Restaurant.name))]
         finally:
@@ -1910,17 +1792,8 @@ def _review_facts(today, start, end) -> Dict[str, Any]:
     except Exception as exc:                          # noqa: BLE001
         errors["kitchen"] = _section_error(exc)
     try:
-        conn = city._saved_conn()
-        if conn is not None:
-            try:
-                # The weekly review is the owner's: his saved events, never the partner's.
-                scope, scope_args = city.access_gate.saved_scope("owner")
-                facts["events"] = _by_clock([{"date": d, "title": t, "venue": v or "", "time": tm or ""}
-                                             for d, t, v, tm in conn.execute(
-                    "SELECT event_date, title, venue, time FROM saved_events WHERE event_date BETWEEN ? AND ?" + scope,
-                    [start.isoformat(), end.isoformat(), *scope_args])])
-            finally:
-                conn.close()
+        # The weekly review is the owner's: his saved events, never the partner's.
+        facts["events"] = seen.saved_between(start, end, person="owner")
     except Exception as exc:                          # noqa: BLE001
         errors["city"] = _section_error(exc)
     try:
@@ -2850,24 +2723,16 @@ def search_everything(q: str = "", limit: int = 8, meaning: bool = True) -> Dict
 
     # ── city: events you saved ──────────────────────────────────────────────
     try:
-        conn = city._saved_conn()
-        if conn is not None:
-            try:
-                scope, scope_args = _saved_scope()           # hers, or his: never the other's
-                rows = conn.execute(
-                    "SELECT title, venue, event_date FROM saved_events "
-                    "WHERE (title LIKE ? ESCAPE '\\' OR venue LIKE ? ESCAPE '\\')" + scope + " "
-                    "ORDER BY event_date DESC LIMIT ?",
-                    [like, like] + scope_args + [limit],
-                ).fetchall()
-                results["city"] = [
-                    _hit("city", row[0],
-                         " · ".join(x for x in (row[1], row[2]) if x),
-                         "saved event")
-                    for row in rows
-                ]
-            finally:
-                conn.close()
+        rows = seen.saved_events("title, venue, event_date",
+                                 "title LIKE ? ESCAPE '\\' OR venue LIKE ? ESCAPE '\\'", [like, like],
+                                 then="ORDER BY event_date DESC LIMIT ?", then_args=[limit])
+        if rows is not None:
+            results["city"] = [
+                _hit("city", row[0],
+                     " · ".join(x for x in (row[1], row[2]) if x),
+                     "saved event")
+                for row in rows
+            ]
     except Exception as exc:                          # noqa: BLE001
         errors["city"] = _section_error(exc)
 

@@ -21,7 +21,7 @@ last 7 days, or marked "Less like this", stays away; and every "Less like
 this" on a kind of card ranks that kind lower for 30 days.
 
 A surprise night is never in a card for the partner: her nights arrive as
-main._night_view draws them ("Busy", locked, no time and no place), and a
+seen.night_view draws them ("Busy", locked, no time and no place), and a
 locked night makes no card at all, here or in tomorrow's preview.
 
 Pure: main.py gathers the facts, this file words them, and
