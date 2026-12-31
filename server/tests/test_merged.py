@@ -1598,7 +1598,7 @@ class TestEverySettingIsADecision:
         # This list was the hole that let CAREER_DB_PATH ship unforwarded:
         # apps/career and apps/kitchen were simply never scanned, so the guard
         # was quietly checking three quarters of the app.
-        sources = [root / "core", root / "server", root / "apps" / "city" / "city.py",
+        sources = [root / "core", root / "server", *sorted((root / "apps" / "city").glob("*.py")),
                    root / "apps" / "dining" / "app",
                    root / "apps" / "kitchen" / "kitchen",
                    root / "apps" / "career",

@@ -398,3 +398,27 @@ def select(boroughs: Sequence[str], neighborhood: Optional[str] = None,
 
     chosen.extend(pool(lambda s: s.borough is None)[:citywide])
     return chosen
+
+
+# **The label every blog event reports as, and it must equal the fan-out label.**
+#
+# `raw_source_counts` is keyed by the job's label in `jobs`; `shown` in
+# check-sources.sh and every per-source number on screen is keyed by each event's
+# own `source` field. Setting `source` to the outlet's name split one source into
+# two halves that each looked broken:
+#
+#     Brooklyn Magazine         0       4
+#     Local blogs              19       0
+#
+# — and "RETURNED NOTHING: Brooklyn Magazine" was raised for an outlet that had
+# just returned four events. Worse quietly: `source_health` records telemetry under
+# "Local blogs" and compares each source to its own history, so an outlet named
+# only in events would never accumulate any, and the label that does would be
+# compared against a yield that changes with which outlets a search selected.
+#
+# Every other fetcher already gets this right by using a literal that matches its
+# label. The outlet is still named, in `source_detail` and in the description.
+LOCAL_BLOGS_LABEL = "Local blogs"
+
+# The sources whose events are a model's reading of prose.
+MODEL_READ_SOURCES = ("the skint", LOCAL_BLOGS_LABEL)

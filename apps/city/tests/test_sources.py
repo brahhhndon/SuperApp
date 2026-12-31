@@ -24,6 +24,8 @@ from __future__ import annotations
 import pytest
 
 import city as app
+import event_facts
+import ranking
 from tests import replay
 
 DATE = "2026-09-12"          # the recorded day, a Saturday
@@ -295,7 +297,7 @@ class TestSourcesParse:
         import ast
         import inspect
 
-        tree = ast.parse(inspect.getsource(app._classify_time))
+        tree = ast.parse(inspect.getsource(event_facts._classify_time))
         returned = {n.value.value for n in ast.walk(tree)
                     if isinstance(n, ast.Return)
                     and isinstance(n.value, ast.Constant)
@@ -330,7 +332,7 @@ class TestPipeline:
 
     def test_dedupe_does_not_lose_events_wholesale(self, monkeypatch):
         events, _ = run(monkeypatch, "songkick")
-        deduped = app._dedupe_events(list(events))
+        deduped = ranking._dedupe_events(list(events))
         assert len(deduped) <= len(events)
         # Songkick lists co-headliners separately, so some collapsing is
         # expected — but losing most of a page is a bug, not a merge.
@@ -340,26 +342,26 @@ class TestPipeline:
         """Running it twice must not merge anything further. If it does, the
         merge depends on ordering and the result is not stable."""
         events, _ = run(monkeypatch, "songkick")
-        once = app._dedupe_events(list(events))
-        twice = app._dedupe_events(list(once))
+        once = ranking._dedupe_events(list(events))
+        twice = ranking._dedupe_events(list(once))
         assert len(twice) == len(once)
 
     def test_popularity_scores_everything(self, monkeypatch):
         events, _ = run(monkeypatch, "resident_advisor")
-        app._apply_popularity(events)
+        ranking._apply_popularity(events)
         assert all(0.0 <= e["_pop_score"] <= 1.0 for e in events)
 
     def test_sorting_is_total_and_stable(self, monkeypatch):
         events, _ = run(monkeypatch, "donyc")
-        app._apply_popularity(events)
-        first = [e["title"] for e in sorted(events, key=app._sort_key)]
-        second = [e["title"] for e in sorted(events, key=app._sort_key)]
+        ranking._apply_popularity(events)
+        first = [e["title"] for e in sorted(events, key=ranking._sort_key)]
+        second = [e["title"] for e in sorted(events, key=ranking._sort_key)]
         assert first == second
 
     def test_events_survive_the_full_transform(self, monkeypatch):
         events, _ = run(monkeypatch, "eventbrite")
-        app._apply_popularity(events)
-        result = sorted(app._dedupe_events(events), key=app._sort_key)
+        ranking._apply_popularity(events)
+        result = sorted(ranking._dedupe_events(events), key=ranking._sort_key)
         assert result
         assert all(e.get("title") for e in result)
 
@@ -386,7 +388,7 @@ class TestAPriceNobodyStatedIsNotFree:
         ("", False), ("15", False), ("$20", False), ("TBA", False),
     ])
     def test_free_is_an_explicit_zero_or_the_word(self, raw, free):
-        assert app._explicitly_free(raw) is free
+        assert event_facts._explicitly_free(raw) is free
 
 
 # ── Geography ────────────────────────────────────────────────────────────────

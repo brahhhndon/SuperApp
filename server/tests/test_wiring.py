@@ -34,7 +34,7 @@ ROOTS = [REPO, REPO / "apps" / "city", REPO / "apps" / "dining", REPO / "apps" /
 
 # Trees whose attribute references are checked. Tests are excluded: they reach
 # into modules deliberately and monkeypatch names that do not exist yet.
-TREES = [REPO / "core", REPO / "server", REPO / "apps" / "city" / "city.py",
+TREES = [REPO / "core", REPO / "server", *sorted((REPO / "apps" / "city").glob("*.py")),
          REPO / "apps" / "dining" / "app", REPO / "apps" / "kitchen" / "kitchen"]
 
 SKIP_DIRS = {".venv", "node_modules", "__pycache__", "tests", "pytests", "scripts"}

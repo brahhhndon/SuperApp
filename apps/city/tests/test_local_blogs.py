@@ -862,8 +862,9 @@ class TestEveryEventReportsItsFanOutLabel:
         import ast
         import pathlib
 
-        tree = ast.parse(pathlib.Path(app.__file__).read_text(encoding="utf-8"))
-        literals = [node for node in ast.walk(tree)
+        here = pathlib.Path(app.__file__).parent
+        literals = [node for path in sorted(here.glob("*.py"))
+                    for node in ast.walk(ast.parse(path.read_text(encoding="utf-8")))
                     if isinstance(node, ast.Constant) and node.value == "Local blogs"]
         assert len(literals) == 1, (
             "the label should be one literal assigned to LOCAL_BLOGS_LABEL; found "

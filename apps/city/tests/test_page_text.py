@@ -6,6 +6,8 @@ import time
 import pytest
 
 import city as app
+import event_facts
+import ranking
 from core import page_text
 
 
@@ -51,8 +53,8 @@ def test_no_page_takes_long(piece):
 @pytest.mark.parametrize("piece", ["1", "1 ", "7-", "7pm", " ", "$1,", "free ", "a|", "12:00 (noon) "])
 def test_no_title_or_time_takes_long(piece):
     text = piece * (200_000 // len(piece))
-    for read in (app._clock_span, app._classify_time, app._title_key, app._stated_price,
-                 lambda t: app._title_words({"title": t})):
+    for read in (event_facts._clock_span, event_facts._classify_time, ranking._title_key, event_facts._stated_price,
+                 lambda t: ranking._title_words({"title": t})):
         began = time.process_time()
         read(text)
         assert time.process_time() - began < 2
