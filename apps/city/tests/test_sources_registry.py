@@ -14,6 +14,8 @@ mistake already made in this file or its neighbors:
 import sys
 import os
 
+import pytest
+
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
 
@@ -455,8 +457,9 @@ class TestNoSourceClaimsTheWrongBorough:
     exactly the borough migration a reader runs it to watch.
     """
 
-    def test_no_string_literal_names_a_borough(self):
-        """Every string in city.py, via the AST — not just the fetchers.
+    @pytest.mark.parametrize("name", ["city.py", "boroughs.py", "event_facts.py", "ranking.py"])
+    def test_no_string_literal_names_a_borough(self, name):
+        """Every string in city.py and the files split from it, via the AST — not just the fetchers.
 
         The first version of this guard walked `_fetch_*` functions and only
         looked at lines containing `print(` or an f-string. It found three data
@@ -487,7 +490,7 @@ class TestNoSourceClaimsTheWrongBorough:
             r"\b(the|at|bar|club|lounge|rooftop|hotel|nyc|brooklyn|ny|usa|venue|hall|room)\b",
         }
         labels = [b["label"] for b in city.BOROUGHS.values()]
-        source_path = pathlib.Path(city.__file__)
+        source_path = pathlib.Path(city.__file__).parent / name
         tree = ast.parse(source_path.read_text(encoding="utf-8"))
 
         # Docstrings are string literals too, and comments explaining these bugs
@@ -515,9 +518,9 @@ class TestNoSourceClaimsTheWrongBorough:
                         "_STREETS_ELSEWHERE"}
         registry = set()
         for node in tree.body:
-            if isinstance(node, ast.Assign) and any(
-                    isinstance(t, ast.Name) and t.id in VOCABULARIES
-                    for t in node.targets):
+            targets = (node.targets if isinstance(node, ast.Assign)
+                       else [node.target] if isinstance(node, ast.AnnAssign) else [])
+            if any(isinstance(t, ast.Name) and t.id in VOCABULARIES for t in targets):
                 for inner in ast.walk(node):
                     registry.add(id(inner))
 

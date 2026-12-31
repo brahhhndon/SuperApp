@@ -10,6 +10,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 import city
+import ranking
 import venue_geo as vg
 from core import access as coreaccess
 from tests import replay
@@ -114,7 +115,7 @@ def test_dedupe_keeps_a_point_from_the_duplicate():
     a = {"title": "Big Show", "_event_date": "2026-11-20", "venue": "Elsewhere", "description": "x" * 50,
          "url": "https://a.test", "image_url": "https://a.test/i.jpg", "time": "8:00pm"}
     b = {"title": "Big Show", "_event_date": "2026-11-20", "venue": "Elsewhere", "lat": 40.7066, "lon": -73.9232}
-    merged = city._dedupe_events([a, b])
+    merged = ranking._dedupe_events([a, b])
     assert len(merged) == 1 and merged[0]["lat"] == 40.7066 and merged[0]["lon"] == -73.9232
 
 

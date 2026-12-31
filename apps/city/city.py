@@ -33,6 +33,27 @@ from core import llm as corellm
 
 import backups
 import sources_registry
+from boroughs import BOROUGHS, _BOROUGH_NAME_HINTS
+from event_facts import (
+    EVENT_STATUSES,
+    TIME_TEXT_MAX,
+    _LINK_MARK,
+    _classify_time,
+    _clock_span,
+    _explicitly_free,
+    _stated_price,
+    _status_from_word,
+    event_status,
+)
+from ranking import (
+    _apply_popularity,
+    _as_count,
+    _dedupe_events,
+    _sort_key,
+    _start_minutes,
+    _title_key,
+)
+from sources_registry import LOCAL_BLOGS_LABEL, MODEL_READ_SOURCES
 import httpx
 import html as ihtml
 import json
@@ -114,82 +135,6 @@ if _env_flag("ALLOW_CORS", True):
 
 # --- Config ---
 
-# Everything borough-specific lives here. Each source used to hardcode its own
-# Brooklyn test; they now all read from this table, so switching on another
-# borough is filling in one entry and adding it to ENABLED_BOROUGHS — not
-# touching eleven fetchers.
-#
-#   zips            postal codes, used to resolve an address to a borough
-#   park_prefix     NYC Parks park IDs are borough-prefixed (B/M/Q/R/X)
-#   open_data       value of event_borough in the city's permitted-events table
-#   eventbrite      slug in eventbrite.com/d/<slug>/all-events/
-#   dice_tokens     neighborhood words that appear in Dice event URL slugs
-#   meetup_locality localities Meetup reports for venues in this borough
-#   reddit_subs     subreddits worth searching for this borough
-#   neighborhoods   the picker options, ordered
-BOROUGHS = {
-    "brooklyn": {
-        "label": "Brooklyn",
-        "enabled": True,
-        "park_prefix": "B",
-        "open_data": "Brooklyn",
-        "dice_tokens": ("brooklyn", "williamsburg", "bushwick", "greenpoint",
-                        "bed-stuy", "gowanus", "park-slope", "crown-heights"),
-        "meetup_locality": {"brooklyn", "kings county", "kings"},
-        "meetup_search": "us--ny--Brooklyn",
-        "reddit_subs": ["brooklyn", "williamsburg", "bushwick", "greenpoint"],
-    },
-
-    # ── Not yet switched on ───────────────────────────────────────────────────
-    # The plumbing reads these the same way it reads Brooklyn. To enable one:
-    # fill in its neighborhoods, set "enabled": True, and add its key to the
-    # ENABLED_BOROUGHS env var. No fetcher changes required.
-    "manhattan": {
-        "label": "Manhattan",
-        "enabled": False,
-        "park_prefix": "M",
-        "open_data": "Manhattan",
-        "dice_tokens": ("manhattan", "new-york", "lower-east-side", "east-village",
-                        "west-village", "harlem", "chelsea", "soho"),
-        "meetup_locality": {"manhattan", "new york", "new york county"},
-        "meetup_search": "us--ny--New York",
-        # Not "AskNYC": it is one of the two city-wide subs every borough gets
-        # anyway, and listing it here made it count as both a borough-specific
-        # sub and a generic one — so the rule that specific ones are polled
-        # first could not be stated about Manhattan at all.
-        "reddit_subs": ["nyc", "Manhattan"],
-    },
-    "queens": {
-        "label": "Queens",
-        "enabled": False,
-        "park_prefix": "Q",
-        "open_data": "Queens",
-        "dice_tokens": ("queens", "astoria", "long-island-city", "ridgewood", "flushing"),
-        "meetup_locality": {"queens", "queens county", "astoria", "long island city"},
-        "meetup_search": "us--ny--Queens",
-        "reddit_subs": ["Queens", "astoria", "LongIslandCity"],
-    },
-    "bronx": {
-        "label": "The Bronx",
-        "enabled": False,
-        "park_prefix": "X",
-        "open_data": "Bronx",
-        "dice_tokens": ("bronx",),
-        "meetup_locality": {"bronx", "bronx county"},
-        "meetup_search": "us--ny--Bronx",
-        "reddit_subs": ["bronx"],
-    },
-    "staten-island": {
-        "label": "Staten Island",
-        "enabled": False,
-        "park_prefix": "R",
-        "open_data": "Staten Island",
-        "dice_tokens": ("staten-island",),
-        "meetup_locality": {"staten island", "richmond county"},
-        "meetup_search": "us--ny--Staten Island",
-        "reddit_subs": ["statenisland"],
-    },
-}
 
 # Which boroughs actually run. Defaults to whatever is marked enabled above;
 # override with ENABLED_BOROUGHS=brooklyn,queens to switch more on.
@@ -223,23 +168,6 @@ NEIGHBORHOOD_SUBS = {
     "inwood":             "Inwood",
 }
 
-
-# ── Geography has one owner ───────────────────────────────────────────────────
-# `core/geo_nyc.py` holds every borough's neighborhoods and their zips; the dict
-# above holds only how each *source* names a place — Eventbrite slugs, Dice
-# tokens, subreddits, park prefixes, open-data values.
-#
-# It used to hold both, and the copies had already diverged in the worst
-# direction: identical for Brooklyn, and present *only* here for the other four.
-# So geo_nyc could resolve all 179 zips to a borough and only Brooklyn's 40 to a
-# neighborhood — and `_neighborhoods_of` reads geo_nyc. A Manhattan event
-# therefore passed the borough filter and came out with no neighborhood at all,
-# which means the picker offered 22 Manhattan neighborhoods and every one of them
-# showed nothing. Four boroughs and 91 neighborhoods were affected.
-for _bk, _bcfg in BOROUGHS.items():
-    _bcfg["neighborhoods"] = (geo_nyc.BOROUGHS.get(_bk) or {}).get("neighborhoods") or {}
-    # The zips too, for the same reason. geo_nyc is the geographer.
-    _bcfg["zips"] = set((geo_nyc.BOROUGHS.get(_bk) or {}).get("zips") or ())
 
 ENABLED_BOROUGHS = [b for b in _env_boroughs if b in BOROUGHS] or \
                    [k for k, v in BOROUGHS.items() if v.get("enabled")]
@@ -327,7 +255,6 @@ def _boroughs_for_search(neighborhood: str = "") -> list:
 CATEGORIES = ["Concerts & Music", "Food & Restaurants", "Meetups & Networking",
                "Arts & Culture", "Outdoor & Recreation", "Markets & Shopping",
                "Comedy & Theater", "Sports & Fitness"]
-
 
 
 # ── Free search (no API key) ──────────────────────────────────────────────────
@@ -434,55 +361,6 @@ def _safe_dig(obj, *keys):
     return obj
 
 
-# What a listing says about the event itself, apart from the price: sold out,
-# cancelled, or moved (postponed or rescheduled: a new date, time or venue).
-# None is the ordinary case, on sale or not said. Until 2026-11-06 "sold out"
-# stood for all three — Ticketmaster's cancelled and postponed and
-# Eventbrite's `is_cancelled` were folded into `tickets_sold_out` — so a show
-# the venue had cancelled was starred, saved and shown as merely sold out
-# (docs/specs/smart-states.md, §2.3).
-EVENT_STATUSES = ("sold_out", "cancelled", "moved")
-# When two listings of one event disagree, the graver word stands: a show one
-# source has cancelled is cancelled, whatever another still says.
-_STATUS_RANK = {"sold_out": 1, "moved": 2, "cancelled": 3}
-
-
-def _status_from_word(word) -> Optional[str]:
-    """A source's own status word as one of EVENT_STATUSES, or None.
-
-    Ticketmaster's `dates.status.code` (onsale, offsale, cancelled, canceled,
-    postponed, rescheduled) and schema.org's eventStatus (EventCancelled,
-    EventPostponed, EventRescheduled, EventMovedOnline, EventScheduled).
-    "offsale" is Ticketmaster's: no longer on sale, which this app has always
-    read as sold out.
-    """
-    w = re.sub(r"[^a-z]", "", str(word or "").lower())
-    if "cancel" in w:
-        return "cancelled"
-    if "postpone" in w or "reschedul" in w or "movedonline" in w:
-        return "moved"
-    if "offsale" in w or "soldout" in w:
-        return "sold_out"
-    return None
-
-
-def event_status(ev: dict) -> Optional[str]:
-    """One event's status: its own `event_status`, else sold out when its
-    tickets are, else None. The one reading of the two fields, for search
-    results and saved rows alike."""
-    status = (ev or {}).get("event_status")
-    if status in EVENT_STATUSES:
-        return status
-    return "sold_out" if (ev or {}).get("tickets_sold_out") is True else None
-
-
-def _merge_status(winner: dict, loser: dict) -> None:
-    """Carry the graver status across a merge of two listings of one event."""
-    theirs = loser.get("event_status")
-    if _STATUS_RANK.get(theirs, 0) > _STATUS_RANK.get(winner.get("event_status"), 0):
-        winner["event_status"] = theirs
-
-
 def _guess_category(text: str, title: str = "") -> str:
     """Best-fitting category, or "Other" when nothing matches.
 
@@ -529,70 +407,6 @@ def _extract_date(raw: str) -> str:
         return datetime.fromisoformat(str(raw)[:19].replace("Z", "")).strftime("%Y-%m-%d")
     except Exception:
         return ""
-
-
-# No listing's time runs longer than this; a cap, so a broken one costs nothing.
-TIME_TEXT_MAX = 120
-# Single spaces only: `_clock_span` closes them up first, so a run of blanks can't
-# be split between the parts of a pattern in every possible way.
-_NOON_WORD = r"(?: ?\((?:noon|midnight)\))?"
-_SPAN_12_RE = re.compile(
-    r"(?<!\d)(\d{1,2})(?::(\d{2}))? ?([ap])?(?:\.?m\b\.?)?" + _NOON_WORD + r" ?(?:-|–|—|to|until|till) ?"
-    r"(\d{1,2})(?::(\d{2}))? ?([ap])\.?m\b", re.I)
-# The day of a date just before a span's first number: "Dec 12 - 8pm", "12/12 - 8pm", "2026-12-12 - 8pm".
-_DAY_BEFORE_RE = re.compile(
-    r"(?:\b(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|june?|july?|aug(?:ust)?|sept?(?:ember)?"
-    r"|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\.? |\d/|\d-\d{1,2}-)$", re.I)
-_CLOCK_12_RE = re.compile(r"(?<!\d)(\d{1,2})(?::(\d{2}))? ?([ap])\.?m\b", re.I)
-_SPAN_24_RE = re.compile(r"(\d{1,2}):(\d{2})\b(?: ?(?:-|–|—|to) ?(\d{1,2}):(\d{2})\b)?")
-
-
-def _clock_span(text) -> tuple:
-    """(start, end) in minutes past midnight, each None when not stated. An end
-    past midnight is over 1440.
-
-    Both clocks, because the sources disagree: most write "8:00pm", NYC Parks
-    "20:00". In "7-9pm" the pm belongs to both, so it starts at 7pm (it was
-    read as 9pm); in "11-1pm" the start is the morning."""
-    text = " ".join(str(text or "")[:TIME_TEXT_MAX].split())
-
-    def at(hour, minute, half):
-        return int(hour) % 12 * 60 + int(minute or 0) + (720 if half.lower() == "p" else 0)
-
-    one = _CLOCK_12_RE.search(text)
-    span = _SPAN_12_RE.search(text)
-    while span and _DAY_BEFORE_RE.search(text[:span.start()]):
-        span = _SPAN_12_RE.search(text, span.end(1))
-    if span and int(span.group(1)) <= 12 and (not one or span.start() <= one.start()):
-        h1, m1, half1, h2, m2, half2 = span.groups()
-        end = at(h2, m2, half2)
-        start = at(h1, m1, half1 or half2)
-        if not half1 and start > end:
-            start = (start + 720) % 1440
-        return start, end + 1440 if end < start else (end if end > start else None)
-    if one:
-        return at(*one.groups()), None
-    # 24-hour, and anchored so it cannot match the "11" in "September 11".
-    day = _SPAN_24_RE.match(text)
-    if day and int(day.group(1)) <= 23 and int(day.group(2)) <= 59:
-        start = int(day.group(1)) * 60 + int(day.group(2))
-        if day.group(3) and int(day.group(3)) <= 23 and int(day.group(4)) <= 59:
-            end = int(day.group(3)) * 60 + int(day.group(4))
-            return start, end + 1440 if end < start else (end if end > start else None)
-        return start, None
-    return None, None
-
-
-def _classify_time(time_str: str) -> str:
-    start, _end = _clock_span(time_str)
-    if start is None or not re.search(r"[ap]\.?m", (time_str or "")[:TIME_TEXT_MAX], re.I):
-        return "All Day"
-    hour = start // 60
-    if hour < 14:
-        return "Morning"
-    elif hour < 17:
-        return "Afternoon"
-    return "Evening"
 
 
 def _weekend_range(date_str: str):
@@ -1089,7 +903,6 @@ async def _fetch_nyc_parks(date_str: str, is_weekend: bool = False) -> list:
 _ISO_DT_RE = re.compile(
     r'\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:[+-]\d{2}:?\d{2}|Z)?'
 )
-
 
 
 def _strip_html(fragment: str) -> str:
@@ -1707,7 +1520,6 @@ async def _fetch_reddit(date_str: str, is_weekend: bool = False,
     return results[:12]
 
 
-
 # ── Borough resolution ────────────────────────────────────────────────────────
 
 # Kept for the Brooklyn-only paths that still reference it directly.
@@ -1759,22 +1571,6 @@ _ZIP_TO_BOROUGH = {}
 for _bk, _cfg in BOROUGHS.items():
     for _z in _cfg["zips"]:
         _ZIP_TO_BOROUGH[_z] = _bk
-
-# Borough labels, county names, and each borough's neighborhood tokens, so
-# "TBA — Doll Quarry, Bushwick" resolves even without the word "Brooklyn".
-# Longest first so "staten island" wins before a bare "island" ever could.
-_BOROUGH_NAME_HINTS = sorted(
-    [(cfg["label"].lower(), key) for key, cfg in BOROUGHS.items()] +
-    [(tok.replace("-", " "), key)
-     for key, cfg in BOROUGHS.items() for tok in cfg.get("dice_tokens", ())
-     if tok != "new-york"] +
-    [("the bronx", "bronx"), ("bronx", "bronx"), ("kings county", "brooklyn"),
-     ("queens county", "queens"), ("richmond county", "staten-island"),
-     ("new york county", "manhattan"), ("east new york", "brooklyn")],
-    key=lambda p: -len(p[0]),
-    # Last, after every other name: "7 Times Sq, New York" is Manhattan, but
-    # "Bronx, New York" names the state, and the longer hint used to win.
-) + [("new york", "manhattan")]
 
 
 # A street named after a place says nothing about where it is: 1018 Manhattan
@@ -2539,9 +2335,6 @@ def _skint_posts(xml_text: str, valid_dates: set, now: Optional[datetime] = None
     return posts[:SKINT_MAX_POSTS]
 
 
-_LINK_MARK = re.compile(r"\s?\[link \d+\]", re.I)
-
-
 def _said(raw, key: str) -> str:
     """One field of a model's answer as text, without the link markers it read."""
     return _LINK_MARK.sub("", _clean_description(str(raw.get(key) or ""))).strip()
@@ -2834,25 +2627,6 @@ def _skint_extract(prompt: str, deadline: Optional[float] = None) -> list:
 # string literals of it is one rename away from paying twice again.
 SKINT_REGISTRY_KEY = "the-skint"
 
-# **The label every blog event reports as, and it must equal the fan-out label.**
-#
-# `raw_source_counts` is keyed by the job's label in `jobs`; `shown` in
-# check-sources.sh and every per-source number on screen is keyed by each event's
-# own `source` field. Setting `source` to the outlet's name split one source into
-# two halves that each looked broken:
-#
-#     Brooklyn Magazine         0       4
-#     Local blogs              19       0
-#
-# — and "RETURNED NOTHING: Brooklyn Magazine" was raised for an outlet that had
-# just returned four events. Worse quietly: `source_health` records telemetry under
-# "Local blogs" and compares each source to its own history, so an outlet named
-# only in events would never accumulate any, and the label that does would be
-# compared against a yield that changes with which outlets a search selected.
-#
-# Every other fetcher already gets this right by using a literal that matches its
-# label. The outlet is still named, in `source_detail` and in the description.
-LOCAL_BLOGS_LABEL = "Local blogs"
 
 LOCAL_BLOGS_MAX_SOURCES = _env_int("LOCAL_BLOGS_MAX_SOURCES", 3)
 LOCAL_BLOGS_MAX_POSTS = _env_int("LOCAL_BLOGS_MAX_POSTS", 1)
@@ -4498,521 +4272,6 @@ async def _fetch_ticketmaster(tm_key: str, date_str: str, is_weekend: bool = Fal
     return results
 
 
-# ── Ranking & de-duplication ──────────────────────────────────────────────────
-
-# Sources vary in how much they know about an event. A listing with a photo, a
-# ticket link and a real venue is more useful than a bare permit row, so rank on
-# how much each record actually carries. Nothing is dropped — only ordered.
-def _as_count(value) -> int:
-    """Non-negative integer from whatever a source hands over, else 0."""
-    try:
-        n = int(float(str(value).replace(",", "").strip()))
-        return n if n > 0 else 0
-    except Exception:
-        return 0
-
-
-def _completeness_score(ev: dict) -> int:
-    score = 0
-    if ev.get("image_url"):                       score += 4
-    if ev.get("url"):                             score += 3
-    if (ev.get("venue") or "").strip():           score += 2
-    if (ev.get("time") or "").strip():            score += 1
-    desc = (ev.get("description") or "").strip()
-    if len(desc) > 60:                            score += 2
-    elif desc:                                    score += 1
-    if (ev.get("price") or "Unknown") != "Unknown":
-        score += 1
-    if (ev.get("address") or "").strip():         score += 1
-    return score
-
-
-def _keep_rank(ev: dict) -> tuple:
-    """Which of two copies of one event the card is built on. A model's reading
-    of prose never displaces a listing: its link is a roundup, not the tickets."""
-    return (ev.get("source") not in MODEL_READ_SOURCES, _completeness_score(ev))
-
-
-UNTIMED = 24 * 60 + 1
-
-
-def _start_minutes(ev: dict) -> int:
-    """Minutes past midnight for the event's start, for chronological sorting.
-    Undated/all-day items sort to the end of their tier."""
-    start, _end = _clock_span(ev.get("time"))
-    return UNTIMED if start is None else start
-
-
-def _sort_key(ev: dict):
-    """Rich, well-attended listings lead, but stay chronological among events
-    that score alike so the day still reads in order."""
-    rank = _completeness_score(ev) + POPULARITY_WEIGHT * ev.get("_pop_score", 0.5)
-    # Bucketed so near-identical scores don't shuffle the running order; within
-    # a bucket the day still reads chronologically.
-    return (-round(rank, 1), ev.get("_event_date", ""), _start_minutes(ev))
-
-
-# How much a top-popularity event can outrank a bottom one, in the same units as
-# the completeness score (which tops out around 14).
-#
-# Only three of twelve sources publish attendance, so this trades a real signal
-# against crowding out the seven that don't. Measured on a Brooklyn weekend,
-# where signal-bearing sources are 43% of all results, their share of the top 20
-# went: weight 0 → 55%, 4 → 70%, 6 → 90%, 8 → 100%. Eight erases everything
-# else; four lifts genuinely popular events while leaving room for the rest.
-POPULARITY_WEIGHT = _env_float("POPULARITY_WEIGHT", 4.0)
-
-
-def _apply_popularity(events: list) -> None:
-    """Turn raw popularity counts into a comparable 0–1 score, in place.
-
-    The raw numbers are not comparable across sources: Resident Advisor reports
-    thousands attending, Luma reports tens of RSVPs, and Do NYC's counts reflect
-    its own userbase rather than the size of the event — J. Cole at Barclays
-    shows 67 there while a jazz brunch shows 676. So each event is ranked against
-    others *from the same source*, and the percentile is what gets used.
-
-    Sources that publish nothing get a neutral 0.5 rather than 0, otherwise
-    ranking would collapse into "which platform reports RSVPs".
-    """
-    by_source = {}
-    for ev in events:
-        raw = ev.get("_popularity")
-        if isinstance(raw, int) and raw > 0:
-            by_source.setdefault(ev.get("source", ""), []).append(raw)
-
-    ladders = {src: sorted(vals) for src, vals in by_source.items()}
-
-    for ev in events:
-        raw = ev.get("_popularity")
-        ladder = ladders.get(ev.get("source", ""))
-        if not isinstance(raw, int) or raw <= 0 or not ladder:
-            ev["_pop_score"] = 0.5           # no signal — sit in the middle
-            continue
-        if len(ladder) == 1:
-            ev["_pop_score"] = 0.75          # only datapoint; mildly favor it
-            continue
-        below = sum(1 for v in ladder if v < raw)
-        ev["_pop_score"] = below / (len(ladder) - 1)
-
-
-def _explicitly_free(raw: str) -> bool:
-    """A stated price of nothing: "0", "0.00", "$0", "Free". Empty is unknown."""
-    text = (raw or "").strip().lower().lstrip("$").strip()
-    if text == "free":
-        return True
-    try:
-        return text != "" and float(text) == 0
-    except ValueError:
-        return False
-
-
-# An amount of money, less one that is only suggested.
-_AMOUNT_RE = re.compile(r"\$\s*(\d+(?:\.\d+)?)|\b(\d+(?:\.\d+)?)\s*(?:dollars|bucks)\b", re.I)
-_SUGGESTED_RE = re.compile(r"\b(suggested|donations?|pay what you|optional)\b", re.I)
-# Free for some people, or for some of the night.
-_FREE_FOR_SOME_RE = re.compile(
-    r"\bfree\s+(?:admission\s+|entry\s+)?(?:for|to|before|until|till|with (?:purchase|membership|a? ?ticket))\b"
-    r"(?!\s+(?:all|everyone|everybody|the public|kids and adults|attend|enter|join)\b)", re.I)
-
-
-def _stated_price(raw) -> tuple:
-    """(what the card says, whether it is free) for a price as a post wrote it.
-
-    "Free" anywhere used to make it free, so "$20 (free for members)" was."""
-    text = " ".join(_LINK_MARK.sub("", str(raw or "")[:300]).split())
-    if not text:
-        return "Unknown", False
-    amounts = [float(a or b) for a, b in _AMOUNT_RE.findall(text)]
-    costs = any(amounts) and not _SUGGESTED_RE.search(text)
-    says_free = bool(re.search(r"\bfree\b", text, re.I)) and not _FREE_FOR_SOME_RE.search(text)
-    if _explicitly_free(text) or (says_free and not costs):
-        return "Free", True
-    return text[:80], False
-
-
-_TITLE_NOISE = re.compile(
-    r"\b(tickets?|presents?|live|official|tour|the|a|an|at|w/|with|feat\.?|"
-    r"featuring|dj set|21\+|18\+|free|sold out)\b",
-    re.IGNORECASE,
-)
-
-
-def _title_key(title: str) -> str:
-    """Normalize a title enough that the same show from two sources collides."""
-    t = " ".join(ihtml.unescape((title or "")[:300]).lower().split())
-    t = re.split(r"\s+[@|·–—]\s+", t)[0]        # drop "… @ Venue" / "… | Venue"
-    t = _TITLE_NOISE.sub(" ", t)
-    t = re.sub(r"[^a-z0-9 ]", " ", t)
-    return " ".join(t.split())
-
-
-def _dedupe_events(events: list) -> list:
-    """Merge records that describe the same event, keeping the richest one.
-
-    Two events collide when their normalized titles match on the same date. The
-    survivor is whichever carries more detail, topped up with any fields the
-    other one had and it lacked.
-    """
-    best = {}
-    order = []
-    for ev in events:
-        title_key = (_title_key(ev.get("title", "")), ev.get("_event_date", ""))
-        if not title_key[0]:
-            title_key = (ev.get("title", "").lower().strip(), ev.get("_event_date", ""))
-        # Same title and date is not enough: "Open Mic Night" at two bars on one
-        # night is two events, and merging them put one bar's address, time and
-        # pin on the other's card (Nov 15 review). They merge only when their
-        # places agree, or one of them names no place.
-        slot = 0
-        while (title_key, slot) in best and not _places_agree(best[(title_key, slot)], ev):
-            slot += 1
-        key = (title_key, slot)
-        if key not in best:
-            best[key] = ev
-            order.append(key)
-            continue
-
-        incumbent = best[key]
-        winner, loser = (
-            (ev, incumbent)
-            if _keep_rank(ev) > _keep_rank(incumbent)
-            else (incumbent, ev)
-        )
-        # Backfill anything the winner is missing from the record it displaced.
-        for field in ("image_url", "url", "venue", "address", "time", "zip_code"):
-            if not winner.get(field) and loser.get(field):
-                winner[field] = loser[field]
-        # A point moves as a pair: one listing's latitude with another's
-        # longitude is a place neither named.
-        if winner.get("lat") is None and loser.get("lat") is not None:
-            winner["lat"], winner["lon"] = loser.get("lat"), loser.get("lon")
-        if len((loser.get("description") or "")) > len((winner.get("description") or "")):
-            winner["description"] = loser["description"]
-        if winner.get("price") in (None, "", "Unknown") and loser.get("price") not in (None, "", "Unknown"):
-            winner["price"] = loser["price"]
-            winner["is_free"] = loser.get("is_free", winner.get("is_free"))
-        if loser.get("tickets_sold_out") is True:
-            winner["tickets_sold_out"] = True
-        _merge_status(winner, loser)
-        best[key] = winner
-
-    return _merge_title_prefixes([best[k] for k in order])
-
-
-def _venue_tokens(venue: str) -> set:
-    return {w for w in re.findall(r"[a-z]{4,}", (venue or "").lower())}
-
-
-# Words half the city's rooms share, so sharing one is not being one place.
-_PLACE_WORDS = {w for name, _key in _BOROUGH_NAME_HINTS for w in name.split()}
-_COMMON_VENUE_WORDS = frozenset(_PLACE_WORDS | {
-    "city", "village", "east", "west", "north", "south", "upper", "lower",
-    "comedy", "music", "jazz", "dance", "theater", "theatre", "cinema", "museum", "gallery", "library",
-    "club", "hall", "room", "stage", "studio", "studios", "house", "center", "centre", "space", "lounge",
-    "cafe", "coffee", "brewery", "brewing", "restaurant", "kitchen", "hotel", "rooftop", "garden", "gardens",
-    "park", "plaza", "square", "street", "avenue", "church", "school", "store", "shop", "books", "bookstore",
-    "company", "social", "public", "with", "from", "events", "event", "venue",
-})
-
-
-def _venues_agree(a: str, b: str) -> bool:
-    """Whether two venue names share a word of their own. "Brooklyn Steel" and
-    "Brooklyn Bowl" share only a common one; a name made of nothing else
-    ("The Comedy Club") agrees when one holds all of the other."""
-    ta, tb = _venue_tokens(a), _venue_tokens(b)
-    if not ta or not tb:
-        return False
-    own_a, own_b = ta - _COMMON_VENUE_WORDS, tb - _COMMON_VENUE_WORDS
-    if own_a and own_b:
-        return bool(own_a & own_b)
-    return ta <= tb or tb <= ta
-
-
-def _places_agree(a: dict, b: dict) -> bool:
-    """Whether two listings can be at one place: either names none, the
-    addresses (or venue names) reduce to the same key, or the venue names
-    share a word of their own."""
-    pa, pb = _place_key(a), _place_key(b)
-    if not pa or not pb or pa == pb:
-        return True
-    sa, sb = _street_key(a.get("address")), _street_key(b.get("address"))
-    if sa and sb:
-        return sa == sb
-    return _venues_agree(a.get("venue"), b.get("venue"))
-
-
-def _merge_title_prefixes(events: list) -> list:
-    """Second pass for the same event listed under differently-worded titles —
-    e.g. "Sammy Virji" on one source and "Sammy Virji North America Tour 2026"
-    on another. Deliberately conservative: same date, one title a prefix of the
-    other, and venues that actually corroborate each other.
-    """
-    keyed = [(_title_key(ev.get("title", "")), ev) for ev in events]
-    dropped = set()
-
-    for i, (key_a, ev_a) in enumerate(keyed):
-        if id(ev_a) in dropped or len(key_a) < 10:
-            continue
-        for j in range(i + 1, len(keyed)):
-            key_b, ev_b = keyed[j]
-            if id(ev_b) in dropped or len(key_b) < 10:
-                continue
-            if ev_a.get("_event_date") != ev_b.get("_event_date"):
-                continue
-
-            short, long_ = (key_a, key_b) if len(key_a) <= len(key_b) else (key_b, key_a)
-            if not long_.startswith(short + " "):
-                continue
-
-            # Require the venues to agree before collapsing two distinct titles.
-            ta, tb = _venue_tokens(ev_a.get("venue")), _venue_tokens(ev_b.get("venue"))
-            if ta and tb and not _venues_agree(ev_a.get("venue"), ev_b.get("venue")):
-                continue
-
-            winner, loser = (
-                (ev_a, ev_b)
-                if _keep_rank(ev_a) >= _keep_rank(ev_b)
-                else (ev_b, ev_a)
-            )
-            for field in ("image_url", "url", "venue", "address", "time", "zip_code"):
-                if not winner.get(field) and loser.get(field):
-                    winner[field] = loser[field]
-            if winner.get("price") in (None, "", "Unknown") and loser.get("price") not in (None, "", "Unknown"):
-                winner["price"] = loser["price"]
-                winner["is_free"] = loser.get("is_free", winner.get("is_free"))
-            if loser.get("tickets_sold_out") is True:
-                winner["tickets_sold_out"] = True
-            _merge_status(winner, loser)
-            dropped.add(id(loser))
-
-    return _merge_same_bill([ev for ev in events if id(ev) not in dropped])
-
-
-_VENUE_NOISE = re.compile(
-    r"\b(the|at|bar|club|lounge|rooftop|hotel|nyc|brooklyn|ny|usa|venue|hall|room)\b",
-    re.IGNORECASE,
-)
-
-
-def _venue_key(venue: str) -> str:
-    v = re.sub(r"[^a-z0-9 ]", " ", (venue or "").lower())
-    v = _VENUE_NOISE.sub(" ", v)
-    return " ".join(v.split())
-
-
-# Street-type suffixes, dropped so "96 Wythe Ave" and "96 Wythe Avenue" are one
-# place. Only the suffix — the *name* is what identifies the street.
-_STREET_TYPE = re.compile(
-    r"^(street|st|avenue|ave|av|road|rd|boulevard|blvd|place|pl|drive|dr|lane|ln|"
-    r"court|ct|parkway|pkwy|square|sq|terrace|ter|way|highway|hwy|plaza|circle|cir)$"
-)
-
-
-def _street_key(address: str) -> str:
-    """A street address reduced to number + street name, or "" if there is none.
-
-    "880 Flushing Avenue, Brooklyn, NY 11206" -> "880 flushing"
-
-    This is the strongest identity signal available for a place, and much
-    stronger than the venue *name*: ten Eventbrite listings for one party wrote
-    the venue identically, but across sources the same building arrives as
-    "Arlo Hotel Williamsburg" and "Rooftop at Arlo Williamsburg" while the
-    address is "96 Wythe Ave" both times.
-
-    Only the part before the first comma is read — everything after it is
-    borough, state and zip, which are the same for half of Brooklyn. A leading
-    house number is required: without one this is a neighborhood or a park
-    name, which identifies an area rather than an address, and "Prospect Park"
-    would collapse every event in it into one card.
-    """
-    first = (address or "").split(",")[0]
-    words = re.sub(r"[^a-z0-9 ]", " ", first.lower()).split()
-    if len(words) < 2 or not words[0].isdigit():
-        return ""
-    out = [words[0]]
-    for word in words[1:]:
-        if _STREET_TYPE.match(word):
-            break                      # the suffix and anything after it
-        out.append(word)
-    return " ".join(out) if len(out) > 1 else ""
-
-
-def _place_key(ev: dict) -> str:
-    """Where an event is, preferring the address over the venue name."""
-    return _street_key(ev.get("address")) or _venue_key(ev.get("venue"))
-
-
-# How many other titles a merged card lists before it starts counting instead.
-_LINEUP_SHOWN = 4
-
-
-# A place named only this way is an area or nothing at all: two events "at" one
-# are not at one place.
-_VAGUE_VENUE_RE = re.compile(
-    r"^(?:see listing|tba|tbd|to be announced|various.*|multiple.*|online.*|virtual.*|location.*|secret.*|"
-    r"new york.*|{})$|\b(?:park|beach|waterfront)$".format(
-        "|".join(re.escape(name) for name, _key in _BOROUGH_NAME_HINTS)), re.I)
-_GENERIC_TITLE_WORDS = _PLACE_WORDS | set(
-    "and with for from nyc show shows night nights day party presents event events "
-    "music comedy film films movie screening class workshop tour open early late vol part series special free "
-    "january february march april may june july august september october november december "
-    "monday tuesday wednesday thursday friday saturday sunday".split())
-
-
-def _title_words(ev: dict) -> set:
-    # All of it: `_title_key` stops at the first "|" or ":", and a second
-    # listing is often named for the part after one.
-    return {w for w in re.findall(r"\w+", ihtml.unescape((ev.get("title") or "")[:300]).lower())
-            if len(w) > 2 and not w.isdigit() and w not in _GENERIC_TITLE_WORDS}
-
-
-def _one_bill(a: dict, b: dict) -> bool:
-    """Whether two listings at one named place and time, with no street address
-    to go by, are one event. Two sources wording one show differently are. One
-    source listing two is a bill when both are music (a gig's acts); otherwise
-    it is two things on at once (a cinema's eight screenings were one card)."""
-    if a.get("source") != b.get("source") or a.get("category") == b.get("category") == "Music":
-        return True
-    return bool(_title_words(a) & _title_words(b))
-
-
-def _bills(group: list) -> list:
-    """A venue-and-time group split into the events it really holds."""
-    if len(group) < 2 or any(_street_key(ev.get("address")) for ev in group):
-        return [group]
-    bills = []
-    # Each source against itself first, so another source's one listing cannot
-    # tie a cinema's whole evening together.
-    for source in dict.fromkeys(ev.get("source") for ev in group):
-        own = []
-        for ev in (e for e in group if e.get("source") == source):
-            joined = [b for b in own if any(_one_bill(ev, other) for other in b)]
-            own = [b for b in own if b not in joined] + [[e for b in joined for e in b] + [ev]]
-        if not bills:
-            bills = own
-            continue
-        alone = len(bills) == 1 and len(own) == 1
-        for bill in own:
-            words = set().union(*map(_title_words, bill))
-            home = next((b for b in bills if alone or words & set().union(*map(_title_words, b))), None)
-            if home is None:
-                bills.append(bill)
-            else:
-                home.extend(bill)
-    return bills
-
-
-def _merge_same_bill(events: list) -> list:
-    """Collapse several acts on one bill into a single card.
-
-    A gig with three performers is listed by Do NYC as three separate events at
-    the same venue and start time, which reads as duplicates. Grouping on
-    venue + date + start time also catches the same show described differently by
-    two sources ("Metric @ Brooklyn Paramount" vs "ALL THE FEELINGS TOUR with
-    METRIC…"), which title matching alone misses.
-    """
-    groups = {}
-    order = []
-    passthrough = []
-
-    for ev in events:
-        venue = (ev.get("venue") or "").strip()
-        pkey  = _place_key(ev)
-        start = _start_minutes(ev)
-        # A subreddit is not a venue, and "all day" is not a start time — both
-        # would group unrelated things together.
-        if (not pkey or venue.lower().startswith("r/") or start > 24 * 60
-                or (not _street_key(ev.get("address")) and _VAGUE_VENUE_RE.search(venue))):
-            passthrough.append(ev)
-            continue
-        # Deliberately *not* keyed on category.
-        #
-        # Category is a guess — `_guess_category` reads the title — and two
-        # listings for one party get guessed differently: ten Eventbrite
-        # listings for the same Labor Day event at MAMATACO came back as seven
-        # "Food" and three "Music", so they formed two groups that could never
-        # see each other. Where and when are facts; what kind of thing it is
-        # is an opinion, and an opinion has no business in an identity key.
-        key = (pkey, ev.get("_event_date", ""), start)
-        if key not in groups:
-            groups[key] = []
-            order.append(key)
-        groups[key].append(ev)
-
-    merged = []
-    for bill in (b for key in order for b in _bills(groups[key])):
-        # Every bill merges now, however large.
-        #
-        # This used to pass a bill of more than six through untouched, on the
-        # theory that it was a venue with several rooms rather than one event.
-        # The effect was the exact opposite of what was wanted: a promoter
-        # posting the same party ten times under ten titles — which is the
-        # worst duplication this app sees, and the case a reader most needs
-        # collapsed — sailed straight past the guard *because* there were so
-        # many. Seven cards for one party on one screen.
-        #
-        # The size is handled where it belongs, in what gets displayed: the
-        # line-up is capped below, so a group of ten reads as one card and a
-        # count rather than a wall of near-identical titles.
-        if len(bill) == 1:
-            merged.extend(bill)
-            continue
-
-        bill.sort(key=lambda e: (*_keep_rank(e), len(e.get("title", ""))), reverse=True)
-        primary, others = bill[0], bill[1:]
-
-        primary_words = set(_title_key(primary.get("title", "")).split())
-        lineup = []
-        for other in others:
-            for field in ("image_url", "url", "address", "zip_code", "neighborhood"):
-                if not primary.get(field) and other.get(field):
-                    primary[field] = other[field]
-            if len((other.get("description") or "")) > len((primary.get("description") or "")):
-                primary["description"] = other["description"]
-            if primary.get("price") in (None, "", "Unknown") and other.get("price") not in (None, "", "Unknown"):
-                primary["price"] = other["price"]
-                primary["is_free"] = other.get("is_free", primary.get("is_free"))
-            if other.get("tickets_sold_out") is True:
-                primary["tickets_sold_out"] = True
-            _merge_status(primary, other)
-
-            # Only list an act whose name isn't already covered by the headline —
-            # otherwise "Metric" appears twice under a title that already says it.
-            other_words = set(_title_key(other.get("title", "")).split())
-            title = (other.get("title") or "").strip()
-            if title and other_words and not other_words.issubset(primary_words):
-                if title not in lineup:
-                    lineup.append(title)
-
-        # If a line-up entry actually contains the headline act, the two are the
-        # same show named differently by two sources rather than a shared bill.
-        # Promote the fuller name and drop the terse one instead of listing both.
-        for candidate in list(lineup):
-            cand_words = set(_title_key(candidate).split())
-            if primary_words and primary_words < cand_words:
-                primary["title"] = candidate
-                primary_words = cand_words
-                lineup.remove(candidate)
-
-        # A handful of names is useful; eleven is a wall. Past the cap the rest
-        # become a count, which is the honest summary of "a promoter listed this
-        # nine more times".
-        if len(lineup) > _LINEUP_SHOWN:
-            extra = len(lineup) - _LINEUP_SHOWN
-            lineup = lineup[:_LINEUP_SHOWN] + [
-                "and {} more listing{}".format(extra, "" if extra == 1 else "s")
-            ]
-
-        if lineup:
-            primary["lineup"] = lineup
-        else:
-            primary.pop("lineup", None)
-        merged.append(primary)
-
-    return merged + passthrough
-
-
 # ── Result cache ──────────────────────────────────────────────────────────────
 # Event listings don't change minute to minute, so a short TTL makes repeat
 # searches instant and costs nothing. With several people using one deployment
@@ -5555,8 +4814,6 @@ async def probe_sources(date_str: Optional[str] = None) -> dict:
 # night nobody searched is still found. Only the nightly look marks a date
 # seen for a follow and pushes; a search only records.
 
-# The sources whose events are a model's reading of prose.
-MODEL_READ_SOURCES = ("the skint", LOCAL_BLOGS_LABEL)
 # The sources a show gets announced on; the rest are parks, meetups and blogs.
 FOLLOW_SOURCES = ("Resident Advisor", "Dice.fm", "Do NYC", "Songkick", "Ticketmaster")
 # Each night asks FOLLOWS_DAYS_PER_NIGHT dates out of the next
@@ -6180,7 +5437,6 @@ async def _harvest(cache_key: tuple, neighborhood: str, neighborhood_full: str, 
 
 
 # ── AI enrichment (optional key) ──────────────────────────────────────────────
-
 
 
 # --- Routes ---
@@ -7581,8 +6837,8 @@ backups.start_scheduler()
 if __name__ == "__main__":
     # `app.run()` was Flask's. FastAPI has no equivalent — it is an ASGI app and
     # needs a server — so running this file directly starts uvicorn, the same one
-    # the container's CMD uses. `start.sh` and `launch.command` both come through
-    # here, which is why this is not just left to the Dockerfile.
+    # the container's CMD uses. `start.sh` comes through here, which
+    # is why this is not just left to the Dockerfile.
     import uvicorn
 
     print("\n NYC Neighborhood Events App")

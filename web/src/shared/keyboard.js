@@ -1,10 +1,12 @@
 /**
  * The on-screen keyboard, measured.
  *
- * Safari supports neither `interactive-widget` nor the VirtualKeyboard API,
- * so the only way to know how much of the screen the keyboard covers is the
- * visual viewport: what is left of the layout viewport once the keyboard and
- * any pinch-zoom offset are taken away. This publishes it on `<html>`:
+ * Safari has no VirtualKeyboard API, and has had `interactive-widget` only
+ * since 27.3 (not tried here yet: a beta tester found `resizes-content` leaves
+ * the field behind the keyboard, WebKit 259770). So the only way to know how
+ * much of the screen the keyboard covers is the visual viewport: what is left
+ * of the layout viewport once the keyboard and any pinch-zoom offset are taken
+ * away. This publishes it on `<html>`:
  *
  *   --kb-inset       px of the layout viewport the keyboard covers (0 if none)
  *   data-keyboard    present while it is open (inset above KEYBOARD_PX)

@@ -176,19 +176,11 @@ def _recipes(personal: bool = False) -> List[Dict[str, str]]:
 
 
 def _events(personal: bool = False) -> List[Dict[str, str]]:
-    import city
+    from server import seen as reader
 
-    conn = city._saved_conn()
-    if conn is None:
-        return []
-    try:
-        # Only the owner searches by meaning (the partner is refused it), so the
-        # index holds his saved events and never hers.
-        scope, args = city.access_gate.saved_scope("owner")
-        rows = conn.execute("SELECT title, venue, event_date, category FROM saved_events WHERE 1" + scope,
-                            args).fetchall()
-    finally:
-        conn.close()
+    # Only the owner searches by meaning (the partner is refused it), so the
+    # index holds his saved events and never hers.
+    rows = reader.saved_events("title, venue, event_date, category", "1", [], person="owner") or []
     # Nothing in a saved event is personal; on the server its category joins
     # (Gemini's set stays as it was calibrated: title and venue).
     return [thing("city", "saved event", r[0], " · ".join(x for x in (r[1], r[2]) if x), "event", r[1],

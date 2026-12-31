@@ -2,7 +2,7 @@
 """Opens the booking page for a starred restaurant's drop, at the exact second.
 
 Meant to run continuously in the background (see launchd/README.md for
-wiring it to launchd), polling this app's GET /api/launchpad/next and
+wiring it to launchd), polling this app's GET /api/dining/launchpad/next and
 sleeping to the precise moment rather than polling constantly. At T-0 it
 does two things, both things a human clicking a bookmark could do too:
 
@@ -27,7 +27,7 @@ Usage:
 Configuration is environment variables — set them in the launchd plist (see
 launchd/README.md), or export them before running by hand:
 
-    LAUNCHPAD_BASE_URL       required. e.g. http://<server-ip>:5057
+    LAUNCHPAD_BASE_URL       required. e.g. http://<server-tailscale-name>:8090
     LAUNCHPAD_ACCESS_EMAIL   optional. Sets Cf-Access-Authenticated-User-Email —
                              only needed if this Mac reaches the server through
                              the tunnel rather than LAN/Tailscale.
@@ -81,7 +81,7 @@ def log(message):
 
 
 def fetch_next():
-    url = BASE_URL.rstrip("/") + "/api/launchpad/next"
+    url = BASE_URL.rstrip("/") + "/api/dining/launchpad/next"
     request = urllib.request.Request(url)
     if ACCESS_EMAIL:
         request.add_header("Cf-Access-Authenticated-User-Email", ACCESS_EMAIL)

@@ -134,6 +134,37 @@ def _flat_routes(app):
     walk(app.routes)
     return out
 
+
+def test_the_launch_pad_script_asks_an_address_this_app_serves(client, monkeypatch):
+    """The Mac's script runs outside the app, so nothing noticed when the merge
+    moved Date Night under /api/dining and it kept asking the old address."""
+    import importlib.util
+    import urllib.request
+
+    path = os.path.join(REPO, "apps", "dining", "scripts", "launchpad_daemon.py")
+    spec = importlib.util.spec_from_file_location("launchpad_daemon_merged", path)
+    daemon = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(daemon)
+    asked = []
+
+    class Reply:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *exc):
+            return False
+
+        def read(self):
+            return client.get(asked[-1].split("//app", 1)[1]).content
+
+    def urlopen(request, timeout=None):
+        asked.append(request.full_url)
+        return Reply()
+
+    monkeypatch.setattr(daemon, "BASE_URL", "http://app/")
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    assert "entry" in daemon.fetch_next()
+
 class TestSectionsAreMounted:
     @pytest.mark.parametrize("path", [
         "/api/dining/restaurants",
@@ -1567,7 +1598,7 @@ class TestEverySettingIsADecision:
         # This list was the hole that let CAREER_DB_PATH ship unforwarded:
         # apps/career and apps/kitchen were simply never scanned, so the guard
         # was quietly checking three quarters of the app.
-        sources = [root / "core", root / "server", root / "apps" / "city" / "city.py",
+        sources = [root / "core", root / "server", *sorted((root / "apps" / "city").glob("*.py")),
                    root / "apps" / "dining" / "app",
                    root / "apps" / "kitchen" / "kitchen",
                    root / "apps" / "career",

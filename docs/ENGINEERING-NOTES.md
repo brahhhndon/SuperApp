@@ -106,13 +106,14 @@ a failed authorization looks like.
 
 ## The three apps
 
-| Package | Was | Product name | Stack today | Container port |
+| Package | Was | Product name | Stack before the merge | Container port then |
 |---|---|---|---|---|
 | `apps/dining` | date-night | Date Night | Python 3.12 · FastAPI · SQLAlchemy · APScheduler · React 18 + Vite 5 | 5055 |
 | `apps/kitchen` | meal-prep | Recipe Box | Python 3.12 · FastAPI · SQLAlchemy · React 18 + Vite 5 | 3000 |
 | `apps/city` | brooklyn-today | NYC Today | Python 3.12 · FastAPI · uvicorn · httpx (async) | 5050 |
 
-Container ports are what each app listens on **standalone**. Merged, there is
+These are the three apps as they were. The image is Python 3.15 and React 19 now, and `career`,
+`trip` and `money` were built inside the merged app. Merged, there is
 one port — 8080 — and the sections are paths.
 
 **On the naming.** The old repo was `brooklyn-today` on disk but deployed
@@ -246,10 +247,9 @@ the `::ffff:` prefix a dual-stack socket puts on IPv4 peers.
 
 ### Shadow mode — read this before turning it off
 
-dining **and city** run the new gate alongside what they had. **The new gate
-decides nothing.**
-
-city is the sharper case: it has no access gate at all — no `before_request`, no
+**The merged app's gate is the only one that runs.** Date Night's own copy is
+gone; NYC Today's, for running it alone, only observes. **It decides nothing**:
+city has no access gate at all — no `before_request`, no
 403 anywhere in `app.py` — so *every* disagreement its report shows is a request
 that works today and would stop working the moment the gate is enforced. Its
 identity now prefers a verified token (a forged header could previously reach
@@ -262,7 +262,6 @@ wrong refuses every tunnel request — from a box you may only reach through the
 tunnel.
 
 ```bash
-curl -s localhost:5057/api/access-shadow | jq   # dining
 curl -s localhost:5050/api/access-shadow | jq   # city
 ```
 
@@ -463,13 +462,12 @@ shipping a broken suite.
 **Before trusting a green suite.**
 
 ```bash
-bash scripts/sync-venvs.sh           # five venvs, up to what the image installs
 bash scripts/test-in-the-future.sh 400   # what breaks on a date, before that date
 ```
 
-Every requirement here is a range, so the container resolves to the newest
-matching release on every rebuild and a local virtualenv does not. A suite
-passing locally can mean "against versions the deployment stopped using" — it
+The image installs `requirements.lock`, and `--image-python` runs the suites on the same set in
+`.venv-image`. An older virtualenv holds whatever was newest the day it was made. A suite
+passing there can mean "against versions the deployment stopped using" — it
 was PyJWT 2.13 here against 2.15 there, in the access gate.
 
 The future-clock harness shifts the process clock and runs everything. Read a
@@ -589,47 +587,22 @@ of docker-compose.yml about meeting a newer schema on the way back.
 
 Tests:
 
-**There is no single environment.** Three virtualenvs exist, none of them on
-`PATH`, and `python` is not a command on this Mac — only `python3`, which is the
-system 3.9 with none of these dependencies. Use each venv's interpreter by path:
+**One environment, `.venv-image`,** holds every app's dependencies on the image's Python (the header of
+`scripts/check-all.sh` makes it). It is not on `PATH`: use its interpreter by path. `bash
+scripts/check-all.sh --image-python` runs every suite in it.
 
 ```bash
-./.venv/bin/python -m pytest tests/ -q
+.venv-image/bin/python -m pytest tests core server apps/career apps/trip apps/money -q
+.venv-image/bin/python -m pytest apps/dining -q        # or apps/city, apps/kitchen
 ```
 ```bash
-cd <repo>/apps/dining && ./.venv/bin/python -m pytest tests/ -q
-```
-```bash
-cd <repo>/apps/city && ./.venv/bin/python -m pytest tests/ -q
-```
-```bash
-cd <repo>/apps/kitchen && ./.venv-py/bin/python -m pytest pytests/ -q
-```
-```bash
-cd <repo>/apps/kitchen && npm test
-```
-```bash
-cd <repo>/web && npm test
-```
-```bash
-cd <repo>/server && ../.venv/bin/python -m pytest tests/ -q
+npm --prefix web test
+npm --prefix apps/kitchen test                         # the JS half of the parity suite
 ```
 
-The merged suite needs all three sections importable at once, so it uses the
-repo-root `.venv` — the only one with every app's dependencies installed.
-
-Note kitchen's is `.venv-py`, not `.venv` — it is the Python one, named to sit
-beside the Node toolchain that still builds its client. A `ls apps/*/.venv` will
-miss it. Counts as of 2026-09-07: core 291, dining 591, city 436,
-kitchen 198 Python + 36 JS parity, web 348, merged 74 — 1,974 in total.
-
-**All three venvs are Python 3.9, and every container is 3.12.** That gap is the
-reason the CI matrix runs both: the code has to work on the Mac and in the image.
-It also has a consequence worth knowing before accepting a dependency bump — a
-release that requires 3.10+ installs in the image and fails on the Mac, which is
-exactly why dependabot's `gunicorn>=26.2.0` PR is red. The current
-`gunicorn>=23.0,<27` already gives the image 26.2.0 and the Mac 23.0.0; raising
-the floor buys nothing and breaks local dev.
+Until late 2026 each Python app had its own virtualenv on the Mac's Python 3.9 while the image ran 3.12, and
+CI ran both. Notes below that speak of "the Mac's 3.9" are from then. `check-all.sh` without
+`--image-python` still expects that layout.
 
 dining's `pytest.ini` puts the repo root on `sys.path` (`pythonpath = . ../..`)
 so `from core import access` resolves without an install step.

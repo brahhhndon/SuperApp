@@ -7,6 +7,8 @@ import httpx
 import pytest
 
 import city as app
+import event_facts
+import ranking
 
 
 def ev(title="Metric", **kw):
@@ -33,7 +35,7 @@ def both(monkeypatch):
     (None, "Unknown", False),
 ])
 def test_only_a_free_event_is_free(said, card, free):
-    assert app._stated_price(said) == (card, free)
+    assert event_facts._stated_price(said) == (card, free)
 
 
 @pytest.mark.parametrize("address, borough", [
@@ -72,7 +74,7 @@ class TestLinks:
     ("September 11", (None, None)), ("All day", (None, None)), (None, (None, None)),
 ])
 def test_start_and_end(text, span):
-    assert app._clock_span(text) == span
+    assert event_facts._clock_span(text) == span
 
 
 class TestOneEventOrTwo:
@@ -81,7 +83,7 @@ class TestOneEventOrTwo:
         prose = ev(url="https://theskint.test/p", source="the skint", venue="Elsewhere",
                    description="Long " * 40, image_url="i", price="$20", address="599 Johnson Ave, Brooklyn")
         for pair in ([ticket, prose], [prose, ticket]):
-            out = app._dedupe_events([dict(e) for e in pair])
+            out = ranking._dedupe_events([dict(e) for e in pair])
             assert [e["url"] for e in out] == ["https://dice.test/x"]
 
     @pytest.mark.parametrize("a, b, same", [
@@ -91,28 +93,28 @@ class TestOneEventOrTwo:
         ("Brooklyn Museum", "Brooklyn Museum", True),
     ])
     def test_sharing_a_common_word_is_not_one_venue(self, a, b, same):
-        assert app._venues_agree(a, b) is same
+        assert ranking._venues_agree(a, b) is same
 
     def test_a_cinema_s_screenings_stay_apart(self):
         films = [ev(t, venue="Nitehawk Cinema", category="Film") for t in ("Alien", "Moonstruck", "Playtime")]
-        assert len(app._merge_same_bill(films)) == 3
+        assert len(ranking._merge_same_bill(films)) == 3
 
     def test_one_event_listed_by_its_second_half_is_one(self):
-        assert len(app._merge_same_bill([
+        assert len(ranking._merge_same_bill([
             ev("The Art of Wellbeing | Take A Breath: Music & Creativity", venue="Philharmonic", category="Arts"),
             ev("Music & Creativity", venue="Philharmonic", category="Arts")])) == 1
 
     def test_a_gig_s_acts_are_one_bill(self):
-        assert len(app._merge_same_bill([ev("Wednesday", venue="Elsewhere"), ev("Hotline TNT", venue="Elsewhere")])) == 1
+        assert len(ranking._merge_same_bill([ev("Wednesday", venue="Elsewhere"), ev("Hotline TNT", venue="Elsewhere")])) == 1
 
     def test_two_sources_wording_one_show_are_one(self):
-        assert len(app._merge_same_bill([
+        assert len(ranking._merge_same_bill([
             ev("An evening of improv", venue="Union Hall", category="Comedy"),
             ev("Baby Wants Candy", venue="Union Hall", category="Comedy", source="Dice.fm")])) == 1
 
     @pytest.mark.parametrize("venue", ["See listing", "TBA", "Brooklyn", "Prospect Park"])
     def test_an_area_is_not_a_venue(self, venue):
-        assert len(app._merge_same_bill([ev("Wednesday", venue=venue), ev("Hotline TNT", venue=venue)])) == 2
+        assert len(ranking._merge_same_bill([ev("Wednesday", venue=venue), ev("Hotline TNT", venue=venue)])) == 2
 
 
 def tm(name, city="Brooklyn", prices=()):

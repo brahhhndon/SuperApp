@@ -23,11 +23,11 @@ Then a dry run against the real server, to see it correctly find (or not
 find) your actual upcoming drops without opening anything:
 
 ```bash
-LAUNCHPAD_BASE_URL="http://<server-ip>:5057" python3 scripts/launchpad_daemon.py --dry-run
+LAUNCHPAD_BASE_URL="http://<server-tailscale-name>:8090" python3 scripts/launchpad_daemon.py --dry-run
 ```
 
-(Swap in whatever address reaches your server from this Mac — LAN IP,
-Tailscale IP, or Tailscale MagicDNS name. `Ctrl-C` to stop; it runs forever
+(Swap in the server's Tailscale name or IP: the app's gate lets the tailnet in and
+refuses the LAN. `Ctrl-C` to stop; it runs forever
 otherwise, same as it will under launchd.)
 
 ## Installing it

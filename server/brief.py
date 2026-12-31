@@ -49,7 +49,7 @@ SURPRISE_FOR_HER = "Date night tonight: it's a surprise"
 def _night(night: Dict[str, Any], lock_screen: bool) -> str:
     when = clock(night.get("time"))
     if night.get("locked"):
-        # The partner's view of his surprise (main._night_view): no name, no time.
+        # The partner's view of his surprise (seen.night_view): no name, no time.
         return SURPRISE_FOR_HER
     if night.get("surprise") and lock_screen:
         return "Date night tonight{}".format(", " + when if when else "")

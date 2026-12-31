@@ -20,6 +20,8 @@ import pytest
 from fastapi.testclient import TestClient
 
 import city as app
+import event_facts
+import ranking
 
 
 class TestTheWords:
@@ -39,13 +41,13 @@ class TestTheWords:
         (None, None),
     ])
     def test_a_sources_word_reads_as_one_status(self, word, status):
-        assert app._status_from_word(word) == status
+        assert event_facts._status_from_word(word) == status
 
     def test_an_event_reads_its_own_status_before_the_ticket_flag(self):
-        assert app.event_status({"event_status": "cancelled", "tickets_sold_out": True}) == "cancelled"
-        assert app.event_status({"tickets_sold_out": True}) == "sold_out"
-        assert app.event_status({"tickets_sold_out": None}) is None
-        assert app.event_status({"event_status": "made up"}) is None
+        assert event_facts.event_status({"event_status": "cancelled", "tickets_sold_out": True}) == "cancelled"
+        assert event_facts.event_status({"tickets_sold_out": True}) == "sold_out"
+        assert event_facts.event_status({"tickets_sold_out": None}) is None
+        assert event_facts.event_status({"event_status": "made up"}) is None
 
 
 def _tm_event(name, code):
@@ -92,13 +94,13 @@ class TestMerging:
     def test_a_cancellation_from_either_listing_stands(self):
         rich = ev(image_url="x", url="u", tickets_sold_out=True, event_status="sold_out")
         thin = ev(event_status="cancelled")
-        merged = app._dedupe_events([rich, thin])[0]
-        assert app.event_status(merged) == "cancelled"
+        merged = ranking._dedupe_events([rich, thin])[0]
+        assert event_facts.event_status(merged) == "cancelled"
 
     def test_a_lesser_word_does_not_overwrite_a_graver_one(self):
         rich = ev(image_url="x", url="u", event_status="moved")
         thin = ev(tickets_sold_out=True, event_status="sold_out")
-        assert app._dedupe_events([rich, thin])[0]["event_status"] == "moved"
+        assert ranking._dedupe_events([rich, thin])[0]["event_status"] == "moved"
 
 
 AN_EVENT = {"title": "Japanese Breakfast", "_event_date": "2026-11-20", "venue": "Brooklyn Steel",

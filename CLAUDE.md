@@ -1,6 +1,6 @@
 # SuperApp
 
-A personal app for one person, the owner. React 19 PWA with a Python (FastAPI) server, served from a home server (Unraid, in the reference deployment) behind Cloudflare Access, with Notion as the system of record. Used daily on a large iPhone (430pt wide, installed to the Home Screen), a Mac on a 1440p monitor (installed with Safari's Add to Dock), and sometimes a 4K laptop. It is also his primary portfolio piece, so it must work every day and hold up to close inspection.
+A personal app for its owner and, since 2026-11-11, his partner. React 19 PWA with a Python (FastAPI) server, served from a home server (Unraid, in the reference deployment) behind Cloudflare Access, with Notion as the system of record. Used daily on a large iPhone (430pt wide, installed to the Home Screen), a Mac on a 1440p monitor (installed with Safari's Add to Dock), and sometimes a 4K laptop. It is also his primary portfolio piece, so it must work every day and hold up to close inspection.
 
 ## Read before working
 
@@ -8,7 +8,8 @@ A personal app for one person, the owner. React 19 PWA with a Python (FastAPI) s
 - Any data, sync, server or integration work: `docs/ARCHITECTURE.md`.
 - What the app is for and what is out of scope: `docs/PRODUCT.md`.
 - How quality is measured and what "done" means: `docs/QUALITY.md`.
-- The current phase and its acceptance criteria: `docs/ROADMAP.md` and `docs/phases/`.
+- The build plan the app grew from, kept as history: `docs/ROADMAP.md` and `docs/phases/`.
+- Money: `docs/guide/money.md` says what it does and why. It has no spec.
 - The research and sources behind every decision: `docs/research/uiux-plan.md`. Read the relevant section when a spec seems to leave something open.
 - **How the existing code works and why**: `docs/ENGINEERING-NOTES.md` (the project's notes until 2026-10-22: every section, the deploy chain, the guards, and the bugs each guard came from). Search it before changing an area you haven't touched.
 

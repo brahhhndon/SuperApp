@@ -24,7 +24,7 @@
     <key>EnvironmentVariables</key>
     <dict>
         <key>LAUNCHPAD_BASE_URL</key>
-        <string>http://REPLACE_WITH_SERVER_ADDRESS:5057</string>
+        <string>http://REPLACE_WITH_SERVER_ADDRESS:8090</string>
     </dict>
 
     <!-- Starts as soon as this is loaded, and again at every login. -->
