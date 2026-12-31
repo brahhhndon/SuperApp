@@ -1730,6 +1730,19 @@
   font-weight: var(--weight-medium);
 }
 
+/* As the shared filter rows do on a laptop (shared/filters.css). */
+@media (--expanded) and (--fine) {
+  .section-trip .trip-filterset {
+    display: grid;
+    grid-template-columns: 5.25rem minmax(0, 1fr);
+    gap: var(--space-1-5) var(--space-1);
+    align-items: baseline;
+  }
+  .section-trip .trip-filterset .trip-filter-label { margin: 0; }
+  .section-trip .trip-filterset .trip-filters { padding-bottom: 0; gap: var(--space-1); }
+  .section-trip .trip-filterset .trip-filter { min-height: var(--row-h-xs); padding: var(--space-1) var(--space-2-5); }
+}
+
 .section-trip .trip-explore-bar {
   display: flex;
   flex-wrap: wrap;

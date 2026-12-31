@@ -386,6 +386,7 @@ function Source({ roles, onDone }) {
       <textarea
         rows={5}
         value={body}
+        aria-label="The document’s text"
         placeholder="Paste the whole document, or a transcript…"
         onChange={(e) => { setBody(e.target.value); setPdf(null); setError(''); }}
       />
@@ -706,6 +707,7 @@ function Capture({ roles, onDone }) {
       <textarea
         rows={3}
         value={body}
+        aria-label="Your note"
         placeholder="Paste or type anything worth keeping…"
         onChange={(e) => setBody(e.target.value)}
       />

@@ -151,6 +151,7 @@ function StartOne({ onStarted, onError }) {
       <textarea
         rows={8}
         value={body}
+        aria-label="Another résumé, or an old record"
         placeholder="Paste the whole thing…"
         onChange={(e) => setBody(e.target.value)}
       />

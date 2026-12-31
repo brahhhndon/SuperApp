@@ -104,6 +104,7 @@ export default function Tailor({ data }) {
         <textarea
           rows={8}
           value={jobText}
+          aria-label="Job posting"
           placeholder="Paste the job posting…"
           onChange={(e) => { setJobText(e.target.value); setError(''); }}
         />

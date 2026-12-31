@@ -643,7 +643,7 @@
 .find-field { display: block; }
 .find-field input {
   width: 100%; box-sizing: border-box;
-  padding: var(--space-3) var(--space-3); font-size: var(--text-xl);          /* 16px: iOS zooms anything less */
+  padding: var(--space-3) var(--space-3); font-family: var(--font-body); font-size: var(--text-xl);          /* 16px: iOS zooms anything less */
   color: var(--ink); background: var(--surface);
   border: 1px solid var(--rule); border-radius: var(--radius);
 }

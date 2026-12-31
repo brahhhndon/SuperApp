@@ -1939,6 +1939,10 @@
   gap: var(--space-2);
 }
 
+/* A switch, not a row of filters: it keeps its own spacing on a laptop. */
+.section-city .view-row .filter-row { gap: var(--space-1-5); padding-bottom: var(--space-1); }
+.section-city .view-row .filter-label { margin-top: var(--space-1); }
+
 .section-city .filters-button {
   min-height: var(--row-h-sm);
 }

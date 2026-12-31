@@ -722,6 +722,11 @@
   gap: var(--space-2);
   margin: 0;
 }
+/* On a phone "$412 · 12%" is wider than a third of the card, and broke onto a
+   second line below its neighbors: it takes what it needs. */
+@media not (--medium) {
+  .section-money .money-review-numbers { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; }
+}
 .section-money .money-review-numbers div { display: flex; flex-direction: column; gap: var(--space-0-5); min-width: 0; }
 .section-money .money-review-numbers dt { color: var(--ink-dim); font-size: var(--text-xs); }
 .section-money .money-review-numbers dd {
@@ -1277,6 +1282,25 @@
 .section-money .money-head-tools { display: flex; flex: 1 1 auto; align-items: center; justify-content: space-between; gap: var(--space-2); }
 @media (--medium) {
   .section-money .money-head-tools { justify-content: flex-end; }
+}
+/* A link among a row's buttons stands alone, so it is a button's size (WCAG 2.5.8). */
+.section-money .money-actions > a.money-link { display: inline-flex; align-items: center; min-height: 24px; }
+/* Under a finger, 44px, as everywhere else in the app: these were 36, and
+   18 to 26 for the links that stand alone. */
+@media (pointer: coarse) {
+  .section-money .money-cat-open,
+  .section-money .money-name-open,
+  .section-money .money-chip,
+  .section-money .money-more-toggle,
+  .section-money button.money-link,
+  .section-money .money-switch-small,
+  .section-money .money-actions > a.money-link { min-height: var(--row-h-sm); }
+  .section-money .money-card-head > a.money-link {
+    display: inline-flex;
+    align-items: center;
+    min-height: var(--row-h-sm);
+    margin-block: calc((var(--row-h-sm) - 1lh) / -2);
+  }
 }
 /* Filters and the CSV download share a line (roadmap X15). */
 .section-money .money-filter-tools { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); }
