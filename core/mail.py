@@ -735,7 +735,8 @@ def _ingest(message: Dict[str, Any], ask: Optional[Callable[[str], list]], befor
         error = "Claude declined to read it ({}); not tried again".format(str(exc)[:200])
     except AnswerCutOff as exc:                       # too long for its room: final, asking again is cut there too
         attempts += 1
-        found = mail_extract.checked_reply(exc.items)
+        found = mail_extract.checked_reply(exc.items, _received_day(received), "{}\n{}".format(
+            message.get("subject", ""), mail_extract.words_of(message.get("html", ""), message.get("text", ""))))
         source, cut = ("model" if found else ""), bool(found)
         error = "" if found else "{}; not tried again".format(str(exc)[:200])
     except SpendCapReached as exc:                    # the daily dollar cap: the model was never asked

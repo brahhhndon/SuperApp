@@ -62,6 +62,7 @@ from urllib.parse import urlparse
 from core import backup_loss
 from core import image_url as _image_url
 from core import llm
+from core import new_year
 from core import page as corepage
 from core import page_text
 from core import schedules as coreschedules
@@ -683,6 +684,20 @@ def _trip_phrase(today: date) -> str:
     return "a trip they are planning"
 
 
+YEAR_NOTE = "The year is a guess: check the date."
+
+
+def _right_year(filed: Dict[str, Any], today: date, words: str) -> Dict[str, Any]:
+    """An event's date in the year it means: "Jan 5" captured on Dec 30 is next year's. The card says when it was
+    changed, since the words may be in a photo nothing here can read."""
+    said = filed["fields"].get("date") or ""
+    if filed["kind"] == "event" and said:
+        filed["fields"]["date"] = new_year.ahead(said, today, words)
+        if filed["fields"]["date"] != said:
+            filed["note"] = " ".join(x for x in (filed.get("note"), YEAR_NOTE) if x)
+    return filed
+
+
 def file_text(text: str, config: Optional[llm.LLMConfig] = None, within_budget=None,
               today: Optional[date] = None) -> Dict[str, Any]:
     day = today or date.today()
@@ -697,7 +712,7 @@ def file_text(text: str, config: Optional[llm.LLMConfig] = None, within_budget=N
         out = _filed("unknown", 0, "", {"text": text}, "")
         out["note"] = "Claude did not answer ({}). Pick where it goes.".format(exc)
         return out
-    result = checked(reply)
+    result = _right_year(checked(reply), day, text)
     result["model"] = model
     if result["kind"] in ("trip_note", "career_win", "unknown") and not result["fields"].get("text"):
         result["fields"]["text"] = text[:2000]
@@ -753,7 +768,7 @@ def file_image(data: bytes, media_type: str, caption: str = "", config: Optional
         out["note"] = "Claude did not answer ({}). Pick where it goes.".format(exc)
         out["how"] = "image"
         return out
-    result = checked(reply)
+    result = _right_year(checked(reply), day, caption)
     result["model"] = model
     result["how"] = "image"
     return result

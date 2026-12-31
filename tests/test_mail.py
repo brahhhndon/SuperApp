@@ -9,7 +9,7 @@ import json
 import os
 import sqlite3
 import time
-from datetime import timedelta
+from datetime import date, timedelta
 from urllib.parse import parse_qs, urlparse
 
 import httpx
@@ -725,6 +725,14 @@ class TestTheModel:
         mail.run_once()
         mail.run_once()
         assert len(calls) == 1 and rows()[0]["status"] == "draft" and "may be more" in rows()[0]["result"]
+
+    def test_a_cut_answer_gets_its_years_right_too(self, google, monkeypatch):
+        monkeypatch.setattr(mail, "_received_day", lambda received: date(2026, 12, 30))
+        self._cut(monkeypatch, [{"kind": "order", "fields": {"order_number": "7", "expected": "2026-01-05"}}])
+        connect(google)
+        google.add("m1", html="<p>Order 7</p><p>Arriving Jan 5</p>", sender="hello@shop.example")
+        mail.run_once()
+        assert json.loads(rows()[0]["fields_json"])[0]["fields"]["expected"] == "2027-01-05"
 
     @pytest.mark.parametrize("word", ["canceled", "Cancelled", "CANCELED"])
     def test_a_cancellation_reads_the_same_however_it_is_spelled(self, word):

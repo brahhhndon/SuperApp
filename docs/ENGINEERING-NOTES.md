@@ -900,6 +900,13 @@ post with "[link 3]" after each linked phrase and answers with the number, so it
 can only name a link the post has. "Free" is free only when no amount is stated
 and it is not free for some people or part of the night (`_stated_price`).
 
+**A date written without its year** (2026-12-30). A model asked for YYYY-MM-DD
+gave "Arriving Jan 5", in an email of Dec 30, the year of the email. So
+`core/new_year.py` checks what a model read against the day the words were
+written: the mail reader's dates, a captured event's, and the ones from the skint
+and the local blogs. The year moves by one at most, and never when the words give
+it. Trip's deadlines and the skint's titles have rules of their own.
+
 **Pages are read in one pass** by `core/page_text.py`, on a thread. The
 patterns it replaced took time that grew with the square of the page: 200 KB of
 unclosed `<nav>` held every section's requests for over twelve seconds.
