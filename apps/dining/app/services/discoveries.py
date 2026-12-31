@@ -35,11 +35,11 @@ from sqlalchemy.orm import Session
 from app.config import on_a_booking_platform, settings
 from app.models import Discovery, Restaurant, normalize_name
 from app.schemas import DiscoveryRunResult, DiscoveryTierResult
-from app.services import settings_store
+from app.services import opening_year, settings_store
 from app.services.booking_window import now_local
 from core import geo_nyc as geo
 
-from app.services.llm_providers import ProviderError, call_free_provider
+from app.services.llm_providers import ProviderError, call_free_provider, call_news_fallback
 from app.services.news_search import (
     Article,
     fetch_article_body,
@@ -66,6 +66,56 @@ log = logging.getLogger(__name__)
 # can carry full article bodies) plus, per the false-negative found in
 # check_llm_keys.py, room for a reasoning model's preamble before its answer.
 MAX_TOKENS = 4000
+
+
+def _shape(**fields: Any) -> dict:
+    """A structured-output schema for one object: every field required, and
+    nothing else allowed."""
+    return {"type": "object", "properties": fields, "required": list(fields),
+            "additionalProperties": False}
+
+
+_TEXT = {"type": "string"}
+_TEXT_OR_NULL = {"type": ["string", "null"]}
+_INDEX_OR_NULL = {"type": ["integer", "null"]}
+
+# What each prompt below asks for, as a fixed answer format for Claude. The free
+# providers are only told in words.
+_CANDIDATE = _shape(
+    source_index={"type": "integer"}, name=_TEXT, city=_TEXT_OR_NULL, neighborhood=_TEXT_OR_NULL,
+    borough=_TEXT_OR_NULL, cuisine=_TEXT_OR_NULL, summary=_TEXT, stay=_TEXT_OR_NULL,
+    opening_status=_TEXT_OR_NULL, opening_date=_TEXT_OR_NULL, opening_date_basis=_TEXT_OR_NULL,
+    buzz_signal=_TEXT_OR_NULL,
+)
+_VERDICT = _shape(
+    index={"type": "integer"}, verdict={"type": "string", "enum": ["ok", "remove"]},
+    neighborhood=_TEXT_OR_NULL, borough=_TEXT_OR_NULL, cuisine=_TEXT_OR_NULL,
+    opening_date=_TEXT_OR_NULL, opening_date_basis=_TEXT_OR_NULL,
+)
+_OPENING = _shape(
+    is_same_restaurant={"type": "boolean"}, opening_date=_TEXT_OR_NULL,
+    opening_date_basis=_TEXT_OR_NULL, source_index=_INDEX_OR_NULL, opening_status=_TEXT_OR_NULL,
+)
+
+
+def _ask(prompt: str, max_tokens: int, shape: dict, thinking: bool = False) -> Tuple[str, list]:
+    """A free provider's answer, or Claude Haiku's when none of them gave one.
+
+    Everything asked here is public news, which is why a free tier may read it
+    at all. Haiku is paid (a fraction of a cent a batch), so it comes second
+    and only on a failure; an empty list is an answer. When Haiku cannot answer
+    either, the error says why both failed."""
+    try:
+        return call_free_provider(prompt, max_tokens, within_rate_limit)
+    except ProviderError as free:
+        if not settings.anthropic_api_key:
+            raise
+        log.warning("no free provider answered, asking Claude: %s", free)
+        try:
+            return call_news_fallback(prompt, max_tokens, shape, within_rate_limit, thinking)
+        except ProviderError as paid:
+            raise ProviderError("{}; Claude: {}".format(free, paid)) from paid
+
 
 # Escalating retry spacing for the opening-date research loop, in days,
 # indexed by attempt number. The last value repeats forever — some openings
@@ -265,6 +315,27 @@ def _parse_published_at(raw: Optional[str]) -> Optional[date_type]:
         return None
 
 
+def _in_its_year(
+    name: str, opening_date: Optional[date_type], precision: Optional[str], status: Optional[str],
+    articles: List[Article], written_on: Optional[date_type] = None,
+) -> Tuple[Optional[date_type], Optional[str]]:
+    """(date, status) with the date in the year its articles mean: "opens
+    January 8", written in December, is next year's (opening_year.py).
+
+    `written_on` stands in for an article that doesn't say when it ran. The
+    first article that moves the date settles it."""
+    for article in articles:
+        settled = opening_year.settle(
+            name, opening_date, precision, status,
+            ". ".join(part for part in (_headline_key(article), article.body_text) if part),
+            _parse_published_at(article.published_at) or written_on, now_local().date(),
+        )
+        if settled != (opening_date, status):
+            log.info("the year of %r: %s -> %s", name, opening_date, settled[0])
+            return settled
+    return opening_date, status
+
+
 def _infer_display_tier(
     search_tier: str, neighborhood: Optional[str], borough: Optional[str]
 ) -> Tuple[str, bool]:
@@ -419,7 +490,8 @@ Respond with ONLY a JSON array, one object per entry, no markdown fences, no pre
 
 
 def _validate_created(
-    db: Session, result: DiscoveryTierResult, created_pairs: List[tuple], seen_this_run: dict
+    db: Session, result: DiscoveryTierResult, created_pairs: List[tuple], seen_this_run: dict,
+    written_on: Optional[date_type] = None,
 ) -> None:
     """A second, focused pass over rows this batch just created: fill what
     the batch extraction left blank, correct clear errors, and withdraw
@@ -430,9 +502,9 @@ def _validate_created(
     uncommitted, never seen by a human), which is what makes withdrawal via
     expunge safe."""
     try:
-        _, verdicts = call_free_provider(
-            _build_validation_prompt(created_pairs), MAX_TOKENS, within_rate_limit
-        )
+        # With thinking: this is a judgment, and Haiku let 13 wrong entries
+        # through without it against 4 with it (Dec 30).
+        _, verdicts = _ask(_build_validation_prompt(created_pairs), MAX_TOKENS, _VERDICT, thinking=True)
     except ProviderError as exc:
         log.warning("validation pass failed, keeping batch as extracted: %s", exc)
         return
@@ -461,7 +533,7 @@ def _validate_created(
             continue
         if index in withdrawn:
             continue  # models repeat themselves; the first withdrawal stands
-        row, _articles = created_pairs[index]
+        row, articles = created_pairs[index]
 
         if (_clean(verdict.get("verdict")) or "").lower() == "remove":
             withdraw(index, row)
@@ -491,6 +563,7 @@ def _validate_created(
         # that read "opens August 14" in the body.
         filled, parsed_precision = _parse_opening_date(verdict.get("opening_date"))
         basis = _basis_for(verdict, parsed_precision)
+        filled, status = _in_its_year(row.name, filled, basis, row.opening_status, articles, written_on)
         if filled is not None and _precision_rank(filled, basis) > _precision_rank(
             row.opening_date, row.opening_date_precision
         ):
@@ -507,6 +580,7 @@ def _validate_created(
                 continue
             row.opening_date = filled
             row.opening_date_precision = basis
+            row.opening_status = status
 
 
 def _apply_sighting(
@@ -608,10 +682,8 @@ def _run_batch(
         return result
 
     try:
-        provider, candidates = call_free_provider(
-            (prompt_builder or _build_extraction_prompt)(articles),
-            max_tokens or MAX_TOKENS,
-            within_rate_limit,
+        provider, candidates = _ask(
+            (prompt_builder or _build_extraction_prompt)(articles), max_tokens or MAX_TOKENS, _CANDIDATE
         )
     except ProviderError as exc:
         result.error = "extraction failed: {}".format(exc)
@@ -626,6 +698,8 @@ def _run_batch(
     result.candidates_extracted = len(candidates)
     created_pairs: List[tuple] = []
     known = _known_places(db, seen_this_run)
+    # A standing list has no date of its own, and is read as today's.
+    written_on = now_local().date() if tier == "pages" else None
 
     for candidate in candidates:
         if not isinstance(candidate, dict):
@@ -672,19 +746,23 @@ def _run_batch(
             continue
 
         raw_status = (_clean(candidate.get("opening_status")) or "").lower()
-        status = (
-            raw_status
-            if raw_status in ("already_open", "opening_soon", "future_announcement")
-            else "already_open"
+        opening_date, parsed_precision = _parse_opening_date(candidate.get("opening_date"))
+        date_basis = _basis_for(candidate, parsed_precision)
+        if raw_status not in ("already_open", "opening_soon", "future_announcement"):
+            raw_status = ""
+        # Before anything below reads either: they decide what is hidden.
+        opening_date, settled_status = _in_its_year(
+            name, opening_date, date_basis, raw_status or None,
+            [article] if article is not None else [], written_on,
         )
+        raw_status = settled_status or ""
+        status = raw_status or "already_open"
         # Only what the article actually said is worth persisting — when the
         # extraction gave nothing and `status` above is just the default,
         # store null rather than a guess dressed up as knowledge.
         stored_status = raw_status if raw_status in ("already_open", "opening_soon") else None
 
         published_at = _parse_published_at(article.published_at) if article is not None else None
-        opening_date, parsed_precision = _parse_opening_date(candidate.get("opening_date"))
-        date_basis = _basis_for(candidate, parsed_precision)
         if opening_date is None and status == "already_open" and not updates_only:
             # "The article ran today, so it opened around today" is a fair
             # guess for a tier pass reading current news. It is not one for
@@ -823,7 +901,7 @@ def _run_batch(
         result.created += 1
 
     if created_pairs and settings.discovery_validation_enabled:
-        _validate_created(db, result, created_pairs, seen_this_run)
+        _validate_created(db, result, created_pairs, seen_this_run, written_on)
 
     return result
 
@@ -1121,9 +1199,9 @@ def _research_one(row: Discovery, deep: bool = False) -> bool:
     keep = settings.discovery_research_per_row * (6 if deep else 2)
     articles = [_enrich_body_text(a) for a in deduped[:keep]]
     try:
-        _, answer = call_free_provider(
-            _build_research_prompt(row, articles), MAX_TOKENS, within_rate_limit
-        )
+        # With thinking too: without it Haiku read "opens Friday" as the day the
+        # article ran (Dec 30), and the date is the whole question here.
+        _, answer = _ask(_build_research_prompt(row, articles), MAX_TOKENS, _OPENING, thinking=True)
     except ProviderError as exc:
         log.warning("research extraction failed for %r: %s", row.name, exc)
         return False
@@ -1142,16 +1220,22 @@ def _research_one(row: Discovery, deep: bool = False) -> bool:
 
     found, parsed_precision = _parse_opening_date(answer.get("opening_date"))
     basis = _basis_for(answer, parsed_precision)
+    source_index = answer.get("source_index")
+    source = (
+        articles[source_index]
+        if isinstance(source_index, int) and 0 <= source_index < len(articles)
+        else None
+    )
+    status = (_clean(answer.get("opening_status")) or "").lower()
+    found, status = _in_its_year(
+        row.name, found, basis, status if status in ("already_open", "opening_soon") else None,
+        [source] if source is not None else [],
+    )
     incoming = _precision_rank(found, basis)
     current = _precision_rank(row.opening_date, row.opening_date_precision)
     # At equal precision the newer article wins, as in _apply_sighting: an
     # announced date slips, and the later article is the one that knows.
-    source_index = answer.get("source_index")
-    published = (
-        _parse_published_at(articles[source_index].published_at)
-        if isinstance(source_index, int) and 0 <= source_index < len(articles)
-        else None
-    )
+    published = _parse_published_at(source.published_at) if source is not None else None
     newer_source = (
         published is not None
         and row.source_published_at is not None
@@ -1169,8 +1253,7 @@ def _research_one(row: Discovery, deep: bool = False) -> bool:
         if newer_source:
             row.source_published_at = published
 
-    status = (_clean(answer.get("opening_status")) or "").lower()
-    if status in ("already_open", "opening_soon"):
+    if status is not None:
         if row.opening_status is None or (
             row.opening_status == "opening_soon" and status == "already_open"
         ):

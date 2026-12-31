@@ -8,12 +8,14 @@ never resurfacing, and the exact source_index -> article mapping that gives a
 discovery its source link.
 """
 
+import re
 from datetime import date, datetime, timedelta
 from unittest.mock import patch
 
 import pytest
 from sqlalchemy import select
 
+from app.config import settings
 from app.models import Discovery
 from app.services import discoveries
 from app.services.booking_window import now_local
@@ -2844,7 +2846,7 @@ def test_run_endpoint_without_any_provider_keys_reports_tier_errors(client, monk
     assert finished["error"] is None, "the pipeline itself should not have raised"
     body = finished["result"]
     assert len(body["errors"]) == 3
-    assert all("not configured" in e for e in body["errors"])
+    assert all("no free provider is configured" in e for e in body["errors"])
 
 
 def test_progress_endpoint_reports_not_running_when_idle(client):
@@ -3125,3 +3127,72 @@ def test_research_corrects_a_slipped_day_only_from_a_newer_article(db, research_
 
     db.refresh(row)
     assert row.opening_date == expected
+
+
+# ── When no free provider answers (Dec 30) ──────────────────────────────────
+
+
+def _nobody_answers(prompt, max_tokens, within):
+    raise discoveries.ProviderError("All free providers failed")
+
+
+def test_claude_reads_a_batch_no_free_provider_would(db, monkeypatch):
+    asked = []
+
+    def claude(prompt, max_tokens, shape, within, thinking):
+        asked.append((shape, thinking))
+        return "claude-haiku-5-5", [{"source_index": 0, "name": "Larkspur Lantern", "city": "New York",
+                                     "neighborhood": "Greenpoint", "summary": "A noodle bar.",
+                                     "opening_status": "already_open"}]
+
+    monkeypatch.setattr(settings, "anthropic_api_key", "a")
+    monkeypatch.setattr(discoveries, "call_free_provider", _nobody_answers)
+    monkeypatch.setattr(discoveries, "call_news_fallback", claude)
+    result = discoveries._run_batch(
+        db, "brooklyn", "q", [Article(title="Larkspur Lantern opens in Greenpoint", link="https://example.com/a")],
+        set(), {})
+    db.rollback()
+    assert (result.error, result.provider_used, result.created) == (None, "claude-haiku-5-5", 1)
+    assert asked == [(discoveries._CANDIDATE, False)]
+
+
+def test_claude_is_not_asked_when_a_free_provider_found_nothing(monkeypatch):
+    monkeypatch.setattr(settings, "anthropic_api_key", "a")
+    monkeypatch.setattr(discoveries, "call_free_provider", lambda p, m, w: ("gemini", []))
+    monkeypatch.setattr(discoveries, "call_news_fallback", lambda *a: pytest.fail("a paid call for an empty answer"))
+    assert discoveries._ask("p", 10, discoveries._CANDIDATE) == ("gemini", [])
+
+
+def test_without_a_claude_key_the_free_failure_stands(monkeypatch):
+    monkeypatch.setattr(settings, "anthropic_api_key", "")
+    monkeypatch.setattr(discoveries, "call_free_provider", _nobody_answers)
+    monkeypatch.setattr(discoveries, "call_news_fallback", lambda *a: pytest.fail("no key to ask with"))
+    with pytest.raises(discoveries.ProviderError, match="^All free providers failed$"):
+        discoveries._ask("p", 10, discoveries._CANDIDATE)
+
+
+def test_both_failures_are_reported(monkeypatch):
+    def capped(*args):
+        raise discoveries.ProviderError("the daily cap is reached")
+
+    monkeypatch.setattr(settings, "anthropic_api_key", "a")
+    monkeypatch.setattr(discoveries, "call_free_provider", _nobody_answers)
+    monkeypatch.setattr(discoveries, "call_news_fallback", capped)
+    with pytest.raises(discoveries.ProviderError, match="All free providers failed; Claude: the daily cap"):
+        discoveries._ask("p", 10, discoveries._CANDIDATE)
+
+
+def test_the_fixed_formats_name_what_the_prompts_ask_for():
+    """A field in a prompt and not in its format would be refused, not returned."""
+    article = Article(title="t", link="https://example.com/a", body_text="b")
+    row = Discovery(name="Larkspur Lantern")
+    for shape, prompts in (
+        (discoveries._CANDIDATE, [discoveries._build_extraction_prompt([article]),
+                                  discoveries._build_page_prompt([article])]),
+        (discoveries._VERDICT, [discoveries._build_validation_prompt([(row, [article])])]),
+        (discoveries._OPENING, [discoveries._build_research_prompt(row, [article])]),
+    ):
+        for prompt in prompts:
+            template = prompt[prompt.index('{"'):]
+            asked = set(re.findall(r'"([a-z_]+)":', template))
+            assert asked == set(shape["properties"])

@@ -109,11 +109,35 @@ class TestTheToolLoop:
         first, second = sent[0]["body"], sent[1]["body"]
         assert first["fallbacks"] == "default" and sent[0]["headers"]["anthropic-beta"] == llm.FALLBACK_BETA
         assert first["model"] == llm.AGENT_MODEL == "claude-opus-5-5"
+        assert first["output_config"] == {"effort": "low"}
         # The thinking block goes back unchanged, and both results in one message.
         assert second["messages"][1]["content"][0] == thinking
         results = second["messages"][2]["content"]
         assert [r["tool_use_id"] for r in results] == ["a", "b"]
         assert results[1]["is_error"] is True and "no such month" in results[1]["content"]
+
+    def test_the_effort_setting_reaches_both_agents_and_a_caller_can_still_name_one(self, monkeypatch):
+        from core import llm
+
+        key = llm.LLMConfig(anthropic_api_key="k")
+        done = {"stop_reason": "end_turn", "content": [{"type": "text", "text": "{}"}]}
+        post, sent = _scripted(done, done, done)
+        monkeypatch.setattr(llm, "_post", post)
+        monkeypatch.setattr(llm, "AGENT_EFFORT", "medium")
+        llm.call_claude_tools("s", "q", [], lambda n, a: {}, "answer", key)
+        llm.call_claude_json("s", "q", {"type": "object"}, key)
+        llm.call_claude_tools("s", "q", [], lambda n, a: {}, "answer", key, effort="high")
+        assert [s["body"]["output_config"]["effort"] for s in sent] == ["medium", "medium", "high"]
+
+    @pytest.mark.parametrize("value, used", [(None, "low"), ("", "low"), (" Medium ", "medium"), ("lots", "low")])
+    def test_the_effort_setting_is_read_from_the_environment(self, monkeypatch, value, used):
+        from core import llm
+
+        if value is None:
+            monkeypatch.delenv("MONEY_AGENT_EFFORT", raising=False)
+        else:
+            monkeypatch.setenv("MONEY_AGENT_EFFORT", value)
+        assert llm._effort("MONEY_AGENT_EFFORT", "low") == used
 
     def test_a_refusal_is_said(self, monkeypatch):
         from core import llm

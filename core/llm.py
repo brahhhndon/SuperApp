@@ -88,14 +88,21 @@ MISTRAL_MODEL = _model("MISTRAL_MODEL", "mistral-small-latest")
 
 # Cloudflare Workers AI. A free daily allowance rather than a per-minute one,
 # which makes it the steadiest of the three added here.
-# Qwen 3.8 since 2026-10-25 (in the catalog and answering with our account),
-# which also makes it a family no other rung runs.
-CLOUDFLARE_MODEL = _model("CLOUDFLARE_MODEL", "@cf/qwen/qwen3.8-27b")
+#
+# Gemma 4 26B since Dec 30, with its thinking off (`_REQUEST_EXTRAS`). Qwen 3.8, the
+# default before it, timed out on nearly every Discoveries batch; on the same
+# news items Gemma answered 10 of 11 batches and found 20 of the 23 clear
+# openings, in about 21 seconds. Left to think, it spends the room for its
+# answer on that and returns nothing.
+CLOUDFLARE_MODEL = _model("CLOUDFLARE_MODEL", "@cf/google/gemma-4-26b-a4b-it")
 
 # OpenRouter's free tier. The `:free` suffix is load-bearing — the same id
 # without it bills a paid account — but which models carry one changes, and
 # llama-3.3-70b stopped being among them. `scripts/check-llm-keys.sh` lists
 # what is free today when this fails, rather than leaving you to guess.
+#
+# Out of the ladder since Dec 30 (see FREE_PROVIDERS): this model took 78 to
+# 167 seconds a call and returned nothing six times out of six.
 OPENROUTER_MODEL = _model("OPENROUTER_MODEL", "nvidia/nemotron-3.5-lightning:free")
 
 # NVIDIA NIM (build.nvidia.com). Free, no card, and a hundred-odd hosted models
@@ -147,8 +154,8 @@ OPENCODE_MODEL = _model("OPENCODE_MODEL", "deepseek-v4.1-flash-free")
 # **As of Nov 19 its free tier answers 402 for every model** ("premium — not in
 # the free tier"), gemma4:31b, the server's override, included, while the
 # catalog still lists them all. The nightly callable probe
-# (core/model_check.py) records the 402 and the free ladder skips this rung
-# until a probe passes.
+# (core/model_check.py) recorded the 402 every night, and on Dec 30 the rung
+# left the ladder (see FREE_PROVIDERS).
 #
 # It is also the only provider here whose terms say prompts are neither logged
 # nor trained on, which makes it the one addition career can use without
@@ -170,13 +177,37 @@ CLAUDE_MODEL = _model("CLAUDE_MODEL", "claude-sonnet-5-5")
 # those train on what they are sent, and Google's lets people read it.
 PERSONAL_MODEL = _model("PERSONAL_MODEL", "claude-haiku-5-5")
 
+# What reads public news when every free model failed (`call_news_fallback`,
+# Dec 30). Its own setting because the two jobs differ: this one is a backstop
+# for Discoveries and is never sent anything personal. With the answer's shape
+# fixed, Haiku answered 12 of 12 news batches in about 4 seconds, for $0.0014
+# each, and found 21 of the 23 clear openings, more than any free model.
+NEWS_MODEL = _model("NEWS_MODEL", "claude-haiku-5-5")
+
 # GitHub Models was here briefly and is gone again: it answers 410
 # `github_models_retirement_brownout`, which is a scheduled retirement rather
 # than an outage. A provider that is being switched off is not capacity.
+#
+# OpenRouter and Ollama Cloud left on Dec 30: one answered nothing, slowly, and
+# the other's free tier is gone. Their adapters stay, so a provider that gets
+# a working free model again comes back by adding its name here.
 FREE_PROVIDERS: Tuple[str, ...] = (
     "groq", "gemini", "cerebras", "mistral",
-    "cloudflare", "openrouter", "nvidia", "opencode", "ollama",
+    "cloudflare", "nvidia", "opencode",
 )
+
+# The longest prompt, in tokens, worth sending a provider from the ladder.
+#
+# Groq's free tier allows gpt-oss-120b 8,000 tokens a minute, so a Discoveries
+# batch of 17,000 to 19,000 was refused every time; the longest prompt it
+# answered was 5,378 (Dec 30). Only the ladder skips on this: a caller that
+# names Groq still gets Groq.
+LONGEST_PROMPT_TOKENS: Dict[str, int] = {"groq": 6000}
+
+
+def prompt_tokens(prompt: str) -> int:
+    """About how many tokens a prompt is, at four characters each."""
+    return len(prompt) // 4
 
 # Providers whose free tier is paid for with permission to train on what you
 # send them.
@@ -411,8 +442,8 @@ REQUEST_TIMEOUT = 30.0
 # is behind Cloudflare, which abandons a request at 100 seconds by default and
 # answers 524. A ladder that keeps trying past that is not being thorough, it
 # is spending free-tier calls on an answer nobody will receive. Checked between
-# rungs rather than enforced mid-request, so a provider already answering is
-# never cut off — the point is not to *start* another hopeless one.
+# rungs, and each rung is held to its own share of it (`rung_cap`,
+# `_post_within`), so the whole ladder ends on time.
 FAILOVER_DEADLINE = 75.0
 
 # Families that think out loud before answering.
@@ -425,6 +456,11 @@ FAILOVER_DEADLINE = 75.0
 # MiniMax since its M3 line: OpenCode's catalog lists M3.1 Flash with
 # `reasoning: supported` and thinking effort levels.
 REASONING_FAMILIES: frozenset = frozenset({"deepseek", "nemotron", "qwen", "glm", "kimi", "minimax"})
+
+# Families that do not think here but still take longer than `REQUEST_TIMEOUT`
+# over a long prompt: Gemma 4 on Workers AI took 21 s over a news batch at the
+# median and up to 75 s (Dec 30). More time, and no thinking room.
+SLOW_FAMILIES: frozenset = frozenset({"gemma"})
 
 # What thinking costs, on top of whatever the caller asked for. Sized from the
 # failure it prevents: this repo has twice reported a working model as broken
@@ -456,28 +492,30 @@ _RUNG_CAP: contextvars.ContextVar = contextvars.ContextVar("rung_cap", default=N
 # The least time worth giving a rung: under this it cannot answer a real prompt,
 # so starting it only spends a slot of the free tier.
 MIN_RUNG_SECONDS = 10.0
-# The same half-share rule for a caller that named its own, shorter deadline
-# (city 35 s, trip 60 s): at `REQUEST_TIMEOUT` the first rung to hang took
-# 30 of city's 35 and nothing was left for a second.
-DEADLINE_RUNG_SECONDS = 20.0
+# The least a rung is given while another is still to try. 20 rather than
+# `REQUEST_TIMEOUT`: at 30 the first rung to hang took 30 of city's 35 seconds
+# and left nothing for a second, and two hangs used up the whole 75 before a
+# third provider was asked.
+RUNG_FLOOR_SECONDS = 20.0
 
 
 def timeout_for(provider: str) -> float:
-    base = REASONING_TIMEOUT if _family_of(provider) in REASONING_FAMILIES else REQUEST_TIMEOUT
+    slow = _family_of(provider) in REASONING_FAMILIES | SLOW_FAMILIES
+    base = REASONING_TIMEOUT if slow else REQUEST_TIMEOUT
     cap = _RUNG_CAP.get()
     return min(base, cap) if cap else base
 
 
-def rung_cap(remaining: float, others_left: int, floor: Optional[float] = None) -> float:
+def rung_cap(remaining: float, others_left: int) -> float:
     """How long one rung may take with `remaining` seconds of the ladder left.
 
     With another rung still to try, at most half of what is left (but never
-    less than `floor`, `REQUEST_TIMEOUT` unless given), so a slow model always leaves room for a
-    second answer; the last rung may use all of it. Never more than remains.
+    less than `RUNG_FLOOR_SECONDS`), so a slow model always leaves room for
+    another answer; the last rung may use all of it. Never more than remains.
     """
     if others_left <= 0:
         return max(0.0, remaining)
-    return max(0.0, min(remaining, max(REQUEST_TIMEOUT if floor is None else floor, remaining / 2)))
+    return max(0.0, min(remaining, max(RUNG_FLOOR_SECONDS, remaining / 2)))
 
 
 class ProviderError(RuntimeError):
@@ -971,6 +1009,34 @@ def _post(url: str, headers: Dict[str, str], payload: dict,
                       timeout=timeout or REQUEST_TIMEOUT)
 
 
+def _post_within(seconds: float, url: str, headers: Dict[str, str], payload: dict) -> httpx.Response:
+    """`_post`, given up on after `seconds` whatever the connection is doing.
+
+    httpx's timeout is per read, not for the whole answer: a provider that
+    sends a byte now and then resets it, and one OpenRouter call given 37
+    seconds held the ladder for 78 (Dec 30). So the request runs on its own
+    thread and this waits for it with a clock. A request given up on is left
+    to end by itself, which it does at its next quiet spell of `seconds`; its
+    answer is dropped."""
+    got: Dict[str, Any] = {}
+    done = threading.Event()
+
+    def run() -> None:
+        try:
+            got["response"] = _post(url, headers, payload, seconds)
+        except BaseException as exc:                  # noqa: BLE001 — raised again on the caller's thread
+            got["error"] = exc
+        finally:
+            done.set()
+
+    threading.Thread(target=run, name="llm-request", daemon=True).start()
+    if not done.wait(seconds):
+        raise httpx.ReadTimeout("no complete answer within {:.0f}s".format(seconds))
+    if "error" in got:
+        raise got["error"]
+    return got["response"]
+
+
 # The Messages API version every Claude request sends. 2026-10-21 (released
 # Oct 21, 2026) rejects `temperature`, `top_p` and `top_k` on every model, and
 # the 5.5 and 5.6 models also refuse assistant prefill and, on Opus and Sonnet, a forced
@@ -1227,6 +1293,22 @@ def call_claude(prompt: str, max_tokens: int, config: LLMConfig,
 # Thinking blocks are passed back unchanged, as the API requires.
 
 AGENT_MODEL = _model("MONEY_AGENT_MODEL", "claude-opus-5-5")
+EFFORTS = ("low", "medium", "high", "xhigh", "max")
+
+
+def _effort(env_name: str, default: str) -> str:
+    """How hard a model works, from .env. A word the API does not take would
+    fail every question with a 400, so it is reported and the default kept."""
+    value = (os.environ.get(env_name) or "").strip().lower() or default
+    if value not in EFFORTS:
+        log.warning("%s=%r is not one of %s; using %s", env_name, value, ", ".join(EFFORTS), default)
+        return default
+    return value
+
+
+# Set beside AGENT_MODEL, because they are chosen together: a model is measured
+# at one effort (evals/ask_money.py), and is a different buy at another.
+AGENT_EFFORT = _effort("MONEY_AGENT_EFFORT", "low")
 AGENT_TIMEOUT = 90.0
 FALLBACK_BETA = "server-side-fallback-2026-07-01"
 
@@ -1243,7 +1325,7 @@ def _claude_request(body: Dict[str, Any], config: "LLMConfig") -> Dict[str, Any]
 
 def call_claude_tools(system: str, question: str, tools: List[Dict[str, Any]],
                       run_tool: Callable[[str, Dict[str, Any]], Any], finish: str,
-                      config: "LLMConfig", model: Optional[str] = None, effort: str = "low",
+                      config: "LLMConfig", model: Optional[str] = None, effort: Optional[str] = None,
                       max_turns: int = 8, max_tokens: int = 8000,
                       on_step: Optional[Callable[[str, Dict[str, Any]], None]] = None,
                       history: Optional[List[Dict[str, Any]]] = None, cache: bool = False,
@@ -1275,7 +1357,7 @@ def call_claude_tools(system: str, question: str, tools: List[Dict[str, Any]],
             "system": system,
             "tools": tools,
             "messages": messages,
-            "output_config": {"effort": effort},
+            "output_config": {"effort": effort or AGENT_EFFORT},
             "fallbacks": "default",
         }
         if cache:
@@ -1326,7 +1408,7 @@ def call_claude_tools(system: str, question: str, tools: List[Dict[str, Any]],
 
 
 def call_claude_json(system: str, prompt: str, schema: Dict[str, Any], config: "LLMConfig",
-                     model: Optional[str] = None, effort: str = "low", max_tokens: int = 8000) -> Any:
+                     model: Optional[str] = None, effort: Optional[str] = None, max_tokens: int = 8000) -> Any:
     """One request whose answer is constrained to `schema` (structured
     outputs), parsed. For one-shot judgments such as the subscription audit."""
     if not config.anthropic_api_key:
@@ -1336,7 +1418,7 @@ def call_claude_json(system: str, prompt: str, schema: Dict[str, Any], config: "
         "max_tokens": max_tokens,
         "system": system,
         "messages": [{"role": "user", "content": prompt}],
-        "output_config": {"effort": effort, "format": {"type": "json_schema", "schema": schema}},
+        "output_config": {"effort": effort or AGENT_EFFORT, "format": {"type": "json_schema", "schema": schema}},
         "fallbacks": "default",
     }, config))
     if data.get("stop_reason") == "max_tokens":
@@ -1668,6 +1750,14 @@ def cited_lines(segments: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
             for l in lines if l["text"].strip()]
 
 
+# What a model needs in the request besides the prompt, by its exact id. Gemma 4
+# on Workers AI thinks unless told not to, and spent the whole 4,000-token
+# answer budget on it (Dec 30).
+_REQUEST_EXTRAS: Dict[str, Dict[str, Any]] = {
+    "@cf/google/gemma-4-26b-a4b-it": {"chat_template_kwargs": {"enable_thinking": False}},
+}
+
+
 def _call_openai_compatible(
     label: str, url: str, api_key: str, model: str, prompt: str, max_tokens: int,
     timeout: Optional[float] = None,
@@ -1677,15 +1767,16 @@ def _call_openai_compatible(
     if not api_key:
         raise ProviderError("{} API key is not configured".format(label))
 
-    response = _post(
+    response = _post_within(
+        timeout or REQUEST_TIMEOUT,
         url,
         {"Authorization": "Bearer {}".format(api_key), "content-type": "application/json"},
         {
             "model": model,
             "max_tokens": max_tokens,
             "messages": [{"role": "user", "content": prompt}],
+            **_REQUEST_EXTRAS.get(model, {}),
         },
-        timeout,
     )
     data = response.json()
     if response.status_code >= 400:
@@ -1837,8 +1928,8 @@ def call_cloudflare(prompt: str, max_tokens: int, config: LLMConfig) -> list:
         CLOUDFLARE_MODEL,
         prompt,
         max_tokens,
-        # Like every other rung: the ladder budgets 75s for a reasoning model
-        # (Qwen), and the 30s default cut the request off before that.
+        # Like every other rung: a slow model gets 75s, and the 30s default
+        # cut the request off before that.
         timeout_for("cloudflare"),
     )
 
@@ -1861,7 +1952,8 @@ def call_gemini(prompt: str, max_tokens: int, config: LLMConfig) -> list:
     if not config.gemini_api_key:
         raise ProviderError("GEMINI_API_KEY is not configured")
 
-    response = _post(
+    response = _post_within(
+        timeout_for("gemini"),
         "https://generativelanguage.googleapis.com/v1beta/models/{}:generateContent".format(
             GEMINI_MODEL
         ),
@@ -1870,7 +1962,6 @@ def call_gemini(prompt: str, max_tokens: int, config: LLMConfig) -> list:
             "contents": [{"role": "user", "parts": [{"text": prompt}]}],
             "generationConfig": {"maxOutputTokens": max_tokens},
         },
-        timeout=timeout_for("gemini"),
     )
     data = response.json()
     if response.status_code >= 400:
@@ -2214,7 +2305,12 @@ def _free_ladder(prompt: str, max_tokens: int, config: LLMConfig,
                  accept: Optional[Callable[[list], bool]]) -> Tuple[str, list]:
     profile = PROFILES.get(feature, DEFAULT_PROFILE)
     skipped = set(exclude or ()) | set(profile.exclude)
-    usable = [p for p in FREE_PROVIDERS if p not in skipped]
+    # A provider with no key was never going to answer, so it is not a rung:
+    # it used to be asked anyway, once per call, and logged as a failure each
+    # time (208 of them for OpenCode in the month to Dec 30).
+    usable = [p for p in FREE_PROVIDERS if p not in skipped and config.key_for(p)]
+    if not usable:
+        raise ProviderError("no free provider is configured: none that may be asked has a key")
     # Deferred for everyone, not only for a profile that asked: a spent trial
     # is a round trip to find out, and every caller pays it.
     deferred = set(profile.last) | TRIAL_ONLY
@@ -2245,16 +2341,24 @@ def _free_ladder(prompt: str, max_tokens: int, config: LLMConfig,
         order.sort(key=lambda p: timeout_for(p) > budget)
 
     errors: List[str] = []
-    # Rungs whose last callable probe (core/model_check.py, nightly) answered
-    # 402 or failed, for the model they run now: skipped until a probe passes.
+    # Left out before the clock starts, so the time is shared among the rungs
+    # that will really be asked: a prompt too long for the provider's free tier,
+    # and a rung whose last callable probe (core/model_check.py, nightly)
+    # failed for the model it runs now, until a probe passes.
     from core import model_check
 
     unprobed = model_check.skipped_rungs()
-    started = time.monotonic()
+    size = prompt_tokens(prompt)
+    asking = []
     for provider in order:
         if provider in unprobed:
             errors.append("{}: skipped until its next probe passes ({})".format(provider, unprobed[provider]))
-            continue
+        elif size > LONGEST_PROMPT_TOKENS.get(provider, size):
+            errors.append("{}: skipped, about {:,} tokens is too long for its free tier".format(provider, size))
+        else:
+            asking.append(provider)
+    started = time.monotonic()
+    for i, provider in enumerate(asking):
         if time.monotonic() - started >= budget:
             # Stop trying rather than work through the rest of the ladder.
             #
@@ -2268,12 +2372,11 @@ def _free_ladder(prompt: str, max_tokens: int, config: LLMConfig,
                 "stopped after {:.0f}s of a {:.0f}s budget without an answer, with "
                 "{} provider(s) untried"
                 .format(time.monotonic() - started, budget,
-                        len(order) - order.index(provider)))
+                        len(asking) - i))
             break
         # A share of what is left, not the rung's own full timeout: see `rung_cap`.
         remaining = budget - (time.monotonic() - started)
-        others_left = sum(1 for p in order[order.index(provider) + 1:] if p not in unprobed)
-        cap = rung_cap(remaining, others_left, None if deadline is None else DEADLINE_RUNG_SECONDS)
+        cap = rung_cap(remaining, len(asking) - i - 1)
         if cap < MIN_RUNG_SECONDS:
             errors.append("{}: skipped, only {:.0f}s of the {:.0f}s budget is left"
                           .format(provider, remaining, budget))
@@ -2309,6 +2412,40 @@ def _free_ladder(prompt: str, max_tokens: int, config: LLMConfig,
         return provider, answer
 
     raise ProviderError("All free providers failed — {}".format("; ".join(errors)))
+
+
+# How many `call_news_fallback` calls an hour. A Discoveries run makes about a
+# dozen when no free model answers; this stops a loop, and the daily dollar cap
+# is what limits the cost.
+NEWS_BUDGET_KEY = "claude-news"
+
+
+def call_news_fallback(prompt: str, max_tokens: int, config: LLMConfig, schema: Dict[str, Any],
+                       within_budget: Optional[Callable[[str], bool]] = None,
+                       thinking: bool = False) -> Tuple[str, list]:
+    """Ask Haiku about public news, once the free ladder has failed: (model, items).
+
+    For public text only. It is paid, so it is held to the daily dollar cap
+    and its cost is in ai_log, like every Claude call.
+
+    `schema` is one item of the answer, sent as structured output: without it
+    Haiku found 13 of the 23 openings in the Dec 30 test, and with it 21.
+    `thinking` is for judging rather than copying out: checking entries it kept
+    4 wrong ones with it and 13 without."""
+    if within_budget is not None and not within_budget(NEWS_BUDGET_KEY):
+        raise ProviderError("{}: rate limit reached".format(NEWS_MODEL))
+    feature = current_feature("news-fallback")
+    started = time.monotonic()
+    with measuring() as usage:
+        try:
+            items = call_claude(prompt, max_tokens + (PERSONAL_THINKING_ROOM if thinking else 0), config,
+                                model=NEWS_MODEL, effort="low", schema=schema,
+                                thinking=None if thinking else False)
+        except Exception as exc:                      # noqa: BLE001 — logged, then raised as it was
+            _logged(feature, NEWS_MODEL, prompt, started, error=exc, usage=usage)
+            raise
+    _logged(feature, NEWS_MODEL, prompt, started, items, usage=usage)
+    return NEWS_MODEL, items
 
 
 # ── Cross-checking ───────────────────────────────────────────────────────────

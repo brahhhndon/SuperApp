@@ -37,7 +37,9 @@ DEFAULT_LIMIT = 30
 # "gemini-embed" is search by meaning's embeddings (core.llm.embed), which
 # bypassed this budget until Nov 19: one request per batch of up to 100 texts,
 # and server/meaning.py sends about one a minute while it builds the index.
-LIMITS: Dict[str, int] = {"claude": 10, "claude-personal": 60, "gemini-embed": 120}
+# "claude-news" is Haiku reading news after every free model failed
+# (core.llm.call_news_fallback): a runaway guard too, dining's alone.
+LIMITS: Dict[str, int] = {"claude": 10, "claude-personal": 60, "claude-news": 40, "gemini-embed": 120}
 
 # Guaranteed share of each key's budget, per feature. The numbers are small on
 # purpose: they are a starvation floor, not an allocation. Everything above the

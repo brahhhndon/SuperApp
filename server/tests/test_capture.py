@@ -181,6 +181,20 @@ class TestReading:
         assert (out["kind"], out["ask"]) == ("unknown", True)
         assert "Claude did not answer" in out["note"] and out["fields"]["text"] == "something to remember"
 
+    @pytest.mark.parametrize("words, said, meant", [
+        ("Paper Moon Trio at the Dockside Room, Jan 9", "2026-01-09", "2027-01-09"),
+        ("Paper Moon Trio at the Dockside Room, Jan 9 2026", "2026-01-09", "2026-01-09"),
+        ("Paper Moon Trio at the Dockside Room, Jan 9", "2027-01-09", "2027-01-09")])
+    def test_a_show_in_january_captured_in_december_is_next_years(self, monkeypatch, words, said, meant):
+        answer = [{"kind": "event", "confidence": 0.9, "title": "Paper Moon Trio",
+                   "fields": {"title": "Paper Moon Trio", "date": said}}]
+        monkeypatch.setattr(llm, "call_personal", lambda *a, **k: ("m", answer))
+        monkeypatch.setattr(llm, "call_personal_blocks", lambda *a, **k: ("m", answer))
+        photo = capture.file_image(b"x", "image/jpeg", words, today=date(2026, 12, 30))
+        for out in (capture.read(words, today=date(2026, 12, 30)), photo):
+            assert out["fields"]["date"] == meant
+            assert ("check the date" in (out.get("note") or "")) == (said != meant)
+
     def test_a_link_with_schema_org_asks_no_model(self, monkeypatch):
         monkeypatch.setattr(llm, "call_personal", lambda *a, **k: pytest.fail("schema.org needs no model"))
         out = capture.read("https://example.test/salmon", fetch=lambda url: (url, page(RECIPE)))

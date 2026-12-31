@@ -143,6 +143,12 @@ class TestNormalization:
             "first": datetime(2026, 9, 1).date(), "last": datetime(2026, 9, 3).date(),
             "links": ["https://barbesbrooklyn.com/event"]}
 
+    def test_january_in_a_roundup_of_december_is_next_year(self):
+        post = {**self.POST, "title": "THURS-SUN, 12/31-1/3: X", "text": "saturday 1/2: a show",
+                "first": datetime(2026, 12, 31).date(), "last": datetime(2027, 1, 3).date()}
+        ev = app._norm_skint_event({"title": "A show", "date": "2026-01-02"}, post)
+        assert ev["_event_date"] == "2027-01-02"
+
     def test_builds_an_event_in_city_shape(self):
         ev = app._norm_skint_event({
             "title": "Free Jazz at Barbes",

@@ -195,11 +195,14 @@ class TestFailoverBinding:
             return []
 
         monkeypatch.setattr(core_llm, "call_model", fake)
+        monkeypatch.setattr(lp.settings, "groq_api_key", "g")
+        monkeypatch.setattr(lp.settings, "mistral_api_key", "m")
         lp.call_free_provider("p", 10, lambda provider: provider == "mistral")
         assert tried == ["mistral"]
 
     def test_no_limiter_means_every_provider_is_eligible(self, monkeypatch):
         monkeypatch.setattr(core_llm, "call_model", lambda p, m, provider, c: [])
+        monkeypatch.setattr(lp.settings, "groq_api_key", "g")
         provider, items = lp.call_free_provider("p", 10)
         assert provider in lp.FREE_PROVIDERS and items == []
 

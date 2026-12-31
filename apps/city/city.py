@@ -21,6 +21,7 @@ import venue_geo as venuegeo
 from core import clock
 from core import fetch as corefetch
 from core import geo_nyc
+from core import new_year
 from core import page as corepage
 from core import page_text
 from core.access import UNOBSERVED_PATHS
@@ -2629,7 +2630,9 @@ def _norm_skint_event(raw, post: dict) -> Optional[dict]:
     if not title or len(title) < 3:
         return None
 
-    event_date = _extract_date(str(raw.get("date") or ""))
+    # "Jan 2" in a roundup of the last days of December is next year's.
+    event_date = new_year.ahead(_extract_date(str(raw.get("date") or "")), post["first"],
+                                "{}\n{}".format(post.get("title"), post.get("text")))
     if not event_date:
         # No date means no place in a day's listing. Dropping it is the whole
         # point of allowing null above: the alternative is a model that always
@@ -3124,7 +3127,9 @@ def _norm_blog_event(raw, post: dict, source) -> Optional[dict]:
     if not title or len(title) < 3:
         return None
 
-    event_date = _extract_date(str(raw.get("date") or ""))
+    # "January 9" in a post of December is next year's.
+    event_date = new_year.ahead(_extract_date(str(raw.get("date") or "")), post["published"],
+                                "{}\n{}".format(post.get("title"), post.get("text")))
     if not event_date:
         # Same rule as the skint: a null date is allowed by the prompt and
         # dropped here, because a model that always produces a date is one that
