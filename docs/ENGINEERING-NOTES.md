@@ -907,6 +907,15 @@ written: the mail reader's dates, a captured event's, and the ones from the skin
 and the local blogs. The year moves by one at most, and never when the words give
 it. Trip's deadlines and the skint's titles have rules of their own.
 
+**An opening date is not always still to come**, so Discoveries has rules of its own
+(`apps/dining/app/services/opening_year.py`, 2026-12-30). A model read "opens January
+8", in an article of December, as the January just gone, and called the place open. But
+"opened in January" in December is a true date. So a date most of a year from its
+article moves only when the article says so ("opens", "will debut" against "opened",
+"since"), read next to the date and near the place's name, and otherwise by the
+model's own status. A date with its year written never moves. The status follows the date, and
+both are settled before anything decides what to hide.
+
 **Pages are read in one pass** by `core/page_text.py`, on a thread. The
 patterns it replaced took time that grew with the square of the page: 200 KB of
 unclosed `<nav>` held every section's requests for over twelve seconds.
