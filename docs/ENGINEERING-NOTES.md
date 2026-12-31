@@ -247,10 +247,9 @@ the `::ffff:` prefix a dual-stack socket puts on IPv4 peers.
 
 ### Shadow mode — read this before turning it off
 
-dining **and city** run the new gate alongside what they had. **The new gate
-decides nothing.**
-
-city is the sharper case: it has no access gate at all — no `before_request`, no
+**The merged app's gate is the only one that runs.** Date Night's own copy is
+gone; NYC Today's, for running it alone, only observes. **It decides nothing**:
+city has no access gate at all — no `before_request`, no
 403 anywhere in `app.py` — so *every* disagreement its report shows is a request
 that works today and would stop working the moment the gate is enforced. Its
 identity now prefers a verified token (a forged header could previously reach
@@ -263,7 +262,6 @@ wrong refuses every tunnel request — from a box you may only reach through the
 tunnel.
 
 ```bash
-curl -s localhost:5057/api/access-shadow | jq   # dining
 curl -s localhost:5050/api/access-shadow | jq   # city
 ```
 

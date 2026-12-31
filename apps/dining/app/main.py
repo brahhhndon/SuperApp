@@ -1,14 +1,18 @@
-"""FastAPI application: routers, the sync job, and the built frontend."""
+"""Date Night's routers, its startup, and an app the tests run them in.
+
+`server/main.py` is what serves this section: it includes `API_ROUTERS`, runs
+`lifespan`, and puts its own gate (core/access.py) in front of every request.
+`app` below has no gate, so it is for the tests and never for a network.
+"""
 
 import logging
 import os
 from contextlib import asynccontextmanager
 
-from fastapi import FastAPI, Request
+from fastapi import FastAPI
 from fastapi.responses import HTMLResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
-from app import access, shadow
 from app.config import settings
 from app.database import SessionLocal, engine
 from app.jobs import scheduler
@@ -56,35 +60,6 @@ async def lifespan(_app: FastAPI):
             seed_all(db, restaurants=two_way.known("dining", "restaurants") == 0)
         finally:
             db.close()
-
-    if settings.access_enforced:
-        log.info(
-            "access control on — emails: %s; trusted networks: %s",
-            ", ".join(settings.allowed_emails),
-            ", ".join(settings.trusted_network_list) or "none",
-        )
-        if not settings.trusted_network_list:
-            log.warning(
-                "no TRUSTED_NETWORKS set: anything not carrying a Cloudflare Access "
-                "email will be refused, including LAN and Tailscale."
-            )
-    else:
-        log.info("no access control configured — whatever can reach the port gets in")
-
-    if settings.access_shadow_mode:
-        cfg = shadow.access_config()
-        if cfg.access_configured:
-            log.info(
-                "shadow access check on — core/access.py is observing, not deciding. "
-                "GET /api/access-shadow for the comparison."
-            )
-        else:
-            log.warning(
-                "shadow access check on but CF_TEAM_DOMAIN/CF_ACCESS_AUD are unset, so "
-                "it cannot verify a token. Set both, or the comparison means nothing."
-            )
-    else:
-        log.info("shadow access check off")
 
     scheduler.start()
     try:
@@ -138,82 +113,6 @@ for _router in API_ROUTERS:
 app.include_router(auth.oauth_router)
 # HER calendar's consent (2026-11-14), beside his and for the same reason.
 app.include_router(partner_calendar.oauth_router)
-
-
-@app.middleware("http")
-async def access_control(request, call_next):
-    """Allow a request with an approved Cloudflare Access email, or one from a
-    trusted network. See app/access.py for why both, and why not the other
-    obvious things."""
-    if request.url.path in access.EXEMPT_PATHS:
-        return await call_next(request)
-
-    allowed, why = access.evaluate(request)
-
-    # The shared gate in core/access.py gets a look at the same request and
-    # records where it would have disagreed. It decides nothing — see
-    # app/shadow.py for why the switchover is staged rather than direct.
-    #
-    # UNOBSERVED_PATHS rather than EXEMPT_PATHS: /api/access-shadow stays gated
-    # above, because it reports the allow-list, but reading the report must not
-    # be counted in the report. Otherwise every check adds an observation and
-    # the instrument measures itself.
-    if request.url.path not in access.UNOBSERVED_PATHS:
-        shadow.observe(request, legacy_allowed=allowed)
-
-    if not allowed:
-        log.warning("403 %s %s — %s", request.method, request.url.path, why)
-        return JSONResponse(
-            {
-                "detail": (
-                    "Not authorized. Reach this through Cloudflare Access, or from a "
-                    "trusted network. /api/whoami shows what the app sees."
-                )
-            },
-            status_code=403,
-        )
-    return await call_next(request)
-
-
-@app.get("/api/whoami", include_in_schema=False)
-def whoami(request: Request) -> JSONResponse:
-    """What the app sees about this request.
-
-    Exists because the failure mode it diagnoses is otherwise opaque: a 403
-    with no way to tell whether the Access header never arrived, arrived with
-    the wrong address, or the source IP isn't what you assumed once Docker has
-    finished rewriting it. Exempt from the check, so it still answers when
-    everything else is refusing.
-    """
-    allowed, why = access.evaluate(request)
-    body = {
-        "client_ip": access.client_ip(request),
-        "access_email": access.access_email(request),
-        "allowed": allowed,
-        "reason": why,
-        "enforcement_on": settings.access_enforced,
-    }
-    # The configuration itself is only shown to someone already through.
-    if allowed and settings.access_enforced:
-        body["allowed_emails"] = settings.allowed_emails
-        body["trusted_networks"] = settings.trusted_network_list
-    return JSONResponse(body)
-
-
-@app.get("/api/access-shadow", include_in_schema=False)
-def access_shadow() -> JSONResponse:
-    """What the shared access gate would have decided, over real traffic.
-
-    Deliberately *not* in EXEMPT_PATHS: it reports the allow-list and the
-    trusted networks, so it sits behind the same gate as everything else. While
-    shadow mode is on the legacy check is what governs, so a trusted network
-    still reaches this even if token verification is misconfigured — which is
-    exactly the situation it exists to diagnose.
-
-    `would_refuse` is the number to watch. Each one is a request that works
-    today and would stop working the moment shadow mode is turned off.
-    """
-    return JSONResponse(shadow.report())
 
 
 @app.get("/healthz", include_in_schema=False)

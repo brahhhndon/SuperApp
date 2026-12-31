@@ -109,23 +109,9 @@ one exists, and the card says out loud when it's overriding the reputation:
 python3 -m venv .venv && .venv/bin/pip install -r requirements-dev.txt
 ```
 
-```bash
-cd frontend && npm install && npm run build && cd .. && rm -rf app/static && cp -r frontend/dist app/static
-```
-
-```bash
-.venv/bin/uvicorn app.main:app --port 5055
-```
-
-Then open <http://127.0.0.1:5055>. An empty database seeds itself on first boot.
-API docs are at `/docs`.
-
-For frontend work, run Vite's dev server alongside uvicorn — it proxies `/api`
-and `/auth` to port 5055:
-
-```bash
-cd frontend && npm run dev
-```
+Date Night runs inside the merged app: start that with
+[docs/guide/development.md](../../docs/guide/development.md). `app.main:app` on its
+own has no sign-in or access check, so it is only for the tests.
 
 Tests:
 
@@ -135,118 +121,10 @@ Tests:
 
 ---
 
-## Deploying on Unraid
+## Deploying
 
-Same shape as `nyc-today`: clone the repo, set `.env`, `docker compose up -d`,
-point a Cloudflare Tunnel hostname at it.
-
-**Keep everything under `/mnt/`.** Unraid's root filesystem is a RAM disk and
-does not survive a reboot.
-
-Prerequisites, neither of which ships with stock Unraid:
-
-- **Compose Manager** plugin, for `docker compose`
-- **NerdTools** plugin, for `git`
-
-```bash
-mkdir -p <appdata-path>/date-night-tracker
-cd <appdata-path>/date-night-tracker
-git clone https://YOUR_TOKEN@github.com/<you>/date-night.git .
-cp .env.example .env
-```
-
-Edit `.env` — at minimum confirm `PUID`/`PGID` (99:100 is Unraid's
-`nobody:users`) and decide `BIND_ADDR`:
-
-- `127.0.0.1` — only a `cloudflared` running on the host can reach it. Default.
-- `0.0.0.0` — reachable from the LAN and Tailscale, and from a `cloudflared`
-  running in its own container.
-
-```bash
-mkdir -p data && chown -R 99:100 data
-docker compose up -d --build
-```
-
-The container listens on **5055** internally. The *published* host port is
-`HOST_PORT` and only matters for LAN/Tailscale — check it's free first
-(`ss -tln | grep :5057`), because a collision fails the whole `up`.
-
-### Reaching it from a cloudflared container
-
-If `cloudflared` runs as its own container — the usual Unraid setup — it
-**cannot** reach a port published on `127.0.0.1`. That loopback belongs to the
-host; the container has its own. Container-to-container traffic uses the
-container's address and its *internal* port, bypassing published ports
-entirely.
-
-Put cloudflared on this project's network so it can resolve the app by name:
-
-```bash
-docker network ls | grep date-night
-```
-
-```bash
-docker network connect date-night_default Unraid-Cloudflared-Tunnel
-```
-
-Then the tunnel's public hostname points at `http://date-night-tracker:5055`.
-
-Use the **name**, not the container IP. Names resolve on user-defined networks
-(which this is) and survive a container being recreated; IPs don't, and the
-failure arrives months later looking like nothing you changed.
-
-### Behind a subdomain with Cloudflare Access
-
-Same shape as brooklyn-today and overseerr. **There is no login in this app** —
-Access is the authentication, so the policy is what keeps the internet out.
-
-1. In **Zero Trust → Networks → Tunnels**, edit the tunnel already serving your
-   other apps and add a public hostname, e.g. `datenight.yourdomain.com`,
-   pointing at `http://date-night-tracker:5055` — the container name and its
-   internal port, per the section above. (If cloudflared runs on the host
-   instead of in a container, use `http://localhost:$HOST_PORT`.)
-2. In **Zero Trust → Access → Applications**, add a self-hosted application for
-   that hostname with one policy: **Allow**, include **Emails** →
-   your address, and nothing else. One-time-PIN or Google as the login method.
-3. Set `CF_ACCESS_ALLOWED_EMAILS` in `.env` to the same address.
-
-Step 3 is a second lock. Cloudflare authenticates at the edge and injects
-`Cf-Access-Authenticated-User-Email`; the app checks it against the list. It is
-**not** the primary control — anything that can reach the container's port
-directly could set that header itself. The primary control is the port not
-being reachable. Set both; they cover different failures.
-
-### Keeping Tailscale working too
-
-LAN and Tailscale requests carry no Access header, so with only
-`CF_ACCESS_ALLOWED_EMAILS` set they'd all be refused. `TRUSTED_NETWORKS` is the
-other half:
-
-```
-CF_ACCESS_ALLOWED_EMAILS=you@example.com
-TRUSTED_NETWORKS=192.168.0.0/16,100.64.0.0/10
-```
-
-A request gets in with **an approved Access email** (the public path,
-authenticated at the edge) **or from a trusted network** (your own machines).
-`100.64.0.0/10` is Tailscale's range; adjust the LAN one to match yours.
-
-**Don't put the Docker subnet (172.x) in `TRUSTED_NETWORKS`.** Tunnel traffic
-arrives from cloudflared's container address — trusting it means every request
-through the tunnel is admitted on its source IP alone, the email check stops
-doing anything, and any other container on that network gets in as well.
-
-Matching is against the direct peer address and never `X-Forwarded-For`, which
-is written by whatever is upstream and can claim to be anything.
-
-`/healthz` and `/api/whoami` are exempt: the first so Docker's healthcheck
-works, the second so a 403 is diagnosable. **`/api/whoami` is the first thing
-to hit when access misbehaves** — it reports the client IP the app actually
-sees, the Access email it received, and which rule decided:
-
-```bash
-curl -s https://datenight.example.com/api/whoami
-```
+Date Night ships in the merged app's image, behind its one gate
+(`core/access.py`): see [docs/guide/setup.md](../../docs/guide/setup.md).
 
 ---
 
@@ -582,8 +460,6 @@ the base image.
 | `SYNC_LOOKAHEAD_DAYS` | `90` | How far ahead to pull |
 | `SYNC_ON_STARTUP` | `false` | Also sync on boot |
 | `SEED_ON_STARTUP` | `true` | Seed an empty database; no-op once it has rows |
-| `CF_ACCESS_ALLOWED_EMAILS` | empty | Emails allowed through, per the Access header. Blank disables all access control |
-| `TRUSTED_NETWORKS` | empty | CIDRs allowed in without an Access email — your LAN and Tailscale |
 | `SCAN_MEMORY_DAYS` | `7` | How long a logged check stands before the queue asks again |
 | `ALARMS_ENABLED` | `true` | Write drop alarms to the calendar |
 | `ALARM_HORIZON_DAYS` | `21` | How far ahead in drop time to schedule |

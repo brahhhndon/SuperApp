@@ -51,41 +51,6 @@ class Settings(BaseSettings):
     # yesterday is the fastest way to stop bothering.
     scan_memory_days: int = 7
 
-    # ── Access control ───────────────────────────────────────────────────────
-    # Comma-separated emails allowed through, checked against the
-    # Cf-Access-Authenticated-User-Email header Cloudflare Access injects.
-    # Blank disables the check entirely.
-    #
-    # This is only meaningful when the container cannot be reached except
-    # through the tunnel — anything that can talk to the port directly can set
-    # that header itself. It's a second lock on an already-locked door, not the
-    # lock. Keep BIND_ADDR=127.0.0.1.
-    cf_access_allowed_emails: str = ""
-
-    # ── Access token verification (core/access.py) ───────────────────────────
-    # The shared gate verifies Cloudflare's *signed* token rather than the
-    # plaintext email header above, which anything able to reach the container
-    # could write itself. Both values come from the Access application in the
-    # Cloudflare dashboard: the team domain is the <name> in
-    # <name>.cloudflareaccess.com, and the audience is the application's AUD tag.
-    cf_team_domain: str = ""
-    cf_access_aud: str = ""
-
-    # While true, the shared gate runs alongside the legacy header check and
-    # decides nothing — it only records where the two disagree. A wrong AUD is
-    # invisible until a request arrives, and getting it wrong locks you out from
-    # anywhere that isn't a trusted network, so this stays on until
-    # GET /api/access-shadow has reported a clean run over real traffic.
-    access_shadow_mode: bool = True
-
-    # CIDRs allowed in without an Access email — your LAN and Tailscale.
-    # Without this, turning the email check on locks out every route that
-    # isn't the tunnel, because only tunnel traffic carries the header.
-    #
-    # Checked against the direct peer address, never X-Forwarded-For: that
-    # header is set by whatever is upstream and can say anything.
-    trusted_networks: str = ""
-
     # ── Drop alarms ──────────────────────────────────────────────────────────
     # Calendar events at each drop time for starred restaurants on free nights.
     # The horizon is how far ahead in *drop* time to schedule: 21 days keeps the
@@ -378,18 +343,6 @@ class Settings(BaseSettings):
         return "sqlite:///{}".format(self.db_path)
 
     @property
-    def allowed_emails(self) -> List[str]:
-        return [
-            part.strip().lower()
-            for part in self.cf_access_allowed_emails.split(",")
-            if part.strip()
-        ]
-
-    @property
-    def trusted_network_list(self) -> List[str]:
-        return [part.strip() for part in self.trusted_networks.split(",") if part.strip()]
-
-    @property
     def discovery_direct_feed_url_list(self) -> List[str]:
         return _off_the_platforms(self.discovery_direct_feed_urls.split(","))
 
@@ -414,10 +367,6 @@ class Settings(BaseSettings):
     @property
     def discovery_research_search_domain_list(self) -> List[str]:
         return _off_the_platforms(self.discovery_research_search_domains.split(","))
-
-    @property
-    def access_enforced(self) -> bool:
-        return bool(self.allowed_emails)
 
 
 # The discovery and research passes run on a schedule, and nothing scheduled
