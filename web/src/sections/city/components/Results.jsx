@@ -13,7 +13,8 @@ import { localDay, useNow } from '../../../shared/store/clock.js';
  * genuinely easy to leave two on and forget one, and a bare "no events" then
  * reads as a broken scraper. So it names the filters actually responsible and
  * offers a button to clear each — the difference between "this app is broken"
- * and "oh, I still had Free on".
+ * and "oh, I still had Free on". When no source answered at all it says that
+ * instead, filters or not, and offers to ask again: an outage is not a quiet night.
  */
 export default function Results({
   data, title, events, visible, filters, facets, neighborhoodLabels, sort, onSort,
@@ -36,6 +37,7 @@ export default function Results({
   const sources = sourceRows(events, data.sources);
   const silent = sources.filter((s) => s.state === 'silent');
   const answered = sources.filter((s) => s.state === 'ok');
+  const unanswered = silent.length > 0 && answered.length === 0;
   const active = activeFilterSummary({ ...filters, disabledSources }, neighborhoodLabels);
   const now = useNow({ every: 60000 });
   const clock = new Date(now);
@@ -194,7 +196,17 @@ export default function Results({
 
       {visible.length === 0 ? (
         <div className="no-events">
-          {active.length > 0 ? (
+          {unanswered ? (
+            <div role="alert">
+              <p>
+                {silent.length === 1 ? 'The one source asked did not answer' : `None of the ${silent.length} sources answered`},
+                so there may be events this can&rsquo;t see.
+              </p>
+              <div className="empty-actions">
+                <button type="button" className="btn" onClick={onRefresh}>Try again</button>
+              </div>
+            </div>
+          ) : active.length > 0 ? (
             <>
               <p>
                 <strong>{events.length}</strong> event{events.length === 1 ? '' : 's'} found,

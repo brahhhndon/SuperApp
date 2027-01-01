@@ -142,6 +142,19 @@ describe('showing', () => {
     const complaint = await screen.findByText(/could not be searched/);
     expect(complaint.textContent).toContain('NYC Today');
     expect(complaint.textContent).toContain('saved db is gone');
+    // And no match is claimed only of the rest.
+    expect(screen.getByText('Nothing matching “x” in the sections that could be searched.')).toBeInTheDocument();
+  });
+
+  it('claims no missing match when no section could be searched', async () => {
+    searchEverything.mockResolvedValue(answer({
+      query: 'x', total: 0, errors: { dining: 'a', kitchen: 'b', city: 'c', career: 'd' },
+    }));
+    const user = userEvent.setup();
+    paint();
+    await user.type(box(), 'x');
+    expect(await screen.findByText('The search didn’t work in any section.')).toBeInTheDocument();
+    expect(screen.queryByText(/Nothing matching/)).toBeNull();
   });
 
   it('marks a hit found by meaning, after the word matches', async () => {

@@ -127,6 +127,45 @@ describe('the palette', () => {
     await waitFor(() => expect(screen.getByTestId('where').textContent).toBe('/kitchen'));
   });
 
+  const type = async (words) => userEvent.type(await screen.findByRole('combobox', { name: 'Go to, find or do' }), words);
+
+  it('says the search failed instead of "Nothing matches"', async () => {
+    searchEverything.mockRejectedValue(new Error('offline'));
+    paint();
+    await type('zzzz');
+    expect(await screen.findByText('The search didn’t work, so only pages and actions are listed.')).toBeTruthy();
+    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+  });
+
+  it('says it beside pages that do match, and drops it once a search works', async () => {
+    searchEverything.mockRejectedValueOnce(new Error('offline')).mockResolvedValue({ results: {} });
+    paint();
+    await type('recipe');
+    expect(await screen.findByText(/The search didn’t work/)).toBeTruthy();
+    expect(screen.getByRole('option', { name: /Recipe Box: This week/ })).toBeTruthy();
+    await type(' box');
+    await waitFor(() => expect(searchEverything).toHaveBeenCalledTimes(2));
+    await waitFor(() => expect(screen.queryByText(/The search didn’t work/)).toBeNull());
+  });
+
+  it('names a section that could not be searched, and claims no match only when all could', async () => {
+    searchEverything.mockResolvedValueOnce({ results: {}, errors: { kitchen: 'x', trip: 'y' } }).mockResolvedValue({ results: {}, errors: {} });
+    paint();
+    await type('zzzz');
+    expect(await screen.findByText('Recipe Box and Trip could not be searched.')).toBeTruthy();
+    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+    await type('z');
+    expect(await screen.findByText('Nothing matches. Search looks further.')).toBeTruthy();
+  });
+
+  it('claims nothing while the answer is on its way', async () => {
+    searchEverything.mockReturnValue(new Promise(() => {}));
+    paint();
+    await type('zzzz');
+    expect(await screen.findByText('Looking…')).toBeTruthy();
+    expect(screen.queryByText(/Nothing matches/)).toBeNull();
+  });
+
   it('Escape asks to close', async () => {
     const onOpenChange = paint();
     await screen.findByRole('combobox', { name: 'Go to, find or do' });
