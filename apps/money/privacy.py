@@ -4,7 +4,7 @@ A private purchase still counts in every total, but anywhere it appears it
 shows only the label you gave it ("Christmas present"), its amount, date,
 account and category: never the shop, its place, logo, website or your note.
 It is left out entirely of what is often seen by someone else or sent
-somewhere: the brief, Needs you, the weekly review, Claude and MCP.
+somewhere: the brief, Needs you, the weekly check-in, Claude and MCP.
 
 There are two doors, and only two:
 

@@ -281,9 +281,9 @@ def today_tile(attention: Optional[Dict[str, Any]], review_due: bool = False) ->
     if now:
         line = "1 thing needs you now" if now == 1 else "{} things need you now".format(now)
         return tile(line, "/today", "{} more today".format(today) if today else "")
-    # Sunday's review (server/review.py), after anything that needs you now.
+    # The weekly check-in (server/review.py), after anything that needs you now.
     if review_due:
-        return tile("Weekly review ready", "/review", "About ten minutes")
+        return tile("Weekly check-in ready", "/review", "Your money this week")
     if today:
         return tile(plural(today, "thing") + " for today", "/today")
     return tile("Nothing needs you", "/today", "See the whole day", quiet=True)

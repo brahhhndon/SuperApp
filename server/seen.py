@@ -1,7 +1,7 @@
 """Planned nights and saved events, as the person asking may see them.
 
 Every screen that is not Date Night or NYC Today itself (the day, the week
-strip, Home, Today, the weekly review, search) reads both through here, so the
+strip, Home, Today, the weekly check-in, search) reads both through here, so the
 rules on what the partner sees are applied in one place and a new reader cannot
 leave one out:
 

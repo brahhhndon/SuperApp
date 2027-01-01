@@ -23,7 +23,7 @@ export const ROUTES = [
   { path: '/trip', name: 'trip', ready: 'h1' },
   { path: '/search', name: 'search', ready: 'input' },
   { path: '/schedules', name: 'schedules', ready: 'h1' },
-  { path: '/review', name: 'review', ready: '.review-step' },
+  { path: '/review', name: 'review', ready: '.checkin-spent' },
   { path: '/vitals', name: 'vitals', ready: '.vitals-table' },
   { path: '/ai-log', name: 'ai-log', ready: '.vitals-table' },
   { path: '/__states', name: 'states', ready: '.states-scales' },

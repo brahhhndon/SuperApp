@@ -826,32 +826,27 @@ class TestTimers:
 
 
 class TestReview:
-    """`/api/review`, the Sunday review and goals (server/review.py covers
+    """`/api/review`, the weekly check-in and goals (server/review.py covers
     the rules; this covers the gathering and the two writes)."""
 
     SUNDAY, MONDAY = "2026-11-08", "2026-11-09"
 
-    def test_four_steps_and_two_goals_on_an_empty_install(self, client):
+    def test_two_lists_and_two_goals_on_an_empty_install(self, client):
         body = client.get("/api/review", params={"today": self.SUNDAY}).json()
         assert body["week"]["key"] == self.SUNDAY and body["due"] is True
-        assert list(body["steps"]) == ["inbox", "back", "ahead", "someday"]
+        assert set(body["ahead"]) == {"trip", "trips", "nights", "events"} and "recipes" in body["someday"]
         assert [g["id"] for g in body["goals"]] == ["cooked", "dates"]
         assert "errors" not in body, body.get("errors")
 
-    def test_last_week_s_meal_counts_and_shows(self, client):
+    def test_a_recipe_to_try_is_on_the_someday_list(self, client):
         recipe = client.post("/api/kitchen/recipes", json={
             "title": "Review Test Tagine", "cat": "Dinner", "status": "Want to try", "cuisine": "Moroccan",
             "ingredients": "lamb", "instructions": "Braise the lamb in the tagine.",
         }).json()
-        planned = client.post("/api/kitchen/planned", json={"date": "2026-11-05", "recipeId": recipe["id"]}).json()
         try:
             body = client.get("/api/review", params={"today": self.SUNDAY}).json()
-            assert any(r["title"] == "Review Test Tagine" for r in body["steps"]["back"])
-            assert "Review Test Tagine" in body["steps"]["someday"]["recipes"]
+            assert "Review Test Tagine" in body["someday"]["recipes"]
         finally:
-            # The fixed date was bound to become a real day: on 2026-11-05 the
-            # leftover meal was "tonight" for TestHome and failed it.
-            client.delete("/api/kitchen/planned/{}".format(planned["id"]))
             client.delete("/api/kitchen/recipes/{}".format(recipe["id"]))
 
     def test_only_a_logged_cook_counts_and_on_its_local_day(self, client, monkeypatch):
@@ -880,15 +875,12 @@ class TestReview:
             client.delete("/api/kitchen/planned/{}".format(planned["id"]))
             client.delete("/api/kitchen/recipes/{}".format(recipe["id"]))
 
-    def test_a_skipped_step_comes_back_on_monday_then_finishing_clears_it(self, client):
-        done = client.post("/api/review/done", json={"today": self.SUNDAY, "skipped": ["someday"]}).json()
-        assert done["due"] is False and done["done"]["skipped"] == ["someday"]
+    def test_done_is_done_on_sunday_and_on_monday(self, client):
         assert client.get("/api/review", params={"today": self.MONDAY}).json()["due"] is True
-        client.post("/api/review/done", json={"today": self.MONDAY, "skipped": []})
+        assert client.post("/api/review/done", json={"today": self.SUNDAY}).json()["due"] is False
         assert client.get("/api/review", params={"today": self.MONDAY}).json()["due"] is False
 
     def test_bad_writes_are_refused(self, client):
-        assert client.post("/api/review/done", json={"skipped": ["everything"]}).status_code == 400
         # A non-string date is a 400, not a TypeError's 500 (review Nov 15).
         for bad in (20261108, ["2026-11-08"], {"d": 1}):
             assert client.post("/api/review/done", json={"today": bad}).status_code == 400, bad

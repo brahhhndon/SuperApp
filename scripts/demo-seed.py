@@ -668,6 +668,7 @@ def main():
 
     import main as server
     from fastapi.testclient import TestClient
+    from server import review
     from core.access import CSRF_HEADER, CSRF_VALUE
 
     recorded = {}
@@ -753,8 +754,10 @@ def main():
                      "/api/money/with-partner?month={}".format(today.strftime("%Y-%m")),
                      # Home, as of the e2e suite's fixed clock (e2e/fixtures.js demoNow).
                      "/api/home?at={}T18:30:00".format(today.isoformat()),
-                     # The weekly review, as of the demo day (server/review.py).
+                     # The weekly check-in, as of the demo day (server/review.py), and its Money card.
                      "/api/review?today={}".format(today.isoformat()),
+                     "/api/money/check-in?start={0}&end={1}&today={2}".format(
+                         *(review.week_of(today)[k] for k in ("from", "to")), today.isoformat()),
                      # Today with its sentence (server/brief.py), as Today asks.
                      "/api/day/{}?brief=true".format(today.isoformat())):
             record(path)

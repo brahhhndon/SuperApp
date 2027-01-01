@@ -1310,7 +1310,7 @@ p { text-wrap: pretty; }
 /* Swiping between days (useSwipe): vertical scrolling stays the browser's. */
 .today-page { touch-action: pan-y pinch-zoom; }
 
-/* Sunday's review, when it is due (Review.jsx). A link the width of the
+/* Sunday's check-in, when it is due (Review.jsx). A link the width of the
    column, above the day: it is the one thing Today asks of a Sunday. */
 .today-review {
   display: flex;

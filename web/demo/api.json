@@ -12129,6 +12129,31 @@
    "locked": true,
    "most": 50
   },
+  "GET /api/money/check-in?start=2026-10-26&end=2026-11-01&today=2026-11-06": {
+   "behind": [],
+   "bill_days": 7,
+   "bills": [
+    {
+     "amount": 11.99,
+     "date": "2026-11-07",
+     "name": "Tunewave",
+     "variable": false
+    },
+    {
+     "amount": 17.99,
+     "date": "2026-11-12",
+     "name": "Streamline",
+     "variable": false
+    }
+   ],
+   "bills_total": 29.98,
+   "connected": true,
+   "end": "2026-11-01",
+   "spent": 314.86,
+   "start": "2026-10-26",
+   "to_sort": 1,
+   "today": "2026-11-06"
+  },
   "GET /api/money/debts": {
    "cards_used": 0.137,
    "items": [
@@ -16465,6 +16490,56 @@
    "accents": {}
   },
   "GET /api/review?today=2026-11-06": {
+   "ahead": {
+    "events": [
+     {
+      "date": "2026-11-06",
+      "day": "Fri Nov 6",
+      "title": "Jazz on the Roof",
+      "venue": "Public Records"
+     },
+     {
+      "date": "2026-11-09",
+      "day": "Mon Nov 9",
+      "title": "Night Market",
+      "venue": "Brooklyn Navy Yard"
+     }
+    ],
+    "nights": [
+     {
+      "date": "2026-11-08",
+      "day": "Sun Nov 8",
+      "name": "Don Angie",
+      "status": "confirmed"
+     },
+     {
+      "date": "2026-11-15",
+      "day": "Sun Nov 15",
+      "name": "Le Bernardin",
+      "status": "planned"
+     },
+     {
+      "date": "2026-11-22",
+      "day": "Sun Nov 22",
+      "name": "Anniversary: somewhere new",
+      "status": "planned"
+     }
+    ],
+    "trip": {
+     "end": "2026-11-10",
+     "name": "Mexico City",
+     "start": "2026-11-07",
+     "when": "tomorrow"
+    },
+    "trips": [
+     {
+      "end": "2026-11-10",
+      "name": "Mexico City",
+      "start": "2026-11-07",
+      "when": "tomorrow"
+     }
+    ]
+   },
    "done": null,
    "due": false,
    "goals": [
@@ -16487,79 +16562,19 @@
      "target": 2
     }
    ],
-   "steps": {
-    "ahead": {
-     "events": [
-      {
-       "date": "2026-11-06",
-       "day": "Fri Nov 6",
-       "title": "Jazz on the Roof",
-       "venue": "Public Records"
-      },
-      {
-       "date": "2026-11-09",
-       "day": "Mon Nov 9",
-       "title": "Night Market",
-       "venue": "Brooklyn Navy Yard"
-      }
-     ],
-     "nights": [
-      {
-       "date": "2026-11-08",
-       "day": "Sun Nov 8",
-       "name": "Don Angie",
-       "status": "confirmed"
-      },
-      {
-       "date": "2026-11-15",
-       "day": "Sun Nov 15",
-       "name": "Le Bernardin",
-       "status": "planned"
-      },
-      {
-       "date": "2026-11-22",
-       "day": "Sun Nov 22",
-       "name": "Anniversary: somewhere new",
-       "status": "planned"
-      }
-     ],
-     "trip": {
-      "end": "2026-11-10",
-      "name": "Mexico City",
-      "start": "2026-11-07",
-      "when": "tomorrow"
-     },
-     "trips": [
-      {
-       "end": "2026-11-10",
-       "name": "Mexico City",
-       "start": "2026-11-07",
-       "when": "tomorrow"
-      }
-     ]
-    },
-    "back": [],
-    "inbox": {
-     "captures": [],
-     "needs": {
-      "now": 0,
-      "today": 0
-     }
-    },
-    "someday": {
-     "recipes": [
-      "Slow cooker white bean and rosemary soup",
-      "Weeknight dal",
-      "Shrimp tacos with charred corn"
-     ],
-     "recipes_total": 3,
-     "restaurants": [
-      "Atomix",
-      "Lilia",
-      "Via Carota"
-     ],
-     "restaurants_total": 3
-    }
+   "someday": {
+    "recipes": [
+     "Slow cooker white bean and rosemary soup",
+     "Weeknight dal",
+     "Shrimp tacos with charred corn"
+    ],
+    "recipes_total": 3,
+    "restaurants": [
+     "Atomix",
+     "Lilia",
+     "Via Carota"
+    ],
+    "restaurants_total": 3
    },
    "today": "2026-11-06",
    "week": {
@@ -16567,27 +16582,7 @@
     "key": "2026-11-01",
     "label": "Oct 26 – Nov 1",
     "to": "2026-11-01"
-   },
-   "week_goals": [
-    {
-     "count": 0,
-     "id": "cooked",
-     "label": "Cooked at home",
-     "line": "Cooked at home 0 of 3 that week",
-     "met": false,
-     "period": "that week",
-     "target": 3
-    },
-    {
-     "count": 0,
-     "id": "dates",
-     "label": "Date nights",
-     "line": "Date nights 0 of 2 this month",
-     "met": false,
-     "period": "this month",
-     "target": 2
-    }
-   ]
+   }
   },
   "GET /api/schedules": {
    "jobs": [

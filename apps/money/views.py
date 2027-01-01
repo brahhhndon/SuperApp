@@ -2030,12 +2030,9 @@ def pace(conn: sqlite3.Connection, today: date) -> Dict[str, Any]:
     return {"days": length, "today": today.day, "spent": spent, "usual": usual_line}
 
 
-def overview(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str, Any]:
-    today = today or date.today()
-    month = today.strftime("%Y-%m")
-    s = spending(conn, month, today)
-    stand = safe.compute(conn, today)
-    upcoming_until = today + timedelta(days=10)
+def coming_up(conn: sqlite3.Connection, today: date, days: int) -> List[Dict[str, Any]]:
+    """What leaves the asker's money from today through `days` days on, soonest first."""
+    upcoming_until = today + timedelta(days=days)
     coming = [x for x in safe.leaving(conn, today, upcoming_until + timedelta(days=1))]
     apart = privacy.StreamsApart(conn)
     # Coming up is what leaves the asker's money: his for him (the partner's own subscriptions are
@@ -2060,6 +2057,15 @@ def overview(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str
                            "source": "recurring", "id": stream["id"], "account": stream["account_name"],
                            "on_card": on_card})
     coming.sort(key=lambda x: x["date"])
+    return coming
+
+
+def overview(conn: sqlite3.Connection, today: Optional[date] = None) -> Dict[str, Any]:
+    today = today or date.today()
+    month = today.strftime("%Y-%m")
+    s = spending(conn, month, today)
+    stand = safe.compute(conn, today)
+    coming = coming_up(conn, today, 10)
     new = conn.execute("SELECT COUNT(*) FROM transactions WHERE removed = 0 AND looked_at IS NULL "
                        "AND kind IN ('spend', 'refund')"
                        # A private one is not hers to look over, so for her the count never cleared.

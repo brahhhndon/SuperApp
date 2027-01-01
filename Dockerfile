@@ -138,6 +138,7 @@ COPY apps/money/__init__.py apps/money/db.py apps/money/vault.py apps/money/plai
      apps/money/splits.py apps/money/tags.py apps/money/merges.py apps/money/debts.py apps/money/staking.py \
      apps/money/left.py apps/money/goals.py apps/money/changes.py apps/money/shops.py apps/money/rent.py \
      apps/money/work.py apps/money/who.py apps/money/taxes.py apps/money/relink.py apps/money/freshness.py \
+     apps/money/checkin.py \
      ./apps/money/
 
 # Read at runtime, not just at build: kitchen applies these .sql steps and seeds

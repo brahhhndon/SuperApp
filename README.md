@@ -150,7 +150,7 @@ The full tour is in [docs/guide/sections.md](docs/guide/sections.md), and Money 
 | **Search and Add** | <kbd>⌘</kbd> <kbd>K</kbd> (or Search on a phone) finds anything and jumps anywhere. Add takes a link, a sentence or a dictated note and shows a preview before saving. |
 | **Needs you** | One bell for everything that wants attention: a table release in 15 minutes, a sync conflict, a card payment due, a purchase to look over. |
 | **Live pill** | A running cook timer or the next countdown, such as a table release, stays in the top bar on every page. |
-| **Extras** | Push notifications, an iPhone Home Screen widget (through Scriptable), a weekly review, a read-only MCP server so Claude can answer "what's on this week?", and a screen of real-use performance numbers. |
+| **Extras** | Push notifications, an iPhone Home Screen widget (through Scriptable), a weekly money check-in, a read-only MCP server so Claude can answer "what's on this week?", and a screen of real-use performance numbers. |
 
 <br>
 
