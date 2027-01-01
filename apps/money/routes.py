@@ -126,6 +126,9 @@ def _plaid_call(fn, *args, **kwargs):
     try:
         return fn(*args, **kwargs)
     except plaid.PlaidError as exc:
+        if exc.gone:
+            # Signing in or choosing accounts on a connection that isn't there: say what does work.
+            raise HTTPException(status_code=409, detail=plaid.gone_words("This bank"))
         raise HTTPException(status_code=502, detail="Plaid said: {}".format(exc))
 
 
@@ -136,21 +139,24 @@ def status() -> Dict[str, Any]:
     problem = plaid.Config.from_env().problem()
     with _conn() as conn:
         logins = [dict(r, health=views.login_health(conn, r)) for r in conn.execute(
-            "SELECT id, institution_name, kind, source, status, status_detail, synced_at, daily_at, "
-            "consent_expires, owner, investments FROM logins WHERE status != 'removed' ORDER BY id")]
+            "SELECT id, institution_name, kind, source, status, status_detail, synced_at, daily_at, read_at, "
+            "status = 'error' AND gone AS gone, consent_expires, owner, investments FROM logins WHERE status != 'removed' ORDER BY id")]
         last = conn.execute("SELECT job, started_at, finished_at, ok, message FROM sync_runs "
                             "ORDER BY id DESC LIMIT 1").fetchone()
         partner = db.partner_name(conn)
     # Whether any bank is connected at all, and the newest sync of any: the first-run page and
-    # the header's "Updated" read these, since her `logins` lists only her own (review Nov 15).
+    # the header's "Updated" (the newest reading of any bank) read these, since her `logins` lists only her own (review Nov 15).
         ending = relink.ending(conn, _partner())
     connected = bool(logins)
     # The banks "Updated" is not true of, by name: hers only for her, as `logins` is.
     today = date.today()
-    behind = [{"name": l["institution_name"] or "A bank", "since": l["synced_at"]} for l in logins
+    for l in logins:
+        # When the bank was read, where Plaid says; else when Money asked.
+        l["gone"], l["read_at"] = bool(l["gone"]), l["read_at"] or l["synced_at"]
+    behind = [{"name": l["institution_name"] or "A bank", "since": l["read_at"]} for l in logins
               if (not access.is_partner() or (l.get("owner") or "me") == "partner")
-              and freshness.since(l["status"], l["synced_at"], today)]
-    synced = max((l["synced_at"] for l in logins if l.get("synced_at")), default=None)
+              and freshness.since(l["status"], l["read_at"], today, l["kind"] == "investments")]
+    synced = max((l["read_at"] for l in logins if l["read_at"]), default=None)
     if access.is_partner():
         # His connections (which banks, whether each is healthy, when each syncs, what the last
         # sync said, which can name a bank's error) are his to manage; she sees the accounts
@@ -236,14 +242,20 @@ def _already_connected(conn: sqlite3.Connection, login: Any, client: plaid.Clien
     """A second sign-in to a bank that is connected and working. At some banks it signs the first one out
     (plaid.com/docs/link/oauth/), so the first is asked (/item/get, free): when it is, it says so now and
     Settings offers "Sign in again", rather than at the next scheduled sync."""
-    signed_out = False
+    signed_out = gone = False
     try:
         item = client.item(vault.open_(login["token"], login["item_id"]))
         signed_out = (item.get("error") or {}).get("error_code") in plaid.RECONNECT_CODES
     except plaid.PlaidError as exc:
-        signed_out = exc.needs_reconnect
+        signed_out, gone = exc.needs_reconnect, exc.gone
     except vault.VaultError:
         pass
+    if gone:
+        words = plaid.gone_words(login["institution_name"])
+        conn.execute("UPDATE logins SET status = 'error', status_detail = ?, gone = 1 WHERE id = ? "
+                     "AND status != 'removed'", (words, login["id"]))
+        conn.commit()
+        return HTTPException(status_code=409, detail=words)
     if signed_out:
         conn.execute("UPDATE logins SET status = 'reconnect', status_detail = ? WHERE id = ? AND status != 'removed'",
                      ("{} needs you to sign in again".format(login["institution_name"] or "This bank"), login["id"]))

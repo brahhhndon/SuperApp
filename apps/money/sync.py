@@ -11,9 +11,10 @@ Two passes:
     Finnhub's quote for each stock held and SPY (`market.py`), when
     `FINNHUB_API_KEY` is set.
 
-Both ask Plaid first whether the bank is still signed in (/item/get, free).
+Both ask Plaid first whether the bank is still signed in (/item/get, free), and
+when Plaid last read it: that dates its balances, not when Money asked.
 A login Plaid says needs signing in again is marked `reconnect`, which Needs
-you shows the same day. Nothing is retried in a loop: the next scheduled run
+you shows the same day; one that no longer exists there is marked `gone`. Nothing is retried in a loop: the next scheduled run
 tries again.
 
 A Coinbase connection (`coinbase.py`) is read on both passes, without Plaid:
@@ -63,7 +64,10 @@ def _finish(conn: sqlite3.Connection, run_id: int, ok: bool, message: str = "", 
 
 
 def _failed(conn: sqlite3.Connection, login: sqlite3.Row, exc: Exception) -> str:
-    if isinstance(exc, plaid.PlaidError) and exc.needs_reconnect:
+    gone = isinstance(exc, plaid.PlaidError) and exc.gone
+    if gone:
+        status, detail = "error", plaid.gone_words(login["institution_name"])
+    elif isinstance(exc, plaid.PlaidError) and exc.needs_reconnect:
         status, detail = "reconnect", "{} needs you to sign in again".format(login["institution_name"] or "This bank")
     elif isinstance(exc, coinbase.CoinbaseError) and exc.needs_key:
         status, detail = "reconnect", str(exc)
@@ -72,10 +76,34 @@ def _failed(conn: sqlite3.Connection, login: sqlite3.Row, exc: Exception) -> str
     else:
         status, detail = "error", str(exc)
     # Not one disconnected, or connected again, while this ran: that is a different sign-in.
-    conn.execute("UPDATE logins SET status=?, status_detail=? WHERE id=? AND item_id=? AND status != 'removed'",
-                 (status, detail[:300], login["id"], login["item_id"]))
+    conn.execute("UPDATE logins SET status=?, status_detail=?, gone=? WHERE id=? AND item_id=? AND status != 'removed'",
+                 (status, detail[:300], 1 if gone else 0, login["id"], login["item_id"]))
     conn.commit()
     return detail
+
+
+def _for_the_run(detail: str, exc: Exception) -> str:
+    """What the run's row keeps: the words, with Plaid's reference where the words left it out."""
+    reference = getattr(exc, "reference", "")
+    return detail if not reference or reference in detail else detail + plaid.referred(reference)
+
+
+def _lost(exc: plaid.PlaidError) -> bool:
+    """Plaid no longer reads this bank: signed out there, or the connection is gone."""
+    return exc.needs_reconnect or exc.gone
+
+
+def _read_for(answer: Dict[str, Any], product: str) -> Optional[str]:
+    """`store.upsert_accounts`' `read_at` from /item/get's answer, `{}` when it could not be asked."""
+    return plaid.last_read(answer, product) if answer else store.UNKNOWN
+
+
+def _note_read(conn: sqlite3.Connection, login: sqlite3.Row, answer: Dict[str, Any]) -> None:
+    """When the bank was last read, on its login: a brokerage's by its holdings."""
+    if answer:
+        conn.execute("UPDATE logins SET read_at=? WHERE id=? AND item_id=?",
+                     (plaid.last_read(answer, "investments" if login["kind"] == "investments" else "transactions"),
+                      login["id"], login["item_id"]))
 
 
 def sync_transactions(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.Client,
@@ -84,10 +112,11 @@ def sync_transactions(conn: sqlite3.Connection, login: sqlite3.Row, client: plai
     try:
         token = _token(login)
         # A signed-out bank can answer "nothing new", which would date its old balances today.
+        answer: Dict[str, Any] = {}
         try:
-            client.signed_in(token)
+            answer = client.signed_in(token)
         except plaid.PlaidError as exc:
-            if exc.needs_reconnect:
+            if _lost(exc):
                 raise
         result = client.transactions_sync(token, login["cursor"])
         conn.execute("BEGIN IMMEDIATE")
@@ -103,7 +132,8 @@ def sync_transactions(conn: sqlite3.Connection, login: sqlite3.Row, client: plai
         matching = relink.matching(login)
         added, modified, ours = relink.settle(conn, login, ids.transactions(result["added"]),
                                               ids.transactions(result["modified"]), gone, result.get("status") or "")
-        store.upsert_accounts(conn, login["id"], ids.rows(result["accounts"]))
+        store.upsert_accounts(conn, login["id"], ids.rows(result["accounts"]), _read_for(answer, "transactions"))
+        _note_read(conn, login, answer)
         corrected = [t["transaction_id"] for t in modified]
         shops_were = sorting.shop_keys(conn, corrected + [t["transaction_id"] for t in ours])
         store.upsert_transactions(conn, ours)
@@ -127,7 +157,7 @@ def sync_transactions(conn: sqlite3.Connection, login: sqlite3.Row, client: plai
     except Exception as exc:                       # noqa: BLE001 — recorded on the login and the run
         conn.rollback()
         detail = _failed(conn, login, exc)
-        _finish(conn, run, False, detail)
+        _finish(conn, run, False, _for_the_run(detail, exc))
         log.warning("money: %s did not sync: %s", login["institution_name"], detail)
         return {"ok": False, "message": detail}
     # Claude after the commit: a slow or failed model call must not hold the
@@ -158,9 +188,11 @@ def sync_daily(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.Clien
         detail = _failed(conn, login, exc)
         _finish(conn, run, False, detail)
         return {"ok": False, "message": detail}
+    answer: Dict[str, Any] = {}                    # /item/get's, read below before any part runs
     parts = []
     if login["kind"] == "bank":
-        parts.append(("statements", lambda: _statements(conn, login, client, token, today)))
+        parts.append(("statements", lambda: _statements(conn, login, client, token, today,
+                                                        _read_for(answer, "transactions"))))
     # Holdings only for a login connected as a brokerage. Not for a bank
     # login that holds investment accounts (review, Nov 7): without consent
     # Plaid answers ACCESS_NOT_GRANTED, which reads as "sign in again", and
@@ -172,9 +204,12 @@ def sync_daily(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.Clien
     # one is his "not this", and reading its holdings starts Investments billing.
     consented = login["kind"] == "bank" and _flag(login, "investments") and _shows_investments(conn, login["id"])
     if login["kind"] == "investments" or consented:
-        parts.append(("holdings", lambda: _holdings(conn, login, client, token, today)))
+        parts.append(("holdings", lambda: _holdings(conn, login, client, token, today,
+                                                    _read_for(answer, "investments"))))
     try:
-        item = client.signed_in(token)
+        answer = client.signed_in(token)
+        item = answer["item"]
+        _note_read(conn, login, answer)
         # Null is an answer too: consent that doesn't run out, as after a renewal
         # with no end date. Read as "nothing new", the old date stayed and the
         # bank kept asking to be renewed. Only an answer without the field is
@@ -182,11 +217,11 @@ def sync_daily(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.Clien
         if "consent_expiration_time" in item:
             conn.execute("UPDATE logins SET consent_expires=? WHERE id=?",
                          (item["consent_expiration_time"] or None, login["id"]))
-            conn.commit()                         # not held across the calls below
+        conn.commit()                             # not held across the calls below
     except plaid.PlaidError as exc:
-        if exc.needs_reconnect:
+        if _lost(exc):
             detail = _failed(conn, login, exc)
-            _finish(conn, run, False, detail)
+            _finish(conn, run, False, _for_the_run(detail, exc))
             return {"ok": False, "message": detail}
         if _outage(exc):
             out["ok"] = False
@@ -211,9 +246,9 @@ def sync_daily(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.Clien
                 conn.commit()
                 out[name] = "skipped: {}".format(exc.code)
                 continue
-            if exc.needs_reconnect:
+            if _lost(exc):
                 detail = _failed(conn, login, exc)
-                _finish(conn, run, False, detail)
+                _finish(conn, run, False, _for_the_run(detail, exc))
                 return {"ok": False, "message": detail}
             # PRODUCTS_NOT_SUPPORTED and the like: this bank lacks the part.
             out[name] = "skipped: {}".format(exc.code)
@@ -259,13 +294,19 @@ def choose_accounts(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.
     ticking it again shows it again; one he hid himself stays hidden). A
     login made as a bank that now shares an investment account is marked
     `investments`, so the daily run reads its holdings. Commits."""
-    accounts = relink.Ids(conn).rows(client.accounts(_token(login)))
+    token = _token(login)
+    accounts = relink.Ids(conn).rows(client.accounts(token))
     shared = [a["account_id"] for a in accounts if a.get("account_id")]
     if not shared:
         # Plaid answering no accounts is not him unticking all of them.
         return {"accounts": 0, "added": 0, "unshared": 0}
     known = {r["id"] for r in conn.execute("SELECT id FROM accounts WHERE login_id = ?", (login["id"],))}
-    store.upsert_accounts(conn, login["id"], accounts)
+    try:
+        read_at = _read_for(client.signed_in(token),
+                            "investments" if login["kind"] == "investments" else "transactions")
+    except plaid.PlaidError:
+        read_at = store.UNKNOWN                    # the accounts are here all the same
+    store.upsert_accounts(conn, login["id"], accounts, read_at)
     marks = ",".join("?" * len(shared))
     stamp = store.now()
     back = conn.execute("UPDATE accounts SET hidden = 0, unshared_at = NULL WHERE login_id = ? AND id IN ({}) "
@@ -280,22 +321,22 @@ def choose_accounts(conn: sqlite3.Connection, login: sqlite3.Row, client: plaid.
             "investments": bool(invests)}
 
 
-def _statements(conn, login, client, token, today: Optional[date] = None) -> int:
+def _statements(conn, login, client, token, today: Optional[date] = None, read_at: Optional[str] = None) -> int:
     """Card statements, and the loans in the same answer (roadmap X11: a
     mortgage, student, auto or personal loan, or a line of credit, kept
     rather than dropped). Counts both."""
     data = client.liabilities(token)
     ids = relink.Ids(conn)
     data = {kind: ids.rows(rows) for kind, rows in data.items()}
-    store.upsert_accounts(conn, login["id"], data["accounts"])
+    store.upsert_accounts(conn, login["id"], data["accounts"], read_at)
     return store.upsert_statements(conn, data["credit"]) + store.upsert_loans(conn, data, today)
 
 
-def _holdings(conn, login, client, token, today: date) -> int:
+def _holdings(conn, login, client, token, today: date, read_at: Optional[str] = None) -> int:
     data = client.holdings(token)
     ids = relink.Ids(conn)
     data = dict(data, accounts=ids.rows(data["accounts"]), holdings=ids.rows(data["holdings"]))
-    store.upsert_accounts(conn, login["id"], data["accounts"])
+    store.upsert_accounts(conn, login["id"], data["accounts"], read_at)
     store.upsert_securities(conn, data["securities"])
     n = store.upsert_holdings(conn, today.isoformat(), data["holdings"])
     holding = {h.get("account_id") for h in data["holdings"]}

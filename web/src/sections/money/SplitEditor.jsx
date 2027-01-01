@@ -214,7 +214,8 @@ export default function SplitEditor({
       error={error}>
       <div className="money-split" role="group" aria-labelledby="money-split-h">
         <p className="money-sr" id="money-split-h">{tx.split ? 'Split' : 'Split this purchase'}</p>
-        {tx.split && !form && (
+        {/* `split` is 0 or 1, and a bare 0 would be drawn. */}
+        {Boolean(tx.split) && !form && (
           <>
             {!shownLines && <p className="money-dim">Reading its lines…</p>}
             {shownLines?.length > 0 && (

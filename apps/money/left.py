@@ -229,7 +229,6 @@ def compute(conn: sqlite3.Connection, today: Optional[date] = None, household: b
         "budgets": budgets,
         "kept": kept,
         "left": left,
-        "per_day": _money(max(0.0, left) / days_left),
         # Whether the partner has accounts of her own here, so the sheet can
         # say they are left out only when there are some.
         "partner_left_out": bool(conn.execute(

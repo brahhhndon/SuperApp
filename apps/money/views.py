@@ -1116,7 +1116,7 @@ def accounts(conn: sqlite3.Connection, today: Optional[date] = None) -> List[Dic
     suggested = {} if access.is_partner() else relink.suggested(conn)
     # `as_of`: when an old balance was read (freshness.py); None while it is current.
     out = [dict(account_row(r), as_of=freshness.account_since(
-        r["login_status"], r["login_owner"], r["balance_at"], today)) for r in rows]
+        r["login_status"], r["login_owner"], r["balance_at"], today, r["role"] == "investment")) for r in rows]
     if not access.is_partner():
         # Looks linked by both people, from before that was noticed (relink.py): his to decide.
         for a in out:

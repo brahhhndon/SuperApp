@@ -120,10 +120,14 @@ function run(Plaid, { token, kind, loginId, onDone, onChoose, receivedRedirectUr
           handler.destroy?.();
         }
       },
-      onExit: (err) => {
+      onExit: (err, metadata) => {
         forget();
         handler.destroy?.();
-        if (err?.display_message || err?.error_message) reject(new Error(err.display_message || err.error_message));
+        // With the number Plaid's support asks for (plaid.com/docs/link/web/).
+        const reference = metadata?.link_session_id || metadata?.request_id;
+        if (err?.display_message || err?.error_message) {
+          reject(new Error(`${err.display_message || err.error_message}${reference ? ` (Plaid reference ${reference})` : ''}`));
+        }
         else resolve(false);
       },
     });

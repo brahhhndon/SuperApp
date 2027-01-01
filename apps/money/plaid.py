@@ -18,7 +18,8 @@ plaid.com/docs/api/products/transactions/, /liabilities/, /investments/ and
 
 The secret is sent in the request body as Plaid's examples do, and never
 appears in an exception, a log line or a repr: a `PlaidError` carries Plaid's
-own error code and message, nothing of the request.
+own error code, message and reference number (`request_id`, which Plaid's support
+asks for and which is safe to keep), nothing of the request.
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ from __future__ import annotations
 import logging
 import os
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Any, Callable, Dict, List, Optional, Sequence
 
 import httpx
@@ -83,20 +85,38 @@ RECONNECT_CODES = frozenset({
 # Those an item's own `error` can carry that mean Plaid no longer reads the bank. Not the two
 # warnings that a sign-in will run out (it still works), nor consent for one product.
 SIGNED_OUT_CODES = RECONNECT_CODES - {"PENDING_EXPIRATION", "PENDING_DISCONNECT", "ACCESS_NOT_GRANTED"}
+# The connection no longer exists at Plaid: ended there, or by the person at my.plaid.com
+# (plaid.com/docs/errors/item/). No sign-in mends it; the bank has to be connected again.
+GONE_CODES = frozenset({"ITEM_NOT_FOUND"})
 
 
 class PlaidError(RuntimeError):
-    """Plaid said no. `code` is Plaid's `error_code`, `kind` its `error_type`."""
+    """Plaid said no. `code` is Plaid's `error_code`, `kind` its `error_type`, `reference` its `request_id`."""
 
-    def __init__(self, code: str, message: str, kind: str = "", status: int = 0) -> None:
-        super().__init__("{}: {}".format(code or "PLAID_ERROR", message))
+    def __init__(self, code: str, message: str, kind: str = "", status: int = 0, reference: str = "") -> None:
+        # The message cut, never the reference: what this becomes on screen is cut at 300.
+        super().__init__("{}: {}{}".format(code or "PLAID_ERROR", message[:200], referred(reference)))
         self.code = code
         self.kind = kind
         self.status = status
+        self.reference = reference
+
+    @property
+    def gone(self) -> bool:
+        return self.code in GONE_CODES
 
     @property
     def needs_reconnect(self) -> bool:
         return self.code in RECONNECT_CODES
+
+
+def referred(reference: str) -> str:
+    return " (Plaid reference {})".format(reference) if reference else ""
+
+
+def gone_words(name: str) -> str:
+    return "{} is no longer connected at Plaid. In Settings, disconnect it, then connect it again. " \
+           "Its history stays.".format(name or "This bank")
 
 
 class NotConfigured(RuntimeError):
@@ -136,6 +156,24 @@ class Config:
         return ""
 
 
+def last_read(answer: Dict[str, Any], product: str) -> Optional[str]:
+    """When Plaid last read the bank for `product` ("transactions" or "investments"), from /item/get's
+    answer: `status.<product>.last_successful_update`, which moves on every successful read whether or not
+    anything was new (plaid.com/docs/api/items/, checked 2027-01-01). The other product's when this one
+    isn't told; None when neither is. In the form `store.now()` writes, since these are compared as text."""
+    status = answer.get("status") or {}
+    for name in (product, "investments" if product == "transactions" else "transactions"):
+        said = (status.get(name) or {}).get("last_successful_update")
+        try:
+            at = datetime.fromisoformat(str(said or "").replace("Z", "+00:00"))
+        except ValueError:
+            continue
+        if at.tzinfo is None:
+            at = at.replace(tzinfo=timezone.utc)
+        return min(at, datetime.now(timezone.utc)).astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+    return None
+
+
 class Client:
     def __init__(self, config: Optional[Config] = None,
                  transport: Optional[httpx.BaseTransport] = None) -> None:
@@ -162,9 +200,13 @@ class Client:
         except ValueError:
             data = {}
         if response.status_code >= 400:
-            raise PlaidError(str(data.get("error_code") or response.status_code),
-                             str(data.get("error_message") or "Plaid answered {}".format(response.status_code)),
-                             kind=str(data.get("error_type") or ""), status=response.status_code)
+            refused = PlaidError(str(data.get("error_code") or response.status_code),
+                                 str(data.get("error_message") or "Plaid answered {}".format(response.status_code)),
+                                 kind=str(data.get("error_type") or ""), status=response.status_code,
+                                 reference=str(data.get("request_id") or ""))
+            # Every refusal, here: some are handled without a word (a bank that lacks a product).
+            log.warning("money: Plaid refused %s: %s%s", path, refused.code, referred(refused.reference))
+            raise refused
         return data
 
     # ── Link ──────────────────────────────────────────────────────────────────
@@ -215,13 +257,16 @@ class Client:
         return self._post("/item/get", {"access_token": access_token}).get("item") or {}
 
     def signed_in(self, access_token: str) -> Dict[str, Any]:
-        """The item, or PlaidError when the bank is signed out. /item/get answers either way and says so
-        in `error` (plaid.com/docs/api/items/), while the other calls can still answer with what Plaid had."""
-        item = self.item(access_token)
-        error = item.get("error") or {}
-        if error.get("error_code") in SIGNED_OUT_CODES:
-            raise PlaidError(error["error_code"], str(error.get("error_message") or ""), str(error.get("error_type") or ""))
-        return item
+        """/item/get's answer (`item`, and `status` for `last_read`), or PlaidError when the bank is signed
+        out. It answers either way and says so in the item's `error` (plaid.com/docs/api/items/), while the
+        other calls can still answer with what Plaid had."""
+        answer = self._post("/item/get", {"access_token": access_token})
+        answer["item"] = answer.get("item") or {}
+        error = answer["item"].get("error") or {}
+        if error.get("error_code") in SIGNED_OUT_CODES | GONE_CODES:
+            raise PlaidError(error["error_code"], str(error.get("error_message") or ""), str(error.get("error_type") or ""),
+                             reference=str(answer.get("request_id") or ""))
+        return answer
 
     def remove(self, access_token: str) -> None:
         self._post("/item/remove", {"access_token": access_token})

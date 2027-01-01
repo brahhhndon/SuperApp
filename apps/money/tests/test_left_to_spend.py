@@ -88,7 +88,9 @@ def test_the_sum_matches_a_hand_count(conn, home):
     assert out["kept"] == 150.0
     assert out["left"] == round(6900 - 2441.99 - 456.99 - 150, 2) == 3851.02
     # Nov 8 to Nov 30 is 23 days, today included.
-    assert out["days_left"] == 23 and out["per_day"] == round(3851.02 / 23, 2)
+    assert out["days_left"] == 23
+    # Only Safe to spend says an amount per day (the owner's choice, Dec 29 2026).
+    assert "per_day" not in out
     assert out["ready"] is True and out["partner_left_out"] is True
 
 
