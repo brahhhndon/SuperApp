@@ -16,7 +16,7 @@ import { usePointerNavigation } from './pointerNav.js';
 import { useMoneyHidden } from './moneyPrivacy.js';
 import { DayTimeline, GlanceGrid, HeroCard, buildTimelineItems, quietTiles, withoutHero } from './TodayCommand.jsx';
 import {
-  Brief, FeedbackLog, Handled, LeadCard, ModeChip, Shutdown, briefOpenFor, repeatsHero, useTodayActions,
+  Brief, FeedbackLog, Handled, LeadCard, ModeChip, Shutdown, briefOpenFor, repeatsHero, sentenceUnder, useTodayActions,
 } from './TodayBrief.jsx';
 import WeekStrip from './WeekStrip.jsx';
 import { isPartner } from './viewer.js';
@@ -255,7 +255,7 @@ export default function Today() {
   useEffect(() => { loadWeekStrip(); }, [loadWeekStrip]);
 
   // Which load is the latest: an answer for a day no longer on screen is dropped.
-  // Two quick taps on › drew the later day's heading over the earlier day's
+  // Two quick taps drew the later day's heading over the earlier day's
   // blocks, and Done was filed against the wrong day (review, 2026-11-15).
   const asked = useRef(0);
   const load = useCallback(async () => {
@@ -334,12 +334,22 @@ export default function Today() {
 
   useBackOnline(() => { refresh(); loadReview(); });
 
+  // The hero moves on with the clock: left open past a noon show, it still had
+  // that show up next at dinnertime. Once for each change the server names.
+  const movedOn = useRef('');
+  const changesAt = home?.hero?.changes_at;
+  useEffect(() => {
+    if (!changesAt || movedOn.current === changesAt || !(Date.parse(changesAt) <= now)) return;
+    movedOn.current = changesAt;
+    refresh();
+  }, [changesAt, now, refresh]);
+
   // The app's own vital: Today drawn with its data (docs/QUALITY.md, budget
   // "Today ready on launch"). After the commit that shows the data, so the
   // number is when it was on screen, not when it arrived.
   useEffect(() => { if (day) markTodayReady(); }, [day]);
 
-  // Swipe to the next or the previous day, as the ‹ › buttons do.
+  // Swipe to the next or the previous day; a tap in the week strip is the same without the gesture.
   const swipe = useSwipe({ onLeft: () => setOffset((o) => o + 1), onRight: () => setOffset((o) => o - 1) });
 
   const label = offset === 0 ? 'Today' : offset === 1 ? 'Tomorrow' : readableDay(date);
@@ -436,9 +446,7 @@ export default function Today() {
       <PullToRefresh onRefresh={refresh} />
       <div className="today-head">
         <div className="today-head-nav">
-          <button type="button" className="btn btn-icon" onClick={() => setOffset((o) => o - 1)} aria-label="Previous day">‹</button>
           <h1>{label}</h1>
-          <button type="button" className="btn btn-icon" onClick={() => setOffset((o) => o + 1)} aria-label="Next day">›</button>
           {mode && <ModeChip mode={mode} onChoose={actions.chooseMode} />}
         </div>
 
@@ -486,9 +494,12 @@ export default function Today() {
           {offset === 0 && day && <Suspense fallback={null}><AlertsOff /></Suspense>}
           {hero && <HeroCard hero={hero} now={now} onTap={tap} onPeek={openHeroPeek} />}
 
-          {/* The day in one sentence, as the morning push says it. Not on a day
-              with nothing in it: the empty state below already says so. */}
-          {offset === 0 && day?.brief?.parts?.length > 0 && <p className="today-sentence">{day.brief.sentence}</p>}
+          {/* The day in one sentence, as the morning push says it, less what the
+              hero names (so it waits for the hero's answer). Not on a day with
+              nothing in it: the empty state below already says so. */}
+          {offset === 0 && homeAnswered && day?.brief?.parts?.length > 0 && (
+            <p className="today-sentence">{sentenceUnder(day.brief, hero)}</p>
+          )}
 
           {status && (
             <p className="today-status" role="status">

@@ -1466,12 +1466,17 @@
   "GET /api/day/2026-11-06?brief=true": {
    "brief": {
     "date": "2026-11-06",
+    "ending": "nothing else planned here",
     "parts": [
      "Cooking Miso-honey salmon with soba",
      "Jazz on the Roof 8:00pm"
     ],
     "push": "Cooking Miso-honey salmon with soba · Jazz on the Roof 8:00pm · nothing else planned here.",
     "sentence": "Cooking Miso-honey salmon with soba · Jazz on the Roof 8:00pm · nothing else planned here.",
+    "titles": [
+     "Miso-honey salmon with soba",
+     "Jazz on the Roof"
+    ],
     "trip_day": false
    },
    "city": {
@@ -4704,11 +4709,15 @@
    "at": "2026-11-06T18:30:00",
    "date": "2026-11-06",
    "hero": {
+    "changes": 1140,
+    "changes_at": "2026-11-06T19:00:00",
     "detail": "Cooking at home",
     "href": "/kitchen?open=7a23e198-07b5-4bbb-99c0-abde02e77a1d",
     "kind": "kitchen",
     "label": "Tonight",
     "section": "kitchen",
+    "then": "Jazz on the Roof · 8:00pm",
+    "then_title": "Jazz on the Roof",
     "time": "",
     "title": "Miso-honey salmon with soba"
    },

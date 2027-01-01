@@ -1456,6 +1456,8 @@ def _brief_from(day, raw: Dict[str, Any]) -> Dict[str, Any]:
                                        ("city", "NYC Today")) if key in failed],
         today=day, built=built, attention=attention,
         nights=[planned] if planned else [],
+        # Its type and never its label: the sentence is also the push's, and the partner's.
+        block=((raw.get("dining") or {}).get("block") or {}).get("type"),
         meals=(raw.get("kitchen") or {}).get("meals") or [],
         saved=[{**s, "date": day.isoformat()} for s in (raw.get("city") or {}).get("saved") or []],
         announced=(raw.get("city") or {}).get("announced") or [],

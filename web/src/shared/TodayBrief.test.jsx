@@ -5,7 +5,7 @@
  * server/today_brief.py); these tests give Today its answer and check what it
  * draws and what it sends back.
  */
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { MemoryRouter } from 'react-router';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
@@ -99,7 +99,9 @@ describe('the mode', () => {
   it('is not on another day', async () => {
     show();
     await screen.findByRole('button', { name: 'Mode: Morning' });
-    await userEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    const page = document.querySelector('.today-page');
+    fireEvent.pointerDown(page, { clientX: 300, clientY: 200, pointerType: 'touch' });
+    fireEvent.pointerUp(page, { clientX: 120, clientY: 205, pointerType: 'touch' });
     expect(screen.queryByRole('button', { name: /^Mode:/ })).toBeNull();
     expect(screen.queryByText('Top of mind')).toBeNull();
   });
@@ -279,6 +281,7 @@ describe('the lead card under the hero', () => {
     expect(repeatsHero({ ...lead, title: 'Cooking Lilia', missing: ['thyme'] }, { title: 'Lilia' })).toBe(false);
     expect(repeatsHero({ ...lead, why: 'Resy, 30 days out' }, { title: 'Lilia' })).toBe(false);
     expect(repeatsHero(lead, { title: 'Torrisi' })).toBe(false);
+    expect(repeatsHero(lead, { title: 'Noon show', then_title: 'Lilia' })).toBe(true);      // on its "Then" line
     expect(repeatsHero(lead, null)).toBe(false);
   });
 });

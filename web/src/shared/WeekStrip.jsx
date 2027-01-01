@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import Icon from './Icon.jsx';
 import './week-strip.css';
 
@@ -142,6 +142,17 @@ export default function WeekStrip({
     return byToday >= 0 ? byToday : 0;
   })();
 
+  // An arrow key past either end brings the next week's buttons, and the one that
+  // had the focus is gone: it goes on to the day after (or before), not to the page.
+  const crossedTo = useRef(null);
+  const firstDate = days[0]?.date;
+  useEffect(() => {
+    const to = crossedTo.current;
+    if (!to) return;
+    crossedTo.current = null;
+    dayRefs.current[to === 'first' ? 0 : days.length - 1]?.focus();
+  }, [firstDate, days.length]);
+
   const sectionErrors = week?.errors && typeof week.errors === 'object'
     ? Object.entries(week.errors).map(([section, msg]) => `${section} could not be read: ${msg}`)
     : [];
@@ -157,10 +168,12 @@ export default function WeekStrip({
 
     e.preventDefault();
     if (nextIdx < 0) {
+      crossedTo.current = 'last';
       onPrevWeek?.();
       return;
     }
     if (nextIdx >= days.length) {
+      crossedTo.current = 'first';
       onNextWeek?.();
       return;
     }

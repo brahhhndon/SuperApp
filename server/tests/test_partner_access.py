@@ -1655,6 +1655,14 @@ class TestASurpriseNightIsBusy:
         assert cell["block_type"] == "busy" and cell["block_label"] is None and cell["selectable"] is False
         assert BLOCK_TITLE in owner.get("/api/dining/calendar/blocks").text
 
+    def test_the_brief_says_a_busy_evening_to_both_and_what_it_is_to_neither(self, partner, owner, evening):
+        """The owner, 2027-01-01: on the screen and in the push. The day is taken was hers already (above)."""
+        for who in (partner, owner):
+            r = who.get("/api/day/{}?brief=true".format(BLOCK_DAY))
+            brief = r.json()["brief"]
+            assert "Busy this evening" in brief["parts"] and "Busy this evening" in brief["push"]
+            assert BLOCK_TITLE not in str(brief) and "Reyes" not in str(brief)
+
 
 class TestWhatBecameOfTheSurpriseIsNotHers:
     """Neon review of 2026-11-22, #9: Today's own reads of a night (/api/day, /api/home, the brief's days

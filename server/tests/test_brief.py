@@ -97,6 +97,51 @@ class TestASurprise:
         assert sent == []
 
 
+class TestABusyEvening:
+    """An evening the calendar marks busy, on screen and in the push (the owner,
+    2027-01-01): that it is busy, and never what it is."""
+
+    def test_it_is_said_on_screen_and_in_the_push(self):
+        for block in ("busy", "booked"):
+            out = brief.answer(**facts(block=block))
+            assert out["sentence"] == out["push"] == "Busy this evening · nothing else planned here."
+
+    def test_it_is_pushed_on_a_morning_with_nothing_else(self, monkeypatch):
+        monkeypatch.setattr(brief, "GATHER", lambda day: brief.answer(**facts(block="busy")))
+        sent = []
+        brief.run_brief_job(DAY, send=lambda *a, **kw: sent.append(a) or {"sent": 1})
+        assert [body for _, body in sent] == ["Busy this evening · nothing else planned here."]
+
+    def test_a_maybe_is_not_busy_and_a_table_says_the_evening_is_taken_itself(self):
+        night = {"date": "2026-11-12", "name": "Lilia", "status": "confirmed", "time": "20:00"}
+        assert brief.answer(**facts(block="maybe"))["sentence"] == "Nothing planned here today."
+        assert "Busy" not in brief.answer(**facts(block="booked", nights=[night]))["sentence"]
+        assert brief.answer(**facts(block="busy", nights=[{**night, "status": "cancelled"}]))["parts"] == ["Busy this evening"]
+
+    def test_beside_a_meal_it_says_both(self):
+        out = brief.answer(**facts(block="busy", meals=[{"date": "2026-11-12", "title": "Short ribs"}]))
+        assert out["parts"] == ["Cooking Short ribs", "Busy this evening"]
+
+
+class TestThePieces:
+    """What Today leaves out under its top card (TodayBrief.jsx sentenceUnder)."""
+
+    def test_each_part_says_which_one_plan_it_names(self):
+        out = brief.answer(unread=["Trip"], **facts(
+            nights=[{"date": "2026-11-12", "name": "Lilia", "status": "confirmed", "time": "20:00"}],
+            saved=[{"date": "2026-11-12", "title": "Jazz", "time": "22:00"}],
+            attention={"counts": {"now": 1}, "items": [
+                {"id": "drop:1:a", "section": "dining", "level": "now", "title": "Torrisi releases tables at 10:00am"}]}))
+        assert out["titles"] == ["Lilia", "Torrisi releases tables at 10:00am", "Jazz", "Torrisi releases tables at 10:00am"]
+        assert len(out["titles"]) == len(out["parts"]) and out["ending"] == "Trip couldn't be read"
+
+    def test_a_part_about_several_things_or_her_surprise_names_none(self):
+        hers = {"date": "2026-11-12", "name": "Busy", "status": "planned", "time": None, "locked": True}
+        out = brief.answer(**facts(nights=[hers], attention={"counts": {"now": 2}, "items": [
+            {"id": "drop:1:a", "section": "dining", "title": "A"}, {"id": "drop:2:b", "section": "dining", "title": "B"}]}))
+        assert out["titles"] == ["", "", ""]
+
+
 class TestThePush:
     def test_sent_once_as_the_brief_kind_to_today(self, monkeypatch):
         monkeypatch.setattr(brief, "GATHER", lambda day: brief.answer(**facts(

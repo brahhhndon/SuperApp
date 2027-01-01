@@ -134,6 +134,8 @@ def test_during_mexico_citys_trip_every_consumer_says_what_it_said(world):
     tile = want["home"]["tile"]
     assert tile["more"] == "3 stops left today · 2 to book"
     tile["more"] = "3 stops left today · 1 to book"
+    # The sentence's pieces, sent beside it since 2027-01-01 (server/brief.py `answer`); its words are as they were.
+    assert (got["brief"].pop("titles"), got["brief"].pop("ending")) == ([""], "nothing else planned here")
     assert sorted(got) == sorted(want)
     for key in want:
         assert got[key] == want[key], key

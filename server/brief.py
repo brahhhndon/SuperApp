@@ -10,6 +10,9 @@ model, the same facts every screen reads. The ranked AI cards are phase 4.
     A surprise is never named where it can be overheard: the partner's Today
     says it is a surprise, and the owner's lock-screen push says only "Date
     night tonight" and the time (the restaurant is inside the app).
+  - An evening his calendar marks busy, as "Busy this evening" and nothing
+    more: never what it is, since the push is read on a locked phone. Only with
+    no table that night, as Today's schedule shows one or the other.
   - A starred restaurant releasing tables today (from Needs-you's drops).
   - A saved NYC event today.
   - How many things need you now.
@@ -32,7 +35,7 @@ from __future__ import annotations
 import logging
 import os
 from datetime import date, datetime
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from server.home import clock, releases, trip_phase
 from server.widgets import quiet_releases
@@ -44,6 +47,8 @@ MINUTE = 30
 
 
 SURPRISE_FOR_HER = "Date night tonight: it's a surprise"
+BUSY = "Busy this evening"
+BUSY_BLOCKS = ("busy", "booked")      # a "maybe" evening is not taken (Date Night's calendar)
 
 
 def _night(night: Dict[str, Any], lock_screen: bool) -> str:
@@ -56,41 +61,52 @@ def _night(night: Dict[str, Any], lock_screen: bool) -> str:
     return "Dinner {}at {}".format(when + " " if when else "", night.get("name") or "a restaurant")
 
 
-def parts(*, today: date, built: Dict[str, Any], attention: Optional[Dict[str, Any]],
+def parts(**facts: Any) -> List[str]:
+    """The day's facts (`named`), each a short phrase."""
+    return [text for text, _ in named(**facts)]
+
+
+def named(*, today: date, built: Dict[str, Any], attention: Optional[Dict[str, Any]],
           nights: List[Dict[str, Any]], meals: List[Dict[str, Any]],
           saved: List[Dict[str, Any]], announced: Optional[List[Dict[str, Any]]] = None,
-          lock_screen: bool = False) -> List[str]:
-    """The day's facts, most fixed first, each a short phrase. `lock_screen`
-    words them for the push, which anyone near the phone can read."""
+          block: Optional[str] = None, lock_screen: bool = False) -> List[Tuple[str, str]]:
+    """The day's facts, most fixed first, each a short phrase and the title of
+    the one plan it is about ("" for none), by which Today leaves out what its
+    top card already names. `block` is the day's calendar block by its type
+    alone. `lock_screen` words them for the push, which anyone near the phone
+    can read."""
     iso = today.isoformat()
-    out: List[str] = []
+    out: List[Tuple[str, str]] = []
     if trip_phase(built, today) == "active":
         name = (built.get("trip") or {}).get("name") or "the trip"
-        out.append("In {}".format(name))
+        out.append(("In {}".format(name), ""))
     night = next((n for n in nights if str(n.get("date"))[:10] == iso and n.get("status") != "cancelled"), None)
     if night:
-        out.append(_night(night, lock_screen))
+        out.append((_night(night, lock_screen), "" if night.get("locked") else night.get("name") or ""))
     else:
         meal = next((m for m in meals if str(m.get("date"))[:10] == iso), None)
         if meal:
-            out.append("Cooking {}".format(meal.get("title") or "at home"))
+            out.append(("Cooking {}".format(meal.get("title") or "at home"), meal.get("title") or ""))
+        if block in BUSY_BLOCKS:
+            out.append((BUSY, ""))
     # On the lock screen a surprise night's release names no restaurant, as on
     # his widget (Neon review 2026-11-22, #11). Only the drops that say they
     # are a surprise's (server/attention.dining_drops), so this stays pure.
     drops = releases(quiet_releases(attention, hidden=set()) if lock_screen else attention)
     if drops:
         first = drops[0].get("title") or "A table releases today"
-        out.append(first if len(drops) == 1 else "{} (+{} more)".format(first, len(drops) - 1))
+        out.append((first, first) if len(drops) == 1 else ("{} (+{} more)".format(first, len(drops) - 1), ""))
     event = next((s for s in saved if str(s.get("date"))[:10] == iso), None)
     if event:
         when = clock(event.get("time"))
-        out.append("{}{}".format(event.get("title") or "An event", " " + when if when else ""))
+        out.append(("{}{}".format(event.get("title") or "An event", " " + when if when else ""), event.get("title") or ""))
     if announced and not lock_screen:
         first = announced[0].get("said") or "New: {} announced".format(announced[0].get("title") or "a show")
-        out.append(first if len(announced) == 1 else "{} (+{} more)".format(first, len(announced) - 1))
+        out.append((first if len(announced) == 1 else "{} (+{} more)".format(first, len(announced) - 1), ""))
     now = ((attention or {}).get("counts") or {}).get("now") or 0
     if now:
-        out.append("1 thing needs you" if now == 1 else "{} things need you".format(now))
+        only = next((i for i in (attention or {}).get("items") or [] if i.get("level") == "now"), None) if now == 1 else None
+        out.append(("1 thing needs you" if now == 1 else "{} things need you".format(now), (only or {}).get("title") or ""))
     return out
 
 
@@ -98,26 +114,33 @@ def _listed(names: List[str]) -> str:
     return names[0] if len(names) == 1 else "{} and {}".format(", ".join(names[:-1]), names[-1])
 
 
+def ending(unread: Optional[List[str]] = None) -> str:
+    """How a day with something in it closes."""
+    return "{} couldn't be read".format(_listed(unread)) if unread else "nothing else planned here"
+
+
 def sentence(facts: List[str], unread: Optional[List[str]] = None) -> str:
     """"Dinner 8:00pm at Lilia · Torrisi releases tables at 10:00am · nothing else planned here."
     With a section that could not be read (`unread`) it says that instead: what
     else is fixed is not known."""
-    if unread:
-        return " · ".join(facts + ["{} couldn't be read".format(_listed(unread))]) + "."
-    if not facts:
+    if not facts and not unread:
         return "Nothing planned here today."
-    return " · ".join(facts + ["nothing else planned here"]) + "."
+    return " · ".join(facts + [ending(unread)]) + "."
 
 
 def answer(unread: Optional[List[str]] = None, **facts: Any) -> Dict[str, Any]:
-    """`unread`: the sections that could not be read, by name."""
+    """`unread`: the sections that could not be read, by name. `titles` goes with
+    `parts`, one for one, and `ending` closes them: the sentence's pieces, for a
+    screen that already shows one of them (Today's top card)."""
     unread = unread or []
     today = facts["today"]
-    found = parts(**facts)
+    known = named(**facts)
+    found = [text for text, _ in known]
     locked = parts(**facts, lock_screen=True)
     # A morning whose only news is a follow's has nothing for this push to say:
     # the follows job sent that one ("" is the quiet answer, not a missing one).
-    return {"date": today.isoformat(), "parts": found, "sentence": sentence(found, unread), **({"unread": unread} if unread else {}),
+    return {"date": today.isoformat(), "parts": found, "titles": [title for _, title in known],
+            "ending": ending(unread), "sentence": sentence(found, unread), **({"unread": unread} if unread else {}),
             "push": sentence(locked, unread) if locked or not found else "",
             "trip_day": trip_phase(facts["built"], today) == "active"}
 

@@ -222,6 +222,8 @@ class TestTheDay:
         assert preview["label"] == "Tomorrow, Sun Nov 15"
         assert preview["lines"] == ["Dinner 8:00pm at Lilia", "Jazz · 9:00pm"]
         assert tb.tomorrow_preview({}, TOMORROW)["lines"] == ["Nothing planned here yet"]
+        busy = {"dining": {"planned": None, "block": {"type": "busy", "label": "Dentist"}}}
+        assert tb.tomorrow_preview(busy, TOMORROW)["lines"] == ["Busy in the evening"]
 
     @pytest.mark.parametrize("today, tomorrow, quiet", [
         ({}, {}, True),

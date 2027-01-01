@@ -6,7 +6,7 @@ On a phone the app opens on **Today**, with a tab bar at the bottom for Today, M
 
 ## Today
 
-**Today** opens on one larger card for the thing up next, and an **At a glance** tile per section ("Sun · 7:30pm · confirmed", "$1,234 safe to spend"). Tiles that have nothing to say stay in place but dim, so nothing jumps around.
+**Today** opens on one larger card for the thing up next (by the clock: a noon show, then dinner), and an **At a glance** tile per section ("Sun · 7:30pm · confirmed", "$1,234 safe to spend"). Tiles that have nothing to say stay in place but dim, so nothing jumps around.
 
 Below is one date seen across every section at once: the night out from Date Night (booked, to book, or sold out), the meal at home from Recipe Box, the events you saved in NYC Today, and the stops of a trip. Each section only knew its own piece; this is the one screen that puts them side by side, so eating out on Thursday and a braise planned for Thursday are no longer two facts that never meet. Step back and forward a day, or jump to any date. **Arrange Today** hides the sections you don't want. Each block links to the section that owns it, and a few things, such as confirming dinner, can be done right here.
 
