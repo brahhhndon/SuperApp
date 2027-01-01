@@ -16,5 +16,5 @@
   { "name": "Lazy: NYC Today map worker", "path": "dist/assets/maplibre-gl-worker-*.js", "limit": "135 kB" },
   { "name": "Lazy: NYC Today map styles", "path": "dist/assets/CityMap-*.css", "limit": "10 kB" },
   { "name": "Lazy: NYC Today filter and place sheets", "path": ["dist/assets/FilterSheet-*.js", "dist/assets/PlaceSheet-*.js"], "limit": "4 kB" },
-  { "name": "All five section stylesheets together", "path": ["dist/assets/dining-*.css", "dist/assets/kitchen-*.css", "dist/assets/city-*.css", "dist/assets/career-*.css", "dist/assets/trip-*.css"], "limit": "35 kB" }
+  { "name": "All five section stylesheets together", "path": ["dist/assets/dining-*.css", "dist/assets/kitchen-*.css", "dist/assets/CookMode-*.css", "dist/assets/city-*.css", "dist/assets/career-*.css", "dist/assets/trip-*.css"], "limit": "35 kB" }
 ]
