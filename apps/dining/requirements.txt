@@ -29,4 +29,4 @@ trafilatura>=2.4.0,<3.0
 # working, which is how this went unnoticed: the .venv on the Mac had it as a
 # leftover transitive dep, so tests passed locally and only a clean build
 # (CI, or a container rebuild) would have failed.
-lxml_html_clean>=0.4.8,<1.0
+lxml_html_clean>=0.4.9,<1.0
