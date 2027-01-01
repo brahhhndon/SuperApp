@@ -60,21 +60,21 @@ Built 2026-11-14 (phase 3, no model):
 - **The partner:** she may call the `/api/today/*` routes (her own rows only), her cards come from what she already sees, and a surprise night makes no card ("Evening taken" in a preview or wrap-up). No new pushes for her (the owner, 2026-11-14), and nothing in this list pushes for anyone.
 - **Not yet:** the agenda with free time and its NYC suggestion, the Now strip, leave-by times (no travel times are known), "Also check tomorrow…", This Evening and Tomorrow on a card, single-key shortcuts, "shown two days running with no change", the desktop columns and the `/__states` samples.
 
-## Weekly review and goals
+## Weekly check-in and goals
 
-- **Weekly review (Sunday, optional, about 10 minutes):** one guided screen: empty the capture inbox and Unfiled tray → look back at last week's Plans → look ahead five weeks (trips, the next date night, upcoming drops) → browse someday lists (want-to-go Places, recipes in the Queue, followed venues). Skips carry to Monday.
+- **Weekly check-in (Sunday, optional; since 2027-01-01):** one Money card: what was spent this week, how many purchases are left to sort, the bills due in the next seven days, then **Done**. Private purchases are left out, and the card says so; a bank not read lately is named; if Money can't be read there are no figures and no Done. It follows Money's **Hide amounts**. Under it the goals, and two folded lists: **Look ahead five weeks** (trips, nights out, saved events) and **Someday** (recipes to try, starred restaurants with nothing planned). Not done on Sunday, it is offered on Monday too. The day is `CHECK_IN_DAY` in `server/review.py`. It replaced the four-step weekly review, whose first two steps are gone: captures are in Add, and a past week is on Today, a day at a time. The owner's only.
 - **Weekly goals tile:** "Cooked at home 2 of 3 this week", "Date nights 1 of 2 this month", computed from Plans. Celebrate milestones; never show "behind last week"; a missed week resets nothing.
 
 ## Shutdown
 
-An Evening-mode card, not a push: what happened today → confirm tomorrow's dinner and send missing ingredients to the list → tomorrow's first item → "Done for the day". A skipped shutdown becomes the first card of the next brief. A skipped Sunday review carries to Monday.
+An Evening-mode card, not a push: what happened today → confirm tomorrow's dinner and send missing ingredients to the list → tomorrow's first item → "Done for the day". A skipped shutdown becomes the first card of the next brief. A Sunday check-in that was not done is offered on Monday.
 
 ## Empty and failure states
 
 - Before the brief exists: "Brief at {briefTime}. Fixed today:" then the agenda (`briefTime` from the Display menu).
 - Nothing worth saying: "Nothing needs you today."
 - A day with nothing planned (no meal, night out, saved event or trip, and every section read): only what has something in it is drawn. Money comes first, then "Dinner tonight?", then one "Nothing planned" line with links to the sections. A table release still leads. There is no lead card, no brief and no "Your feedback" when the brief has no cards, and a section's tile shows only when it has news or couldn't load. (2026-12-29.)
-- The goals show once one of them has a count; the review always shows them. The evening wrap-up shows when something was planned today or is tomorrow, and the next brief asks after a skipped one only then. (2026-12-29.)
+- The goals show once one of them has a count; the check-in always shows them. The evening wrap-up shows when something was planned today or is tomorrow, and the next brief asks after a skipped one only then. (2026-12-29.)
 - No meal, night out, busy evening or trip: "Dinner tonight?" offers one of the viewer's own recipes from 5am until 9pm, with its time start to finish and how much to buy (`DinnerCard.jsx`). **Cook this tonight** plans it, with Undo; **Another** shows the next; **Not tonight** hides it for the day. Nothing is saved before a tap, and no model is asked. The rules are the Recipe Box's own (`kitchen/suggest.js`): 45 minutes or less on a weeknight, longer only when those run out, and what was planned in the last three weeks last.
 - Free day: "Free day", one NYC suggestion, "Next: Lilia, Sat 8 pm".
 - AI unavailable: the factual cards labeled "Summary unavailable".
@@ -92,4 +92,4 @@ An Evening-mode card, not a push: what happened today → confirm tomorrow's din
 - [ ] Card actions work by keyboard (J/K/E/Backspace/T/Z) and by touch; single-key shortcuts are ignored in the end-card field.
 - [x] Feedback ("Less like this" with reason) is stored and visible in a deletable feedback log. (2026-11-14: `server/today_store.py`, `/api/today/feedback`; "Your feedback" on Today; tests in `test_today_brief.py`, `test_merged.py` and `TodayBrief.test.jsx`.)
 - [ ] Desktop layout matches the spec at Large and XL, with and without the sidebar (screenshot tests at 1280 and 1860).
-- [x] Weekly goals compute from Plans with unit tests; the weekly review walks its four steps and a skip carries to Monday. (2026-10-27: `server/review.py`, `/review`; tests in `server/tests/test_review.py` and `Review.test.jsx`.)
+- [x] Weekly goals compute from Plans with unit tests; the weekly check-in ends with Done and is offered on Monday if it was not done. (2026-10-27, as a check-in 2027-01-01: `server/review.py`, `apps/money/checkin.py`, `/review`; tests in `server/tests/test_review.py`, `apps/money/tests/test_checkin.py` and `Review.test.jsx`.)

@@ -38,7 +38,7 @@ export function goItems() {
     { id: 'go-search', label: 'Search', hint: 'and Add', href: '/search', keys: 'g s' },
     // The owner's own pages: closed to his partner (viewer.js).
     !isPartner() && { id: 'go-schedules', label: 'Schedules', href: '/schedules' },
-    !isPartner() && { id: 'go-review', label: 'Weekly review', hint: 'Sunday, about ten minutes', href: '/review' },
+    !isPartner() && { id: 'go-review', label: 'Weekly check-in', hint: 'Your money this week', href: '/review' },
     !isPartner() && { id: 'go-ai-log', label: 'AI log', hint: 'every model call', href: '/ai-log' },
     !isPartner() && { id: 'go-vitals', label: 'Speed', hint: 'how fast each screen opens', href: '/vitals' },
     !isPartner() && { id: 'go-widgets', label: 'Home Screen widgets', hint: 'SuperApp on the iPhone’s Home Screen', href: '/widgets' },

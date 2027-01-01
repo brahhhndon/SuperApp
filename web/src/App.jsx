@@ -93,7 +93,7 @@ export default function App() {
             Lazy: it was eager while small, but at 9 kB minified it was
             weighing on every screen's first paint for a page visited rarely. */}
         <Route path="/schedules" element={isPartner() ? <NotAvailable /> : <Suspense fallback={<Loading />}><Schedules /></Suspense>} />
-        {/* The Sunday review (Review.jsx); Today and Home link to it when it is due. */}
+        {/* The weekly check-in (Review.jsx); Today and Home link to it when it is due. */}
         <Route path="/review" element={isPartner() ? <NotAvailable /> : <Suspense fallback={<Loading />}><Review /></Suspense>} />
         <Route path="/search" element={<Suspense fallback={<Loading />}><Search /></Suspense>} />
         <Route path="/vitals" element={isPartner() ? <NotAvailable /> : <Suspense fallback={<Loading />}><Vitals /></Suspense>} />

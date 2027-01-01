@@ -479,7 +479,7 @@ describe('jumping to a date', () => {
   });
 });
 
-describe('the weekly review and goals', () => {
+describe('the weekly check-in and goals', () => {
   it('is not asked for by the partner, who is refused it', async () => {
     setViewer({ person: 'partner', known: true, ownerName: 'Robin', sections: ['today', 'dining', 'kitchen', 'city', 'trip', 'money'] });
     try {
@@ -491,7 +491,7 @@ describe('the weekly review and goals', () => {
     }
   });
 
-  it('on a Sunday it leads with the review, and shows the goals', async () => {
+  it('on a Sunday it leads with the check-in, and shows the goals', async () => {
     const day = globalThis.fetch;
     stub();
     const days = globalThis.fetch;
@@ -502,7 +502,7 @@ describe('the weekly review and goals', () => {
       }) }
       : days(url, init)));
     show();
-    expect(await screen.findByRole('link', { name: /Weekly review · Nov 2–8/ })).toHaveAttribute('href', '/review');
+    expect(await screen.findByRole('link', { name: /Weekly check-in · Nov 2–8/ })).toHaveAttribute('href', '/review');
     expect(screen.getByRole('list', { name: 'Goals' })).toHaveTextContent('2 of 3 this week');
     globalThis.fetch = day;
   });

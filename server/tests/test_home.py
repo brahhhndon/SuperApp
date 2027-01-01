@@ -248,7 +248,7 @@ class TestTheOtherSections:
 
     def test_sunday_s_review_is_on_the_today_tile_after_anything_urgent(self):
         tile = build(review_due=True)["tiles"]["today"]
-        assert (tile["line"], tile["href"], tile["quiet"]) == ("Weekly review ready", "/review", False)
+        assert (tile["line"], tile["href"], tile["quiet"]) == ("Weekly check-in ready", "/review", False)
         urgent = build(review_due=True, attention={"counts": {"now": 1}})["tiles"]["today"]
         assert urgent["line"] == "1 thing needs you now"
 

@@ -1390,11 +1390,11 @@ def _home_facts(at: Optional[str], for_widget: bool, day: Optional[str]):
     try:
         from server import review
 
-        # The weekly review is the owner's own record (closed to the partner).
+        # The weekly check-in is the owner's own record (closed to the partner).
         if not partner:
             review_due = review.is_due(today, review.record(review.week_of(today)["key"]))
     except Exception as exc:                      # noqa: BLE001 — the review's failure, not Home's
-        log.warning("Home: the weekly review could not be read: %s", exc)
+        log.warning("Home: the weekly check-in could not be read: %s", exc)
     if for_widget:
         # Seen on a Home Screen anyone nearby can glance at: a surprise is
         # just "a surprise", and Money and Career stay in the app.
@@ -1742,15 +1742,14 @@ def timer_cancel(timer_id: str) -> Dict[str, Any]:
     return {"cancelled": cook_timers.cancel(timer_id)}
 
 
-# ── The weekly review and goals (server/review.py) ─────────────────────────
+# ── The weekly check-in and goals (server/review.py) ───────────────────────
 
 
 def _review_facts(today, start, end) -> Dict[str, Any]:
     """Every plan between two dates, from each section on its own; a section
     that fails is named and the rest still answer, as /api/day does."""
-    facts: Dict[str, Any] = {"nights": [], "meals": [], "cooked": [], "events": [], "trips": [],
-                             "trip_days": [], "recipes": [], "restaurants": [], "captures": [],
-                             "needs": {}, "errors": {}}
+    facts: Dict[str, Any] = {"nights": [], "cooked": [], "events": [], "trips": [],
+                             "recipes": [], "restaurants": [], "errors": {}}
     errors = facts["errors"]
     try:
         from sqlalchemy import select
@@ -1772,13 +1771,11 @@ def _review_facts(today, start, end) -> Dict[str, Any]:
 
         from kitchen import cookday as kitchen_cookday
         from kitchen import deps as kitchen_deps
-        from kitchen import repo as kitchen_repo
         from kitchen.db import CookLogEntry, Recipe
 
         sessions = kitchen_deps.get_session()
         session = next(sessions)
         try:
-            facts["meals"] = kitchen_repo.list_planned(session, start.isoformat(), end.isoformat())
             # Local days, not the stamps' text: older stamps are UTC, and a
             # dinner at 8:30pm is that day's (kitchen/cookday.py). The text
             # filter is still safe as a lower bound, since a UTC stamp is never
@@ -1792,7 +1789,7 @@ def _review_facts(today, start, end) -> Dict[str, Any]:
     except Exception as exc:                          # noqa: BLE001
         errors["kitchen"] = _section_error(exc)
     try:
-        # The weekly review is the owner's: his saved events, never the partner's.
+        # The weekly check-in is the owner's: his saved events, never the partner's.
         facts["events"] = seen.saved_between(start, end, person="owner")
     except Exception as exc:                          # noqa: BLE001
         errors["city"] = _section_error(exc)
@@ -1810,36 +1807,20 @@ def _review_facts(today, start, end) -> Dict[str, Any]:
             built = trip_plan.build(today, trip_id=listed["id"])
             if built.get("synced"):
                 facts["trips"].append(built.get("trip") or {})
-                facts["trip_days"] += [d for d in built.get("days") or [] if d.get("date") != "undated"]
         facts["trips"].sort(key=lambda t: str(t.get("start") or "9999"))
     except Exception as exc:                          # noqa: BLE001
         errors["trip"] = _section_error(exc)
-    try:
-        from server import capture
-
-        facts["captures"] = [{"id": c["id"], "kind": "note" if c["status"] == "kept" else "draft",
-                              "title": (c["filed"] or {}).get("title") or c["text"][:80]}
-                             for c in capture.tray()]
-    except Exception as exc:                          # noqa: BLE001
-        errors["capture"] = _section_error(exc)
-    try:
-        from server import attention
-
-        facts["needs"] = (attention.collect() or {}).get("counts") or {}
-    except Exception as exc:                          # noqa: BLE001
-        errors["today"] = _section_error(exc)
     return facts
 
 
 def _review_answer(today) -> Dict[str, Any]:
-    from datetime import date as date_type, timedelta
+    from datetime import timedelta
 
     from server import review
 
     week = review.week_of(today)
-    closed = date_type.fromisoformat(week["to"])
-    start = min(today.replace(day=1), closed.replace(day=1), date_type.fromisoformat(week["from"]))
-    facts = _review_facts(today, start, today + timedelta(days=review.AHEAD_DAYS))
+    monday = today - timedelta(days=today.weekday())
+    facts = _review_facts(today, min(today.replace(day=1), monday), today + timedelta(days=review.AHEAD_DAYS))
     done = review.record(week["key"])
     live = [n for n in facts["nights"] if n.get("status") != "cancelled"]
     out = {
@@ -1849,20 +1830,9 @@ def _review_answer(today) -> Dict[str, Any]:
         "done": done,
         "goals": review.goals(today, cooked_dates=facts["cooked"], night_dates=[n["date"] for n in live],
                               targets=review.targets()),
-        # The same goals for the week under review, once it is over: Monday's review of
-        # last week showed the week that had just begun, "0 of 3".
-        "week_goals": None if today <= closed else review.goals_then(
-            closed, today, cooked_dates=facts["cooked"], night_dates=[n["date"] for n in live], targets=review.targets()),
-        "steps": {
-            "inbox": {"captures": facts["captures"],
-                      "needs": {"now": facts["needs"].get("now") or 0, "today": facts["needs"].get("today") or 0}},
-            "back": review.look_back(week, nights=facts["nights"], meals=facts["meals"],
-                                     events=facts["events"], trip_days=facts["trip_days"]),
-            "ahead": review.look_ahead(today, trips=facts["trips"], nights=facts["nights"],
-                                       events=facts["events"]),
-            "someday": review.someday(recipes=facts["recipes"], restaurants=facts["restaurants"],
-                                      planned_names=[n.get("name") for n in live if n["date"] >= today.isoformat()]),
-        },
+        "ahead": review.look_ahead(today, trips=facts["trips"], nights=facts["nights"], events=facts["events"]),
+        "someday": review.someday(recipes=facts["recipes"], restaurants=facts["restaurants"],
+                                  planned_names=[n.get("name") for n in live if n["date"] >= today.isoformat()]),
     }
     if facts["errors"]:
         out["errors"] = facts["errors"]
@@ -1881,7 +1851,8 @@ def _review_today(raw: Optional[str]):
 
 @app.get("/api/review")
 def weekly_review(today: Optional[str] = Query(None, description="Answer as of this date; for the demo and tests")) -> Any:
-    """The Sunday review's four steps, and the goals (docs/specs/today.md)."""
+    """The weekly check-in: whether it is due, the goals and the two lists (docs/specs/today.md).
+    Its Money card is Money's own answer, /api/money/check-in."""
     try:
         day = _review_today(today)
     except ValueError:
@@ -1891,7 +1862,7 @@ def weekly_review(today: Optional[str] = Query(None, description="Answer as of t
 
 @app.post("/api/review/done")
 def weekly_review_done(body: Dict[str, Any] = Body(default={})) -> Any:
-    """Finish this week's review; `skipped` steps come back on Monday."""
+    """Finish this week's check-in."""
     from server import review
 
     body = body if isinstance(body, dict) else {}
@@ -1899,10 +1870,7 @@ def weekly_review_done(body: Dict[str, Any] = Body(default={})) -> Any:
         day = _review_today(body.get("today"))
     except ValueError:
         return JSONResponse(status_code=400, content={"error": "today must be a date, as YYYY-MM-DD"})
-    skipped = body.get("skipped") or []
-    if not isinstance(skipped, list) or any(s not in review.STEPS for s in skipped):
-        return JSONResponse(status_code=400, content={"error": "skipped lists steps: " + ", ".join(review.STEPS)})
-    review.finish(review.week_of(day)["key"], skipped)
+    review.finish(review.week_of(day)["key"])
     return _review_answer(day)
 
 

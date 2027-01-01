@@ -163,7 +163,7 @@ export default function BottomNav({ themeLabel = 'Auto', onCycleTheme }) {
                       >
                         <Icon name="check" size={1.2} />
                         <span className="shell-more-text">
-                          <span className="shell-more-name">Weekly review</span>
+                          <span className="shell-more-name">Weekly check-in</span>
                         </span>
                       </Link>
                     </li>

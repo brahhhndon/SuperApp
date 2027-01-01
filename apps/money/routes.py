@@ -25,7 +25,7 @@ from fastapi import APIRouter, Body, HTTPException, Query, Request
 
 from core import access, cooldown
 
-from apps.money import (work, agent, batch, changes, coinbase, db, debts, freshness, goals, insights, left, merges, names, passkeys,
+from apps.money import (work, agent, batch, changes, checkin, coinbase, db, debts, freshness, goals, insights, left, merges, names, passkeys,
                         plaid, portfolio, privacy, recurring, relink, safe, shops, signals, sorting, splits, staking, store,
                         sync, tags, taxes, vault, views, who)
 
@@ -692,9 +692,22 @@ def safe_to_spend(today: Optional[str] = None) -> Dict[str, Any]:
 @api_router.get("/left-to-spend")
 def left_to_spend(today: Optional[str] = None) -> Dict[str, Any]:
     """This month's flexible number (roadmap X9): coming in, less bills still
-    to come, spent so far and what budgets keep, with a per-day figure."""
+    to come, spent so far and what budgets keep."""
     with _conn() as conn:
         return left.compute(conn, _day(today))
+
+
+@api_router.get("/check-in")
+def check_in(start: Optional[str] = None, end: Optional[str] = None, today: Optional[str] = None) -> Dict[str, Any]:
+    """The weekly check-in's card, for the week from `start` to `end`, or the seven days ending
+    today. The owner's (core/access.py)."""
+    day = _day(today)
+    with _conn() as conn:
+        try:
+            last = date.fromisoformat(end) if end else day
+            return checkin.compute(conn, date.fromisoformat(start) if start else last - timedelta(days=6), last, day)
+        except ValueError as exc:
+            raise HTTPException(status_code=422, detail=str(exc))
 
 
 @api_router.get("/spending")

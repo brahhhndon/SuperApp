@@ -323,7 +323,7 @@ export default function Today() {
   }, [status]);
   const actions = useTodayActions(day?.date || date, load, say);
 
-  // The goals and, on Sunday (and Monday if it was skipped), the review.
+  // The goals and, on Sunday (and Monday if it was not done), the check-in.
   // Its own read: a review that cannot be gathered must not hold Today up.
   const [review, setReview] = useState(null);
   const loadReview = useCallback(() => {
@@ -530,7 +530,7 @@ export default function Today() {
           {offset === 0 && review?.due && (
             <Link to="/review" className="today-review">
               <Icon name="check" />
-              <span><strong>Weekly review</strong> · {review.week.label} · about ten minutes</span>
+              <span><strong>Weekly check-in</strong> · {review.week.label}</span>
             </Link>
           )}
 

@@ -1,16 +1,17 @@
-"""The Sunday weekly review and the weekly goals (docs/specs/today.md,
-"Weekly review and goals").
+"""The weekly check-in and the weekly goals (docs/specs/today.md,
+"Weekly check-in and goals").
 
-  Weekly review  Sunday, optional, about ten minutes, one guided screen:
-                 empty the inbox → look back at last week → look ahead five
-                 weeks → browse the someday lists. Skips carry to Monday.
+  Check-in       Sunday, optional, one Money card that ends with Done
+                 (apps/money/checkin.py has its figures). Under it, to open
+                 when wanted: the next five weeks, and the someday lists. It
+                 replaced the four-step weekly review (the owner, Jan 1 2027).
   Goals          "Cooked at home 2 of 3 this week", "Date nights 1 of 2 this
                  month", from the plans. A milestone is celebrated; nothing
                  ever says "behind last week"; a missed week resets nothing.
 
-The week reviewed is the seven days ending on the most recent Sunday (today,
-on a Sunday). It is offered on that Sunday and, if it was not finished or a
-step was skipped, again on Monday; after that it lapses quietly.
+The week is the seven days ending on the most recent CHECK_IN_DAY (today, on
+that day). It is offered that day and, if it was not finished, the day after;
+then it lapses quietly.
 
 Pure apart from the small store of what was done (review.db, beside the
 other app databases). main.py gathers the plans, since it is the only file
@@ -19,7 +20,6 @@ that may reach every section, and this file shapes them.
 
 from __future__ import annotations
 
-import json
 import os
 import sqlite3
 from datetime import date, datetime, timedelta, timezone
@@ -27,7 +27,7 @@ from typing import Any, Dict, Iterable, List, Optional
 
 from core import schedules as coreschedules
 
-STEPS = ("inbox", "back", "ahead", "someday")
+CHECK_IN_DAY = 6                      # Sunday; Monday is 0
 AHEAD_DAYS = 35                       # "look ahead five weeks"
 SOMEDAY_SHOWN = 6
 
@@ -41,30 +41,23 @@ GOALS = {
 # ── The week ─────────────────────────────────────────────────────────────────
 
 
-def review_sunday(today: date) -> date:
-    """The Sunday that closes the week under review: today on a Sunday,
-    else the one before."""
-    return today - timedelta(days=(today.weekday() + 1) % 7)
+def closing_day(today: date) -> date:
+    """The day that closes the week: today on a check-in day, else the one before."""
+    return today - timedelta(days=(today.weekday() - CHECK_IN_DAY) % 7)
 
 
 def week_of(today: date) -> Dict[str, str]:
-    sunday = review_sunday(today)
-    monday = sunday - timedelta(days=6)
-    same_month = monday.month == sunday.month
-    label = "{} {}–{}".format(monday.strftime("%b"), monday.day, sunday.day) if same_month else \
-        "{} {} – {} {}".format(monday.strftime("%b"), monday.day, sunday.strftime("%b"), sunday.day)
-    return {"key": sunday.isoformat(), "from": monday.isoformat(), "to": sunday.isoformat(), "label": label}
+    last = closing_day(today)
+    first = last - timedelta(days=6)
+    label = "{} {}–{}".format(first.strftime("%b"), first.day, last.day) if first.month == last.month else \
+        "{} {} – {} {}".format(first.strftime("%b"), first.day, last.strftime("%b"), last.day)
+    return {"key": last.isoformat(), "from": first.isoformat(), "to": last.isoformat(), "label": label}
 
 
 def is_due(today: date, record: Optional[Dict[str, Any]]) -> bool:
-    """Sunday until it is finished; Monday too while it is unfinished or a
-    step was skipped. Never otherwise: a missed week resets nothing."""
-    weekday = today.weekday()
-    if weekday == 6:
-        return record is None
-    if weekday == 0:
-        return record is None or bool(record.get("skipped"))
-    return False
+    """On the check-in day and the day after, until it is finished. Never
+    otherwise: a missed week resets nothing."""
+    return record is None and (today - closing_day(today)).days <= 1
 
 
 # ── Goals ────────────────────────────────────────────────────────────────────
@@ -107,16 +100,6 @@ def goals(today: date, *, cooked_dates: Iterable[str],
     return out
 
 
-def goals_then(closed: date, today: date, *, cooked_dates: Iterable[str], night_dates: Iterable[str],
-               targets: Dict[str, int]) -> List[Dict[str, Any]]:
-    """The goals as they stood on `closed`, the Sunday of the week under review, worded as past."""
-    month = "this month" if (closed.year, closed.month) == (today.year, today.month) else "in " + closed.strftime("%B")
-    periods = {"cooked": "that week", "dates": month}
-    out = goals(closed, cooked_dates=cooked_dates, night_dates=night_dates, targets=targets)
-    return [{**g, "period": periods[g["id"]],
-             "line": "{} {} of {} {}".format(g["label"], g["count"], g["target"], periods[g["id"]])} for g in out]
-
-
 def check_target(gid: str, value: Any) -> int:
     if gid not in GOALS:
         raise ValueError("no goal called {!r}".format(gid))
@@ -126,39 +109,12 @@ def check_target(gid: str, value: Any) -> int:
     return value
 
 
-# ── The four steps ───────────────────────────────────────────────────────────
+# ── The two lists ───────────────────────────────────────────────────────────
 
 
 def _short(d: str) -> str:
     on = date.fromisoformat(d[:10])
     return "{} {} {}".format(on.strftime("%a"), on.strftime("%b"), on.day)
-
-
-def look_back(week: Dict[str, str], *, nights: List[Dict[str, Any]], meals: List[Dict[str, Any]],
-              events: List[Dict[str, Any]], trip_days: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
-    """Last week's plans, day by day, as one list: what there was to look
-    back on, oldest first. A canceled night is shown as canceled."""
-    rows = []
-    for n in nights:
-        rows.append({"date": n["date"], "section": "dining", "title": n.get("name") or "Planned",
-                     "detail": "Canceled" if n.get("status") == "cancelled" else ""})
-    for m in meals:
-        rows.append({"date": m["date"], "section": "kitchen", "title": m.get("title") or "A meal", "detail": ""})
-    for e in events:
-        rows.append({"date": e["date"], "section": "city", "title": e.get("title") or "An event",
-                     "detail": e.get("venue") or ""})
-    for d in trip_days:
-        count = len(d.get("stops") or [])
-        if count:
-            rows.append({"date": d["date"], "section": "trip", "title": d.get("title") or "Trip day",
-                         "detail": "{} stop{}".format(count, "" if count == 1 else "s")})
-    rows = [r for r in rows if week["from"] <= str(r["date"])[:10] <= week["to"]]
-    order = {"trip": 0, "dining": 1, "kitchen": 2, "city": 3}
-    rows.sort(key=lambda r: (str(r["date"])[:10], order[r["section"]]))
-    for r in rows:
-        r["date"] = str(r["date"])[:10]
-        r["day"] = _short(r["date"])
-    return rows
 
 
 def look_ahead(today: date, *, trips: List[Dict[str, Any]], nights: List[Dict[str, Any]],
@@ -221,26 +177,23 @@ def _connect() -> sqlite3.Connection:
 def record(week: str) -> Optional[Dict[str, Any]]:
     conn = _connect()
     try:
-        row = conn.execute("SELECT done_at, skipped FROM reviews WHERE week = ?", (week,)).fetchone()
+        row = conn.execute("SELECT done_at FROM reviews WHERE week = ?", (week,)).fetchone()
     finally:
         conn.close()
-    return None if row is None else {"at": row["done_at"], "skipped": json.loads(row["skipped"])}
+    return None if row is None else {"at": row["done_at"]}
 
 
-def finish(week: str, skipped: Iterable[str]) -> Dict[str, Any]:
-    """Mark the week's review done. Skipped steps are kept so Monday can offer
-    them again; finishing Monday's pass with none skipped clears them."""
-    skipped = [s for s in STEPS if s in set(skipped)]
+def finish(week: str) -> Dict[str, Any]:
+    """Mark the week's check-in done. (`skipped` is the old review's, left in the table.)"""
     at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     conn = _connect()
     try:
-        conn.execute("INSERT INTO reviews (week, done_at, skipped) VALUES (?, ?, ?) "
-                     "ON CONFLICT(week) DO UPDATE SET done_at = excluded.done_at, skipped = excluded.skipped",
-                     (week, at, json.dumps(skipped)))
+        conn.execute("INSERT INTO reviews (week, done_at) VALUES (?, ?) "
+                     "ON CONFLICT(week) DO UPDATE SET done_at = excluded.done_at", (week, at))
         conn.commit()
     finally:
         conn.close()
-    return {"at": at, "skipped": skipped}
+    return {"at": at}
 
 
 def targets() -> Dict[str, int]:

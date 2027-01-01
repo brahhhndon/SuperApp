@@ -331,12 +331,12 @@ export function fetchHome() {
 }
 
 /**
- * The Sunday review and the weekly goals (`/api/review`, server/review.py).
+ * The weekly check-in and the weekly goals (`/api/review`, server/review.py).
  * Prefix-less like `fetchDay`: only the merged app can reach every section.
  */
 export const review = {
   get: (today) => request('review', '', { params: { today } }),
-  finish: (skipped) => request('review', '/done', { method: 'POST', body: { skipped } }),
+  finish: () => request('review', '/done', { method: 'POST', body: {} }),
   setGoal: (id, target) => request('review', '/goals', { method: 'PUT', body: { [id]: target } }),
 };
 

@@ -54,7 +54,7 @@ During Trip mode, the Today tile opens `/trips/:slug/plan` for the current day a
 
 ## Navigation
 
-**Phone (< 600px).** Since 2026-11-22 (PR #237, which replaced Home of 2026-10-26): a bottom tab bar, Today, Money, Date Night, Recipes and More (a sheet with Trip, NYC Today, Career, Weekly review, Schedules and Appearance; Career, the review and Schedules for the owner only). The app opens on **Today** (`/today`) on every device; `/home` sends there. Today leads with one hero card for the thing up next (`GET /api/home`, `server/home.py`), then the day's timeline and a card per section. The top bar shows the screen title, the Needs-you bell, Add (owner), Search and Display, which also holds each screen's Arrange.
+**Phone (< 600px).** Since 2026-11-22 (PR #237, which replaced Home of 2026-10-26): a bottom tab bar, Today, Money, Date Night, Recipes and More (a sheet with Trip, NYC Today, Career, Weekly check-in, Schedules and Appearance; Career, the check-in and Schedules for the owner only). The app opens on **Today** (`/today`) on every device; `/home` sends there. Today leads with one hero card for the thing up next (`GET /api/home`, `server/home.py`), then the day's timeline and a card per section. The top bar shows the screen title, the Needs-you bell, Add (owner), Search and Display, which also holds each screen's Arrange.
 
 **Trip mode.** During a trip, Today's hero is the next stop (time and place), moving on as the day does, and its timeline is the trip's day. The Trip card is on Today whenever `/api/home` has a line for it.
 

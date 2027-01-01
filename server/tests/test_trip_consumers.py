@@ -428,4 +428,3 @@ class TestTheReview:
         main, _ = world
         facts = main._review_facts(date(2026, 11, 3), date(2026, 10, 26), date(2026, 12, 7))
         assert [t["name"] for t in facts["trips"]] == ["Mexico City", "Lisbon"]
-        assert {"2026-10-28", "2026-11-11"} <= {d["date"] for d in facts["trip_days"]}

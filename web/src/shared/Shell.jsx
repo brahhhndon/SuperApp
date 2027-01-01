@@ -43,7 +43,7 @@ import { isPartner } from './viewer.js';
 // What the phone's top bar calls the screens that are not sections.
 const TITLES = {
   '/today': 'Today', '/search': 'Search', '/schedules': 'Schedules',
-  '/review': 'Weekly review', '/vitals': 'Speed', '/ai-log': 'AI log',
+  '/review': 'Weekly check-in', '/vitals': 'Speed', '/ai-log': 'AI log',
 };
 
 export default function Shell() {

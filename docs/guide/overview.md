@@ -25,7 +25,7 @@ Browser or installed app ──HTTPS──▶ identity check ──▶ FastAPI (
 | --- | --- |
 | `web/` | The frontend. `web/src/shared/` is the frame, design tokens and shared components; `web/src/sections/<id>/` holds one folder per section |
 | `server/main.py` | The one FastAPI app. It mounts every section under `/api/<section>` and serves the built frontend |
-| `server/*.py` | Features that read across sections: Today, the morning brief, Needs you, quick capture, search by meaning, the weekly review, widgets, the MCP server |
+| `server/*.py` | Features that read across sections: Today, the morning brief, Needs you, quick capture, search by meaning, the weekly check-in, widgets, the MCP server |
 | `core/` | Shared Python with no web framework in it: access gate, Notion client and two-way sync, AI layer and budget, scheduler, backups, push notifications, live availability checks |
 | `apps/<section>/` | Each section's backend: `dining` (Date Night), `kitchen` (Recipe Box), `city` (NYC Today), `career`, `trip`, `money` |
 | `scripts/` | Test runners, deployment checks, and probes that inspect settings without printing them |

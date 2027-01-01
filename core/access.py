@@ -661,13 +661,14 @@ PARTNER_DENY: Tuple[Rule, ...] = _rules(
     (_ANY, r"^/api/trip/flights/settings(/|$)"),
     # Money (PR 2): what is the owner's own, or names a private thing. The
     # subscription audit is his monthly check of his subscriptions (Ask Money is
-    # hers too since 2026-11-14, scoped to her accounts: below); Your changes, Heads-up,
+    # hers too since 2026-11-14, scoped to her accounts: below), and the weekly check-in
+    # goes with his weekly page; Your changes, Heads-up,
     # Private purchases, Renamed shops, Merged shops and the private labels
     # are the privacy settings themselves; Face ID is a lock on his phone,
     # never an identity check, so none of it ever answers her whatever the
     # `face_id` setting says; the Coinbase key and a sync of every bank are
     # his connections'; the export is every purchase in one file.
-    (_ANY, r"^/api/money/(audit|changes|coinbase|face-id|heads-up|labels|name-rules|private-shops|"
+    (_ANY, r"^/api/money/(audit|changes|check-in|coinbase|face-id|heads-up|labels|name-rules|private-shops|"
            r"shop-merges|shop-names)(/|$)"),
     (_ANY, r"^/api/money/activity/export/?$"),
     # One purchase's own privacy and name: making it private, naming it, the
