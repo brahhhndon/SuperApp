@@ -135,6 +135,11 @@ export default function Search() {
     ? SECTIONS.map((s) => [s.id, answer.results?.[s.id] || []]).filter(([, rows]) => rows.length)
     : [];
   const errors = Object.entries(answer?.errors || {});
+  // "Nothing" is claimed only of what could be read; the list below names the rest.
+  const allFailed = errors.length > 0 && Object.keys(answer.results || {}).every((id) => id in answer.errors);
+  const nothing = allFailed ? 'The search didn’t work in any section.'
+    : errors.length ? `Nothing matching “${answer.query}” in the sections that could be searched.`
+      : `Nothing matching “${answer?.query}”.`;
 
   // Search is a page, so it needs its own way out (Nov 10: "no way to close
   // out of the search"): back to the page it was opened from, or Today when it
@@ -192,7 +197,7 @@ export default function Search() {
         {!failed && !searching && answer && (
           <span>
             {answer.total === 0
-              ? `Nothing matching “${answer.query}”.`
+              ? nothing
               : `${answer.total} result${answer.total === 1 ? '' : 's'} for “${answer.query}”.`}
             {answer.meaning && answer.meaning.ok === false && answer.meaning.note
               && ` Words only: ${answer.meaning.note}.`}

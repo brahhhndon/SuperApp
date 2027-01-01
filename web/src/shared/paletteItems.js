@@ -100,6 +100,13 @@ export function findItems(answer, limit = 8) {
   return out.slice(0, limit);
 }
 
+/** What to say when the search, or a part of it, could not be read; '' when all of it was. */
+export function searchTrouble(answer) {
+  if (!answer) return 'The search didn’t work, so only pages and actions are listed.';
+  const names = Object.keys(answer.errors || {}).map((id) => SECTION_NAME[id] || id);
+  return names.length ? `${new Intl.ListFormat('en-US').format(names)} could not be searched.` : '';
+}
+
 const fold = (text) => String(text || '').normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
 
 /** Whether an item answers a query, and how well (lower is better), or null. */

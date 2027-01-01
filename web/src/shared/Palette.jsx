@@ -3,7 +3,7 @@ import { Dialog } from '@base-ui/react/dialog';
 import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router';
 import { searchEverything } from './api.js';
-import { findItems, paletteGroups, remember } from './paletteItems.js';
+import { findItems, paletteGroups, remember, searchTrouble } from './paletteItems.js';
 import { useHandBack } from './opener.js';
 import { keyLabels } from './shortcuts.js';
 
@@ -15,6 +15,7 @@ import { keyLabels } from './shortcuts.js';
  * app's one overlay system; loaded the first time it is opened.
  */
 const DEBOUNCE_MS = 180;
+const NOTHING_FOUND = { q: '', items: [], trouble: '' };
 
 function Keys({ keys }) {
   if (!keys) return null;
@@ -31,7 +32,7 @@ export default function Palette({ open, onOpenChange, actions }) {
   const [query, setQuery] = useState('');
   // With the words they answer: Enter on the last search's top row opened the wrong thing
   // while the new one was still on its way (review, Dec 24 2026).
-  const [found, setFound] = useState({ q: '', items: [] });
+  const [found, setFound] = useState(NOTHING_FOUND);
 
   useEffect(() => {
     if (!open) return undefined;
@@ -39,16 +40,15 @@ export default function Palette({ open, onOpenChange, actions }) {
     if (q.length < 2) return undefined;
     const controller = new AbortController();
     const timer = setTimeout(async () => {
-      try {
-        const items = findItems(await searchEverything(q, { signal: controller.signal }));
-        if (!controller.signal.aborted) setFound({ q, items });
-      } catch { /* Go to and Do still answer; Find is the extra */ }
+      // Go to and Do still answer when this fails; the line above them says Find didn't.
+      const answer = await searchEverything(q, { signal: controller.signal }).catch(() => null);
+      if (!controller.signal.aborted) setFound({ q, items: findItems(answer), trouble: searchTrouble(answer) });
     }, DEBOUNCE_MS);
     return () => { clearTimeout(timer); controller.abort(); };
   }, [query, open]);
 
   const change = (next) => {
-    if (!next) { setQuery(''); setFound({ q: '', items: [] }); }
+    if (!next) { setQuery(''); setFound(NOTHING_FOUND); }
     onOpenChange(next);
   };
   const choose = (item) => {
@@ -58,7 +58,12 @@ export default function Palette({ open, onOpenChange, actions }) {
     if (item.run) item.run();
     else if (item.href) navigate(item.href);
   };
-  const groups = paletteGroups({ query, actions, found: found.q === query.trim() ? found.items : [] });
+  const asked = query.trim();
+  const answered = found.q === asked;
+  const groups = paletteGroups({ query, actions, found: answered ? found.items : [] });
+  const trouble = answered ? found.trouble : '';
+  // "Nothing matches" is believed, so it waits for an answer and is never said of a search that failed.
+  const empty = trouble ? '' : !answered && asked.length >= 2 ? 'Looking…' : 'Nothing matches. Search looks further.';
 
   return (
     <Dialog.Root open={open} onOpenChange={change}>
@@ -73,7 +78,8 @@ export default function Palette({ open, onOpenChange, actions }) {
               {/* A phone has no Esc: a visible way out (Nov 10). */}
               <Dialog.Close className="palette-close" aria-label="Close">×</Dialog.Close>
             </div>
-            <Combobox.Empty className="palette-empty">Nothing matches. Search looks further.</Combobox.Empty>
+            <p className="palette-empty" role="status">{trouble}</p>
+            <Combobox.Empty className="palette-empty">{empty}</Combobox.Empty>
             <Combobox.List className="palette-list">
               {(group) => (
                 <Combobox.Group key={group.value} items={group.items}>

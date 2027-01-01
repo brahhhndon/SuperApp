@@ -897,6 +897,42 @@ describe('a source that came back with nothing', () => {
   });
 });
 
+describe('a search that no source answered', () => {
+  const NOBODY = { counts: { Luma: 0, 'Do NYC': 0, Dice: 0 }, unconfigured: ['Ticketmaster'] };
+
+  it('says so, rather than that there are no events, and Try again asks every source', async () => {
+    const user = userEvent.setup();
+    stubApi([], NOBODY);
+    render(<CityApp />);
+    const said = await screen.findByText(/None of the 3 sources answered/);
+    expect(screen.queryByText(/No events found/)).toBeNull();
+    stubApi(DEFAULT_EVENTS, { counts: { Luma: 2, 'Do NYC': 1, Dice: 0 } });
+    await user.click(within(said.closest('[role="alert"]')).getByRole('button', { name: 'Try again' }));
+    expect(await screen.findByText('Fake Fruit')).toBeTruthy();
+    expect(searchBodies.at(-1)).toMatchObject({ refresh: true });
+    expect(screen.queryByText(/sources answered,/)).toBeNull();
+  });
+
+  it('is not blamed on a filter that is still on', async () => {
+    stubApi([], NOBODY);
+    window.history.replaceState(null, '', '/city?free=1');
+    try {
+      render(<CityApp />);
+      expect(await screen.findByText(/None of the 3 sources answered/)).toBeTruthy();
+      expect(screen.queryByText(/none match your filters/)).toBeNull();
+    } finally {
+      window.history.replaceState(null, '', '/');
+    }
+  });
+
+  it('is not claimed of a day the sources did answer, with nothing in this borough', async () => {
+    stubApi([], { counts: { Luma: 4, 'Do NYC': 0 }, unconfigured: [] });
+    render(<CityApp />);
+    expect(await screen.findByText(/No events found for this date/)).toBeTruthy();
+    expect(screen.queryByText(/sources answered,/)).toBeNull();
+  });
+});
+
 describe('an empty neighborhood', () => {
   /**
    * "I have a free afternoon and I don't want to drive to a different
