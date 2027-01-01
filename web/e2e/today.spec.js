@@ -44,3 +44,23 @@ test('with nothing planned, Money is on the first screen and "nothing" is said o
   await expect(page.getByText(/nothing (else )?(planned|needs)/i)).toHaveCount(1);
   await expect(page.locator('.today-rail .glance-card')).toHaveCount(1);         // Sunday's table
 });
+
+/* Cook mode's styles came only with the Recipe Box, so from Today it lay unstyled at the page's foot, behind the peek. */
+test('cook mode opened from Today covers the screen, in its own styles', async ({ page }) => {
+  await open(page, { path: '/today', ready: '.today-sentence' });
+  await page.getByRole('button', { name: 'Quick peek', exact: true }).click();
+  await page.getByRole('button', { name: /start cooking/i }).last().click();
+  const cook = page.getByRole('dialog', { name: /^Cooking Miso-honey salmon/ });
+  await expect(cook.getByRole('heading', { name: 'Gather' })).toBeVisible();
+  const look = await cook.evaluate((el) => {
+    const box = el.getBoundingClientRect();
+    const corners = [[2, 2], [innerWidth - 2, 2], [innerWidth / 2, innerHeight - 2]];
+    return {
+      fills: [box.left, box.top, box.width - innerWidth, box.height - innerHeight].map(Math.round),
+      onTop: corners.every(([x, y]) => el.contains(document.elementFromPoint(x, y))),
+      background: getComputedStyle(el).backgroundColor,
+    };
+  });
+  expect(look).toMatchObject({ fills: [0, 0, 0, 0], onTop: true });
+  expect(look.background).not.toMatch(/^(transparent|rgba\(.*, 0\))$/);
+});

@@ -14,6 +14,8 @@ import { useFullScreenDialog } from '../../../shared/useFullScreenDialog.js';
 import { register } from '../../../shared/shortcuts.js';
 import { useSwipe } from '../../../shared/useSwipe.js';
 import { viewerStorage } from '../../../shared/viewer.js';
+// The section's own, here as well as in its index: Today opens this without the Recipe Box.
+import '../styles.css';
 import './cook-workbench.css';
 
 /**
@@ -345,9 +347,10 @@ export default function CookMode({ recipe, onClose, onServed }) {
 
   // On the page itself, not inside the recipe's sheet: the sheet slides with
   // a transform, and a fixed layer inside one is held to the sheet's box.
-  // Wrapped in the section's class, which its styles are scoped to.
+  // Wrapped in the section's class, which its styles are scoped to, and its
+  // `data-section`, which its colors are: over Today, <html> has neither.
   return createPortal(
-    <div className="section-kitchen">
+    <div className="section-kitchen" data-section="kitchen">
       <div className={`cook${isWorkbench ? ' is-workbench' : ''}`} ref={box} tabIndex={-1} role="dialog" aria-modal="true" aria-label={`Cooking ${recipe.title}`}>
         <FinishedTimers openedAt={openedAt} />
         <div className="cook-head">
