@@ -580,7 +580,7 @@ export default function Settings({ onChanged }) {
               <span className="money-row-main">
                 <span className="money-row-name">{l.institution_name || 'A bank'}</span>
                 <span className="money-row-sub">
-                  {l.status === 'ok' ? `Last synced ${l.synced_at ? whenLocal(l.synced_at) : 'not yet'}` : l.status_detail || 'Needs attention'}
+                  {l.status === 'ok' ? `Last read ${l.read_at || l.synced_at ? whenLocal(l.read_at || l.synced_at) : 'not yet'}` : l.status_detail || 'Needs attention'}
                   {l.consent_expires ? ` · sign in again by ${dateWithYear(l.consent_expires)}` : ''}
                 </span>
                 {/* What it actually brings in (roadmap N20). */}
@@ -607,7 +607,8 @@ export default function Settings({ onChanged }) {
                     Paste a new key
                   </button>
                 )}
-                {l.status !== 'ok' && l.source !== 'coinbase' && (
+                {/* One that no longer exists at Plaid can't be signed in to: its words say what to do. */}
+                {l.status !== 'ok' && !l.gone && l.source !== 'coinbase' && (
                   <button type="button" className="btn" onClick={() => act(async () => {
                     const signed = await openLink({ loginId: l.id, onDone: () => money.post(`/logins/${l.id}/reconnected`, {}) });
                     // Closing Plaid's window changed nothing, so nothing is said (as Choose accounts).
@@ -618,7 +619,7 @@ export default function Settings({ onChanged }) {
                 )}
                 {/* Plaid's account selection on the same login (#24): tick a
                     brokerage account a bank login never shared, or untick one. */}
-                {l.source !== 'coinbase' && (
+                {l.source !== 'coinbase' && !l.gone && (
                   <button type="button" className="btn" onClick={() => act(async () => {
                     const picked = await openLink({
                       loginId: l.id,

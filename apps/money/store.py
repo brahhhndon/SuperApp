@@ -242,9 +242,16 @@ def role_for(type_: str, subtype: str) -> str:
     return "other"
 
 
-def upsert_accounts(conn: sqlite3.Connection, login_id: int, accounts: Iterable[Dict[str, Any]]) -> int:
+# For `read_at` below: Plaid could not be asked when it last read the bank.
+UNKNOWN = ""
+
+
+def upsert_accounts(conn: sqlite3.Connection, login_id: int, accounts: Iterable[Dict[str, Any]],
+                    read_at: Optional[str] = None) -> int:
+    """`read_at`: when the bank was read for these balances (`plaid.last_read`). None, where the source
+    doesn't say, is now. UNKNOWN leaves an account the date it has: a balance never looks newer than it is."""
     n = 0
-    stamp = now()
+    stamp = read_at or now()
     # A new account is its connection's owner's (migration 030): the partner's
     # when she linked the bank, else his. Set after the insert, so the writes
     # that keep `joint` in step (triggers on an update) run, and so this still
@@ -264,7 +271,8 @@ def upsert_accounts(conn: sqlite3.Connection, login_id: int, accounts: Iterable[
             "ON CONFLICT(id) DO UPDATE SET name=excluded.name, official_name=excluded.official_name, "
             "mask=excluded.mask, type=excluded.type, subtype=excluded.subtype, current=excluded.current, "
             "available=excluded.available, credit_limit=excluded.credit_limit, currency=excluded.currency, "
-            "balance_at=excluded.balance_at",
+            "balance_at=" + ("COALESCE(accounts.balance_at, excluded.balance_at)" if read_at == UNKNOWN
+                             else "excluded.balance_at"),
             (a["account_id"], login_id, a.get("name") or "", a.get("official_name") or "",
              a.get("mask") or "", a.get("type") or "", a.get("subtype") or "",
              b.get("current"), b.get("available"), b.get("limit"),

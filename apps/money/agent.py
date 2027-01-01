@@ -455,8 +455,8 @@ def t_left(conn, args, today):
         "spent_so_far": out["spent"], "kept_for_budgets": out["kept"],
         "budgets": [{"category": b["name"], "available": b["available"], "spent": b["spent"],
                      "bills_coming": b["coming"], "kept": b["kept"]} for b in out["budgets"]],
-        "left_to_spend": out["left"], "per_day": out["per_day"],
-        "note": "Left to spend this month = coming in, less bills still to come, less spent so far, less what "
+        "left_to_spend": out["left"],
+        "note": "An amount per day comes only from safe_to_spend. Left to spend this month = coming in, less bills still to come, less spent so far, less what "
                 "budgets still keep. income_known false means no income was found, so the number isn't ready. "
                 "What a budget has spent here leaves out the partner's own purchases; the app counts them, so its "
                 "number can be higher.",

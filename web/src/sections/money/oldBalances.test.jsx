@@ -62,6 +62,13 @@ describe('with a bank not read since Dec 12', () => {
   });
 });
 
+it('a connection that is gone goes to Settings, where Disconnect is', async () => {
+  show(true, { status: 'error', gone: true, status_detail: 'Fabrikam is no longer connected at Plaid.' });
+  expect(await screen.findByText('Fabrikam is no longer connected at Plaid.')).toBeTruthy();
+  expect(screen.getByRole('link', { name: 'Open Settings' }).getAttribute('href')).toBe('#settings');
+  expect(screen.queryByRole('button', { name: 'Sign in' })).toBeNull();
+});
+
 it('says nothing while every bank is current', async () => {
   show(false);
   await screen.findByRole('heading', { name: 'Net worth' });

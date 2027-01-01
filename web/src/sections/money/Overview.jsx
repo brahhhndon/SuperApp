@@ -622,7 +622,7 @@ export default function Overview({ status, onReconnected }) {
           <Icon name="sync" />
           <span className="money-grow">{l.status_detail || `${l.institution_name} needs you to sign in again`}</span>
           {/* Coinbase takes a new key, in Settings; Plaid's sign-in refused it here. */}
-          {l.status === 'reconnect' && l.source === 'coinbase' && <a className="btn" href="#settings">Open Settings</a>}
+          {(l.gone || (l.status === 'reconnect' && l.source === 'coinbase')) && <a className="btn" href="#settings">Open Settings</a>}
           {l.status === 'reconnect' && l.source !== 'coinbase' && (
             <button type="button" className="btn" onClick={() => reconnect(l)}>Sign in</button>
           )}

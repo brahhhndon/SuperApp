@@ -72,6 +72,14 @@ describe('the arithmetic', () => {
 });
 
 describe('splitting from the purchase sheet', () => {
+  it('draws no stray 0 on a purchase that is not split', async () => {
+    sheet();
+    fireEvent.click(await screen.findByRole('button', { name: 'Split, No' }));
+    const editor = await screen.findByRole('group', { name: 'Split this purchase' });
+    await within(editor).findByText('By $');
+    expect([...editor.childNodes].filter((n) => n.nodeType === Node.TEXT_NODE)).toEqual([]);
+  });
+
   it('starts as two halves, says what is left as the lines change, and saves only when they add up', async () => {
     money.put.mockResolvedValue({ lines: LINES, split: true, undo: 31, transaction: { ...TX, split: 1 } });
     money.post.mockResolvedValue({ lines: [], split: false, transaction: TX, restored: 1 });

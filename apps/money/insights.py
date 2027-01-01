@@ -278,18 +278,18 @@ def safe_whose() -> str:
 
 
 def _stale(conn: sqlite3.Connection, now: datetime) -> List[str]:
-    """Banks with checking that haven't answered in two days, or need a
+    """Banks with checking that haven't been read in two days, or need a
     sign-in. Only checking feeds the forecast, so a brokerage or Coinbase gone
     quiet doesn't make it wrong."""
     out = []
     for login in conn.execute(
-            "SELECT l.institution_name, l.status, l.synced_at FROM logins l WHERE l.status != 'removed' "
+            "SELECT l.institution_name, l.status, COALESCE(l.read_at, l.synced_at) AS read_at FROM logins l WHERE l.status != 'removed' "
             "AND EXISTS (SELECT 1 FROM accounts a WHERE a.login_id = l.id AND a.role = 'checking' "
             "AND a.hidden = 0 AND a." + safe_whose() + ")"):
         when = None
-        if login["synced_at"]:
+        if login["read_at"]:
             try:
-                when = datetime.fromisoformat(login["synced_at"].replace("Z", "+00:00"))
+                when = datetime.fromisoformat(login["read_at"].replace("Z", "+00:00"))
             except ValueError:
                 when = None
         if login["status"] != "ok" or when is None or (now - when).total_seconds() > STALE_AFTER_HOURS * 3600:

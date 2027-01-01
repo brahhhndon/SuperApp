@@ -5,15 +5,14 @@ import Icon from '../../shared/Icon.jsx';
 import { partnerOwn, shortDate, usd } from './lib.js';
 
 /**
- * Left to spend this month (roadmap X9; Monarch's Flex number, Simplifi's
- * per-day "can spend"): what comes in this month, less the bills still to
+ * Left to spend this month (roadmap X9; Monarch's Flex number): what comes in this month, less the bills still to
  * come, less what's been spent, less what budgets still keep. Every other
- * category shares what's left as one pool, with a per-day figure for the
- * days left. The server does the sum (apps/money/left.py); the sheet says it
+ * category shares what's left as one pool. The server does the sum (apps/money/left.py); the sheet says it
  * in words and lists each line, so it can be checked by hand.
  *
  * Beside Safe to spend, not instead of it: that one is checking until
- * payday, this one is the whole month. A private purchase counts and is
+ * payday, this one is the whole month. Only that one says an amount per day (the
+ * owner's choice, Dec 29 2026: two could disagree). A private purchase counts and is
  * never named; the partner's own accounts are left out, as everywhere,
  * except in what a budget has used: a budget is for both people.
  */
@@ -39,14 +38,12 @@ function Line({ name, sub, amount, minus = false, plus = false }) {
 
 export function WorkedOut({ data, open, onClose }) {
   const d = data;
-  const days = `${d.days_left} ${d.days_left === 1 ? 'day' : 'days'}`;
   return (
     <Sheet open={open} onClose={onClose} title="Left to spend, worked out" titleId="money-left-title" scope="section-money">
       <p>
         What comes in this month, less the bills still to come, less what you’ve spent so far, less what your
         budgets still keep. What’s left is one pool for every category without a budget:{' '}
-        <strong>{signed(d.left)}</strong>
-        {d.left > 0 ? `, about ${usd(d.per_day, { whole: true })} a day for the ${days} left, today included.` : '.'}
+        <strong>{signed(d.left)}</strong>, through {shortDate(d.last_day)}.
       </p>
       <dl className="money-sum">
         <Line name="Came in so far" amount={d.income.received} plus />
@@ -91,7 +88,6 @@ export default function LeftToSpend() {
   // Overview's other self-loading cards do.
   if (!data?.income) return null;
   const over = data.left < 0;
-  const days = `${data.days_left} ${data.days_left === 1 ? 'day' : 'days'}`;
   return (
     <section className="money-card" aria-labelledby="money-left">
       <div className="money-card-head">
@@ -111,7 +107,7 @@ export default function LeftToSpend() {
                 <Icon name="clock" /> Over by {usd(data.left, { whole: true })} for the month
               </p>
             ) : (
-              <p className="money-stat-note">About {usd(data.per_day, { whole: true })} a day for {days}, through {shortDate(data.last_day)}</p>
+              <p className="money-stat-note">Through {shortDate(data.last_day)}</p>
             )}
           </div>
           <p className="money-dim money-small">

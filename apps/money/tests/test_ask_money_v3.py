@@ -119,7 +119,7 @@ class TestScreensThatCountAHiddenAccount:
         assert [x["name"] for x in safe["leaving_before_payday"]] == ["card statement"]
         assert safe["leaving_total"] == 850.0
         left = run(conn, "left_to_spend")
-        assert "left_to_spend" in left and "per_day" in left
+        assert "left_to_spend" in left and "per_day" not in left
 
     def test_left_to_spend_is_never_the_partners(self, conn, world, as_partner):
         db.set_setting(conn, "claude_joint", "on")

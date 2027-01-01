@@ -18,6 +18,7 @@ vi.mock('../../shared/api.js', async (real) => {
 });
 
 const BACK = 'https://app.example/money?oauth_state_id=st-1';
+const REFUSED = [{ error_code: 'X', error_message: 'the bank said no' }, { link_session_id: 'session-1', request_id: 'req-1' }];
 let made;
 let finish;
 
@@ -30,7 +31,7 @@ beforeEach(() => {
       made.push(o);
       return {
         // The first window leaves for the bank and never answers; a resumed one finishes.
-        open: () => { if (o.receivedRedirectUri) (finish === 'success' ? o.onSuccess('public-x', { institution: { name: 'Amex' } }) : o.onExit(null)); },
+        open: () => { if (o.receivedRedirectUri) (finish === 'success' ? o.onSuccess('public-x', { institution: { name: 'Amex' } }) : o.onExit(...(finish === 'refused' ? REFUSED : [null]))); },
         destroy: () => {},
       };
     },
@@ -66,6 +67,13 @@ describe('the OAuth return', () => {
     expect(await resumeLink({ href: BACK })).toBe(true);
     expect(money.post).toHaveBeenCalledWith('/logins/4/reconnected', { choose_accounts: true });
     expect(money.post).not.toHaveBeenCalledWith('/link/exchange', expect.anything());
+  });
+
+  it('a refusal keeps the number Plaid’s support asks for', async () => {
+    openLink({ kind: 'bank' });
+    await waitFor(() => expect(made).toHaveLength(1));
+    finish = 'refused';
+    await expect(resumeLink({ href: BACK })).rejects.toThrow('the bank said no (Plaid reference session-1)');
   });
 
   it('an address that is not a return does nothing', async () => {

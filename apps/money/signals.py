@@ -137,9 +137,13 @@ def reconnects(conn: sqlite3.Connection, today: date) -> List[Dict[str, Any]]:
         if l["status"] == "reconnect":
             ask = "{} needs a new key" if l["source"] == "coinbase" else "{} needs you to sign in again"
             out.append(_item("reconnect:{}".format(l["id"]), "today", ask.format(name),
-                             "Money has not heard from it since {}.".format((l["synced_at"] or "it connected")[:10]),
+                             "Money has not heard from it since {}.".format((l["read_at"] or l["synced_at"] or "it connected")[:10]),
                              # A bank's Sign in is first on Overview, and far down Settings; a key is pasted in Settings.
                              _tab("settings" if l["source"] == "coinbase" else "overview")))
+        elif l["status"] == "error" and l["gone"]:
+            out.append(_item("gone:{}".format(l["id"]), "today", "{} is no longer connected".format(name),
+                             "Plaid no longer has the connection. Disconnect it, then connect it again. "
+                             "Its history stays.", _tab("settings")))
         elif l["status"] == "error":
             out.append(_item("sync-error:{}".format(l["id"]), "fyi", "{} did not sync".format(name),
                              l["status_detail"], _tab("settings")))

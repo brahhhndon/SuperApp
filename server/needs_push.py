@@ -84,7 +84,7 @@ MONEY_GROUPS = {
     "double": "charges", "fee": "charges", "large": "charges", "price-up": "charges", "cancelled": "charges",
     "maybe-sub": "recurring", "p2p-bill": "recurring", "in-parts": "recurring", "audit": "recurring",
     "pace": "pace",
-    "reconnect": "banks", "sync-error": "banks", "no-accounts": "banks", "consent": "banks",
+    "reconnect": "banks", "gone": "banks", "sync-error": "banks", "no-accounts": "banks", "consent": "banks",
 }
 # The Notion sync's (attention.py: the id's first part).
 SYNC_KINDS = ("conflict", "edit", "source", "note")
@@ -100,6 +100,7 @@ WORDS = {
     "in-parts": "A bill paid in parts to sort out",
     "audit": "The subscription check has a suggestion",
     "reconnect": "A connection needs you to sign in again",
+    "gone": "A bank connection has ended",
     "sync-error": "A bank did not sync",
     "no-accounts": "A connection shared no accounts",
     "consent": "A bank connection runs out soon",
@@ -110,7 +111,7 @@ WORDS = {
 # made the second time silent: a bank that asked for a sign-in in March and again in
 # May was pushed in March only. One that has left the bell for this long is over, and
 # the next is news. A day, because a sync that fails now and then clears itself by noon.
-COMES_BACK = ("money:reconnect:", "money:sync-error:", "money:no-accounts:")
+COMES_BACK = ("money:reconnect:", "money:gone:", "money:sync-error:", "money:no-accounts:")
 OVER_HOURS = 24
 # Trip deadlines and table releases push on their own (apps/trip/alerts.py,
 # dining's drop alarms), and a failing job through the scheduler's notifier:

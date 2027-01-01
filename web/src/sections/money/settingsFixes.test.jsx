@@ -37,6 +37,28 @@ const open = async () => {
   return screen.findByLabelText('Groceries');
 };
 
+describe('a connection', () => {
+  const withLogin = async (login) => {
+    money.get.mockImplementation((path) => Promise.resolve(path === '/status'
+      ? { ...SET['/status'], logins: [{ id: 4, institution_name: 'Fabrikam', source: 'plaid', kind: 'bank', ...login }] }
+      : SET[path] ?? { items: [] }));
+    await open();
+    return screen.getByText('Fabrikam').closest('li');
+  };
+
+  it('that no longer exists offers only Disconnect: a sign-in can’t mend it', async () => {
+    const row = await withLogin({ status: 'error', gone: true, status_detail: 'Fabrikam is no longer connected at Plaid.' });
+    expect(row.textContent).toContain('no longer connected at Plaid');
+    expect([...row.querySelectorAll('button')].map((b) => b.textContent)).toEqual(['Disconnect']);
+  });
+
+  it('says when the bank was read, not when Money asked', async () => {
+    const row = await withLogin({ status: 'ok', synced_at: '2026-12-20T17:00:00Z', read_at: '2026-12-12T17:00:00Z' });
+    expect(row.textContent).toMatch(/Last read .*Dec 12/);
+    expect(row.textContent).not.toContain('Dec 20');
+  });
+});
+
 describe('a category target', () => {
   it('reads "1,200" and "$600" as amounts', async () => {
     const box = await open();

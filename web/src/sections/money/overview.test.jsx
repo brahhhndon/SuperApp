@@ -216,7 +216,7 @@ describe('an account, opened', () => {
     expect(within(sheet).getByText('Coastal')).toBeTruthy();
     expect(within(sheet).getByRole('link', { name: 'See its purchases' }).getAttribute('href')).toBe('/?account=chk#activity');
     expect(within(sheet).getByText('Balance as of').nextSibling.textContent).toMatch(/Nov 7/);
-    expect(within(sheet).getByText('Last synced').nextSibling.textContent).toMatch(/Nov 7/);
+    expect(within(sheet).getByText('Money last asked').nextSibling.textContent).toMatch(/Nov 7/);
   });
 
   it('has a line for each date the server sends, and none for one it does not', async () => {
@@ -226,7 +226,7 @@ describe('an account, opened', () => {
     money.get.mockResolvedValue({ balances: [] });
     const { rerender } = render(show(chk));
     expect(await screen.findByText('$6,200.00')).toBeTruthy();
-    expect(screen.queryByText(/Balance as of|Last synced|Not yet/)).toBeNull();
+    expect(screen.queryByText(/Balance as of|Money last asked|Not yet/)).toBeNull();
     rerender(show({ ...chk, balance_at: null, synced_at: null }));
     expect(screen.getAllByText('Not yet')).toHaveLength(2);
   });

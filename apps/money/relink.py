@@ -315,7 +315,8 @@ def adopt(conn: sqlite3.Connection, found: Plan, got: Dict[str, str], institutio
                      (login["item_id"], login["token"], login["institution_name"], login["owner"] or "me", stamp))
     # The new sign-in has its own consent and its own place in the bank's changes: from the beginning.
     conn.execute("UPDATE logins SET item_id = ?, token = ?, kind = ?, institution_id = ?, institution_name = ?, "
-                 "cursor = '', status = 'ok', status_detail = '', consent_expires = NULL, investments = 0, "
+                 "cursor = '', status = 'ok', status_detail = '', consent_expires = NULL, read_at = NULL, "
+                 "investments = 0, "
                  "relinked = ? WHERE id = ?",
                  (got["item_id"], vault.seal(got["access_token"], got["item_id"]), kind,
                   _bank(institution)[0] or login["institution_id"], institution.get("name") or login["institution_name"],

@@ -22,7 +22,7 @@ const LEFT = (over = {}) => ({
   ],
   bills_total: 2430, spent: 456.99, spent_budgeted: 250, spent_flexible: 206.99,
   budgets: [{ id: 'groceries', name: 'Groceries', available: 400, spent: 250, coming: 0, kept: 150 }],
-  kept: 150, left: 3863.01, per_day: 167.96, partner_left_out: true,
+  kept: 150, left: 3863.01, partner_left_out: true,
   ...over,
 });
 
@@ -31,12 +31,13 @@ const answer = (body) => money.get.mockImplementation((path) => Promise.resolve(
 beforeEach(() => { vi.clearAllMocks(); });
 
 describe('Left to spend', () => {
-  it('shows what is left and a per-day figure for the days left', async () => {
+  it('shows what is left for the month, and no amount per day: that is Safe to spend’s', async () => {
     answer(LEFT());
     render(<LeftToSpend />);
     const card = await screen.findByRole('region', { name: 'Left to spend this month' }, { timeout: 5000 });
     expect(within(card).getByText('$3,863')).toBeTruthy();
-    expect(within(card).getByText('About $168 a day for 23 days, through Mon Nov 30')).toBeTruthy();
+    expect(within(card).getByText('Through Mon Nov 30')).toBeTruthy();
+    expect(card.textContent).not.toMatch(/a day/);
     expect(card.textContent).toContain('budgets keep $150');
   });
 
@@ -46,6 +47,7 @@ describe('Left to spend', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'How it’s worked out' }, { timeout: 5000 }));
     const sheet = await screen.findByRole('dialog', {}, { timeout: 5000 });
     expect(sheet.textContent).toContain('less the bills still to come, less what you’ve spent so far');
+    expect(sheet.textContent).not.toMatch(/a day/);
     expect(sheet.textContent).toContain('Acme Payroll');
     expect(sheet.textContent).toContain('Rent Co');
     // A private shop's bills: one line, how many, never a date (review, Nov 8).
@@ -58,7 +60,7 @@ describe('Left to spend', () => {
   });
 
   it('says it went over in words, not by color alone', async () => {
-    answer(LEFT({ left: -120.4, per_day: 0 }));
+    answer(LEFT({ left: -120.4 }));
     render(<LeftToSpend />);
     expect(await screen.findByText(/Over by \$120 for the month/, {}, { timeout: 5000 })).toBeTruthy();
     expect(screen.getByText('−$120')).toBeTruthy();
