@@ -9,8 +9,10 @@ test('the day in one sentence leads Today, drawn with the day', async ({ page })
   const asked = [];
   page.on('request', (request) => asked.push(new URL(request.url()).pathname));
   await open(page, { path: '/today', ready: '.today-sentence' });
-  const recorded = demo.responses[`GET /api/day/${demo.today}?brief=true`].brief.sentence;
-  await expect(page.locator('.today-sentence')).toHaveText(recorded);
+  // The demo's dinner and the show after it are on the card above, so the sentence doesn't name them again.
+  const { titles } = demo.responses[`GET /api/day/${demo.today}?brief=true`].brief;
+  for (const title of titles) await expect(page.locator('.today-hero')).toContainText(title);
+  await expect(page.locator('.today-sentence')).toHaveText('Nothing else planned here.');
   expect(asked).not.toContain('/api/brief');
 });
 

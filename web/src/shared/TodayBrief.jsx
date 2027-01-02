@@ -84,9 +84,26 @@ function Action({ action }) {
   return <Link className="btn btn-ghost" to={action.href}>{action.label}</Link>;
 }
 
+/** The plans the hero names: its own, and the one on its "Then" line. */
+const inHero = (hero) => [hero?.title, hero?.then_title].filter(Boolean);
+
 /** Whether the lead card only repeats the hero above it: the same plan, and nothing to buy or read besides. */
 export function repeatsHero(lead, hero) {
-  return Boolean(lead && hero?.title && lead.title?.includes(hero.title) && !lead.why && !lead.missing?.length);
+  return Boolean(lead && inHero(hero).some((title) => lead.title?.includes(title)) && !lead.why && !lead.missing?.length);
+}
+
+/**
+ * The day's sentence under the hero, less what the hero already names ("Dinner
+ * 8:00pm at Lilia · nothing else planned here." under Lilia is "Nothing else
+ * planned here."). Whole when nothing is repeated, and from a copy saved before
+ * the server sent its pieces (server/brief.py `answer`).
+ */
+export function sentenceUnder(brief, hero) {
+  const shown = inHero(hero);
+  const left = brief.parts.filter((_, i) => !shown.includes(brief.titles?.[i]));
+  if (left.length === brief.parts.length || !brief.ending) return brief.sentence;
+  const text = `${[...left, brief.ending].join(' · ')}.`;
+  return left.length ? text : text.charAt(0).toUpperCase() + text.slice(1);
 }
 
 export function LeadCard({ lead }) {

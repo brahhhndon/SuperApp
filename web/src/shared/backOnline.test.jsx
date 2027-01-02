@@ -101,12 +101,18 @@ const toCalendar = () => act(async () => {
   window.dispatchEvent(new Event('popstate'));
   await new Promise((ok) => { setTimeout(ok, 400); });
 });
+const swipe = async (by) => {
+  const page = document.querySelector('.today-page');
+  fireEvent.pointerDown(page, { clientX: 300, clientY: 200, pointerType: 'touch' });
+  fireEvent.pointerUp(page, { clientX: 300 + by, clientY: 200, pointerType: 'touch' });
+  await settle();
+};
 const press = async (name) => { fireEvent.click(screen.getAllByRole('button', { name })[0]); await settle(); };
 
 describe('back online, the saved-copy line goes once the screen is current', () => {
   it.each([
     ['Today', Today, '/today'],
-    ['Today, after looking at other days', Today, '/today', async () => { await press('Next day'); await press('Next day'); await press('Previous day'); }],
+    ['Today, after looking at other days', Today, '/today', async () => { await swipe(-180); await swipe(-180); await swipe(180); }],
     ['Date Night', DiningApp, '/dining'],
     ['Date Night, after looking at two nights', DiningApp, '/dining', async () => { await press(/10/); await press(/11/); }],
     ['NYC Today', CityApp, '/city'],

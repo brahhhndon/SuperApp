@@ -36,7 +36,8 @@ from typing import Any, Dict, List, Optional
 
 from core.clock import minutes as clock_minutes
 from server.attention import link_of
-from server.home import NEEDS_OPEN, OFF, clock, short_date, start_minutes, trip_phase, until, when_label
+from server.brief import BUSY_BLOCKS
+from server.home import DINNER_MINUTES, NEEDS_OPEN, OFF, clock, short_date, start_minutes, trip_phase, until, when_label
 
 TOP = 3
 AHEAD = 2
@@ -46,7 +47,6 @@ DISMISS_DAYS = 7
 LESS_DAYS = 30
 LESS_PENALTY = 25
 ANTICIPATION_DAYS = 30
-DINNER_MINUTES = 105          # as Today.jsx's overlapNote
 ITEM_MINUTES = 60             # a stop or event with no end is an hour
 
 THATS_IT = "That's it for today"
@@ -405,6 +405,8 @@ def tomorrow_preview(tomorrow: Optional[Dict[str, Any]], on: date) -> Dict[str, 
         meal = next(iter((tomorrow.get("kitchen") or {}).get("meals") or []), None)
         if meal:
             lines.append("Cooking {}".format(meal.get("title") or "at home"))
+        if ((tomorrow.get("dining") or {}).get("block") or {}).get("type") in BUSY_BLOCKS:
+            lines.append("Busy in the evening")             # that it is, never what it is (server/brief.py)
     for event in (tomorrow.get("city") or {}).get("saved") or []:
         lines.append(_join(event.get("title") or "An event", clock(event.get("time"))))
     return {"title": THATS_IT, "label": "Tomorrow, {} {}".format(on.strftime("%a"), short_date(on)),

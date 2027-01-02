@@ -192,6 +192,9 @@ def by_clock(rows: Iterable[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 EVENT_MINUTES = 180                   # a saved event with no end is taken as three hours
+DINNER_MINUTES = 105                  # a table or a meal, as Today.jsx's overlapNote
+DINNER_AT = 19 * 60                   # where a dinner with no time stands among the day's timed plans
+EVENING = 17 * 60                     # a table from here on is "Tonight"
 
 
 def _still_on(event: Dict[str, Any], today: date, minute: int) -> bool:
@@ -431,12 +434,78 @@ def _without(rows: List[Dict[str, Any]], shown: Dict[str, Any], kind: str, name:
 # ── The hero ─────────────────────────────────────────────────────────────────
 
 
+def _day_plans(nights: List[Dict[str, Any]], meals: List[Dict[str, Any]], saved: List[Dict[str, Any]],
+               iso: str) -> List[Dict[str, Any]]:
+    """The day's own plans, each {card, starts, ends, timed}: its table, else its
+    meal, and its saved events. A dinner with no time stands at DINNER_AT, so a
+    noon show comes before it and a late one after; it never says "Now". An event
+    with no time has no place on the clock (starts None)."""
+    out: List[Dict[str, Any]] = []
+    night = next((n for n in nights if n.get("date") == iso and n.get("status") != "cancelled"), None)
+    at = start_minutes(night.get("time")) if night else None
+    if night:
+        # Never the night's notes: they hold confirmation numbers and plans,
+        # and this card is also the Home Screen widget's (server/widgets.py).
+        out.append({"card": {"kind": "dining", "label": "Today" if at is not None and at < EVENING else "Tonight",
+                             "title": night.get("name") or "Planned", "time": clock(night.get("time")), "detail": "",
+                             "href": "/dining", "section": "dining"},
+                    "starts": DINNER_AT if at is None else at, "timed": at is not None, "lasts": DINNER_MINUTES})
+    meal = next((m for m in meals if m.get("date") == iso), None)
+    # A table at dinnertime is the dinner; one at lunch leaves the evening to the meal.
+    if meal and (night is None or (at is not None and at + DINNER_MINUTES <= DINNER_AT)):
+        # Straight to the recipe when the meal is one (Recipe Box opens
+        # ?open=<id> as a sheet); a free-text meal has only the week to show.
+        recipe = meal.get("recipeId")
+        out.append({"card": {"kind": "kitchen", "label": "Tonight", "title": meal.get("title") or "A meal",
+                             "time": "", "detail": "Cooking at home",
+                             "href": "/kitchen?open={}".format(quote(str(recipe), safe="")) if recipe else "/kitchen#week",
+                             "section": "kitchen"},
+                    "starts": DINNER_AT, "timed": False, "lasts": DINNER_MINUTES})
+    for event in saved:
+        if event.get("date") != iso:
+            continue
+        at = start_minutes(event.get("time"))
+        out.append({"card": {"kind": "city", "label": "Today", "title": event.get("title") or "An event",
+                             "time": clock(event.get("time")), "detail": event.get("venue") or "",
+                             "href": "/city", "section": "city"},
+                    "starts": at, "timed": at is not None, "lasts": EVENT_MINUTES})
+    return [{**p, "ends": None if p["starts"] is None else p["starts"] + p["lasts"]} for p in out]
+
+
+def _day_hero(plans: List[Dict[str, Any]], minute: int) -> Optional[Dict[str, Any]]:
+    """What comes next today, by the clock and as a trip's stops go (now_and_next):
+    a plan under way is "Now" until it ends or the next one starts, with what
+    follows under it. Then the next plan; then one with no time; then the dinner
+    that is over, which stays for the rest of the evening.
+
+    `changes` is the minute this card stops being the right one, for a screen
+    left open (build() adds `changes_at`)."""
+    on = [p for p in plans if p["starts"] is not None]
+    under_way = [p for p in on if p["starts"] <= minute < p["ends"]]
+    ahead = sorted((p for p in on if p["starts"] > minute), key=lambda p: p["starts"])
+    now = max(under_way, key=lambda p: p["starts"]) if under_way else None
+    plan = now or (ahead.pop(0) if ahead else None)
+    if plan is None:
+        plan = next((p for p in plans if p["starts"] is None), plans[0] if plans else None)
+        return dict(plan["card"]) if plan else None
+    out = dict(plan["card"])
+    if now and now["timed"]:
+        out["label"] = "Now"
+    then = ahead[0]["card"] if ahead else None
+    if then:
+        out["then"] = _join(then["title"], then["time"])
+        out["then_title"] = then["title"]
+    out["changes"] = min([now["ends"]] + [p["starts"] for p in ahead[:1]]) if now else plan["starts"]
+    return out
+
+
 def hero(*, built: Dict[str, Any], today: date, minute: int, attention: Optional[Dict[str, Any]],
          nights: List[Dict[str, Any]], meals: List[Dict[str, Any]],
          saved: List[Dict[str, Any]]) -> Dict[str, Any]:
     """The one thing up next, in this order: the trip's next stop while it
-    runs; something that needs you now; tonight's table, meal or event; the
-    trip's countdown when it is under two weeks out; else a quiet card."""
+    runs; something that needs you now; the day's own plans by the clock
+    (_day_hero: a noon show, then dinner; the owner, 2027-01-01); the trip's
+    countdown when it is under two weeks out; else a quiet card."""
     phase = trip_phase(built, today)
     if phase == "active":
         day = trip_day(built, today)
@@ -477,28 +546,9 @@ def hero(*, built: Dict[str, Any], today: date, minute: int, attention: Optional
                 "href": link_of(first_now, NEEDS_OPEN),
                 "section": first_now.get("section") or ""}
 
-    iso = today.isoformat()
-    night = next((n for n in nights if n.get("date") == iso and n.get("status") != "cancelled"), None)
-    if night:
-        # Never the night's notes: they hold confirmation numbers and plans,
-        # and this card is also the Home Screen widget's (server/widgets.py).
-        return {"kind": "dining", "label": "Tonight", "title": night.get("name") or "Planned",
-                "time": clock(night.get("time")), "detail": "",
-                "href": "/dining", "section": "dining"}
-    meal = next((m for m in meals if m.get("date") == iso), None)
-    if meal:
-        # Straight to the recipe when the meal is one (Recipe Box opens
-        # ?open=<id> as a sheet); a free-text meal has only the week to show.
-        recipe = meal.get("recipeId")
-        return {"kind": "kitchen", "label": "Tonight", "title": meal.get("title") or "A meal",
-                "time": "", "detail": "Cooking at home",
-                "href": "/kitchen?open={}".format(quote(str(recipe), safe="")) if recipe else "/kitchen#week",
-                "section": "kitchen"}
-    event = next((s for s in saved if s.get("date") == iso), None)
-    if event:
-        return {"kind": "city", "label": "Today", "title": event.get("title") or "An event",
-                "time": clock(event.get("time")), "detail": event.get("venue") or "",
-                "href": "/city", "section": "city"}
+    plan = _day_hero(_day_plans(nights, meals, saved, today.isoformat()), minute)
+    if plan:
+        return plan
 
     if phase == "upcoming":
         trip = built["trip"]
@@ -525,7 +575,8 @@ def build(*, today: date, minute: int, built: Dict[str, Any], attention: Optiona
     `at` is the moment answered for, in the zone `minute` is in. With it the
     answer says when it was true (`at`) and when the hero's stop starts
     (`hero.starts_at`), so a phone showing a saved copy on the Metro can
-    count down itself and say how old the rest is."""
+    count down itself and say how old the rest is, and when the day's next
+    plan takes the card over (`hero.changes_at`), so an open screen asks again."""
     errors = dict(errors or {})
     total_saved = len(saved)
     saved = [s for s in saved if _still_on(s, today, minute)]
@@ -564,9 +615,10 @@ def build(*, today: date, minute: int, built: Dict[str, Any], attention: Optiona
         out["trip"] = {"name": built["trip"].get("name") or "Trip", "n": day["n"], "of": day["of"]}
     if at is not None:
         out["at"] = at.replace(microsecond=0).isoformat()
-        if lead.get("starts") is not None:
-            midnight = at.replace(hour=0, minute=0, second=0, microsecond=0)
-            lead["starts_at"] = (midnight + timedelta(minutes=lead["starts"])).isoformat()
+        midnight = at.replace(hour=0, minute=0, second=0, microsecond=0)
+        for key in ("starts", "changes"):
+            if lead.get(key) is not None:
+                lead[key + "_at"] = (midnight + timedelta(minutes=lead[key])).isoformat()
     if errors:
         out["errors"] = errors
     return out

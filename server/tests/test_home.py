@@ -283,6 +283,71 @@ class TestTheHero:
         assert build(meals=meals, saved=saved)["hero"]["title"] == "Short ribs"
         assert build(saved=saved)["hero"]["time"] == "9:00pm"
 
+    NOON = {"date": "2026-10-26", "title": "Noon show", "venue": "Elsewhere", "time": "12:00pm"}
+    LILIA = {"date": "2026-10-26", "name": "Lilia", "status": "confirmed", "time": "19:30", "notes": ""}
+    RIBS = {"date": "2026-10-26", "title": "Short ribs"}
+
+    def at(self, hour, minute=0, **plans):
+        out = build(minute=hour * 60 + minute, **plans)["hero"]
+        return out["label"], out["title"], out.get("then")
+
+    def test_whatever_comes_next_leads_by_the_clock(self):
+        """A noon show was hidden behind dinner all day (the owner, 2027-01-01:
+        "Show what comes next")."""
+        plans = dict(nights=[self.LILIA], saved=[self.NOON])
+        assert self.at(9, **plans) == ("Today", "Noon show", "Lilia · 7:30pm")
+        assert self.at(12, 30, **plans) == ("Now", "Noon show", "Lilia · 7:30pm")
+        assert self.at(15, **plans) == ("Tonight", "Lilia", None)
+        assert self.at(20, **plans) == ("Now", "Lilia", None)
+        assert self.at(23, **plans) == ("Tonight", "Lilia", None)      # over, and still the evening's
+
+    def test_the_next_plan_takes_over_from_one_still_under_way(self):
+        early = {**self.NOON, "title": "Early set", "time": "6:00pm"}
+        assert self.at(19, nights=[self.LILIA], saved=[early]) == ("Now", "Early set", "Lilia · 7:30pm")
+        assert self.at(19, 30, nights=[self.LILIA], saved=[early]) == ("Now", "Lilia", None)
+
+    def test_a_dinner_with_no_time_stands_at_dinnertime_and_is_never_now(self):
+        late = {**self.NOON, "title": "Late set", "time": "10:00pm"}
+        for dinner in (dict(meals=[self.RIBS]), dict(nights=[{**self.LILIA, "name": "Short ribs", "time": None}])):
+            assert self.at(9, saved=[self.NOON, late], **dinner) == ("Today", "Noon show", "Short ribs")
+            assert self.at(19, 30, saved=[self.NOON, late], **dinner) == ("Tonight", "Short ribs", "Late set · 10:00pm")
+            assert self.at(21, saved=[self.NOON, late], **dinner) == ("Today", "Late set", None)
+
+    def test_a_table_at_lunch_leaves_the_evening_to_the_meal(self):
+        lunch = {**self.LILIA, "time": "13:00"}
+        assert self.at(9, nights=[lunch], meals=[self.RIBS]) == ("Today", "Lilia", "Short ribs")
+        assert self.at(16, nights=[lunch], meals=[self.RIBS]) == ("Tonight", "Short ribs", None)
+        assert self.at(9, nights=[self.LILIA], meals=[self.RIBS]) == ("Tonight", "Lilia", None)
+
+    def test_an_event_with_no_time_waits_for_the_timed_ones(self):
+        loose = {**self.NOON, "title": "Open studios", "time": ""}
+        assert self.at(9, nights=[self.LILIA], saved=[loose])[1] == "Lilia"
+        assert self.at(22, nights=[self.LILIA], saved=[loose])[1] == "Open studios"
+
+    def test_something_urgent_keeps_its_place(self):
+        attention = {"counts": {"now": 1}, "items": [{"level": "now", "title": "Card payment due", "section": "money"}]}
+        assert self.at(11, 50, attention=attention, saved=[self.NOON])[1] == "Card payment due"
+
+    def test_it_says_when_the_card_changes(self):
+        from datetime import datetime, timedelta, timezone
+
+        def changes(hour, **plans):
+            at = datetime(2026, 10, 26, hour, tzinfo=timezone(timedelta(hours=-4)))
+            return build(minute=hour * 60, at=at, **plans)["hero"].get("changes_at")
+        plans = dict(nights=[self.LILIA], saved=[self.NOON])
+        assert changes(9, **plans) == "2026-10-26T12:00:00-04:00"      # it starts
+        assert changes(12, **plans) == "2026-10-26T15:00:00-04:00"     # it is over
+        assert changes(14, nights=[self.LILIA], saved=[{**self.NOON, "time": "5:00pm"}]) == "2026-10-26T17:00:00-04:00"
+        assert changes(18, nights=[self.LILIA], saved=[{**self.NOON, "time": "5:00pm"}]) == "2026-10-26T19:30:00-04:00"
+        assert changes(23, **plans) is None
+
+    def test_her_surprise_night_gives_away_no_time(self):
+        """Her view has none, so it stands where any dinner would."""
+        hers = {"date": "2026-10-26", "name": "Busy", "status": "planned", "time": None, "locked": True}
+        out = build(nights=[hers], saved=[self.NOON], minute=9 * 60)["hero"]
+        assert (out["title"], out["then"]) == ("Noon show", "Busy")
+        assert build(nights=[hers], minute=19 * 60 + 30)["hero"]["label"] == "Tonight"
+
     def test_tonights_meal_opens_its_recipe(self):
         """It opened the week, and the recipe was one more tap away (Oct 29)."""
         meals = [{"date": "2026-10-26", "title": "Short ribs", "recipeId": "r-42"}]

@@ -30,6 +30,13 @@ function stub(byDate = {}) {
 }
 
 const show = () => render(<MemoryRouter><Today /></MemoryRouter>);
+/** A finger across Today: 'left' is the next day, 'right' the one before. */
+const swipe = (way) => {
+  const page = document.querySelector('.today-page');
+  const [from, to] = way === 'left' ? [300, 120] : [120, 300];
+  fireEvent.pointerDown(page, { clientX: from, clientY: 200, pointerType: 'touch' });
+  fireEvent.pointerUp(page, { clientX: to, clientY: 205, pointerType: 'touch' });
+};
 /**
  * Today, local, as YYYY-MM-DD — the same day the component asks the API for.
  *
@@ -230,17 +237,16 @@ describe('a day with things in it', () => {
 
 describe('moving between days', () => {
   it('steps forward and back', async () => {
-    const user = userEvent.setup();
     show();
     await screen.findByText('Today');
-    await user.click(screen.getByRole('button', { name: /next day/i }));
+    swipe('left');
     expect(await screen.findByText('Tomorrow')).toBeTruthy();
-    await user.click(screen.getByRole('button', { name: /previous day/i }));
+    swipe('right');
     expect(await screen.findByText('Today')).toBeTruthy();
   });
 
   it('a slower answer for a day already left is never drawn', async () => {
-    // Two quick taps on ›: tomorrow's answer arriving after the next day's drew
+    // Two quick swipes: tomorrow's answer arriving after the next day's drew
     // tomorrow's dinner under the next day's heading (review, 2026-11-15).
     const plus = (n) => { const d = new Date(); d.setDate(d.getDate() + n); return today(d); };
     let release;
@@ -251,11 +257,10 @@ describe('moving between days', () => {
       if (date === plus(1)) await slow;
       return { ok: true, status: 200, json: async () => ({ date, ...EMPTY, kitchen: { meals } }) };
     });
-    const user = userEvent.setup();
     show();
     await screen.findByText('Today');
-    await user.click(screen.getByRole('button', { name: /next day/i }));
-    await user.click(screen.getByRole('button', { name: /next day/i }));
+    swipe('left');
+    swipe('left');
     expect(await screen.findByText('Later stew')).toBeTruthy();
     await act(async () => { release(); await slow; });
     expect(screen.queryByText('Tomorrow soup')).toBeNull();
@@ -267,7 +272,7 @@ describe('moving between days', () => {
     show();
     await screen.findByText('Today');
     expect(screen.queryByRole('button', { name: 'Today' })).toBeNull();
-    await user.click(screen.getByRole('button', { name: /next day/i }));
+    swipe('left');
     await user.click(await screen.findByRole('button', { name: 'Today' }));
     expect(await screen.findByText('Today')).toBeTruthy();
   });
@@ -300,13 +305,13 @@ describe('past midnight with the screen still open (review, 2026-11-20)', () => 
       vi.setSystemTime(new Date(2026, 10, 20, 23, 59, 30));
       show();
       await screen.findByText('Today');
-      fireEvent.click(screen.getByRole('button', { name: /next day/i }));
+      swipe('left');
       expect(await screen.findByText('Tomorrow')).toBeTruthy();
       await act(async () => { await vi.advanceTimersByTimeAsync(60 * 1000); });
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Today');
       expect(screen.getByLabelText(/jump to a date/i).value).toBe('2026-11-21');
-      // And from there › is tomorrow again, not two days on.
-      fireEvent.click(screen.getByRole('button', { name: /next day/i }));
+      // And from there a swipe is tomorrow again, not two days on.
+      swipe('left');
       expect(await screen.findByText('Tomorrow')).toBeTruthy();
       expect(screen.getByLabelText(/jump to a date/i).value).toBe('2026-11-22');
     } finally {
@@ -508,18 +513,35 @@ describe('the weekly check-in and goals', () => {
   });
 });
 
-describe('swiping between days', () => {
-  it('a swipe left is tomorrow, a swipe right back to today, as the arrows are', async () => {
-    stub();
+describe('the ways to change the day (Jan 1 2027: the week strip, a swipe and Go to a day)', () => {
+  it('has no arrows beside the heading', async () => {
     show();
-    const heading = await screen.findByRole('heading', { level: 1, name: 'Today' });
-    const page = heading.closest('.today-page');
-    fireEvent.pointerDown(page, { clientX: 300, clientY: 200, pointerType: 'touch' });
-    fireEvent.pointerUp(page, { clientX: 120, clientY: 210, pointerType: 'touch' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Tomorrow' })).toBeInTheDocument();
-    fireEvent.pointerDown(page, { clientX: 120, clientY: 200, pointerType: 'touch' });
-    fireEvent.pointerUp(page, { clientX: 300, clientY: 200, pointerType: 'touch' });
-    expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+    await screen.findByRole('heading', { level: 1, name: 'Today' });
+    expect(screen.queryByRole('button', { name: /(next|previous) day/i })).toBeNull();
+    expect(screen.getByLabelText(/jump to a date/i)).toBeInTheDocument();
+  });
+
+  it('by keyboard alone: along the week, over its end into the next, and back to today', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date(2026, 10, 21, 10, 0));                 // a Saturday
+      const user = userEvent.setup({ advanceTimers: vi.advanceTimersByTime });
+      show();
+      (await screen.findByRole('button', { name: /^Sat 21, Nov, today/ })).focus();
+      await user.keyboard('{ArrowRight}{Enter}');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Tomorrow' })).toBeInTheDocument();
+      await user.keyboard('{ArrowRight}');
+      expect(document.activeElement).toHaveAccessibleName(/^Mon 23, Nov/);
+      await user.keyboard('{Enter}');
+      expect(await screen.findByRole('heading', { level: 1, name: /Monday/ })).toBeInTheDocument();
+      await user.keyboard('{ArrowLeft}');
+      expect(document.activeElement).toHaveAccessibleName(/^Sun 22, Nov/);
+      screen.getByRole('button', { name: 'Today' }).focus();
+      await user.keyboard('{Enter}');
+      expect(await screen.findByRole('heading', { level: 1, name: 'Today' })).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
 
@@ -540,7 +562,7 @@ describe('the day in one sentence', () => {
     withBrief(BRIEF);
     show();
     expect(await screen.findByText(BRIEF.sentence)).toBeInTheDocument();
-    await userEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    swipe('left');
     expect(screen.queryByText(BRIEF.sentence)).toBeNull();
   });
 
@@ -617,9 +639,63 @@ describe('coming back to it', () => {
     await screen.findByText('Loft Show');
     const days = globalThis.fetch;
     globalThis.fetch = vi.fn((url, init) => (String(url).startsWith('/api/day/') ? new Promise(() => {}) : days(url, init)));
-    await userEvent.click(screen.getByRole('button', { name: 'Next day' }));
+    swipe('left');
     expect(screen.getByRole('heading', { level: 1, name: 'Tomorrow' })).toBeInTheDocument();
     expect(screen.queryByText('Loft Show')).toBeNull();
     expect(screen.queryByText(/Nothing planned/)).toBeNull();      // not known yet is not "nothing"
+  });
+});
+
+describe('the top card by the clock (Jan 1 2027)', () => {
+  const HERO = { kind: 'city', label: 'Today', title: 'Noon Show', time: '12:00pm', detail: 'Elsewhere', href: '/city', section: 'city',
+    then: 'Torrisi · 7:30pm', then_title: 'Torrisi' };
+  const BRIEF = { parts: ['Dinner 7:30pm at Torrisi', 'Noon Show 12:00pm', '1 thing needs you'], titles: ['Torrisi', 'Noon Show', ''],
+    ending: 'nothing else planned here', sentence: 'the whole sentence' };
+  const answer = (hero, brief = BRIEF) => {
+    globalThis.fetch = vi.fn(async (url) => ({ ok: true, status: 200, json: async () => (String(url).includes('/api/home')
+      ? { hero, tiles: {} }
+      : { date: today(), ...EMPTY, brief, dining: { planned: { id: 1, name: 'Torrisi', status: 'confirmed', time: '7:30 PM' }, block: null },
+        city: { saved: [{ title: 'Noon Show', venue: 'Elsewhere', time: '12:00 PM' }] } }) }));
+  };
+  const sentence = () => document.querySelector('.today-sentence')?.textContent;
+
+  it('the sentence leaves out what the card names, its own plan and the one after', async () => {
+    answer(HERO);
+    show();
+    expect(await screen.findByText('1 thing needs you · nothing else planned here.')).toBeInTheDocument();
+    expect(screen.getByText('Then · Torrisi · 7:30pm')).toBeInTheDocument();
+  });
+
+  it('with nothing left to add it only closes the day', async () => {
+    answer(HERO, { ...BRIEF, parts: BRIEF.parts.slice(0, 2), titles: BRIEF.titles.slice(0, 2) });
+    show();
+    expect(await screen.findByText('Nothing else planned here.')).toBeInTheDocument();
+  });
+
+  it('is whole with no card, with one it does not name, and from a copy saved before this', async () => {
+    for (const [hero, brief] of [[{ kind: 'none', quiet: true, title: 'Nothing planned' }, BRIEF], [{ ...HERO, title: 'Other', then_title: '' }, BRIEF],
+      [HERO, { parts: BRIEF.parts, sentence: BRIEF.sentence }]]) {
+      answer(hero, brief);
+      const { unmount } = show();
+      await screen.findByText('the whole sentence');
+      expect(sentence()).toBe('the whole sentence');
+      unmount();
+    }
+  });
+
+  it('left open, it asks again when the next plan takes over, and once', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      vi.setSystemTime(new Date(2026, 10, 20, 11, 59, 0));
+      answer({ ...HERO, changes_at: new Date(2026, 10, 20, 12, 0).toISOString() });
+      show();
+      await screen.findByText('Then · Torrisi · 7:30pm');
+      const homes = () => globalThis.fetch.mock.calls.filter(([url]) => String(url).startsWith('/api/home')).length;
+      expect(homes()).toBe(1);
+      await act(async () => { await vi.advanceTimersByTimeAsync(3 * 60 * 1000); });
+      expect(homes()).toBe(2);
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });
