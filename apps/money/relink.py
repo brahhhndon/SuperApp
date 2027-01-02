@@ -10,9 +10,11 @@ turns Plaid's into ours where its answers come in; nothing past sync.py sees Pla
   * `plan` decides, for a sign-in's bank and accounts: new, already connected, the old connection come
     back, or a question for the person. Only ever about connections of the person who is signing in.
   * `adopt` does it, in one transaction with everything it touches.
-  * `settle` matches what the bank re-sends, as it arrives. A purchase is ours when the account, day,
-    amount and name agree. One that only might be ours is **held**: it counts nowhere, ours stays, and
-    the person says which it is (`answer`). So nothing counts twice, and nothing is merged on a guess.
+  * `settle` matches what the bank re-sends, as it arrives, for as long as one of ours has not come back:
+    Plaid calls the history complete with only the last 30 days in (its Sandbox, Jan 1, 2027), and sends
+    the rest later. A purchase is ours when the account, day, amount and name agree. One that only might
+    be ours is **held**: it counts nowhere, ours stays, and the person says which it is (`answer`). So
+    nothing counts twice, and nothing is merged on a guess.
 
 **At Plaid.** A sign-in is written down (`plaid_ending`) the moment Plaid hands it over, and crossed off
 in the transaction that stores the bank. If anything fails between, it is ended at Plaid, and if that
@@ -45,8 +47,10 @@ log = logging.getLogger("money.relink")
 # How long a sign-in may wait for its question to be answered before it is ended at Plaid: longer than
 # the 30 minutes its public token lasts.
 LINKING_MINUTES = 40
-# After this the bank has sent what it has, whether or not Plaid says the history is complete.
+# A charge ours had as pending that the bank doesn't list never posted. It goes once the bank has sent the
+# days around it and calls that complete, or after the first of these; after the second in any case.
 SETTLED_AFTER_DAYS = 3
+GONE_AFTER_DAYS = 14
 NEAR_DAYS = 5
 PENDING_DAYS = 10
 PORTAL = "my.plaid.com"
@@ -397,16 +401,22 @@ def _waiting(conn: sqlite3.Connection, login_id: int) -> List[Any]:
                         (login_id,)).fetchall()
 
 
-def _let_go(conn: sqlite3.Connection, login_id: int) -> List[Any]:
-    """The bank has sent all it has: ours that no question is about stop waiting. One still pending that it
-    no longer lists never posted, and goes; anything else it doesn't list is older than it goes back."""
+def _let_go(conn: sqlite3.Connection, login: Any) -> None:
+    """One of ours still pending that the bank no longer lists never posted, and goes, unless a question is
+    about it or the bank has not sent its days yet. Anything else it hasn't sent keeps waiting: it comes
+    later, or is older than the bank goes back, and then it waits for good and costs nothing."""
+    state = _state(login)
+    sent, days = state.get("from") or {}, _apart(state.get("at") or store.now(), store.now())
+    if not sent or not (state.get("complete") or days >= SETTLED_AFTER_DAYS):
+        return
     asks = [(json.loads(r["payload"]), json.loads(r["refused"])) for r in conn.execute(
-        "SELECT payload, refused FROM relink_held WHERE login_id = ?", (login_id,))]
-    left = [o for o in _waiting(conn, login_id) if not any(_nearest([o], t, no) for t, no in asks)]
+        "SELECT payload, refused FROM relink_held WHERE login_id = ?", (login["id"],))]
+    gone = [o["id"] for o in _waiting(conn, login["id"])
+            if o["pending"] and (o["date"] > sent.get(o["account_id"], "9999") or days >= GONE_AFTER_DAYS)
+            and not any(_nearest([o], t, no) for t, no in asks)]
     conn.executemany("UPDATE transactions SET removed = 1, copy = 0, updated_at = ? WHERE id = ?",
-                     [(store.now(), o["id"]) for o in left if o["pending"]])
-    conn.executemany("DELETE FROM relink_waiting WHERE transaction_id = ?", [(o["id"],) for o in left])
-    return left
+                     [(store.now(), i) for i in gone])
+    conn.executemany("DELETE FROM relink_waiting WHERE transaction_id = ?", [(i,) for i in gone])
 
 
 def _state(login: Any) -> Dict[str, Any]:
@@ -497,27 +507,32 @@ def settle(conn: sqlite3.Connection, login: Any, added: List[Dict[str, Any]], mo
         else:
             plain[0].append(t)
     state["matched"] = int(state.get("matched") or 0) + len(claimed)
-    old = _apart(state.get("at") or store.now(), store.now()) >= SETTLED_AFTER_DAYS
-    if status == "HISTORICAL_UPDATE_COMPLETE" or (old and (added or modified or state["matched"])):
-        _let_go(conn, login["id"])
-        state["done"] = True
+    sent = state.setdefault("from", {})
+    for t in added:
+        if t.get("date"):
+            sent[t["account_id"]] = min(t["date"], sent.get(t["account_id"], t["date"]))
+    state["complete"] = bool(state.get("complete")) or status == "HISTORICAL_UPDATE_COMPLETE"
+    _let_go(conn, {"id": login["id"], "relinked": json.dumps(state)})
+    # Done when each of ours is found, never because Plaid says so: what comes after that is new.
+    state["done"] = conn.execute("SELECT 1 FROM relink_waiting WHERE login_id = ?", (login["id"],)).fetchone() is None
     conn.execute("UPDATE logins SET relinked = ? WHERE id = ?", (json.dumps(state), login["id"]))
     return plain[0], plain[1], claimed
 
 
 def matching(login: Any) -> bool:
-    """Whether a bank connected again is still sending its history."""
+    """Whether a bank connected again may still send purchases that are here already."""
     state = _state(login)
     return bool(state) and not state.get("done")
 
 
-def hide_alike(conn: sqlite3.Connection, ids: Iterable[str]) -> None:
+def hide_alike(conn: sqlite3.Connection, login: Any, ids: Iterable[str]) -> None:
     """A purchase newly here while a bank connected again re-sends its history that could be one kept
     private, but wasn't matched to it, is private as it lands: it would name the shop beside the line
-    that hides it."""
+    that hides it. Not one made since: that is no part of the history."""
+    at = _state(login).get("at") or store.now()
     for tx_id in ids:
         t = conn.execute("SELECT * FROM transactions WHERE id = ?", (tx_id,)).fetchone()
-        if t is None or t["private"]:
+        if t is None or t["private"] or _apart(at, t["date"]) > NEAR_DAYS:
             continue
         like = conn.execute(
             "SELECT * FROM transactions WHERE account_id = ? AND id != ? AND private = 1 AND (removed = 0 OR copy = 1) "
@@ -576,15 +591,14 @@ def answer(conn: sqlite3.Connection, login_id: int, held_id: int, same: bool) ->
             conn.execute("DELETE FROM relink_held WHERE id = ?", (r["id"],))
             own.append(t)
     _land(conn, login, own)
-    if not matching(login):
-        _let_go(conn, login_id)
+    _let_go(conn, login)
 
 
 def _land(conn: sqlite3.Connection, login: Any, txs: List[Dict[str, Any]]) -> None:
     from apps.money import sorting
 
     new = store.upsert_transactions(conn, txs)
-    hide_alike(conn, new)
+    hide_alike(conn, login, new)
     sorting.sort_new(conn, mark_copies(conn, login, new), claude=False)
 
 

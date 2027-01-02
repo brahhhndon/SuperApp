@@ -36,6 +36,7 @@ class Bank:
         self.live, self.calls, self.fail = {}, [], {}
         self.status = "HISTORICAL_UPDATE_COMPLETE"
         self.n = 0
+        self.added = None           # what a sync sends, when a test says it itself
 
     def ids(self, token):
         return self.live[token]
@@ -70,6 +71,7 @@ class Bank:
             added = [] if body.get("cursor") else [
                 plaid_tx("{}-{}".format(item, r[3] if len(r) > 3 else "chk"), r[1], day(r[2]), merchant=r[0],
                          tx_id="{}-t{}".format(item, i)) for i, r in enumerate(self.rows)]
+            added = added if self.added is None else self.added
             return httpx.Response(200, json={"added": added, "modified": [], "removed": [], "has_more": False,
                                              "accounts": self.shared(item), "next_cursor": "c1",
                                              "transactions_update_status": self.status})
@@ -161,6 +163,77 @@ def test_a_bank_connected_again_keeps_one_history_and_every_decision(client, ban
     assert conn.execute("SELECT current FROM balances WHERE day = '2026-01-01'").fetchone()[0] == 800
     # What the bank sends next under its new ids lands on ours.
     assert list(bank.live) == ["access-two"]
+
+
+def test_older_purchases_that_come_days_after_plaid_says_complete_are_not_stored_again(client, bank, conn):
+    """Plaid's own test bank, Jan 1, 2027: "complete" with the last 30 days in, the rest later, in pieces."""
+    books = ("Corner Books", 40.0)
+    everything = [("Blue Bottle", 5.5, 19), ("Lumen Studio", 90.0, 18), books + (1,), books + (1,), books + (-40,),
+                  ("Blue Bottle", 5.5, -41), ("Deli", 12.0, -80)]
+    bank.rows = list(everything)
+    login = linked(client, bank, conn)
+    conn.execute("UPDATE transactions SET note = id")
+    conn.commit()
+    client.delete("/api/money/logins/{}".format(login))
+    assert connect(client, bank, "two").json()["ok"]
+
+    def sends(rows):
+        bank.added = [plaid_tx("item-two-chk", r[1], day(r[2]), merchant=r[0], tx_id="item-two-{}".format(n))
+                      for n, r in rows]
+        read()
+
+    numbered = list(enumerate(everything))
+    sends(numbered[:2])
+    sends([])
+    assert relink.matching(conn.execute("SELECT * FROM logins").fetchone())
+    conn.execute("UPDATE logins SET relinked = json_set(relinked, '$.at', '2026-01-01T00:00:00Z')")     # long ago
+    conn.commit()
+    # A third book the same day, for the same amount, was really bought after he disconnected.
+    sends(numbered[2:4] + [(99, books + (1,))])
+    sends([])
+    sends(numbered[4:])
+
+    assert sorted(counted(conn)) == sorted([r[:2] for r in everything] + [books])
+    assert conn.execute("SELECT COUNT(*) FROM transactions WHERE removed = 0 AND note = id").fetchone()[0] == len(everything)
+    assert conn.execute("SELECT COUNT(*) FROM relink_held").fetchone()[0] == 0
+    assert not relink.matching(conn.execute("SELECT * FROM logins").fetchone())
+
+
+def test_a_charge_that_never_posted_goes_once_the_bank_has_sent_its_days(client, bank, conn):
+    bank.rows = [("Blue Bottle", 5.5, 19), ("Hotel hold", 200.0, 18), ("Lumen Studio", 90.0, 10),
+                 ("Garage hold", 50.0, 5), ("Deli", 12.0, -3)]
+    login = linked(client, bank, conn)
+    conn.execute("UPDATE transactions SET pending = 1 WHERE merchant_name LIKE '%hold'")
+    conn.commit()
+    client.delete("/api/money/logins/{}".format(login))
+    connect(client, bank, "two")
+
+    def sends(*rows):
+        bank.added = [plaid_tx("item-two-chk", r[1], day(r[2]), merchant=r[0], tx_id="item-two-" + r[0]) for r in rows]
+        read()
+
+    sends(bank.rows[0], bank.rows[2])
+    assert ("Hotel hold", 200.0) not in counted(conn)
+    assert ("Garage hold", 50.0) in counted(conn)           # its days have not come yet
+    sends(bank.rows[4])
+    assert ("Garage hold", 50.0) not in counted(conn)
+    assert len(counted(conn)) == 3
+
+
+def test_a_purchase_made_after_the_reconnect_is_not_hidden_for_looking_like_a_private_one(client, bank, conn):
+    bank.rows = [("Lumen Studio", 90.0, 1), ("Deli", 12.0, -80)]
+    login = linked(client, bank, conn)
+    client.delete("/api/money/logins/{}".format(login))
+    connect(client, bank, "two")
+    read()
+    row = conn.execute("SELECT * FROM logins").fetchone()
+    now = date.fromisoformat(relink._state(row)["at"][:10])
+    for n, when in (("a", 40), ("b", 41), ("c", 0), ("d", 1)):
+        store.upsert_transactions(conn, [plaid_tx("item-one-chk", 33.0, (now + timedelta(days=when)).isoformat(),
+                                                  merchant="Shop " + n, tx_id=n)])
+    conn.execute("UPDATE transactions SET private = 1, private_label = 'Gift' WHERE id IN ('a', 'c')")
+    relink.hide_alike(conn, row, ["b", "d"])
+    assert [r[0] for r in conn.execute("SELECT private FROM transactions WHERE id IN ('b', 'd') ORDER BY id")] == [0, 1]
 
 
 def test_a_correction_after_a_reconnect_reaches_the_purchase_kept(client, bank, conn):

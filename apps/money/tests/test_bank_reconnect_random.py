@@ -4,6 +4,9 @@ what was decided about it is still on it, and a private one is still private.
 Dec 24: the written cases passed while one reconnect in sixty doubled a purchase. A charge still pending
 at the disconnect was taken for the next one at the same shop, and saying "another purchase" to a
 question about the wrong one left the right one in twice.
+
+Jan 1, 2027: at Plaid's own test bank the older purchases doubled. It calls the history complete with only
+the last 30 days in, and sends the rest with a later sync. `early` answers that way.
 """
 
 from __future__ import annotations
@@ -45,15 +48,15 @@ def accounts(item):
 
 
 class Plaid:
-    def __init__(self, item, parts):
-        self.item, self.parts = item, parts
+    def __init__(self, item, parts, early=False):
+        self.item, self.parts, self.early = item, parts, early
 
     def signed_in(self, _token):
         return {}
 
     def transactions_sync(self, _token, cursor):
         at = int(cursor or 0)
-        last = at == len(self.parts) - 1
+        last = self.early or at == len(self.parts) - 1
         return {"added": self.parts[at], "modified": [], "removed": [], "accounts": accounts(self.item),
                 "next_cursor": str(at + 1), "status": "{}_UPDATE_COMPLETE".format("HISTORICAL" if last else "INITIAL")}
 
@@ -62,8 +65,9 @@ def number(plaid_id):
     return int(plaid_id.rsplit("-", 1)[1])
 
 
+@pytest.mark.parametrize("early", [False, True])
 @pytest.mark.parametrize("seed", range(60))
-def test_every_purchase_is_in_once_with_what_was_decided(conn, seed):
+def test_every_purchase_is_in_once_with_what_was_decided(conn, seed, early):
     rng = random.Random(seed)
     bought = [purchase(rng, n, rng.randint(0, 30)) for n in range(rng.randint(4, 18))]
     login = add_login(conn, "Coastal", item_id="old", token="access-old")
@@ -89,8 +93,11 @@ def test_every_purchase_is_in_once_with_what_was_decided(conn, seed):
     truth = {p["n"]: (p["shop"], p["amount"], p["day"]) for p in bought}
     rows = [sent("new", p) for p in bought]
     rng.shuffle(rows)
+    if early:
+        rows.sort(key=lambda t: t["date"], reverse=True)
     a, b = sorted(rng.randint(0, len(rows)) for _ in range(2))
-    bank, at_once = Plaid("new", [rows[:a], rows[a:b], rows[b:]]), rng.random() < .3
+    parts = [rows[:a], [], rows[a:b], rows[b:]] if early else [rows[:a], rows[a:b], rows[b:]]
+    bank, at_once = Plaid("new", parts, early), rng.random() < .3
 
     def answer_all():
         while True:
