@@ -27,13 +27,12 @@ The **weekly check-in** is an optional card on Sunday: what was spent this week,
 For a couple who like to eat out at places where tables are hard to get. The question it answers: *which evenings are we both free, and where can we still realistically book on each?*
 
 - **Tracker.** A month calendar. Busy nights (read from Google Calendar) are dimmed; free nights show how many "fast-selling" places are still winnable. Below it: your planned nights, a live scan queue, and drop alarms.
-- **Board.** The next releases and nights with countdowns. **Drop mode** counts one release down full screen (it opens by itself two minutes before if the Board is on screen) and asks afterward whether you got the table.
+- **Board.** The next releases and nights with countdowns. **Drop mode** counts one release down full screen (it opens by itself two minutes before if the Board is on screen) and asks afterward whether you got the table. **Launch countdown**, beside the next release here and at the top of the Tracker in the twelve hours before one, opens a page you can leave up: it lists the next releases and goes to the booking page when the first one starts.
 - **Restaurants.** Your list, kept in Notion. Each place can carry a **release rule** stored as data, not prose: "30 days ahead at 10:00", "the 1st of each month for the next month", "phone only", "walk-in only". From that the app works out the exact moment a given night opens. A place with no known rule says so and gets no alarm. Deleting a place says first what goes with it, takes its alarms off, and moves its Notion page to the trash.
 - **Drop alarms.** Before a release you care about, a push 15 minutes ahead ("Be ready") and another 2 minutes ahead, plus a Google Calendar event as a backup.
 - **Check now.** Press it on a restaurant and night, and the server asks the booking site (Resy, OpenTable, SevenRooms or Tock) what is open. It is **read-only, anonymous and one check per press**: no account, nothing scheduled, and it never holds or books a table. Everything else the app says about availability ("open, good odds", "likely tight") is an estimate, and labeled as one.
 - **Planned nights.** Pick a place for a night, mark it booked with a time (with Gmail connected, a Resy or OpenTable confirmation does this for you), add a calendar hold, or download an `.ics` file. A night can be marked a **surprise**: the calendar and (if you use Money) the bank charge hide where you're going.
-- **Discoveries.** A search of food news each morning for new openings. Candidates land in a review list; nothing joins your restaurant list until you approve it.
-- **Launch.** A countdown board for the next releases, built to be glanced at like an airport departures board.
+- **Discoveries.** Inside Restaurants, behind its Your list | Discoveries switch. A search of food news each morning for new openings. Candidates land in a review list; nothing joins your restaurant list until you approve it.
 
 The restaurant data and release rules are New York-shaped, but the mechanics work for any city.
 

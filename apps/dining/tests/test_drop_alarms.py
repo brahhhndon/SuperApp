@@ -364,6 +364,26 @@ def test_api_alarms_carry_the_drop_as_a_utc_instant(client, db, calendar, clean_
         client.patch("/api/restaurants/{}".format(fausto["id"]), json={"starred": False})
 
 
+def test_api_alarms_say_which_have_a_booking_page_to_open(client, db, calendar, clean_alarms):
+    """Next up offers the Launch countdown beside a release (2027-01-01). Launch leaves out a place
+    with no booking link and would count down to another one, so the alarm says it has none."""
+    fausto = client.get("/api/restaurants", params={"q": "Fausto"}).json()[0]
+    path = "/api/restaurants/{}".format(fausto["id"])
+    client.patch(path, json={"starred": True})
+    try:
+        for url in ("https://resy.com/cities/ny/fausto", None):
+            assert client.patch(path, json={"booking_url": url}).status_code == 200
+            pending = client.get("/api/alarms").json()["pending"]
+            drop_alarms.sync_alarms(db, NOW)
+            written = client.get("/api/alarms").json()["alarms"]
+            launch = client.get("/api/launchpad/upcoming").json()["entries"]
+            assert pending and written
+            assert {a["has_link"] for a in pending + written} == {bool(url)}
+            assert bool([e for e in launch if e["restaurant_id"] == fausto["id"]]) == bool(url)
+    finally:
+        client.patch(path, json={"starred": False, "booking_url": fausto["booking_url"]})
+
+
 def test_api_sync_without_google_is_a_clear_message(client):
     body = client.post("/api/alarms/sync").json()
     assert body["ok"] is False

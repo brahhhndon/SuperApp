@@ -872,6 +872,9 @@ class AlarmInfo(BaseModel):
     # `drop_at` as a UTC instant ("…Z"), as LaunchpadEntry has it: Next up read the
     # zoneless New York time as the phone's own, an hour off in Mexico City (2026-11-15).
     drop_at_utc: str = ""
+    # Whether there is a booking page to go to: the Launch countdown has only those
+    # (`_launchpad_entries`), so Next up offers it for no other (2027-01-01).
+    has_link: bool = True
 
 
 class AlarmStatus(BaseModel):

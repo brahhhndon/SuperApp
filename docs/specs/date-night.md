@@ -199,6 +199,19 @@ leads with a search and filters, all in the address
 Nothing new is stored in Notion: both answers are read from fields it already
 has. If the guessed occasion is wrong often enough to matter, the next step is
 an "Occasion" property in Notion, the owner's to set (a decision for him).
+
+## Three tabs (2027-01-01)
+
+The owner chose to fold two tabs away: Date Night is Tracker · Board · Restaurants. Nothing was removed, and the
+addresses are the same, so old links, saved addresses and the palette's "Launch" and "Discoveries" still work.
+
+- **Discoveries** is inside Restaurants: a **Your list | Discoveries** switch over both (`PlacesSwitch`,
+  `components/DiningNav.jsx`), at `#admin` and `#discoveries`.
+- **Launch** opens from **Launch countdown** beside a release (`LaunchLink`), at `#launchpad?restaurant=<id>`, so it counts
+  down to the release it was pressed on. On the Board it is under the next drop, for the soonest release with a booking
+  page. On the Tracker it is in the Next up line in the twelve hours before a release, and that line stands at the top
+  then, over the calendar. A release with no booking page offers none, since Launch leaves those out (`has_link` on each alarm).
+
 ## Arranging on a phone (added 2026-11-01)
 
 Below the board's width, the five panels under the calendar (Live scan, Drop

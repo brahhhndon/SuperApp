@@ -63,6 +63,7 @@ def _to_info(row: DropAlarm) -> AlarmInfo:
             row.restaurant.effective_speed_tier if row.restaurant else None
         ),
         drop_at_utc=utc_iso(row.drop_at),
+        has_link=bool(row.restaurant and row.restaurant.booking_url),
     )
 
 
@@ -84,6 +85,7 @@ def _pending_info(alarm) -> AlarmInfo:
         summary=alarm.summary(),
         effective_speed_tier=alarm.restaurant.effective_speed_tier,
         drop_at_utc=utc_iso(alarm.drop_at),
+        has_link=bool(alarm.restaurant.booking_url),
     )
 
 

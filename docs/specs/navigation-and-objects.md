@@ -68,7 +68,7 @@ As built (2026-11-06): one list, no group headings, since the Library does not e
 
 ## Local navigation: `SectionTabs`
 
-**As built** (`web/src/shared/sections.js`): Date Night is Tracker · Board · Restaurants · Discoveries · Launch; Recipe Box is Box · Make something · This week · List; Money is Overview · Activity · Spending · Recurring · Settings. The table is the plan they came from.
+**As built** (`web/src/shared/sections.js`): Date Night is Tracker · Board · Restaurants (Discoveries is inside Restaurants and Launch inside Board since 2027-01-01, still at `#discoveries` and `#launchpad`); Recipe Box is Box · Make something · This week · List; Money is Overview · Activity · Spending · Recurring · Settings. The table is the plan they came from.
 
 | Section | Tabs |
 | --- | --- |
@@ -78,7 +78,7 @@ As built (2026-11-06): one list, no group headings, since the Library does not e
 | Trip mode | Plan · Places · Bookings (Muertos becomes a Collection) |
 | Career | Record · Tailor · Coach. As built: History · Tailor · Coach · Talks · More (Compare and Identity, still at `#compare` and `#identity`), 2026-11-06 |
 
-Max five tabs, each a route, sentence case, selected = underline plus weight, no overflow carousel. Object details never get section tabs. As built, every section draws them with the one shared `SectionTabs` (Date Night's Tracker · Restaurants · Discoveries · Launch pad and Trip's Plan · Explore · Book · Muertos · More too), and every set fits one row of a 393pt phone.
+Max five tabs, each a route, sentence case, selected = underline plus weight, no overflow carousel. Object details never get section tabs. As built, every section draws them with the one shared `SectionTabs` (Date Night's Tracker · Board · Restaurants and Trip's Plan · Explore · Book · Muertos · More too), and every set fits one row of a 393pt phone.
 
 ## List and detail
 

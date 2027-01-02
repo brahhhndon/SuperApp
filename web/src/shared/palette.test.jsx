@@ -28,7 +28,10 @@ describe('what it offers', () => {
     // The palette kept its own copy and fell behind when Date Night and
     // Career reordered theirs (Nov 6); both now read sections.js.
     const tabsFor = (name) => goItems().filter((x) => x.label.startsWith(`${name}: `)).map((x) => x.label.slice(name.length + 2));
-    expect(tabsFor('Date Night')).toEqual(['Board', 'Restaurants', 'Discoveries', 'Launch']);
+    expect(tabsFor('Date Night')).toEqual(['Board', 'Launch', 'Restaurants', 'Discoveries']);
+    // Inside a tab since 2027-01-01, and still a word away here, at the addresses they had.
+    expect(goItems().find((x) => x.id === 'go-dining-launchpad').href).toBe('/dining#launchpad');
+    expect(goItems().find((x) => x.id === 'go-dining-discoveries').href).toBe('/dining#discoveries');
     expect(tabsFor('Career')).toEqual(['History', 'Tailor', 'Coach', 'Talks', 'Compare', 'Identity']);
     expect(goItems().find((x) => x.label === 'Career: Identity').href).toBe('/career#identity');
     expect(goItems().find((x) => x.label === 'Money: Activity').href).toBe('/money#activity');

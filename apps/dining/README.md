@@ -292,7 +292,8 @@ Two ways to use what's left, and they stack:
 
 ### The in-app page
 
-**Launch pad ›** in the header, or `#launchpad` directly. Shows a live
+**Launch countdown** beside a release (on the Board, and at the top of the
+Tracker in the twelve hours before one), or `#launchpad` directly. Shows a live
 countdown to the next starred restaurant's drop; at zero, the tab navigates
 itself straight to the booking page. Works on a phone — pull it up on the
 lock-screen-adjacent tab a minute before a hard drop and hold your thumb over
@@ -320,8 +321,8 @@ Only fires while the Mac is on, awake, and you're logged in.
 
 New or recently-opened restaurants, surfaced from news search — Greenpoint
 first, then the rest of Brooklyn, then Manhattan. **Never added to the
-tracker automatically.** Every one goes through **Discoveries ›** in the
-header, where you Approve, Dismiss, or Snooze it.
+tracker automatically.** Every one goes through **Discoveries**, a switch
+at the top of Restaurants, where you Approve, Dismiss, or Snooze it.
 
 - **Approve** opens the same add-restaurant form as clicking "+ New
   restaurant" by hand, pre-filled with what the news said (name,

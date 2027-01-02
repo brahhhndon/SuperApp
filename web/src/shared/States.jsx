@@ -438,7 +438,7 @@ export default function States() {
         </State>
         <State name="links (Date Night's screens)">
           <SectionTabs label="Date Night tabs (states)" current="#admin" onChoose={() => {}}
-            tabs={[['', 'Tracker'], ['#admin', 'Restaurants'], ['#discoveries', 'Discoveries'], ['#launchpad', 'Launch pad']]
+            tabs={[['', 'Tracker'], ['#board', 'Board'], ['#admin', 'Restaurants']]
               .map(([hash, l]) => ({ id: hash || 'tracker', label: l, href: `/dining${hash}` }))} />
         </State>
       </section>

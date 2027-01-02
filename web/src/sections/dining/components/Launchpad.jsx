@@ -204,6 +204,8 @@ export default function Launchpad({ onClose, route }) {
   }, [load]);
 
   const next = pickNext(entries, focus);
+  // Asked for one release and showing another's: said, never shown as if it were the one asked for.
+  const swapped = Boolean(next) && focus != null && next.restaurant_id !== focus;
   const awake = useWakeLock(Boolean(next));
 
   // A rolling-window restaurant (Fausto, Chez Ma Tante...) drops every
@@ -278,7 +280,7 @@ export default function Launchpad({ onClose, route }) {
       <div className="dn-topbar">
         <p className="dn-eyebrow">Date Night</p>
         <button type="button" className="dn-manage" onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer" }}>
-          ‹ Back to the tracker
+          ‹ Back to the board
         </button>
       </div>
       <h1 className="dn-title">Launch pad</h1>
@@ -301,6 +303,12 @@ export default function Launchpad({ onClose, route }) {
           Nothing starred or planned is coming up with a booking link. Star a fast-selling
           restaurant on its card, or plan a night there, and its next drop shows up here.
         </div>
+      )}
+
+      {swapped && (
+        <p className="dn-flag" role="status">
+          The release you opened has passed or is no longer followed. This is the next one.
+        </p>
       )}
 
       {next && (

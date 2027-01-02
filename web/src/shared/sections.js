@@ -10,7 +10,8 @@ import { canSee } from './viewer.js';
 // "Section: Tab". One list for both, so the palette cannot fall out of step
 // again as it did when Date Night and Career reordered theirs (Nov 6). A tab's
 // address is `#id`, except where `hash` says otherwise; a tab with `pages`
-// holds those pages (Career's More), which the palette lists in its place.
+// holds those pages (Career's More, Date Night's Restaurants), which the
+// palette lists in its place.
 
 const EVERY_SECTION = [
   {
@@ -23,11 +24,10 @@ const EVERY_SECTION = [
     tabs: [
       { id: 'tracker', hash: '', label: 'Tracker' },
       // The airport board (2026-11-14): Drops | Nights, Drop mode, the Missed flow.
-      { id: 'board', label: 'Board' },
-      // Restaurants before Discoveries (2026-11-06).
-      { id: 'admin', label: 'Restaurants' },
-      { id: 'discoveries', label: 'Discoveries' },
-      { id: 'launchpad', label: 'Launch' },
+      // Launch opens from a button beside a release, and Discoveries from a switch
+      // inside Restaurants; both were tabs until 2027-01-01. Their addresses stay.
+      { id: 'board', label: 'Board', pages: [{ id: 'board', label: 'Board' }, { id: 'launchpad', label: 'Launch' }] },
+      { id: 'admin', label: 'Restaurants', pages: [{ id: 'admin', label: 'Restaurants' }, { id: 'discoveries', label: 'Discoveries' }] },
     ],
   },
   {

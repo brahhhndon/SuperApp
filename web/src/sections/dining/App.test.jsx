@@ -304,8 +304,18 @@ describe('navigating away and back', () => {
     render(<MemoryRouter><DiningApp /></MemoryRouter>);
     await ready();
 
-    await user.click(screen.getByRole('link', { name: /Discoveries/ }));
+    // Inside Restaurants since 2027-01-01: its switch, which keeps the keyboard.
+    api.restaurants.mockResolvedValue([]);
+    await user.click(screen.getByRole('link', { name: 'Restaurants' }));
+    await user.click(await screen.findByRole('button', { name: 'Discoveries' }));
     expect(await screen.findByRole('heading', { name: 'Discoveries' })).toBeTruthy();
+    expect(window.location.hash).toBe('#discoveries');
+    expect(screen.getByRole('link', { name: 'Restaurants' }).getAttribute('aria-current')).toBe('page');
+    expect(document.activeElement).toBe(screen.getByRole('button', { name: 'Discoveries' }));
+    await user.click(screen.getByRole('button', { name: 'Your list' }));
+    expect(await screen.findByRole('heading', { name: 'Restaurants' })).toBeTruthy();
+    await user.click(screen.getByRole('link', { name: 'Tracker' }));
+    expect(await screen.findByRole('heading', { name: 'Date Night' })).toBeTruthy();
   });
 });
 

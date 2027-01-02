@@ -128,36 +128,65 @@ describe('what comes first', () => {
 
 describe('rendering', () => {
   it('renders nothing rather than an empty bar', () => {
-    const { container } = render(<NextUp alarms={null} dropChecks={[]} plans={[]} />);
+    const { container } = render(<NextUp near={false} alarms={null} dropChecks={[]} plans={[]} />);
     expect(container.querySelector('.dn-nextup')).toBeNull();
   });
 
   it('says what kind of thing it is in a word, as a status', () => {
-    const { container } = render(<NextUp alarms={null} dropChecks={[{ name: 'Blue Hill' }]} plans={[]} />);
+    const { container } = render(<NextUp near={false} alarms={null} dropChecks={[{ name: 'Blue Hill' }]} plans={[]} />);
     const pill = container.querySelector('.status-pill');
     expect(pill.textContent).toBe('To confirm');
   });
 
   it('is announced, because it changes without the page moving', () => {
-    render(<NextUp alarms={null} dropChecks={[{ name: 'Blue Hill' }]} plans={[]} />);
+    render(<NextUp near={false} alarms={null} dropChecks={[{ name: 'Blue Hill' }]} plans={[]} />);
     expect(screen.getByRole('status')).toBeTruthy();
   });
 });
 
 describe('an idle drop path is said, not folded away', () => {
   it('says nothing is armed when nothing is starred or planned', () => {
-    render(<NextUp alarms={{ idle: true, alarms: [], pending: [] }} dropChecks={[]} plans={[]} />);
+    render(<NextUp near={false} alarms={{ idle: true, alarms: [], pending: [] }} dropChecks={[]} plans={[]} />);
     expect(screen.getByRole('note').textContent).toMatch(/No drop alarms are set: nothing is starred or planned/);
   });
 
   it('keeps the next night beside it', () => {
-    render(<NextUp alarms={{ idle: true }} dropChecks={[]} plans={[{ date: '2099-01-01', display_name: 'Fausto' }]} />);
+    render(<NextUp near={false} alarms={{ idle: true }} dropChecks={[]} plans={[{ date: '2099-01-01', display_name: 'Fausto' }]} />);
     expect(screen.getByRole('status').textContent).toContain('Fausto');
     expect(screen.getByRole('note')).toBeTruthy();
   });
 
   it('is quiet when something is armed', () => {
-    const { container } = render(<NextUp alarms={{ idle: false, alarms: [], pending: [] }} dropChecks={[]} plans={[]} />);
+    const { container } = render(<NextUp near={false} alarms={{ idle: false, alarms: [], pending: [] }} dropChecks={[]} plans={[]} />);
+    expect(container.innerHTML).toBe('');
+  });
+});
+
+describe('a release that is near', () => {
+  // The line reads the app's clock, so these are made from it.
+  const inMinutes = (n, over = {}) => alarm({ restaurant_id: 7, drop_at_utc: new Date(Date.now() + n * 60000).toISOString(), ...over });
+  const launch = () => screen.queryByRole('link', { name: 'Launch countdown for Torrisi' });
+
+  it('stands in its own place, with the way to Launch', () => {
+    const alarms = { alarms: [inMinutes(40)] };
+    const { rerender, container } = render(<NextUp near alarms={alarms} dropChecks={[]} plans={[]} />);
+    expect(screen.getByRole('status').textContent).toMatch(/Torrisi opens in 4[01] min/);
+    expect(launch().getAttribute('href')).toBe('/dining#launchpad?restaurant=7');
+    rerender(<NextUp near={false} alarms={alarms} dropChecks={[]} plans={[]} />);
+    expect(container.innerHTML).toBe('');
+  });
+
+  it('offers no Launch once it has opened, or without a booking page', () => {
+    const { rerender } = render(<NextUp near alarms={{ alarms: [inMinutes(-5)] }} dropChecks={[]} plans={[]} />);
+    expect(screen.getByRole('status').textContent).toContain('opens now');
+    expect(launch()).toBeNull();
+    rerender(<NextUp near alarms={{ alarms: [inMinutes(40, { has_link: false })] }} dropChecks={[]} plans={[]} />);
+    expect(screen.getByRole('status')).toBeTruthy();
+    expect(launch()).toBeNull();
+  });
+
+  it('leaves everything that is not a release to the other place', () => {
+    const { container } = render(<NextUp near alarms={{ idle: true }} dropChecks={[{ name: 'Blue Hill' }]} plans={[]} />);
     expect(container.innerHTML).toBe('');
   });
 });
