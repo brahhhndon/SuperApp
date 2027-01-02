@@ -19,7 +19,9 @@ const count = (page) => page.locator('.dn-find-count');
 /**
  * Until the disclosure named `title` is open and shared/reveal.js has nothing
  * left to scroll: the panel fits above the screen's foot, or the trigger is
- * already at the top, or the page cannot scroll further. reveal.js's own rule.
+ * already at the top, or the page cannot scroll further. reveal.js's own rule,
+ * to within a pixel: WebKit stops a scroll on a whole one, so a panel that
+ * asked for 190.6px is left 0.6px short (2027-01-01).
  */
 async function revealed(page, title) {
   await expect.poll(() => page.evaluate((name) => {
@@ -29,8 +31,8 @@ async function revealed(page, title) {
     const panel = document.getElementById(trigger.getAttribute('aria-controls')) || trigger.nextElementSibling;
     if (!panel) return false;
     const sticky = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--shell-bar-h')) || 0;
-    const fits = panel.getBoundingClientRect().bottom - innerHeight + 16 <= 0.5;
-    const topped = trigger.getBoundingClientRect().top - sticky <= 0.5;
+    const fits = panel.getBoundingClientRect().bottom - innerHeight + 16 < 1;
+    const topped = trigger.getBoundingClientRect().top - sticky < 1;
     const end = scrollY + innerHeight >= document.documentElement.scrollHeight - 1;
     return fits || topped || end;
   }, title)).toBe(true);
