@@ -76,6 +76,15 @@ describe('at zero', () => {
     const link = screen.getByRole('link', { name: /Open Carbone's booking page/ });
     expect(link.getAttribute('href')).toBe('https://resy.com/cities/ny/carbone');
     expect(href).toBe(null);
+    expect(screen.queryByText(/The release you opened/)).toBeNull();
+  });
+
+  it('says so when the release asked for is not there and the next one is shown', async () => {
+    globalThis.__now = Date.parse('2026-12-01T14:58:00Z');
+    api.launchpadUpcoming.mockResolvedValue({ entries: [entry()], server_time: '2026-12-01T09:58:00',
+      server_now: '2026-12-01T14:58:00.000Z' });
+    await act(async () => { render(<Launchpad route="#launchpad?restaurant=99" onClose={() => {}} />); });
+    expect(screen.getByText(/The release you opened has passed or is no longer followed/)).toBeTruthy();
   });
 });
 
