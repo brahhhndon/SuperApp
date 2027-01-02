@@ -3,7 +3,7 @@ import api from "../api.js";
 import { twelveHour } from "../../../shared/time.js";
 import Pending, { usePending } from "../../../shared/Pending.jsx";
 import { isPartner } from "../../../shared/viewer.js";
-import { hasReleaseRule } from "../board.js";
+import { hasReleaseRule, isResy } from "../board.js";
 import { budgetLine, useNightCosts } from "../costs.js";
 import { isBooked, todayHere } from "../planning.jsx";
 import { mealsLine, ReserveLink, Sources, SpeedMeter } from "./RestaurantCard.jsx";
@@ -12,6 +12,9 @@ import { mealsLine, ReserveLink, Sources, SpeedMeter } from "./RestaurantCard.js
 const LOOK = 21;
 const OFFERED = 4;
 const WEEKEND = [5, 6, 0];
+// Evenings with a table shown before "Show all": a screenful on the phone.
+const SHOWN = 6;
+const SAYS = { table: "Has a table", sold_out: "Sold out", closed: "Closed", not_yet: "Not released yet" };
 
 /** The nights to offer: the next Fridays, Saturdays and Sundays still free, or any if there are none. */
 export function toOffer(nights) {
@@ -26,6 +29,9 @@ export function toOffer(nights) {
  * Thai" ended in a data form and the place had to be found again inside a night; for the
  * partner a tap opened nothing. The form is behind Edit, the owner's only.
  *
+ * At a Resy place, "Check our nights" (2027-01-01) asks Resy once which of the free evenings have a
+ * table, and the nights to plan become those. It never says at what time, and nothing is saved.
+ *
  * `planning` is usePlanning's, and `planned` counts its changes: a new one reads the nights again.
  */
 export default function PlaceCard({ restaurant: r, planning, planned, onStar, onEdit }) {
@@ -34,6 +40,11 @@ export default function PlaceCard({ restaurant: r, planning, planned, onStar, on
   const [problem, setProblem] = useState("");
   const [other, setOther] = useState("");
   const [busy, setBusy] = useState("");
+  const [taken, setTaken] = useState([]);
+  const [checking, setChecking] = useState(false);
+  const [checked, setChecked] = useState(null);
+  const [unchecked, setUnchecked] = useState("");
+  const [all, setAll] = useState(false);
   const budget = budgetLine(r, useNightCosts());
   const alarmable = hasReleaseRule(r);
 
@@ -43,6 +54,7 @@ export default function PlaceCard({ restaurant: r, planning, planned, onStar, on
       if (!live) return;
       setNights(answer.nights);
       setHere(plans.filter((p) => p.restaurant_id === r.id));
+      setTaken(plans.filter((p) => p.status !== "cancelled").map((p) => p.date));
       setProblem("");
     }).catch((error) => {
       if (!live) return;
@@ -62,7 +74,28 @@ export default function PlaceCard({ restaurant: r, planning, planned, onStar, on
     }
   };
 
-  const offered = toOffer(nights || []);
+  const check = async () => {
+    setChecking(true);
+    // An answer from before never stands beside a check that failed.
+    setChecked(null);
+    setUnchecked("");
+    setAll(false);
+    try {
+      setChecked(await api.checkNights(r.id));
+    } catch (error) {
+      setUnchecked(error.message || String(error));
+    } finally {
+      setChecking(false);
+    }
+  };
+
+  const says = Object.fromEntries((checked?.nights || []).map((n) => [n.date, SAYS[n.says]]));
+  const tables = (checked?.nights || []).filter((n) => n.says === "table" && !taken.includes(n.date));
+  const offered = tables.length ? tables.slice(0, all ? undefined : SHOWN) : toOffer(nights || []);
+  const words = (n) => {
+    const said = says[n.date] || twelveHour(n.verdict_head);
+    return n.block_type === "maybe" ? `Maybe busy · ${said}` : said;
+  };
   return (
     <div className="dn-cbody">
       {r.drop_type !== "none" && <SpeedMeter speed={r.speed_tier} />}
@@ -85,13 +118,38 @@ export default function PlaceCard({ restaurant: r, planning, planned, onStar, on
           <h3 className="dn-planfor-title">Plan it for</h3>
           {waiting && <Pending label="Reading the next nights" />}
           {problem && <p className="dn-flag" role="alert">Couldn’t read the next nights: {problem}</p>}
+          {checked && (
+            <div role="status">
+              <p className="dn-tip">{checked.message}{checked.rest ? ` ${checked.rest}.` : ""}</p>
+              {checked.asked && (
+                <p className="dn-tip">
+                  {tables.length > 0 && "Resy’s calendar doesn’t give the time, so look before you book. "}
+                  Checked {checked.checked_label}.
+                </p>
+              )}
+            </div>
+          )}
           {offered.map((n) => (
             <button type="button" className="btn dn-planfor-night" key={n.date} disabled={Boolean(busy)}
               aria-busy={busy === n.date || undefined} onClick={() => plan(n.date)}>
               <b>{n.date_label}</b>
-              <span>{n.block_type === "maybe" ? `Maybe busy · ${twelveHour(n.verdict_head)}` : twelveHour(n.verdict_head)}</span>
+              <span>{words(n)}</span>
             </button>
           ))}
+          {tables.length > offered.length && (
+            <button type="button" className="btn" onClick={() => setAll(true)}>Show all {tables.length}</button>
+          )}
+          {unchecked && (
+            <p className="dn-flag" role="alert">
+              Couldn’t check your nights: {unchecked} This doesn’t mean there is no table.
+            </p>
+          )}
+          {r.live_check && isResy(r.booking_url) && (
+            <button type="button" className="btn btn-accent" onClick={check} disabled={checking} aria-busy={checking || undefined}
+              title="Ask Resy once which of your free evenings have a table. Read-only; never books.">
+              {checking ? "Asking Resy…" : checked ? "Check our nights again" : "Check our nights"}
+            </button>
+          )}
           <form className="dn-form" onSubmit={(event) => { event.preventDefault(); plan(other); }}>
             <label className="dn-field">
               <span className="dn-label">Another night</span>

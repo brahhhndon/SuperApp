@@ -92,6 +92,8 @@ export const api = {
   // Your say on going: "yes" (Want to go), "no" (Not for me), or null to take it back.
   voteRestaurant: (id, vote) => request(`/api/restaurants/${id}/vote`, { method: "PUT", body: { vote } }),
   restaurantNights: (id, params) => request(`/api/restaurants/${id}/nights`, { params }),
+  // Check our nights: which free evenings have a table, from one read of Resy's calendar. Saves nothing.
+  checkNights: (id) => request(`/api/restaurants/${id}/check-nights`, { method: "POST" }),
   exportRestaurants: () => request("/api/restaurants/export"),
   importRestaurants: (payload) =>
     request("/api/restaurants/import", { method: "POST", body: payload }),

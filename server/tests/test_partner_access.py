@@ -333,6 +333,7 @@ PARTNER_OPEN = [
     "POST /api/dining/drop-checks/{restaurant_id}/accept",
     "POST /api/dining/planned-nights",
     "POST /api/dining/planned-nights/{night_id}/confirm",
+    "POST /api/dining/restaurants/{restaurant_id}/check-nights",
     "POST /api/dining/scans",
     "POST /api/dining/scans/live",
     "POST /api/dining/scans/queue",

@@ -22,6 +22,9 @@ export const STATUS_LOOK = {
 
 export const STATUS_ORDER = Object.keys(STATUS_LOOK);
 
+/** Whether a booking link is a Resy page, the one site whose calendar answers for many nights at once. */
+export const isResy = (url) => /resy\.com\/cities\//i.test(url || '');
+
 /**
  * Whether the app knows when a restaurant releases a night, so that a star
  * means an alarm: the server's rule (booking_window.py `has_release_rule`).

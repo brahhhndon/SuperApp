@@ -17,6 +17,8 @@ from core import attribution
 from app.database import get_db
 from app.models import CalendarBlock, PlannedNight, Restaurant
 from app.schemas import (
+    CheckedNight,
+    CheckNightsOut,
     ImportChange,
     ImportReport,
     ImportRequest,
@@ -498,27 +500,10 @@ def window_preview(payload: WindowPreviewRequest) -> WindowPreviewResponse:
     )
 
 
-@router.get("/{restaurant_id}/nights", response_model=RestaurantOpportunities)
-def restaurant_nights(
-    restaurant_id: int,
-    db: Session = Depends(get_db),
-    limit: int = Query(default=8, ge=1, le=40),
-    include_unavailable: bool = False,
-    soonest: bool = Query(default=False, description="The next nights in order, open or not (to plan one)"),
-) -> RestaurantOpportunities:
-    """"I want Torrisi — when do I set an alarm?"
-
-    The tracker answers night-by-night: pick a date, see every restaurant. This
-    is the question asked the other way round, which otherwise means opening
-    each night in turn until you find one whose window hasn't dropped.
-    """
-    restaurant = db.get(Restaurant, restaurant_id)
-    if restaurant is None:
-        raise HTTPException(status_code=404, detail="No restaurant with id {}".format(restaurant_id))
-
-    now = now_local()
-    horizon = (restaurant.days_out or 0) + 75
-
+def _coming_nights(db: Session, restaurant: Restaurant, now: datetime, horizon: int,
+                   include_unavailable: bool = False) -> List[RestaurantOpportunity]:
+    """Every night from tomorrow that the restaurant is open for and nobody is busy, each marked when it
+    is already planned. With `include_unavailable`, the busy and booked ones too."""
     blocks = {
         row.date: row
         for row in db.scalars(select(CalendarBlock).where(CalendarBlock.date >= now.date())).all()
@@ -564,6 +549,90 @@ def restaurant_nights(
                 already_planned=night in planned,
             )
         )
+    return candidates
+
+
+@router.post("/{restaurant_id}/check-nights", response_model=CheckNightsOut)
+def check_nights(restaurant_id: int, db: Session = Depends(get_db)) -> CheckNightsOut:
+    """Check our nights: which free evenings have a table for two, from one read of Resy's calendar
+    (`core/availability.py`). Read-only and anonymous, one press one check, and nothing is saved: no scan
+    either, since a day with a table may only have one at 10:30pm.
+    """
+    from core import availability, clock
+
+    restaurant = db.get(Restaurant, restaurant_id)
+    if restaurant is None:
+        raise HTTPException(status_code=404, detail="No restaurant with id {}".format(restaurant_id))
+    if restaurant.closed:
+        raise HTTPException(status_code=422, detail="{} is marked Closed.".format(restaurant.name))
+    now = now_local()
+    free = [n for n in _coming_nights(db, restaurant, now, availability.CALENDAR_DAYS) if not n.already_planned]
+    if not free:
+        return CheckNightsOut(asked=False, message="You have no free evening in the next {} days that {} is open "
+                              "for, so Resy wasn’t asked.".format(availability.CALENDAR_DAYS, restaurant.name))
+    try:
+        found = availability.days_with_tables(restaurant.booking_url, now.date(),
+                                              venue_id=restaurant.platform_venue_id)
+    except availability.CannotCheck as exc:
+        raise HTTPException(status_code=422, detail=str(exc))
+    except availability.CheckFailed as exc:
+        raise HTTPException(status_code=502, detail=str(exc))
+
+    by: Dict[str, List[RestaurantOpportunity]] = {"table": [], "sold_out": [], "closed": [], "not_yet": [], "unknown": []}
+    for night in free:
+        said = found.days.get(night.date, "unknown")
+        # Nothing there before the release is not "sold out", as in Check now: past the last day Resy says
+        # it is booking or, when it doesn't say, not released yet by what is saved for the place.
+        released = night.date <= found.last_day if found.last_day else night.state != "upcoming"
+        if said != "table" and not released:
+            said = "not_yet"
+        by[said].append(night)
+    tables, answered = len(by["table"]), len(by["table"]) + len(by["sold_out"]) + len(by["closed"])
+    evenings = "{} free evening{}".format(len(free), "" if len(free) == 1 else "s")
+    through = "through {}".format(fmt_short(free[-1].date))
+    if tables:
+        message = "Resy has a table for 2 on {} of your {} {}.".format(tables, evenings, through)
+    elif answered == len(free):
+        message = "Resy has no table for 2 on your {} {}.".format(evenings, through)
+    elif answered:
+        message = "Resy has no table for 2 on the {} of your {} it {}.".format(
+            answered, evenings, "answered for" if by["unknown"] else "is booking")
+    elif len(by["not_yet"]) == len(free):
+        message = "Resy isn’t booking any of your {} yet.".format(evenings)
+    else:
+        message = "Resy didn’t say whether your {} have a table.".format(evenings)
+    rest = [words.format(len(by[key])) for key, words in (
+        ("sold_out", "{} sold out"), ("closed", "{} closed"), ("not_yet", "{} not released yet"),
+        ("unknown", "{} without an answer")) if by[key]]
+    return CheckNightsOut(
+        message=message, rest=", ".join(rest),
+        nights=sorted((CheckedNight(date=n.date, date_label=n.date_label, says=says, block_type=n.block_type)
+                       for says, those in by.items() for n in those), key=lambda n: n.date),
+        checked_label=clock.moment(now))
+
+
+@router.get("/{restaurant_id}/nights", response_model=RestaurantOpportunities)
+def restaurant_nights(
+    restaurant_id: int,
+    db: Session = Depends(get_db),
+    limit: int = Query(default=8, ge=1, le=40),
+    include_unavailable: bool = False,
+    soonest: bool = Query(default=False, description="The next nights in order, open or not (to plan one)"),
+) -> RestaurantOpportunities:
+    """"I want Torrisi — when do I set an alarm?"
+
+    The tracker answers night-by-night: pick a date, see every restaurant. This
+    is the question asked the other way round, which otherwise means opening
+    each night in turn until you find one whose window hasn't dropped.
+    """
+    restaurant = db.get(Restaurant, restaurant_id)
+    if restaurant is None:
+        raise HTTPException(status_code=404, detail="No restaurant with id {}".format(restaurant_id))
+
+    now = now_local()
+    horizon = (restaurant.days_out or 0) + 75
+
+    candidates = _coming_nights(db, restaurant, now, horizon, include_unavailable)
 
     # The question being asked is "when do I set an alarm", so nights whose
     # window hasn't dropped come first — taking the next `limit` dates

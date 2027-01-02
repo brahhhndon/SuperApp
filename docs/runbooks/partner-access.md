@@ -134,7 +134,7 @@ means hers): `/overview` accounts' `owner`, `/who-paid` and `/who-saved` owners,
 `/api/events` (the server's time; his sent pages never reach her), her own push routes, Today's own `/api/today/*` (her triage, feedback log, mode chip
 and evening wrap-up, kept per person in `today.db`; a surprise makes no card), and for Date Night the planned nights (read, plan, change, remove:
 see below), the first screen, the calendar's months and blocks, a night's detail, the alarms, drop checks,
-discoveries, scans and launch pad (reads), and the star on a restaurant. **Closed to her:** making a calendar
+discoveries, scans and launch pad (reads), Check our nights on a Resy place (2027-01-01; it saves nothing), and the star on a restaurant. **Closed to her:** making a calendar
 hold, or taking one off a night that stays (**his** Google Calendar), a restaurant's creation, removal and import, Measure all, scans and
 live checks, a discovery's decision, calendar blocks, `calendar/available` and `calendar/sync`, settings, backups,
 Google's own, prime-speed, sending a page to another screen (`/api/handoff`), the weekly review,

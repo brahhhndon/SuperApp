@@ -730,6 +730,9 @@ PARTNER_RULES: Tuple[Rule, ...] = _rules(
     # already has on his calendar ("Yes, move it"), written as the app (as_the_app), and makes none.
     # A surprise is refused by the route as every other change to one is.
     ("POST", r"^/api/dining/planned-nights/[0-9]+/confirm/?$"),
+    # Check our nights (2027-01-01): a live check like Check now, which is hers since 2026-11-13 (below).
+    # It reads Resy once, saves nothing, and a surprise's evening is only one that isn't free.
+    ("POST", r"^/api/dining/restaurants/[0-9]+/check-nights/?$"),
     ("PATCH", r"^/api/dining/restaurants/[^/]+/?$"),
     # Her vote on a restaurant, Want to go or Not for me (the owner, 2026-11-14:
     # partner voting, "Yes"): her own, beside his; the route changes nothing else.

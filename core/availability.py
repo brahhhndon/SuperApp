@@ -65,7 +65,7 @@ import re
 import threading
 from dataclasses import dataclass, field
 from datetime import date, datetime, timedelta, timezone
-from typing import Any, Callable, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional, Tuple
 from urllib.parse import urlparse
 
 import httpx
@@ -428,21 +428,79 @@ def measure_window(url: Optional[str], today: date, party: int = 2, http: Option
             raise CannotCheck("Measuring reads Resy's calendar. {} answers one night at a time, so its window "
                               "can't be read in one check.".format(PLATFORM_NAMES[platform]))
         raise CannotCheck(why_not(url))
+    found_id, calendar = _resy_calendar(page, today, today + timedelta(days=MEASURE_DAYS), party, http, venue_id)
+    last = _iso_day(calendar.get("last_calendar_day"))
+    if last is None:
+        raise CheckFailed("Resy's calendar didn't say how far ahead it books.")
+    return Window(platform="resy", last_day=last, venue_id=str(found_id))
+
+
+def _resy_calendar(page: Dict[str, str], start: date, end: date, party: int, http: Optional[httpx.Client],
+                   venue_id: Optional[str]) -> Tuple[int, Dict[str, Any]]:
+    """A venue's calendar between two dates, in one request (and the venue lookup, when its id isn't known)."""
     owned = http is None
     http = http or httpx.Client(timeout=TIMEOUT)
     try:
         found_id = _resy_venue_id(http, page, venue_id)
         calendar = _resy_get(http, "4/venue/calendar", {
-            "venue_id": found_id, "num_seats": party, "start_date": today.isoformat(),
-            "end_date": (today + timedelta(days=MEASURE_DAYS)).isoformat()})
+            "venue_id": found_id, "num_seats": party, "start_date": start.isoformat(), "end_date": end.isoformat()})
     finally:
         if owned:
             http.close()
+    return found_id, calendar if isinstance(calendar, dict) else {}
+
+
+def _iso_day(value: Any) -> Optional[date]:
     try:
-        last = date.fromisoformat(str((calendar or {}).get("last_calendar_day")))
-    except ValueError as exc:
-        raise CheckFailed("Resy's calendar didn't say how far ahead it books.") from exc
-    return Window(platform="resy", last_day=last, venue_id=str(found_id))
+        return date.fromisoformat(str(value))
+    except ValueError:
+        return None
+
+
+# ── Which days have a table at all ───────────────────────────────────────────
+
+# As far ahead as the one trial request asked (2027-01-01); every day came back in one answer.
+CALENDAR_DAYS = 59
+# Resy's words for a day, and ours. Any other word, or no word, is a day Resy didn't answer for:
+# it must never read as "no table".
+_RESY_DAY = {"available": "table", "sold out": "sold_out", "closed": "closed"}
+
+
+@dataclass
+class Days:
+    """What a booking page's calendar says of each day it answered for: 'table', 'sold_out' or 'closed'.
+    A day that isn't in `days` was not answered. `last_day` is the last one it is booking, when it says."""
+    days: Dict[date, str]
+    last_day: Optional[date] = None
+    checked_at: datetime = field(default_factory=lambda: datetime.now(timezone.utc))
+
+
+def days_with_tables(url: Optional[str], today: date, party: int = 2, http: Optional[httpx.Client] = None,
+                     venue_id: Optional[str] = None) -> Days:
+    """Which of the next CALENDAR_DAYS days have a table, from Resy's own calendar.
+
+    Resy only, in one calendar request (plus the venue lookup the first time), like `measure_window`. The
+    calendar says that a day has a table and never at what time, so a 10:30pm one counts too.
+    """
+    page = resy_page(url)
+    if page is None:
+        platform = platform_of(url)
+        if platform in PLATFORM_NAMES and platform != "resy":
+            raise CannotCheck("Checking your nights reads Resy's calendar, and this place books on {}.".format(
+                PLATFORM_NAMES[platform]))
+        raise CannotCheck(why_not(url))
+    _, calendar = _resy_calendar(page, today, today + timedelta(days=CALENDAR_DAYS), party, http, venue_id)
+    days: Dict[date, str] = {}
+    scheduled = calendar.get("scheduled")
+    for entry in scheduled if isinstance(scheduled, list) else []:
+        inventory = entry.get("inventory") if isinstance(entry, dict) else None
+        day = _iso_day(entry.get("date")) if isinstance(inventory, dict) else None
+        said = _RESY_DAY.get(re.sub(r"[-_\s]+", " ", str(inventory.get("reservation")).lower())) if day else None
+        if day and said:
+            days[day] = said
+    if not days:
+        raise CheckFailed("Resy's calendar didn't say which days have a table. Try again in a minute, or look on Resy.")
+    return Days(days=days, last_day=_iso_day(calendar.get("last_calendar_day")))
 
 
 # ── OpenTable, through Apify ─────────────────────────────────────────────────

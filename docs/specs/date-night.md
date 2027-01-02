@@ -100,6 +100,16 @@ still opens the form, where Measure on Resy is. It is in the address
 its filters where they were, Back from its form is back to the card, and a reload opens it again. The nights come from
 `GET /restaurants/{id}/nights?soonest=true`.
 
+**Check our nights** (2027-01-01, the owner: "Yes, plan it"), on that card at a Resy place only. One press reads Resy's
+calendar once, for two people and the next 59 days, and the nights to plan become the free evenings with a table: six,
+then Show all. Free is what the card already means by it: nobody busy, nothing planned, and the place open that night. A
+sentence counts the other evenings as sold out, closed, not released yet or without an answer. The calendar never gives
+a time, and the card says so. With no table on any, the offered nights stay and each says what Resy said. A failed
+answer, or a word the app doesn't know, is said as that and never as "no table"; an earlier answer goes when a new check
+starts. Nothing is saved: no scan, no venue id, no link status. The first press at a place whose Resy id isn't known
+asks Resy for that id too, as Measure does. OpenTable, SevenRooms and Tock places don't have the button. It is open to
+his partner, as Check now is (`POST /restaurants/{id}/check-nights`).
+
 **A new restaurant's form starts blank** (2026-12-29): no price, platform, release type, days out or drop hour is
 filled in ahead, since a guess saved there read as a fact. The release preview asks for the drop hour instead of
 showing midnight. To have the details read from a page, paste its link in Add (`capture-and-search.md`).

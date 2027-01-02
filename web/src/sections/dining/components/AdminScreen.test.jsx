@@ -21,7 +21,7 @@ vi.mock('../api.js', () => ({
     restaurants: vi.fn(), createRestaurant: vi.fn(), discovery: vi.fn(), approveDiscovery: vi.fn(), updateRestaurant: vi.fn(), deleteRestaurant: vi.fn(), settings: vi.fn(), availableCalendars: vi.fn(),
     saveSettings: vi.fn(), previewWindow: vi.fn(), measureWindow: vi.fn(),
     measureAll: vi.fn(), measureAllProgress: vi.fn(),
-    restaurantNights: vi.fn(), plans: vi.fn(), plansNow: vi.fn(), plan: vi.fn(),
+    restaurantNights: vi.fn(), plans: vi.fn(), plansNow: vi.fn(), plan: vi.fn(), checkNights: vi.fn(),
   },
 }));
 
@@ -202,6 +202,83 @@ describe('a place opened from the list (2026-12-28)', () => {
     await userEvent.click(within(row).getByRole('button', { name: 'Plan' }));
     expect(await screen.findByRole('dialog', { name: 'Bong is booked for 7:30pm' })).toBeInTheDocument();
     expect(api.plan).not.toHaveBeenCalled();
+  });
+
+  describe('Check our nights (2027-01-01)', () => {
+    const TORRISI = place({ id: 3, name: 'Torrisi', live_check: true });
+    const says = (date, date_label, word, over = {}) => ({ date, date_label, says: word, block_type: null, ...over });
+    const answer = (nights, over = {}) => ({
+      asked: true, message: 'Resy has a table for 2 on 8 of your 20 free evenings through Mon Mar 1.',
+      rest: '11 sold out, 1 without an answer', checked_label: 'Jan 1, 7:42pm', nights, ...over,
+    });
+    const EIGHT = ['04', '05', '06', '07', '11', '12', '13', '14'].map((d) => says(`2027-01-${d}`, `Jan ${Number(d)}`, 'table'));
+    const nightsOf = (row) => [...row.querySelectorAll('.dn-planfor-night')].map((b) => `${b.querySelector('b').textContent}: ${b.querySelector('span').textContent}`);
+    const open = async (rows = [TORRISI]) => {
+      api.restaurants.mockResolvedValue(rows);
+      api.restaurantNights.mockResolvedValue({ message: '', nights: NIGHTS });
+      show();
+      const row = await openPlace('Torrisi');
+      await within(row).findByRole('button', { name: /Fri Jan 1/ });
+      return row;
+    };
+    beforeEach(() => { api.checkNights.mockReset(); });
+
+    it.each([[false], [true]])('asks once a press, and the nights to plan become those with a table (partner: %s)', async (partner) => {
+      viewer.partner = partner;
+      let finish;
+      api.checkNights.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
+      api.plan.mockResolvedValue({ id: 1, date_label: 'Jan 4' });
+      const row = await open();
+      expect(api.checkNights).not.toHaveBeenCalled();
+      await userEvent.click(within(row).getByRole('button', { name: 'Check our nights' }));
+      expect(within(row).getByRole('button', { name: 'Asking Resy…' })).toBeDisabled();
+      await act(async () => finish(answer([...EIGHT, says('2027-01-15', 'Fri Jan 15', 'sold_out')])));
+      expect(api.checkNights).toHaveBeenCalledExactlyOnceWith(3);
+      const status = await within(row).findByText(/a table for 2 on 8 of your 20/);
+      expect(status).toHaveTextContent('11 sold out, 1 without an answer.');
+      expect(within(row).getByText(/doesn’t give the time, so look before you book. Checked Jan 1, 7:42pm/)).toBeInTheDocument();
+      expect(nightsOf(row)).toEqual(['4', '5', '6', '7', '11', '12'].map((d) => `Jan ${d}: Has a table`));
+      await userEvent.click(within(row).getByRole('button', { name: 'Show all 8' }));
+      expect(nightsOf(row)).toHaveLength(8);
+      // The one planned leaves the row, without asking Resy again.
+      api.plans.mockResolvedValue([{ id: 1, date: '2027-01-04', date_label: 'Jan 4', restaurant_id: 3, status: 'planned' }]);
+      await userEvent.click(within(row).getByRole('button', { name: /Jan 4/ }));
+      await waitFor(() => expect(nightsOf(row)).toHaveLength(7));
+      expect(api.checkNights).toHaveBeenCalledTimes(1);
+    });
+
+    it('with no table, the offered nights say what Resy said, and an unclear one keeps its estimate', async () => {
+      api.checkNights.mockResolvedValue(answer([
+        says('2027-01-01', 'Fri Jan 1', 'sold_out'), says('2027-01-03', 'Sun Jan 3', 'closed'),
+        says('2027-01-08', 'Fri Jan 8', 'not_yet'), says('2027-01-09', 'Sat Jan 9', 'unknown'),
+      ], { message: 'Resy has no table for 2 on the 2 of your 4 free evenings it answered for.' }));
+      const row = await open();
+      await userEvent.click(within(row).getByRole('button', { name: 'Check our nights' }));
+      await within(row).findByText(/no table for 2/);
+      expect(nightsOf(row)).toEqual(['Fri Jan 1: Sold out', 'Sun Jan 3: Closed', 'Fri Jan 8: Not released yet', 'Sat Jan 9: Open 3 days ago — good odds']);
+      expect(within(row).queryByText(/doesn’t give the time/)).toBeNull();
+    });
+
+    it('a failed check says so, takes the answer before it away, and is never “no table”', async () => {
+      api.checkNights.mockResolvedValueOnce(answer(EIGHT)).mockRejectedValueOnce(new Error('Resy answered 500 — try again in a minute.'));
+      const row = await open();
+      await userEvent.click(within(row).getByRole('button', { name: 'Check our nights' }));
+      await userEvent.click(await within(row).findByRole('button', { name: 'Check our nights again' }));
+      expect(await within(row).findByRole('alert')).toHaveTextContent('Resy answered 500 — try again in a minute. This doesn’t mean there is no table.');
+      expect(within(row).queryByText(/a table for 2/)).toBeNull();
+      expect(nightsOf(row)[0]).toMatch(/^Fri Jan 1: Open/);
+    });
+
+    it.each([
+      ['OpenTable', { booking_url: 'https://www.opentable.com/r/torrisi' }],
+      ['a Resy search page, which can’t be checked', { live_check: false }],
+    ])('is not offered for %s', async (_, over) => {
+      api.restaurants.mockResolvedValue([{ ...TORRISI, ...over }]);
+      show();
+      const row = await openPlace('Torrisi');
+      await within(row).findByRole('button', { name: /Star|Alarm/ });
+      expect(within(row).queryByRole('button', { name: /Check our nights/ })).toBeNull();
+    });
   });
 
   describe('has its own address and history entry', () => {
