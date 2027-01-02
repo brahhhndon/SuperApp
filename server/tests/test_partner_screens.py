@@ -34,6 +34,8 @@ REVIEWED = {
         'no screen calls it',
     ('sections/dining/api.js:createBackup', 'POST', '/api/dining/backups'):
         'no screen calls it',
+    ('sections/dining/api.js:checkNights', 'POST', '/api/dining/restaurants/x1/check-nights'):
+        'Check our nights is drawn for him only (PlaceCard: !isPartner())',
     ('sections/dining/api.js:createHold', 'POST', '/api/dining/planned-nights/x1/hold'):
         'the hold is drawn for him only',
     ('sections/dining/api.js:createRestaurant', 'POST', '/api/dining/restaurants'):

@@ -758,6 +758,28 @@ class MeasureWindowOut(BaseModel):
     message: str
 
 
+class CheckedNight(BaseModel):
+    """One free evening and what Resy's calendar says of it: "table" (at a time it never gives), "sold_out",
+    "closed", "not_yet" (not released) or "unknown" (no clear answer, which is never "no table")."""
+
+    date: date_type
+    date_label: str
+    says: str
+    block_type: Optional[str] = None
+
+
+class CheckNightsOut(BaseModel):
+    """What one press of Check our nights found, in a sentence and by evening. `rest` counts the evenings
+    without a table by why, so none goes missing without a word."""
+
+    message: str
+    rest: str = ""
+    nights: List[CheckedNight] = []
+    # False when there was no free evening to ask about, and Resy wasn't asked.
+    asked: bool = True
+    checked_label: str = ""
+
+
 class MeasureAllItem(BaseModel):
     """One place Measure all read: its Days out now, and what Resy's calendar
     says it should be. `ok` is false when there's no number to save."""

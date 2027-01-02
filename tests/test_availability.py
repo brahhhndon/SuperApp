@@ -25,9 +25,10 @@ def slot(start, kind="Dining Room"):
 
 class FakeResy:
     def __init__(self, slots=None, venue_status=200, find_status=200, key_ok=("TESTKEY0TESTKEY0TESTKEY0TESTKEY0",),
-                 offered=True, last_day="2026-12-02"):
+                 offered=True, last_day="2026-12-02", scheduled=None):
         self.slots = slots if slots is not None else []
         self.last_day = last_day
+        self.scheduled = scheduled
         self.offered = offered
         self.venue_status = venue_status
         self.find_status = find_status
@@ -49,6 +50,8 @@ class FakeResy:
             if request.url.path == "/4/venue/calendar":
                 # The shape Resy sent for Golden Diner, 2026-11-03.
                 body = {"scheduled": [{"date": "2026-12-02", "inventory": {"reservation": "available"}}]}
+                if self.scheduled is not None:
+                    body["scheduled"] = self.scheduled
                 if self.last_day is not None:
                     body["last_calendar_day"] = self.last_day
                 return httpx.Response(200, json=body)
@@ -514,6 +517,52 @@ class TestMeasure:
             av.measure_window("https://www.opentable.com/r/carbone-new-york", date(2026, 11, 3))
         with pytest.raises(av.CannotCheck, match="no booking link"):
             av.measure_window(None, date(2026, 11, 3))
+
+
+def said(day, word):
+    return {"date": day, "inventory": {"reservation": word, "event": "not available", "walk-in": "available"}}
+
+
+class TestDaysWithTables:
+    """Which days have a table, from one read of Resy's calendar (2027-01-01)."""
+
+    TODAY = date(2026, 11, 3)
+
+    def test_each_day_in_one_request_that_asks_for_no_times(self):
+        fake = FakeResy(scheduled=[said("2026-11-04", "available"), said("2026-11-05", "sold-out"),
+                                   said("2026-11-06", "closed")])
+        found = av.days_with_tables(URL, self.TODAY, http=fake.client(), venue_id="1387")
+        assert found.days == {date(2026, 11, 4): "table", date(2026, 11, 5): "sold_out", date(2026, 11, 6): "closed"}
+        assert found.last_day == date(2026, 12, 2)
+        assert [c[1:] for c in fake.calls] == [("/4/venue/calendar", {
+            "venue_id": "1387", "num_seats": "2", "start_date": "2026-11-03", "end_date": "2027-01-01"})]
+
+    @pytest.mark.parametrize("word", ["sold-out", "sold_out", "Sold Out"])
+    def test_sold_out_however_it_is_spelled(self, word):
+        found = av.days_with_tables(URL, self.TODAY, http=FakeResy(scheduled=[said("2026-11-05", word)]).client())
+        assert found.days == {date(2026, 11, 5): "sold_out"}
+
+    def test_a_day_it_does_not_answer_for_is_left_out_and_never_sold_out(self):
+        fake = FakeResy(scheduled=[
+            said("2026-11-04", "available"), said("2026-11-05", "paused"), said("2026-11-06", None),
+            {"date": "2026-11-07"}, {"date": "2026-11-08", "inventory": {"event": "sold-out"}}, said("soon", "sold-out"),
+            "sold-out", {"date": "2026-11-09", "inventory": None}])
+        assert av.days_with_tables(URL, self.TODAY, http=fake.client()).days == {date(2026, 11, 4): "table"}
+
+    @pytest.mark.parametrize("scheduled", [[], {}, "sold-out", [said("2026-11-05", "paused")]])
+    def test_an_answer_that_says_nothing_is_a_failure(self, scheduled):
+        with pytest.raises(av.CheckFailed, match="didn't say which days"):
+            av.days_with_tables(URL, self.TODAY, http=FakeResy(scheduled=scheduled).client())
+
+    def test_a_calendar_without_an_end_still_answers(self):
+        fake = FakeResy(scheduled=[said("2026-11-04", "available")], last_day=None)
+        assert av.days_with_tables(URL, self.TODAY, http=fake.client()).last_day is None
+
+    def test_other_platforms_are_not_asked(self):
+        with pytest.raises(av.CannotCheck, match="this place books on SevenRooms"):
+            av.days_with_tables("https://www.sevenrooms.com/reservations/thebistro", self.TODAY)
+        with pytest.raises(av.CannotCheck, match="search or city page"):
+            av.days_with_tables("https://resy.com/cities/new-york-ny", self.TODAY)
 
 
 class TestARefusalAboutTheDateIsNotAboutTheListing:

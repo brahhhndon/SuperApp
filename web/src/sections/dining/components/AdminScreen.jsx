@@ -18,7 +18,7 @@ import { dining } from "../../../shared/api.js";
 import { useBackOnline } from "../../../shared/store/status.js";
 import { isPartner } from "../../../shared/viewer.js";
 import { useBusy } from "../../../shared/useBusy.js";
-import { hasReleaseRule } from "../board.js";
+import { hasReleaseRule, isResy } from "../board.js";
 import { addedDraft, adding, changedFields, drafts, keepDraft, recallDraft, savedDraft } from "../drafts.js";
 import { rowId, useOpenPlace } from "../useOpenPlace.js";
 
@@ -155,8 +155,6 @@ function WindowPreview({ draft }) {
     </div>
   );
 }
-
-const isResy = (url) => /resy\.com\/cities\//i.test(url || "");
 
 /**
  * Measure: Days out read from the booking page's own calendar instead of an
