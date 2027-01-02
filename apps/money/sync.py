@@ -140,7 +140,7 @@ def sync_transactions(conn: sqlite3.Connection, login: sqlite3.Row, client: plai
         # A correction to one never seen is new too: it was stored and never sorted, or kept private.
         new = store.upsert_transactions(conn, added) + store.upsert_transactions(conn, modified)
         if matching:
-            relink.hide_alike(conn, new)
+            relink.hide_alike(conn, login, new)
         removed = store.mark_removed(conn, gone)
         store.inherit_unlinked(conn, new, [r.get("transaction_id") for r in gone])
         new = relink.mark_copies(conn, login, new)
