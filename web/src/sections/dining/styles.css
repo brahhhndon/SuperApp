@@ -349,6 +349,13 @@
   .section-dining .dn-navbar { padding: var(--space-2) var(--space-3) 0; }
 }
 
+/* Your list | Discoveries (DiningNav.jsx PlacesSwitch), over either one and in the page's own column. */
+.section-dining .dn-places { background: var(--banquette); padding: var(--space-4) var(--space-4) 0; }
+.section-dining .dn-places + .dn-root { padding-top: var(--space-4); }
+@media (--medium) {
+  .section-dining .dn-places { padding-inline: var(--space-6); margin: 0 auto; max-width: var(--dn-column); }
+}
+
 .section-dining .dn-topbar { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
 .section-dining .dn-manage { font-family: var(--body); font-variant-numeric: tabular-nums; font-size: var(--text-2xs); letter-spacing: var(--tracking-tight);  color: var(--bone-dim); text-decoration: none; }
 @media (--fine) { .section-dining .dn-manage:hover { color: var(--brass); } }
@@ -967,6 +974,8 @@
   min-width: 0;
 }
 
+.section-dining .dn-nextup .dn-launch { margin-left: auto; align-self: center; }
+
 .section-dining .dn-nextup.urgent { border-left-color: var(--warning); }
 
 /* The kind is a StatusPill (NextUp.jsx KIND). */
@@ -1134,6 +1143,8 @@
   box-shadow: var(--edge-sheen), var(--shadow-hero);
   color: var(--bone); font: inherit; cursor: pointer; min-height: 44px;
 }
+/* Under the card: as wide as it under a thumb, as wide as its words from a tablet up. */
+@media (--medium) { .section-dining .dn-board > .dn-launch { align-self: flex-start; } }
 .section-dining .dn-nextdrop-top { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2); }
 .section-dining .dn-nextdrop-name { font-family: var(--display); font-size: var(--text-lg); font-weight: var(--weight-display); overflow-wrap: anywhere; }
 .section-dining .dn-nextdrop-for { font-size: var(--text-sm); color: var(--bone-dim); font-variant-numeric: tabular-nums; }

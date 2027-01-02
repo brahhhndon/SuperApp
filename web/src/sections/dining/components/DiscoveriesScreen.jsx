@@ -341,7 +341,7 @@ function DiscoveryRow({ row, expanded, onToggle, onApprove, onDismiss, onSnooze,
 // removed; the scroll is.
 const OPEN_BY_DEFAULT = new Set(["soon", "recent"]);
 
-export default function DiscoveriesScreen({ onClose, say }) {
+export default function DiscoveriesScreen({ say }) {
   const [rows, setRows] = useState([]);
   const [status, setStatus] = useState(null);
   const [running, setRunning] = useState(false);
@@ -612,17 +612,7 @@ export default function DiscoveriesScreen({ onClose, say }) {
 
   return (
     <div className="dn-root">
-      <div className="dn-topbar">
-        <p className="dn-eyebrow">Date Night</p>
-        <button
-          type="button"
-          className="dn-manage"
-          onClick={onClose}
-          style={{ background: "none", border: "none", cursor: "pointer" }}
-        >
-          ‹ Back to the tracker
-        </button>
-      </div>
+      <p className="dn-eyebrow">Date Night</p>
       <h1 className="dn-title">Discoveries</h1>
       <p className="dn-sub">
         New and recently-opened restaurants, found by searching the news — never added to the

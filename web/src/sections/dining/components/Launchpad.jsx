@@ -278,7 +278,7 @@ export default function Launchpad({ onClose, route }) {
       <div className="dn-topbar">
         <p className="dn-eyebrow">Date Night</p>
         <button type="button" className="dn-manage" onClick={onClose} style={{ background: "none", border: "none", cursor: "pointer" }}>
-          ‹ Back to the tracker
+          ‹ Back to the board
         </button>
       </div>
       <h1 className="dn-title">Launch pad</h1>

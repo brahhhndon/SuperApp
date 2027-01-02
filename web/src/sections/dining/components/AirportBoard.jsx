@@ -9,6 +9,7 @@ import api from "../api.js";
 import {
   countdown, dropOf, dueForDropMode, groupDrops, nightsByWeek, sameMinute, STATUS_LOOK, targetLine,
 } from "../board.js";
+import { LaunchLink } from "./DiningNav.jsx";
 import DropMode from "./DropMode.jsx";
 
 const Sheet = lazy(() => import("../../../shared/Sheet.jsx"));
@@ -265,6 +266,8 @@ export default function AirportBoard({ route, go, say }) {
   if (!data) return <div className="dn-board"><Pending label="Loading the board" /></div>;
 
   const next = data.next;
+  // The soonest release Launch can count down to: one with a booking page to go to.
+  const launch = targets.find((t) => t.link?.url && !t.answered && t.status !== "booked" && Date.parse(t.drop_at_utc) > now);
   const groups = groupDrops(targets, now);
   const weeks = nightsByWeek(data.nights, winnableOnly);
   const byKey = Object.fromEntries(targets.map((t) => [t.key, t]));
@@ -290,6 +293,8 @@ export default function AirportBoard({ route, go, say }) {
           No drops ahead. Star a restaurant or plan a night, and its next release shows up here.
         </div>
       )}
+
+      {launch && <LaunchLink restaurantId={launch.restaurant_id} name={launch.restaurant_name} go={go} />}
 
       <p className="dn-board-metrics">
         <span>{data.metrics.date_nights_line}</span>

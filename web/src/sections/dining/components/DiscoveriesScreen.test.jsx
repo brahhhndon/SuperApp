@@ -74,7 +74,7 @@ beforeEach(() => {
 
 const say = () => {};
 const paint = async () => {
-  render(<DiscoveriesScreen onClose={() => {}} say={say} />);
+  render(<DiscoveriesScreen say={say} />);
   await waitFor(() => expect(api.discoveries).toHaveBeenCalled());
   await screen.findByRole('tab', { name: /Greenpoint/ });
 };
@@ -327,7 +327,7 @@ describe('running a check', () => {
     const user = userEvent.setup();
     api.runDiscoveries.mockRejectedValue(new Error('dining:discovery is already running'));
     const said = [];
-    render(<DiscoveriesScreen onClose={() => {}} say={(m, bad) => said.push([m, bad])} />);
+    render(<DiscoveriesScreen say={(m, bad) => said.push([m, bad])} />);
     await screen.findByRole('tab', { name: /Greenpoint/ });
 
     await user.click(runButton());

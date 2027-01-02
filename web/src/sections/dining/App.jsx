@@ -11,7 +11,7 @@ import AlarmsPanel from "./components/AlarmsPanel.jsx";
 import NextUp from "./components/NextUp.jsx";
 import DropCheckPanel from "./components/DropCheckPanel.jsx";
 import DiscoveriesScreen from "./components/DiscoveriesScreen.jsx";
-import DiningNav, { tabOf } from "./components/DiningNav.jsx";
+import DiningNav, { PlacesSwitch, screenOf } from "./components/DiningNav.jsx";
 import Board, { useWideScreen } from "../../shared/Board.jsx";
 import Launchpad from "./components/Launchpad.jsx";
 import AirportBoard from "./components/AirportBoard.jsx";
@@ -465,11 +465,11 @@ export default function App() {
 
   // Leaving Restaurants by any way — a tab, Back, the phone's Back — refreshes
   // what the night view reads: stars, drop times and speeds all feed it.
-  const lastTab = useRef(tabOf(route));
+  const lastScreen = useRef(screenOf(route));
   useEffect(() => {
-    const was = lastTab.current;
-    lastTab.current = tabOf(route);
-    if (was === "#admin" && lastTab.current !== "#admin") {
+    const was = lastScreen.current;
+    lastScreen.current = screenOf(route);
+    if (was === "#admin" && lastScreen.current !== "#admin") {
       refreshAfterChange();
       loadAlarms();
     }
@@ -643,7 +643,8 @@ export default function App() {
     return month.days.reduce((best, day) => Math.max(best, day.winnable), 0);
   }, [month]);
 
-  if (tabOf(route) === "#board") {
+  const screen = screenOf(route);
+  if (screen === "#board") {
     return (
       <>
         {nav}
@@ -653,34 +654,29 @@ export default function App() {
     );
   }
 
-  if (tabOf(route) === "#launchpad") {
+  if (screen === "#launchpad") {
     return (
       <>
         {nav}
-        <Launchpad route={route} onClose={() => go("")} />
+        <Launchpad route={route} onClose={() => go("#board")} />
       </>
     );
   }
 
-  // Prefix match, not exact — a pre-filled create from Discoveries arrives as
-  // "#admin?discovery=42", and that still has to land on AdminScreen.
-  if (route.startsWith("#admin") || route.startsWith("#/admin")) {
+  // Restaurants' two lists. One answer for both, so the switch stays where it is, with the
+  // keyboard on it. A pre-filled create from Discoveries arrives as "#admin?discovery=42".
+  if (screen === "#admin" || screen === "#discoveries") {
     return (
       <>
         {nav}
-        <AdminScreen say={say} planning={planning} planned={planned} went={went}
-          onClose={() => go("")} />
+        <PlacesSwitch screen={screen} go={go} />
+        {screen === "#admin" ? (
+          <AdminScreen say={say} planning={planning} planned={planned} went={went}
+            onClose={() => go("")} />
+        ) : (
+          <DiscoveriesScreen say={say} />
+        )}
         {planning.ask}
-        <Said toast={toast} onAct={runAction} />
-      </>
-    );
-  }
-
-  if (route === "#discoveries" || route === "#/discoveries") {
-    return (
-      <>
-        {nav}
-        <DiscoveriesScreen say={say} onClose={() => go("")} />
         <Said toast={toast} onAct={runAction} />
       </>
     );
@@ -774,7 +770,7 @@ export default function App() {
         onClose={() => { nightAsked.current += 1; closeNight(); setAuto(null); setNight(null); setNightProblem(null); }}
       />
   );
-  const nextUpNode = <NextUp alarms={alarms} dropChecks={dropChecks} plans={plans} />;
+  const nextUpNode = <NextUp alarms={alarms} dropChecks={dropChecks} plans={plans} near={false} go={go} />;
   const scanNode = (
       <ScanQueue
         scanMode={scanMode}
@@ -845,6 +841,8 @@ export default function App() {
           number, and the legend beside the calendar. */}
 
       {!loaded ? <div className="dn-loading" aria-busy="true" /> : (<>
+      {/* A release within twelve hours, above everything: under fourteen nights it took a long scroll to find. */}
+      <NextUp alarms={alarms} dropChecks={dropChecks} plans={plans} near go={go} />
       <StatusBar status={status} onSync={syncNow} syncing={syncing} />
 
       {wide ? (
@@ -875,9 +873,8 @@ export default function App() {
       {nightNode}
       </div>
 
-      {/* One line, above five panels that are mostly about the same moment.
-          It links to nothing and does nothing — a summary that grows buttons
-          becomes a sixth panel about the same moment. */}
+      {/* One line, above five panels that are mostly about the same moment. It does nothing: a
+          summary that grows buttons becomes a sixth panel. A release that is near stands at the top. */}
       {nextUpNode}
 
       {/* **Five panels about the same moment, side by side instead of stacked.**

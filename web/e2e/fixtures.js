@@ -35,6 +35,9 @@ export const ROUTES = [
 export const UNPICTURED = [
   { path: '/money', name: 'money', ready: 'h1' },
   { path: '/widgets', name: 'widgets', ready: 'h1' },
+  // Inside a tab since 2027-01-01, so pressing Date Night's tabs no longer opens them.
+  { path: '/dining#discoveries', name: 'discoveries', ready: 'h1' },
+  { path: '/dining#launchpad', name: 'launch', ready: 'h1' },
 ];
 
 /* The phone's text size. The app sets the root with `font: -apple-system-body`

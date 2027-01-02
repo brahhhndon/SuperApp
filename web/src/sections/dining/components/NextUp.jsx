@@ -1,6 +1,7 @@
 import { clockAt, dayDate, twelveHour } from '../../../shared/time.js';
 import StatusPill from '../../../shared/StatusPill.jsx';
 import { useNow } from '../../../shared/store/clock.js';
+import { LaunchLink } from './DiningNav.jsx';
 
 /**
  * The single most time-critical thing, named at the top.
@@ -15,6 +16,10 @@ import { useNow } from '../../../shared/store/clock.js';
  * to the panel that already handles it. It deliberately does not duplicate any
  * of them — no forms, no actions, no second way to record a check. A summary
  * that grows buttons becomes a fifth panel about the same moment.
+ *
+ * One link is the exception (2027-01-01): a release within twelve hours offers
+ * the Launch countdown, which was a tab of its own until then, and the line
+ * stands at the top of the screen instead of under the calendar.
  */
 
 /**
@@ -27,6 +32,15 @@ function minutesUntil(alarm, now) {
   const at = new Date(alarm.drop_at_utc || alarm.drop_at);
   if (Number.isNaN(at.getTime())) return null;
   return Math.round((at.getTime() - now.getTime()) / 60000);
+}
+
+/**
+ * The restaurant the Launch countdown can count down to, or null: one still to open, with a
+ * booking page to go to (Launch leaves the others out, and would show another place's instead).
+ */
+function launchFor(alarm, now) {
+  const ahead = new Date(alarm.drop_at_utc || alarm.drop_at) > now;
+  return ahead && alarm.has_link !== false && alarm.restaurant_id != null ? alarm.restaurant_id : null;
 }
 
 /**
@@ -64,7 +78,9 @@ export function nextUp({ alarms, dropChecks, plans }, now = new Date()) {
       kind: 'drop',
       urgent: mins <= 60,
       text: `${alarm.restaurant_name} opens ${when}`,
+      restaurant: alarm.restaurant_name,
       detail: alarm.drop_label || alarm.target_labels || '',
+      launch: launchFor(alarm, now),
     };
   }
 
@@ -120,11 +136,13 @@ export function idleNote(alarms) {
   return 'No drop alarms are set: nothing is starred or planned, so no alarm, Launch pad countdown or release push is armed.';
 }
 
-export default function NextUp({ alarms, dropChecks, plans }) {
+/** `near`: true draws only a release within twelve hours, false only the rest. The screen has a place for each. */
+export default function NextUp({ alarms, dropChecks, plans, near, go }) {
   // The app's one clock, corrected by the server's, read once a minute.
   const nowMs = useNow({ every: 60000 });
-  const item = nextUp({ alarms, dropChecks, plans }, new Date(nowMs));
-  const idle = idleNote(alarms);
+  const first = nextUp({ alarms, dropChecks, plans }, new Date(nowMs));
+  const item = first && (first.kind === 'drop') === near ? first : null;
+  const idle = near ? null : idleNote(alarms);
   if (!item && !idle) return null;
 
   return (
@@ -134,6 +152,7 @@ export default function NextUp({ alarms, dropChecks, plans }) {
           <StatusPill className="dn-nextup-kind" {...KIND[item.kind === 'drop' && item.urgent ? 'soon' : item.kind]} />
           <strong>{item.text}</strong>
           {item.detail && <span className="dn-nextup-detail">{twelveHour(item.detail)}</span>}
+          {item.launch != null && <LaunchLink restaurantId={item.launch} name={item.restaurant} go={go} />}
         </div>
       )}
       {idle && <p className="dn-flag" role="note">{idle}</p>}
