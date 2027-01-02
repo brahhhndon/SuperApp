@@ -333,7 +333,6 @@ PARTNER_OPEN = [
     "POST /api/dining/drop-checks/{restaurant_id}/accept",
     "POST /api/dining/planned-nights",
     "POST /api/dining/planned-nights/{night_id}/confirm",
-    "POST /api/dining/restaurants/{restaurant_id}/check-nights",
     "POST /api/dining/scans",
     "POST /api/dining/scans/live",
     "POST /api/dining/scans/queue",
@@ -560,6 +559,8 @@ REFUSED_TO_THE_PARTNER = [
     ("POST", "/api/dining/restaurants"), ("DELETE", "/api/dining/restaurants/1"),
     ("GET", "/api/dining/restaurants/export"), ("GET", "/api/dining/restaurants/measure-all"),
     ("POST", "/api/dining/restaurants/measure-all"), ("POST", "/api/dining/restaurants/import"),
+    # Check our nights is the owner's only (his choice, 2027-01-02), though Check now is open to her.
+    ("POST", "/api/dining/restaurants/1/check-nights"),
     ("GET", "/api/dining/settings"), ("PATCH", "/api/dining/settings"), ("GET", "/api/dining/backups"),
     ("POST", "/api/dining/planned-nights/1/hold"), ("DELETE", "/api/dining/planned-nights/1/hold"),
     ("POST", "/api/dining/planned-nights/export.ics/confirm"), ("POST", "/api/dining/planned-nights/1/confirm/2"),

@@ -31,6 +31,7 @@ export function toOffer(nights) {
  *
  * At a Resy place, "Check our nights" (2027-01-01) asks Resy once which of the free evenings have a
  * table, and the nights to plan become those. It never says at what time, and nothing is saved.
+ * The owner's only (2027-01-02); the server refuses it to the partner too.
  *
  * `planning` is usePlanning's, and `planned` counts its changes: a new one reads the nights again.
  */
@@ -144,7 +145,7 @@ export default function PlaceCard({ restaurant: r, planning, planned, onStar, on
               Couldn’t check your nights: {unchecked} This doesn’t mean there is no table.
             </p>
           )}
-          {r.live_check && isResy(r.booking_url) && (
+          {!isPartner() && r.live_check && isResy(r.booking_url) && (
             <button type="button" className="btn btn-accent" onClick={check} disabled={checking} aria-busy={checking || undefined}
               title="Ask Resy once which of your free evenings have a table. Read-only; never books.">
               {checking ? "Asking Resy…" : checked ? "Check our nights again" : "Check our nights"}

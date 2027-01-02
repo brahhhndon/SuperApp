@@ -479,8 +479,9 @@ def days_with_tables(url: Optional[str], today: date, party: int = 2, http: Opti
                      venue_id: Optional[str] = None) -> Days:
     """Which of the next CALENDAR_DAYS days have a table, from Resy's own calendar.
 
-    Resy only, in one calendar request (plus the venue lookup the first time), like `measure_window`. The
-    calendar says that a day has a table and never at what time, so a 10:30pm one counts too.
+    Resy only, in one calendar request, plus the venue lookup when `venue_id` isn't given and this process
+    hasn't looked it up yet. The calendar says that a day has a table and never at what time, so a 10:30pm
+    one counts too.
     """
     page = resy_page(url)
     if page is None:

@@ -11,7 +11,6 @@ from datetime import timedelta
 import pytest
 from sqlalchemy import delete
 
-from core import access
 from core import availability as av
 
 from app.database import SessionLocal
@@ -166,14 +165,3 @@ def test_a_closed_place_and_no_place_are_not_asked(client, place, resy):
         db.get(Restaurant, place).closed = True
         db.commit()
     assert check(client, place).status_code == 422 and resy.asked == []
-
-
-def test_a_surprise_is_only_an_evening_that_is_not_free(client, place, resy, monkeypatch):
-    """The partner's check says nothing of it, as the card's own nights don't."""
-    with SessionLocal() as db:
-        db.add(PlannedNight(date=day(1), restaurant_id=place, status="planned", surprise=True))
-        db.commit()
-    resy.days = every("table")
-    monkeypatch.setattr(access, "viewer", lambda: "partner")
-    answer = check(client, place)
-    assert str(day(1)) not in answer.text and "surprise" not in answer.text.lower()

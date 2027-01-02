@@ -223,8 +223,14 @@ describe('a place opened from the list (2026-12-28)', () => {
     };
     beforeEach(() => { api.checkNights.mockReset(); });
 
-    it.each([[false], [true]])('asks once a press, and the nights to plan become those with a table (partner: %s)', async (partner) => {
-      viewer.partner = partner;
+    it('is the owner’s only: the partner has the nights, and no button', async () => {
+      viewer.partner = true;
+      const row = await open();
+      expect(nightsOf(row)).toHaveLength(4);
+      expect(within(row).queryByRole('button', { name: /Check our nights/ })).toBeNull();
+    });
+
+    it('asks once a press, and the nights to plan become those with a table', async () => {
       let finish;
       api.checkNights.mockImplementation(() => new Promise((resolve) => { finish = resolve; }));
       api.plan.mockResolvedValue({ id: 1, date_label: 'Jan 4' });
